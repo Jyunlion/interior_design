@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
@@ -23,6 +24,7 @@ type MilestoneTrigger struct {
 	Reported   bool   `json:"reported,omitempty"`
 
 	Implied bool `json:"implied,omitempty"`
+	Settled bool `json:"settled,omitempty"`
 }
 
 type MilestoneTriggerInput struct {
@@ -60,6 +62,12 @@ type BillingReadyMilestone struct {
 	MetOn       string                    `json:"metOn"`
 	TriggerKind domain.BillingTriggerKind `json:"triggerKind"`
 	Trade       string                    `json:"trade,omitempty"`
+
+	settled bool
+}
+
+func (m BillingReadyMilestone) Settled() bool {
+	return m.settled
 }
 
 const firstAgreementInstallment = `(SELECT f.id FROM payment_milestones f JOIN design_agreements fa ON fa.id = f.design_agreement_id
@@ -74,12 +82,17 @@ const isFirstToBill = `(m.position = (SELECT MIN(f.position) FROM payment_milest
 
 const mayNameATrade = `(m.trigger_kind = '' AND m.name ~ '` + domain.TradeFinishedWords + `|` + domain.TradeEntersWords + `')`
 
+const (
+	latestSignedSettlement = `(SELECT MAX(s.confirmed_at) FROM settlements s WHERE s.case_id = m.case_id)`
+	stillToRequest         = `(m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0)`
+)
+
 var milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, c.client_name, ` + installmentLabel + `, m.amount,
 	CASE WHEN m.kind = '` + string(MilestoneDesign) + `' THEN '` + string(domain.BillingTriggerAgreementSigned) + `' WHEN m.trigger_kind <> '' THEN m.trigger_kind
 	  WHEN ` + impliedByAcceptance + ` THEN '` + string(domain.BillingTriggerAccepted) + `'
 	  WHEN ` + isFirstToBill + ` THEN '` + string(domain.BillingTriggerQuoteConfirmed) + `' ELSE '' END,
 	m.trigger_kind = '', m.trigger_trade,
-	m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0, c.accepted_at, q.confirmed_at, da.confirmed_at,
+	m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0, c.accepted_at, q.confirmed_at, da.confirmed_at, CASE WHEN m.kind = '` + string(MilestoneConstruction) + `' AND ` + stillToRequest + ` THEN ` + latestSignedSettlement + ` END,
 	COALESCE(t.crews, ''),
 	(SELECT COUNT(*) FROM payment_milestones o WHERE o.case_id = m.case_id AND o.kind = m.kind AND (o.position < m.position OR (o.position = m.position AND o.id <= m.id)))
  FROM payment_milestones m JOIN cases c ON c.id = m.case_id
@@ -89,17 +102,17 @@ var milestoneTriggerQuery = `SELECT m.id, m.case_id, c.name, c.client_name, ` + 
  LEFT JOIN design_agreements da ON da.id = m.design_agreement_id
  WHERE ((m.kind = '` + string(MilestoneDesign) + `' AND m.requested_at IS NULL AND m.paid_at IS NULL AND da.confirmed_at IS NOT NULL AND m.id = ` + firstAgreementInstallment + `)
   OR (m.kind = ? AND (m.trigger_kind <> '' OR (m.requested_at IS NULL AND m.paid_at IS NULL AND m.retention_months = 0
-   AND (` + impliedByAcceptance + ` OR ` + mayNameATrade + ` OR ` + isFirstToBill + `)))))`
+   AND (` + impliedByAcceptance + ` OR ` + mayNameATrade + ` OR ` + isFirstToBill + ` OR ` + latestSignedSettlement + ` IS NOT NULL)))))`
 
 func triggeredMilestones(ctx context.Context, q queryer, today string, filter string, args ...any) ([]triggeredMilestone, error) {
 	result := []triggeredMilestone{}
 	queryArgs := append([]any{QuoteConfirmed, MilestoneConstruction}, args...)
 	err := eachRow(ctx, q, "milestone triggers", milestoneTriggerQuery+filter, queryArgs, func(row rowScanner) error {
 		var entry triggeredMilestone
-		var acceptedAt, confirmedAt, agreedAt sql.NullString
+		var acceptedAt, confirmedAt, agreedAt, settledAt sql.NullString
 		var crews string
 		if err := row.Scan(&entry.ID, &entry.CaseID, &entry.CaseName, &entry.ClientName, &entry.Name, &entry.Amount, &entry.Trigger.Kind, &entry.Trigger.Implied, &entry.Trigger.Trade,
-			&entry.Open, &acceptedAt, &confirmedAt, &agreedAt, &crews, &entry.Ordinal); err != nil {
+			&entry.Open, &acceptedAt, &confirmedAt, &agreedAt, &settledAt, &crews, &entry.Ordinal); err != nil {
 			return err
 		}
 		entry.followName()
@@ -112,6 +125,7 @@ func triggeredMilestones(ctx context.Context, q queryer, today string, filter st
 		metOn, met := domain.BillingTriggerMetOn(entry.Trigger.Kind, moments, progress, today)
 		entry.Trigger.MetOn = metOn
 		entry.Trigger.Ready = met && entry.Open
+		met = met || entry.followSettlement(parseTime(settledAt))
 		if !met && entry.Open {
 			entry.Trigger.ExpectedOn = expectedBillingDay(entry, visits, progress)
 		}
@@ -131,6 +145,17 @@ func (m *triggeredMilestone) followName() {
 	if kind, trade := domain.BilledOnTrade(m.Name); kind != domain.BillingTriggerNone {
 		m.Trigger.Kind, m.Trigger.Trade = kind, trade
 	}
+}
+
+func (m *triggeredMilestone) followSettlement(signedAt *time.Time) bool {
+	if signedAt == nil || m.Trigger.MetOn != "" {
+		return false
+	}
+	if m.Trigger.Kind == domain.BillingTriggerNone {
+		m.Trigger.Kind = domain.BillingTriggerSettled
+	}
+	m.Trigger.MetOn, m.Trigger.Ready, m.Trigger.Settled = taipeiDate(signedAt), m.Open, true
+	return true
 }
 
 type triggerCrew struct {
@@ -218,7 +243,7 @@ func (s *Store) listBillingReady(ctx context.Context) ([]BillingReadyMilestone, 
 		}
 		ready = append(ready, BillingReadyMilestone{
 			MilestoneID: entry.ID, CaseID: entry.CaseID, CaseName: entry.CaseName, ClientName: entry.ClientName, Name: entry.Name, Amount: entry.Amount,
-			MetOn: entry.Trigger.MetOn, TriggerKind: entry.Trigger.Kind, Trade: entry.Trigger.Trade,
+			MetOn: entry.Trigger.MetOn, TriggerKind: entry.Trigger.Kind, Trade: entry.Trigger.Trade, settled: entry.Trigger.Settled,
 		})
 	}
 	sort.SliceStable(ready, func(i, j int) bool {

@@ -132,3 +132,43 @@ func TestSettlementTransferShowsDismissedReport(t *testing.T) {
 		t.Fatalf("pending after dismiss = %d", summary.PendingTransferReports)
 	}
 }
+
+func TestASignedSettlementMakesEveryUnpaidInstallmentBillable(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
+	caseID := tc.discountedCase()
+	named := []map[string]any{{"name": "簽約", "amount": 300000}, {"name": "木作進場", "amount": 150000}, {"name": "中段", "amount": 50000}}
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/payments", caseID), map[string]any{"milestones": named}, http.StatusOK, nil)
+	tc.recordPayment(tc.milestones(caseID)[0].ID, 300000, "2026-12-01", "")
+	ready := func() (amount int64) {
+		t.Helper()
+		for _, milestone := range tc.milestones(caseID) {
+			if milestone.Trigger != nil && milestone.Trigger.Ready {
+				amount += milestone.Amount
+			}
+		}
+		return amount
+	}
+	if amount := ready(); amount != 0 {
+		t.Fatalf("ready before the settlement is signed = %d", amount)
+	}
+	var record store.SettlementRecord
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &record)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+record.ShareToken+"/confirm", map[string]string{"name": "王小明"}, http.StatusOK, nil)
+
+	if amount := ready(); amount != record.Settlement.DueNow || amount != 200000 {
+		t.Fatalf("ready after signing = %d, settlement due %d", amount, record.Settlement.DueNow)
+	}
+	later := tc.milestones(caseID)
+	if woodwork := later[1].Trigger; woodwork.Kind != domain.BillingTriggerTradeStart || woodwork.Trade != "木作" || !woodwork.Settled || woodwork.MetOn != "2026-12-10" {
+		t.Fatalf("woodwork trigger = %+v", woodwork)
+	}
+	if untimed := later[2].Trigger; untimed.Kind != domain.BillingTriggerSettled {
+		t.Fatalf("untimed trigger = %+v", untimed)
+	}
+	if summary := tc.caseSummary(caseID); summary.BillingReady != 2 {
+		t.Fatalf("billing ready = %d", summary.BillingReady)
+	}
+}

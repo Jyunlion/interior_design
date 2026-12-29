@@ -613,7 +613,7 @@ export type PaymentMilestone = {
   remindCount?: number
 }
 
-export type BillingTriggerKind = '' | 'trade_start' | 'trade_done' | 'accepted' | 'quote_confirmed' | 'agreement_signed'
+export type BillingTriggerKind = '' | 'trade_start' | 'trade_done' | 'accepted' | 'quote_confirmed' | 'agreement_signed' | 'settled'
 
 export type TradeTriggerKind = 'trade_start' | 'trade_done'
 
@@ -625,6 +625,7 @@ export type MilestoneTrigger = {
   expectedOn?: string
   reported?: boolean
   implied?: boolean
+  settled?: boolean
 }
 
 export type MilestoneTriggerInput = {

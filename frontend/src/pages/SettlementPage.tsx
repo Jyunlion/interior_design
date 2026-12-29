@@ -9,6 +9,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import SeenBy from '../components/SeenBy.tsx'
+import SettlementBilling from '../components/SettlementBilling.tsx'
 import SettlementStatement from '../components/SettlementStatement.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import SignatureImage from '../components/SignatureImage.tsx'
@@ -124,11 +125,13 @@ function SettlementPage() {
             </p>
           )}
           <SettlementStatus caseId={caseId} overview={overview} />
+          {caseData && state === 'confirmed' && <SettlementBilling caseData={caseData} />}
           {canShare && caseData && latest && (
             <ShareActions
               token={latest.shareToken}
               title={state === 'confirmed' ? '業主已確認，可再傳一次留存' : '傳給業主確認結算金額'}
               message={settlementMessage(caseData, latest.settlement)}
+              lineTone={state === 'confirmed' ? 'secondary' : 'primary'}
             />
           )}
           {caseData && latest && waitingDays !== null && waitedTooLong(waitingDays) && (

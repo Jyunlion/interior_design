@@ -162,14 +162,14 @@ describe('SettlementView', () => {
   it('asks the client to confirm first and waits for a payment request before offering the report', async () => {
     const studio = { name: '', phone: '', lineId: '', address: '', bankName: '', bankAccount: '123-456', accountName: '' }
     renderShare(vi.fn(() => Promise.resolve(jsonResponse({ ...view(), studio }))))
-    expect(await screen.findByText('確認結算金額後，匯款完成可在這裡按「我已匯款」通知設計師。')).toBeInTheDocument()
+    expect(await screen.findByText('設計師傳請款給您後，匯款完成就能在這裡按「我已匯款」。')).toBeInTheDocument()
     expect(screen.queryByText(/末五碼/)).not.toBeInTheDocument()
   })
 
   it('tells the client the report button appears once the designer requests the payment', async () => {
     const confirmed = view({ confirmedAt: '2026-12-02T03:00:00Z', confirmedBy: '王大明' })
     renderShare(vi.fn(() => Promise.resolve(jsonResponse({ ...confirmed, settlementTransfer: { lines: [], reportable: 0, reported: 0 } }))))
-    expect(await screen.findByText('設計師開出尾款請款後，這裡就能按「我已匯款」通知設計師。')).toBeInTheDocument()
+    expect(await screen.findByText('設計師傳請款給您後，匯款完成就能在這裡按「我已匯款」。')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '我已匯款' })).not.toBeInTheDocument()
   })
 })
