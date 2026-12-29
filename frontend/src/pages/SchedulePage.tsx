@@ -269,6 +269,11 @@ function SchedulePage() {
       ) : (
         <p className="empty">這{onDesk ? '四' : '兩'}週沒有施工中的工地。到案件的「工地 → 工班排程」安排進場日。</p>
       ))}
+      {daysAway.phase === 'ready' && awayShown.length === 0 && (
+        <Link className="button button--quiet" to={daysAwayPath}>
+          我不在的日子 ›
+        </Link>
+      )}
       {shown && 'crew' in shown && (
         <VisitSheet key={choice?.opened} beside={onDesk} title={[shown.crew.trade, shown.crew.crewName].filter(Boolean).join('・')} opener={opener} onClose={close}>
           <CrewVisitDetails

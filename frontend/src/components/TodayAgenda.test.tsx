@@ -183,7 +183,7 @@ describe('TodayAgenda', () => {
     stubToday({ visits: [later], crews: [crew(5, '木作', '2026-12-20', '2026-12-28')] })
     const working = renderAgenda()
     expect(await screen.findByRole('link', { name: '下一個約 12/29（二） 09:00 林宅 業主丈量 ›' })).toHaveAttribute('href', '/cases/2?tab=visits')
-    expect(screen.getByText('今天沒有約人')).toBeInTheDocument()
+    expect(screen.queryByText(/^今天沒有/)).toBeNull()
     working.unmount()
 
     stubToday({ visits: [visit(3, '15:00', '選材'), newClient] })

@@ -384,7 +384,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 			activity.CrewContactID = activity.SourceID
 		case ActivityIntakeSubmitted:
 			activity.IntakeID = activity.SourceID
-		case ActivityVisitAnswered:
+		case ActivityVisitAnswered, ActivityCrewReschedule:
 			activity.AssignmentID = activity.SourceID
 		}
 		activities = append(activities, activity)
