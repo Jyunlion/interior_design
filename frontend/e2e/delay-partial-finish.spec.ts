@@ -27,6 +27,7 @@ async function setFinishDate(page: Parameters<typeof logIn>[0], caseId: number, 
   const saved = page.waitForResponse((response) => response.request().method() === 'PUT' && /\/api\/cases\/\d+$/.test(response.url()))
   await page.getByRole('button', { name: '儲存', exact: true }).click()
   expect((await saved).status()).toBe(200)
+  await expect(page).toHaveURL(new RegExp(`/cases/${caseId}$`))
 }
 
 async function archiveOldDelayCases(page: Parameters<typeof logIn>[0]) {
