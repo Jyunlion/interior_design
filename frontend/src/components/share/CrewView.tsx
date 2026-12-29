@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import type { ShareCrew, ShareCrewIssue, ShareCrewLabor } from '../../api/types.ts'
 import { asksEveryDay } from '../../lib/leaveSite.ts'
 import { crewShareApi } from '../../api/crewShare.ts'
+import { inOrder } from '../../api/inOrder.ts'
 import { taipeiDay } from '../../lib/dateText.ts'
 import { type CrewBlock, type CrewFocus, afterDoneClaim, crewDefectsFirst, crewFocus, crewLayout, doneWaitText, hasStarted, pastLastDay } from '../../lib/crewFocus.ts'
 import { crewDateChangeText } from '../../lib/crewDateChange.ts'
@@ -331,7 +332,7 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
         compactName
         hint={crew.reschedule ? '設計師回覆前，原本的日期也可以的話，直接確認即可。' : crew.confirmedByPhone ? '設計師記了您在電話裡說可以。按一下留個紀錄；不行的話，按「無法如期進場」。' : undefined}
         buttonPlace={confirmPlace}
-        onConfirm={(name) => confirm(name)}
+        onConfirm={(name) => inOrder(token, () => confirm(name))}
         onUpdated={onUpdated}
       />
     ),
