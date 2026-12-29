@@ -6,7 +6,7 @@
 - 前作：[case-page-lazy-tabs](2026-12-22-case-page-lazy-tabs.md)、[share-page-preload](2026-12-16-share-page-preload.md)
 
 ## 目標
-入口 JS（gzip）從 248.3 kB 降到 236 kB 以下，首頁與案件頁不變慢、不多閃一次「載入中…」。結果：231.0 kB。現在的大小上限見 `AGENTS.md` 的 Build 一列。
+入口 JS（gzip）從 248.3 kB 降到 236 kB 以下，首頁與案件頁不變慢、不多閃一次「載入中…」。結果：231.0 kB。現在的大小上限見 `frontend/scripts/check-bundle-size.mjs`。
 
 ## 規則
 - 「業主請款」和支出、押金一樣延遲載入，眼前畫面到齊後第一個預載。
