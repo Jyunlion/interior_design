@@ -5,6 +5,16 @@
   font-weight: 400;
 }
 
+.search-recent__case {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.search-recent__case > .search-answers__client {
+  margin-left: 0;
+}
+
 .search-answers__line {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;

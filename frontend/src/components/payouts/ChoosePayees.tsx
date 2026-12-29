@@ -36,7 +36,6 @@ function ChoosePayees({ board, busy, notice, onStart, onCancel }: Props) {
   const later = payeesWhen(board, 'later')
   const [weekOpen, setWeekOpen] = useState(() => now.length === 0 || picksAny(week, picked))
   const [laterOpen, setLaterOpen] = useState(() => now.length + week.length === 0 || picksAny(later, picked))
-  const withoutAccount = now.filter(({ bankAccount }) => !bankAccount).length
   const nothingDue = now.length + week.length === 0
 
   function pick(ids: number[], chosen: boolean) {
@@ -92,7 +91,6 @@ function ChoosePayees({ board, busy, notice, onStart, onCancel }: Props) {
             <span>該付了</span>
             {pickAll(now, '該付了')}
           </h2>
-          {withoutAccount > 0 && <p className="muted payout-accounts">{withoutAccount} 位還沒有帳號，轉帳時再補</p>}
           {rows(now)}
         </section>
       )}

@@ -236,7 +236,7 @@ function CatalogPage() {
       <QuoteBundleManager />
       {items.some((item) => item.unitPrice > 0) && <CatalogPriceAdjust onAdjusted={adjusted} />}
       {items.length > 0 && <StarterCatalogButton onAdded={reloaded} onError={setError} />}
-      <p className="hint">報價或變更單送出時，用到的項目和單價會自動存進來。比這裡便宜的不會改這裡，要降價請直接在這裡改。</p>
+      <p className="hint">送出報價時，新項目和漲價會自動存進來；降價要在這裡改。</p>
     </>
   )
   const priceNews = !editing && <PriceNewsBar key={priceEdits} />

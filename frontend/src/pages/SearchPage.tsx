@@ -279,7 +279,7 @@ function SearchPage() {
           type="search"
           enterKeyHint="search"
           aria-label="搜尋所有紀錄"
-          placeholder="例如：王公館 主臥"
+          placeholder="例如：王公館 主臥、林小姐 請款"
           autoComplete="off"
           autoFocus={startsEmpty || wide}
           value={query}
@@ -294,7 +294,6 @@ function SearchPage() {
       <ErrorText message={error} />
       <div ref={results} className="search-results" onClickCapture={rememberOpened}>
         {!trimmed && <RecentList onSearch={setQuery} />}
-        {!trimmed && <p className="hint">用空白分開：案名或業主，加上想知道的，例如「王公館 主臥」「林小姐 水電」「王公館 請款」。</p>}
         {answers.length > 0 && <AnswerList key={shown?.query} answers={answers} />}
         {trimmed && synonyms.length > 0 && <p className="hint">也找了：{synonyms.join('、')}</p>}
         {features.length > 0 && <FeatureLinks features={features} />}

@@ -34,7 +34,7 @@ function WallLinkControl({ caseId, link, onChange }: Props) {
   return (
     <section className="wall-options__part">
       <h2>QR code</h2>
-      <p className="muted">掃得到最新日期、施工要求和確認過的尺寸；看不到須知、工錢、地址和業主。</p>
+      <p className="muted">掃了看得到日期、施工要求和尺寸，看不到須知、工錢、地址和業主。</p>
       <ErrorText message={error} />
       {!link.token && (
         <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => change(siteWallApi.createLink)}>

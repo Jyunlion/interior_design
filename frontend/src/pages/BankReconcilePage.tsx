@@ -263,7 +263,7 @@ function DepositReconcile() {
             {matching ? '比對中…' : '開始對帳'}
           </button>
         </div>
-        <p className="hint">明細只用來比對，不會存起來；按「確認收款」才會記錄。</p>
+        <p className="hint">貼上的明細不會存起來。</p>
         <ErrorText message={error} reveal />
       </section>
       {match &&

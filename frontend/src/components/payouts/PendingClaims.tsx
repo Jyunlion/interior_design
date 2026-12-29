@@ -74,7 +74,7 @@ function PendingClaims({ claims }: { claims: PendingCrewClaim[] }) {
         <span>師傅請款，還沒核對</span>
         <Money amount={sumOfItems(claims)} />
       </h2>
-      <p className="hint">核對並記成支出後，才會列進要付的名單。</p>
+      <p className="hint">核對後才會列進要付的名單。</p>
       <ul className="group">
         {claimsByPerson(claims).map((own) => (
           <PersonClaims key={own[0].id} claims={own} />
