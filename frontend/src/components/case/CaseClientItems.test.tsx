@@ -55,9 +55,8 @@ describe('CaseClientItems', () => {
     const requests = stubApi([], '', [{ trade: '水電', startsOn: '2026-12-22' }])
     const onChanged = vi.fn()
     const section = await renderSection(onChanged)
-    expect(within(section).getByText(/業主會在進度連結看到期限/)).toBeInTheDocument()
-
     fireEvent.click(within(section).getByRole('button', { name: '＋ 新增自備品' }))
+    expect(within(section).getByLabelText(/^需送到工地日期（選填）\s*業主看得到/)).toBeInTheDocument()
     fireEvent.change(within(section).getByLabelText('品名'), { target: { value: '嵌燈' } })
     fireEvent.change(within(section).getByLabelText('數量'), { target: { value: '12' } })
     fireEvent.change(within(section).getByLabelText(/^規格提醒（選填）/), { target: { value: '開孔 9.5 cm' } })
