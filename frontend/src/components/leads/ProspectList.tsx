@@ -9,7 +9,7 @@ import { useProspectActions } from './useProspectActions.tsx'
 
 type Listed = { opened?: Prospect; beside: boolean; onChanged: () => void }
 
-function LeadGroup({ title, prospects, opened, ...listed }: Listed & { title: string; prospects: Prospect[] }) {
+function LeadGroup({ title, prospects, opened, leading, ...listed }: Listed & { title: string; prospects: Prospect[]; leading?: Prospect }) {
   return (
     prospects.length > 0 && (
       <section className="stack" aria-label={title}>
@@ -18,7 +18,7 @@ function LeadGroup({ title, prospects, opened, ...listed }: Listed & { title: st
         </h2>
         <ul className="group">
           {prospects.map((prospect) => (
-            <LeadRow key={prospect.key} prospect={prospect as Prospect & { lead: Lead }} opened={prospect.key === opened?.key} {...listed} />
+            <LeadRow key={prospect.key} prospect={prospect as Prospect & { lead: Lead }} opened={prospect.key === opened?.key} leads={prospect === leading} {...listed} />
           ))}
         </ul>
       </section>
@@ -69,10 +69,11 @@ function ParkedGroup({ title, label, prospects, opened, ...listed }: Listed & { 
 }
 
 function ProspectList({ groups: { yours, theirs, paused, closed }, ...listed }: Listed & { groups: ProspectGroups }) {
+  const leading = listed.beside ? undefined : (yours[0] ?? theirs[0])
   return (
     <>
-      <LeadGroup title="換你處理" prospects={yours} {...listed} />
-      <LeadGroup title="等對方" prospects={theirs} {...listed} />
+      <LeadGroup title="換你處理" prospects={yours} leading={leading} {...listed} />
+      <LeadGroup title="等對方" prospects={theirs} leading={leading} {...listed} />
       <ParkedGroup title={`暫不進行 ${paused.length} 位`} label="暫不進行的客人" prospects={paused} {...listed} />
       <ParkedGroup title={`已建案與停用的需求調查 ${closed.length} 份`} label="已建案與停用的需求調查" prospects={closed} {...listed} />
     </>
