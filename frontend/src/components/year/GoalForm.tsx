@@ -1,21 +1,29 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { errorMessage } from '../../api/request.ts'
 import { yearGoalApi } from '../../api/yearGoal.ts'
 import type { YearGoal } from '../../api/types.ts'
 import { moneyExample, parseMoney } from '../../lib/format.ts'
 import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import ErrorText from '../ErrorText.tsx'
-import MoneyField from '../MoneyField.tsx'
+import MoneyInput from '../MoneyInput.tsx'
 import MoneyReading from '../MoneyReading.tsx'
+import SeenBy from '../SeenBy.tsx'
+import YearPicture from './YearPicture.tsx'
 
-type Props = { goal: number; onSaved: (year: YearGoal) => void; onCancel?: () => void }
+const goalChoices = [60, 80, 100, 150, 200].map((wan) => ({ text: `${wan}萬`, label: `${wan} 萬`, amount: wan * 10_000 }))
 
-function GoalForm({ goal, onSaved, onCancel }: Props) {
+type Props = { year: YearGoal; onSaved: (year: YearGoal) => void; onCancel?: () => void }
+
+function GoalForm({ year, onSaved, onCancel }: Props) {
+  const { goal } = year
+  const field = useId()
   const form = useRef<HTMLFormElement>(null)
   const before = goal > 0 ? String(goal) : ''
   const [text, setText] = useState(before)
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState('')
+
+  const typed = Math.max(0, parseMoney(text) ?? 0)
 
   async function store(amount: number): Promise<boolean> {
     setSaving(true)
@@ -48,10 +56,23 @@ function GoalForm({ goal, onSaved, onCancel }: Props) {
   }
 
   return (
-    <form ref={form} className="year-goal-form" onSubmit={submit} noValidate>
-      <MoneyField label="今年想留下多少" value={text} onChange={setText} autoFocus={onCancel !== undefined}>
-        <span className="hint">扣掉房租、薪水這些工作室開銷後，留給自己的。只有你看得到。</span>
-      </MoneyField>
+    <form ref={form} className={`year-goal-form${goal === 0 ? ' year-goal-form--first' : ''}`} onSubmit={submit} noValidate>
+      <h2 className="year-goal-form__ask">
+        <label htmlFor={field}>今年想留下多少</label>
+      </h2>
+      {goal === 0 && <YearPicture year={{ ...year, goal: typed }} inviting />}
+      <div className="year-goal-form__choices" role="group" aria-label="常用目標">
+        {goalChoices.map((choice) => (
+          <button key={choice.amount} type="button" className={`chip-link${typed === choice.amount ? ' chip-link--active' : ''}`} aria-pressed={typed === choice.amount} onClick={() => setText(choice.text)}>
+            {choice.label}
+          </button>
+        ))}
+      </div>
+      <MoneyInput id={field} value={text} onChange={setText} autoFocus={onCancel !== undefined} aria-describedby={`${field}-means`} />
+      <p className="hint year-goal-form__means" id={`${field}-means`}>
+        扣掉房租、薪水這些工作室開銷後，留給自己的。
+        <SeenBy who="me" />
+      </p>
       <MoneyReading text={text} explained={problem !== ''} />
       <ErrorText message={problem} />
       <div className="year-goal-form__actions">
