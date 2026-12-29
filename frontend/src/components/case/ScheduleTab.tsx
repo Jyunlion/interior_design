@@ -111,7 +111,7 @@ import { visitsApi } from '../../api/visits.ts'
 import { photoUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
 import { formatDay, formatDayRange } from '../../lib/dateText.ts'
-import { scheduleAnchor } from '../../lib/casePlaces.ts'
+import { type VisitEdit, scheduleAnchor } from '../../lib/casePlaces.ts'
 import { withoutCrewGap, withoutDrawingUpdates, withoutRepeatedGaps, nothingMissingText } from '../../lib/readinessGaps.ts'
 import type { FindOpen } from '../../lib/useLinkOpens.ts'
 import { useLinkOpens } from '../../lib/useLinkOpens.ts'
@@ -548,9 +548,10 @@ type FormProps = {
   onCancel?: () => void
   onClose?: () => void
   closeLabel?: string
+  startsAtPay?: boolean
 }
 
-function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, siteVisits, needs, editingId, initial, startWith, submitLabel, onSubmit, offersShift, onShift, onCancel, onClose, closeLabel = '取消' }: FormProps) {
+function AssignmentForm({ startsAtPay, caseId, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, siteVisits, needs, editingId, initial, startWith, submitLabel, onSubmit, offersShift, onShift, onCancel, onClose, closeLabel = '取消' }: FormProps) {
   const listId = useId()
   const [input, setInput] = useState<CrewAssignmentInput>(() => initial ?? { ...emptyInput(calendar), ...startWith })
   const initialAmount = initial?.dayRate ?? initial?.agreedPay
@@ -759,7 +760,7 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
               點工（每工單價）
             </button>
           </div>
-          <MoneyField label={byDay ? '每工單價（選填，NT$）' : '議定工錢（選填，NT$）'} placeholder={byDay ? '例：2800' : '例：65000'} value={pay} onChange={setPay}>
+          <MoneyField label={byDay ? '每工單價（選填，NT$）' : '議定工錢（選填，NT$）'} placeholder={byDay ? '例：2800' : '例：65000'} value={pay} autoFocus={startsAtPay} onChange={setPay}>
             {agreed.hint && <span className="hint">{agreed.hint}</span>}
             <span className="hint">
               {byDay
@@ -938,10 +939,25 @@ function useCrewFold(assignmentId: number, startsOpen: boolean) {
   return { open, linked, toggle: () => setChoice({ visit, open: !open }), keepOpen: () => setChoice({ visit, open: true }) }
 }
 
+function useEditArrival(assignmentId: number): VisitEdit | undefined {
+  const { hash, state, key } = useLocation()
+  const edit = linksToVisit(hash, assignmentId) ? (state as { edit?: VisitEdit } | null)?.edit : undefined
+  const [opened, setOpened] = useState('')
+  if (!edit || opened === key) {
+    return undefined
+  }
+  setOpened(key)
+  return edit
+}
+
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
 function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, shared, othersUninsured, onReminded, onShift, onCallOff }: RowProps) {
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<VisitEdit | false>(false)
+  const arrivedToEdit = useEditArrival(assignment.id)
+  if (arrivedToEdit) {
+    setEditing(arrivedToEdit)
+  }
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
   const [linkSelections, setLinkSelections] = useState<CrewSelectionCount>()
@@ -991,7 +1007,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
 
   const startEditing = useGuardedClose(item, () => {
     setSaves(0)
-    setEditing(true)
+    setEditing('date')
   })
 
   const fold = crewFold(assignment, crews, today, unseen, missing, shared)
@@ -1095,8 +1111,9 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
   }
 
   if (editing) {
+    const startsAtPay = editing === 'pay' && !assignment.workOrders?.length
     return (
-      <li className="group__item visit visit--editing" hidden={hidden}>
+      <li id={startsAtPay ? undefined : scheduleAnchor(assignment.id)} className="group__item visit visit--editing" hidden={hidden}>
         <AssignmentForm
           calendar={calendar}
           crews={knownCrews}
@@ -1106,6 +1123,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
           listedElsewhere={listedElsewhere}
           siteVisits={crews}
           needs={formNeeds}
+          startsAtPay={startsAtPay}
           editingId={assignment.id}
           initial={assignment}
           submitLabel="儲存"

@@ -2662,6 +2662,8 @@ export type ShareCrewIssue = {
 
 export type CrewIssueStatus = 'open' | 'handled' | 'dismissed' | 'withdrawn'
 
+export type CrewIssuePayOffer = { agreedPay: number; added: number }
+
 export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay' | 'fixTrade'> & {
   caseId: number
   crewAssignmentId: number
@@ -2675,6 +2677,7 @@ export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay' | 'fixTrade
   changeOrderStatus: ChangeOrder['status'] | ''
   changeOrderParked?: boolean
   resultUntold?: boolean
+  payOffer?: CrewIssuePayOffer
   takenOverFrom?: string
   fix?: CrewIssueFix
   fixers?: CrewFixer[]

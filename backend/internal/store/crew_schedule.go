@@ -77,6 +77,7 @@ type CrewAssignment struct {
 	CrewAssignmentInput
 
 	plannedStartsOn string
+	agreedPaySetAt  *time.Time
 	handoffNote     string
 	handoffHiddenAt *time.Time
 	rework          crewReworkScan
@@ -103,7 +104,7 @@ const (
 )
 
 var crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a.trade, a.crew_name, a.crew_phone, a.starts_on, a.ends_on, a.note, a.confirmed_at, a.confirmed_by, a.done_at, a.done_by, a.done_note, a.done_unfinished,
-	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay, a.pay_acked_at, a.pay_acked_by, a.pay_acked_amount, a.pay_acked_per_day, a.sunday_work, a.day_rate,
+	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay, a.agreed_pay_set_at, a.pay_acked_at, a.pay_acked_by, a.pay_acked_amount, a.pay_acked_per_day, a.sunday_work, a.day_rate,
 	(SELECT COALESCE(SUM(k.amount), 0) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status NOT IN ('returned', 'withdrawn')), ` + crewChargedPay + `, ` + crewRecordedPayColumns + `, ` + crewDirectExpenses + `,
 	c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, ` + crewStopNoticeOffColumn + `, CAST(` + coveredDaysOf("a") + ` AS TEXT), a.handoff_note, a.handoff_hidden_at,
 	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, a.work_standards, ` + crewContentColumn + `, ` + crewDateChangeColumns + `, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn + `, ` + casePhotosWaitingColumn + `, ` + crewDraftKeyColumn + `, a.called_off_at, ` + visitPhoneAgreements + `, ` + visitTakeOver + `, ` + visitLeaves + `, ` + crewWorkOrderColumns
@@ -176,7 +177,7 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	var reschedule CrewRescheduleRequest
 	var unfinished string
 	var agreedPay, payAckedAmount, dayRate sql.NullInt64
-	var payAckedAt sql.NullString
+	var agreedPaySetAt, payAckedAt sql.NullString
 	var payAckedBy string
 	var payAckedPerDay bool
 	var calendar crewCalendarScan
@@ -187,7 +188,7 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	var workOrders crewWorkOrderScan
 	targets := []any{&a.ID, &a.CaseID, &a.CaseName, &a.CaseAddress, &a.SiteRules, &a.Trade, &a.CrewName, &a.CrewPhone, &a.StartsOn, &a.EndsOn, &a.Note,
 		&confirmedAt, &a.ConfirmedBy, &doneAt, &a.DoneBy, &a.DoneNote, &unfinished,
-		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &payAckedAt, &payAckedBy, &payAckedAmount, &payAckedPerDay, &a.SundayWork, &dayRate, &a.ClaimedPay, &a.ChargedPay, &a.recordedPay, &a.paidPay, &directExpenses,
+		&rescheduleAt, &reschedule.By, &reschedule.StartsOn, &reschedule.EndsOn, &reschedule.Reason, &agreedPay, &agreedPaySetAt, &payAckedAt, &payAckedBy, &payAckedAmount, &payAckedPerDay, &a.SundayWork, &dayRate, &a.ClaimedPay, &a.ChargedPay, &a.recordedPay, &a.paidPay, &directExpenses,
 		&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &a.WorkHours, &calendar.noticeOff, &calendar.covered, &a.handoffNote, &handoffHiddenAt,
 		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &a.PhotosMissingReason, &standards, &content}
 	targets = append(targets, dates.targets()...)
@@ -198,6 +199,7 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 	a.CoveredDays = calendar.covered.offDays()
 	a.OffDays = workCalendar.CrewOffDaysBetween(a.StartsOn, a.EndsOn, a.SundayWork)
 	a.AgreedPay = nullableID(agreedPay)
+	a.agreedPaySetAt = parseTime(agreedPaySetAt)
 	a.DayRate = nullableID(dayRate)
 	a.PayAck = crewPayAck(payAckedAt, payAckedBy, payAckedAmount, payAckedPerDay)
 	if err == nil {
@@ -495,18 +497,20 @@ func (s *Store) saveCrewAssignment(ctx context.Context, tx *Tx, id int64, input 
 	}
 	var caseID int64
 	err = tx.QueryRowContext(ctx,
-		`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ?, agreed_pay = ?, day_rate = ?, sunday_work = ?, work_standards = COALESCE(?, work_standards),
+		`UPDATE crew_assignments SET trade = ?, crew_name = ?, crew_phone = ?, starts_on = ?, ends_on = ?, note = ?, `+agreedPayChange+`, day_rate = ?, sunday_work = ?, work_standards = COALESCE(?, work_standards),
 		 confirmed_at = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_at END,
 		 confirmed_by = CASE WHEN starts_on = ? AND ends_on = ? THEN confirmed_by ELSE '' END,
 		 reschedule_requested_at = CASE WHEN starts_on = ? AND ends_on = ? THEN reschedule_requested_at END
 		 WHERE id = ? RETURNING case_id`,
-		input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.DayRate, input.SundayWork, encodedStandards(input.Standards),
+		input.Trade, input.CrewName, input.CrewPhone, input.StartsOn, input.EndsOn, input.Note, input.AgreedPay, input.AgreedPay, s.timestamp(), input.DayRate, input.SundayWork, encodedStandards(input.Standards),
 		input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, input.StartsOn, input.EndsOn, id).Scan(&caseID)
 	if err != nil {
 		return notFoundIfNoRows(err)
 	}
 	return s.saveCrewPhotoItems(ctx, tx, caseID, id, input.PhotoList)
 }
+
+const agreedPayChange = `agreed_pay = ?, agreed_pay_set_at = CASE WHEN agreed_pay IS DISTINCT FROM CAST(? AS BIGINT) THEN ? ELSE agreed_pay_set_at END`
 
 type CrewAgreedPayInput struct {
 	AgreedPay *int64 `json:"agreedPay"`
@@ -534,7 +538,7 @@ func (s *Store) SetCrewAgreedPay(ctx context.Context, id int64, input CrewAgreed
 	if pay != nil && current.DayRate != nil {
 		return CrewAssignment{}, fmt.Errorf("%w: day-rate schedule has no agreed pay", ErrWrongState)
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE crew_assignments SET agreed_pay = ? WHERE id = ?`, pay, id); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE crew_assignments SET `+agreedPayChange+` WHERE id = ?`, pay, pay, s.timestamp(), id); err != nil {
 		return CrewAssignment{}, fmt.Errorf("set crew agreed pay: %w", err)
 	}
 	return s.GetCrewAssignment(ctx, id)

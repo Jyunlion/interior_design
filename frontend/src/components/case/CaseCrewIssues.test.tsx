@@ -26,6 +26,8 @@ const open: CrewIssue = {
   photoIds: [5],
 }
 
+const decided: CrewIssue = { ...open, status: 'handled', waiting: false, changeOrderId: 22, changeOrderNumber: 1, changeOrderStatus: 'approved', resultUntold: true, payOffer: { agreedPay: 88000, added: 3000 } }
+
 const withdrawn: CrewIssue = { ...open, id: 3, description: '看錯圖', status: 'withdrawn', photoIds: [] }
 
 function json(body: unknown) {
@@ -212,5 +214,19 @@ describe('CaseCrewIssues', () => {
     await choose('轉成待辦')
     expect(await screen.findByText('已加入待辦')).toBeInTheDocument()
     expect(onTodosAdded).toHaveBeenCalledTimes(1)
+  })
+
+  it('changes the pay and tells the crew the result in one message', async () => {
+    const calls = stubApi([decided])
+    renderIssues()
+    fireEvent.click(await screen.findByRole('button', { name: 'LINE 告訴師傅' }))
+    expect(screen.getByLabelText('新的議定工錢（水電）')).toHaveValue('91000')
+    expect(calls).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '改工錢並告訴師傅' }))
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(calls[0]).toEqual({ url: '/api/schedule/9/agreed-pay', body: { agreedPay: 91000 } })
+    const message = decodeURIComponent(line.getAttribute('href') ?? '')
+    expect(message).toContain('業主同意變更了')
+    expect(message).toContain('工錢加 NT$ 3,000，議定工錢改為 NT$ 91,000')
   })
 })

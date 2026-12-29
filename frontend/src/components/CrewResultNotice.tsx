@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { CrewIssue } from '../api/types.ts'
 import { crewIssueMessage } from '../lib/crewIssues.ts'
+import { newPayText } from '../lib/crewIssuePay.ts'
+import CrewPayOffer from './CrewPayOffer.tsx'
 import ErrorText from './ErrorText.tsx'
 import ShareActions from './ShareActions.tsx'
 import { casePageApi } from '../api/casePage.ts'
@@ -12,6 +14,7 @@ type Props = { caseId: number; orderId: number; onSettled: () => void }
 function CrewResultNotice({ caseId, orderId, onSettled }: Props) {
   const [issue, setIssue] = useState<CrewIssue | null>(null)
   const [token, setToken] = useState('')
+  const [newPay, setNewPay] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -38,7 +41,17 @@ function CrewResultNotice({ caseId, orderId, onSettled }: Props) {
     return <ErrorText message={error} />
   }
 
+  const { payOffer } = issue
   const crew = issue.crewName || issue.reporter
+  const openLink = async () => setToken((await casePageApi.crewAssignmentLink(issue.crewAssignmentId)).token)
+  const tellWithPay = (amount: number | null) =>
+    run(async () => {
+      if (payOffer && amount !== null) {
+        await visitsApi.setCrewAgreedPay(issue.crewAssignmentId, amount)
+        setNewPay(newPayText(payOffer.agreedPay, amount))
+      }
+      await openLink()
+    })
   const settle = (action: () => Promise<unknown>) =>
     run(async () => {
       await action()
@@ -52,20 +65,25 @@ function CrewResultNotice({ caseId, orderId, onSettled }: Props) {
         <ShareActions
           reveal
           token={token}
-          message={crewIssueMessage(issue)}
+          message={crewIssueMessage(issue, newPay)}
           title="傳 LINE 告訴師傅"
           previewLabel="預覽師傅畫面"
           onShared={() => void settle(() => visitsApi.recordCrewIssueLineSent(issue.id))}
         />
       ) : (
-        <div className="button-row">
-          <button type="button" className="button button--line button--small" disabled={busy} onClick={() => void run(async () => setToken((await casePageApi.crewAssignmentLink(issue.crewAssignmentId)).token))}>
-            LINE 告訴師傅
-          </button>
-          <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void settle(() => visitsApi.dismissCrewIssueResult(issue.id))}>
-            不用通知
-          </button>
-        </div>
+        <>
+          {payOffer && <CrewPayOffer offer={payOffer} trade={issue.trade.trim()} busy={busy} onChoose={(amount) => void tellWithPay(amount)} />}
+          <div className="button-row">
+            {!payOffer && (
+              <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => void run(openLink)}>
+                LINE 告訴師傅
+              </button>
+            )}
+            <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void settle(() => visitsApi.dismissCrewIssueResult(issue.id))}>
+              不用通知
+            </button>
+          </div>
+        </>
       )}
       <ErrorText message={error} />
     </section>

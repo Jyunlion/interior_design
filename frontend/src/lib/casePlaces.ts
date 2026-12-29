@@ -23,6 +23,8 @@ export function scheduleAnchor(scheduleId: number): string {
   return `schedule-${scheduleId}`
 }
 
+export type VisitEdit = 'date' | 'pay'
+
 export function schedulePath(caseId: number, scheduleId: number): string {
   return `/cases/${caseId}?tab=schedule#${scheduleAnchor(scheduleId)}`
 }

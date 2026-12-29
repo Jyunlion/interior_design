@@ -896,6 +896,20 @@ describe('ScheduleTab', () => {
     }
   })
 
+  it('opens the visit on its pay when sent here to change it', async () => {
+    const visit = { id: 5, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-11-20', endsOn: '2026-11-22', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, agreedPay: 88000, claimedPay: 0 }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/7/schedule') ? [visit] : []))))
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/cases/7', search: '?tab=schedule', hash: '#schedule-5', state: { edit: 'pay' } }]}>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    const pay = await screen.findByLabelText(/^議定工錢/)
+    expect(pay).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    expect(screen.queryByLabelText(/^議定工錢/)).toBeNull()
+  })
+
   it('saves a day-rate schedule and lets the designer fix or delete reported labor days', async () => {
     const calls: { method: string; url: string; body: unknown }[] = []
     const base = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '泥作', crewName: '阿土', crewPhone: '', startsOn: '2026-12-08', endsOn: '2026-12-20', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
