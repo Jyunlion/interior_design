@@ -91,12 +91,17 @@ function waitsForCrews({ stage, crewCame, constructionFinishedAt }: Case): boole
   return stage ? stage.phase === 'not_started' : !crewCame && !constructionFinishedAt
 }
 
-export function caseStageText(c: Case): string {
+export type CaseStageMark = CaseStage | 'waiting'
+
+export function caseStageMark(c: Case): CaseStageMark {
   const stage = caseStage(c)
-  if (stage === 'building') {
-    return waitsForCrews(c) ? '待開工' : '施工中'
-  }
-  return caseStages.find((option) => option.key === stage)?.label ?? ''
+  return stage === 'building' && waitsForCrews(c) ? 'waiting' : stage
+}
+
+const stageTexts: Record<CaseStageMark, string> = { designing: '設計中', quoting: '報價中', waiting: '待開工', building: '施工中', done: '已完工' }
+
+export function caseStageText(c: Case): string {
+  return stageTexts[caseStageMark(c)]
 }
 
 export function caseStage(c: Case): CaseStage {
