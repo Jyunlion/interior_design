@@ -77,16 +77,45 @@ export function TextField({ label, seenBy, value, placeholder, max, inputRef, on
 }
 
 export function CommonText({ options, name, ...field }: TextProps & { name: string; options: string[] }) {
+  const titleId = useId()
+  const [typing, setTyping] = useState(false)
+  const custom = typing || (field.value !== '' && !options.includes(field.value))
+
+  function pick(option: string) {
+    setTyping(false)
+    field.onChange(field.value === option ? '' : option)
+  }
+
   return (
     <>
-      <TextField {...field} />
+      <p id={titleId} className="cabinet-label">
+        {field.label}
+      </p>
       <div className="cabinet-picks text-picks" role="group" aria-label={name}>
         {options.map((option) => (
-          <Chip key={option} active={field.value === option} onPick={() => field.onChange(option)}>
+          <Chip key={option} active={!custom && field.value === option} onPick={() => pick(option)}>
             {option}
           </Chip>
         ))}
+        <Chip active={custom} label={`其他${field.label}`} onPick={() => setTyping(true)}>
+          其他
+        </Chip>
       </div>
+      {custom && (
+        <input
+          autoFocus={typing}
+          className="input"
+          aria-labelledby={titleId}
+          maxLength={field.max}
+          value={field.value}
+          placeholder={field.placeholder}
+          enterKeyHint="done"
+          onChange={(event) => {
+            setTyping(true)
+            field.onChange(event.target.value)
+          }}
+        />
+      )}
     </>
   )
 }

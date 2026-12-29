@@ -7,7 +7,7 @@ type Props = {
   title: string
   meta: string
   alert?: string
-  alertTone?: 'danger' | 'warning'
+  alertTone?: 'danger' | 'warning' | 'plain'
   first?: boolean
   badge?: ReactNode
   note?: ReactNode
@@ -31,7 +31,7 @@ function MaterialOrderRow({ title, meta, alert, alertTone = 'danger', first = fa
             <span className="order-row__title">
               <span className="group__title">{title}</span> {badge}
             </span>{' '}
-            <span className="muted">{meta}</span> {alert && <span className={`order-row__alert text-${alertTone}`}>{alert}</span>} {note}
+            <span className="muted">{meta}</span> {alert && <span className={`order-row__alert${alertTone === 'plain' ? '' : ` text-${alertTone}`}`}>{alert}</span>} {note}
           </span>
         </button>
         {action}
