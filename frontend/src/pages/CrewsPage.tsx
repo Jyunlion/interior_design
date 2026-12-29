@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import type { CrewBookEntry, CrewContact, CrewContactInput, CrewPayeeSuggestion } from '../api/types.ts'
 import AppNav from '../components/AppNav.tsx'
 import CrewContactForm from '../components/CrewContactForm.tsx'
-import CrewList from '../components/crews/CrewList.tsx'
+import CrewList, { type OpenedTrades } from '../components/crews/CrewList.tsx'
 import CrewProfile from '../components/crews/CrewProfile.tsx'
 import PayeeCandidates from '../components/crews/PayeeCandidates.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -34,6 +34,7 @@ function CrewsPage() {
   const [book, setBook] = useState<CrewBookEntry[] | null>(null)
   const [query, setQuery] = useState('')
   const [trade, setTrade] = useState('')
+  const [openedTrades, setOpenedTrades] = useState<OpenedTrades>({})
   const [adding, setAdding] = useState(false)
   const [importing, setImporting] = useState(false)
   const [notice, setNotice] = useState('')
@@ -175,7 +176,19 @@ function CrewsPage() {
         )}
         {bookError && <p className="muted">{bookError}</p>}
         {!contacts && !error && <p className="muted">載入中…</p>}
-        {contacts && !empty && <CrewList crews={crews} booked={book !== null} query={query} trade={trade} onTrade={setTrade} openedId={openedId} today={today} />}
+        {contacts && !empty && (
+          <CrewList
+            crews={crews}
+            booked={book !== null}
+            query={query}
+            trade={trade}
+            onTrade={setTrade}
+            openedTrades={openedTrades}
+            onOpenTrade={(title, open) => setOpenedTrades((current) => ({ ...current, [title]: open }))}
+            openedId={openedId}
+            today={today}
+          />
+        )}
       </div>
       <div className="desk__main">{wide && openedId !== undefined && <CrewProfile key={openedId} id={openedId} onChanged={reload} onDeleted={removed} />}</div>
       <AppNav />
