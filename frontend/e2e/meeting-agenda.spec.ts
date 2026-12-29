@@ -203,7 +203,7 @@ test('a new case leads from booking the first meeting to the questions, and the 
     await page.goto(`/cases/${caseId}/agenda`)
     await expect(page.getByRole('link', { name: /第一次見面要問的/ })).toBeVisible()
     await page.goto(`/cases/${caseId}`)
-    await page.getByRole('link', { name: /見面，看要問的問題/ }).click()
+    await page.getByRole('link', { name: /^下一步：.*見面，看要問的問題/ }).click()
     await expect(page.getByRole('heading', { name: '第一次見面要問的', level: 1 })).toBeVisible()
   })
 
