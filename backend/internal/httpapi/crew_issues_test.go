@@ -419,6 +419,20 @@ func TestSearchFindsCrewIssues(t *testing.T) {
 	}
 }
 
+func TestTheCrewPriceStaysOutOfTheChangeOrderDraft(t *testing.T) {
+	t.Parallel()
+	env := newCrewIssueEnv(t)
+	for described, want := range map[string]string{"排水管爛掉，追加 6000 元，可以做嗎？": "排水管爛掉", "追加 6000 元": "水電現場問題"} {
+		issue := env.report(store.CrewIssueInput{Name: "阿明", Description: described})
+		converted := env.act(issue.ID, "change-order", nil, http.StatusOK)
+		var order store.ChangeOrder
+		env.do(http.MethodGet, fmt.Sprintf("/api/change-orders/%d", *converted.ChangeOrderID), nil, http.StatusOK, &order)
+		if order.Title != want || strings.Contains(order.Reason, "6000") || strings.Contains(order.Reason, "可以做嗎") {
+			t.Errorf("draft = %q / %q, want title %q without the amount", order.Title, order.Reason, want)
+		}
+	}
+}
+
 func TestTheChangeOrderACrewStoppedForSaysSoToTheClient(t *testing.T) {
 	t.Parallel()
 	env := newCrewIssueEnv(t)

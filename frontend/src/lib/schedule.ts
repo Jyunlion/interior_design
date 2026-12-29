@@ -119,15 +119,6 @@ export function crewReportsOn(assignments: CrewAssignment[], isoDate: string): C
   return assignments.filter((a) => doneOnDay(a, isoDate))
 }
 
-export function addCrewReport(summary: string, report: CrewAssignment): string {
-  const line = `${report.trade}：${report.doneNote.replace(/\s+/g, ' ').trim() || '完工'}`
-  if (summary.split('\n').some((existing) => existing === line)) {
-    return summary
-  }
-  const trimmed = summary.trimEnd()
-  return trimmed ? `${trimmed}\n${line}` : line
-}
-
 export function crewsWithConcealedPhotos(assignments: CrewAssignment[], isoDate: string): CrewAssignment[] {
   return assignments.filter((a) => (crewsOnDay([a], isoDate).length > 0 || doneOnDay(a, isoDate)) && concealedPhotoIds(a).length > 0)
 }

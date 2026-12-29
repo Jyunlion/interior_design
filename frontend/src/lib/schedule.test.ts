@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CrewAssignment } from '../api/types.ts'
-import { addCrewReport, addTradeLine, appendLines, crewPrefillLines, crewLabel, crewMessage, crewReportsOn, nextTradeMessage, rescheduleReply, workCalendarLines } from './schedule.ts'
+import { addCrewReport } from './crewReportLine.ts'
+import { addTradeLine, appendLines, crewPrefillLines, crewLabel, crewMessage, crewReportsOn, nextTradeMessage, rescheduleReply, workCalendarLines } from './schedule.ts'
 import { addDays, formatDayRange } from './dateText.ts'
 import { crewsOnDay, doneOnDay, scheduledCrewsOnDay, offCasesOnDay } from './crewsOnDay.ts'
 
@@ -139,6 +140,7 @@ describe('crew done reports in site logs', () => {
     const once = addCrewReport('泥作：貼磚', done)
     expect(once).toBe('泥作：貼磚\n水電：管線已試壓 明天封板')
     expect(addCrewReport(once, done)).toBe(once)
+    expect(addCrewReport('', { ...done, doneNote: '管線換好了，另外工錢 6000 元' })).toBe('水電：管線換好了')
     expect(addCrewReport('', { ...done, doneNote: '' })).toBe('水電：完工')
   })
 })
