@@ -33,7 +33,7 @@ const summary: AnnualSummary = {
     { method: '', amount: 100000, count: 1 },
   ],
   cases: [
-    { caseId: 1, caseName: '王宅', contractTotal: 1050000, received: 300000, spent: 50000, net: 250000 },
+    { caseId: 1, caseName: '王宅', contractTotal: 1050000, received: 300000, spent: 50000, net: 250000, accepted: true, costsIncomplete: true },
     { caseId: 2, caseName: '林宅', contractTotal: 0, received: 0, spent: 80000, net: -80000 },
   ],
 }
@@ -103,6 +103,10 @@ describe('AnnualSummaryPage', () => {
     const cases = within(screen.getByRole('region', { name: '各案本年收支' }))
     expect(cases.getByText('王宅')).toBeInTheDocument()
     expect(cases.getAllByText('1,050,000')).toHaveLength(2)
+    expect(cases.getAllByText('支出還沒記齊').map((note) => note.closest('tr')?.textContent)).toEqual([expect.stringContaining('王宅')])
+    expect(cases.getByRole('link', { name: '王宅' })).toHaveAttribute('href', '/cases/1/lookback')
+    expect(cases.getByRole('link', { name: '林宅' })).toHaveAttribute('href', '/cases/2?tab=expenses#profit')
+    expect(totals.getByText('1 案支出還沒記齊')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '下載年度 CSV' })).toHaveAttribute('href', '/api/reports/annual.csv?year=2026')
     expect(screen.getByRole('link', { name: '各師傅與廠商付了多少（扣繳憑單）' })).toHaveAttribute('href', '/money/payees?year=2026')
   })

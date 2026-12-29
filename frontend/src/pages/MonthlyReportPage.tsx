@@ -13,7 +13,7 @@ import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
 import StudioCostSummary from '../components/StudioCostSummary.tsx'
 import { caseLookbackPath } from '../lib/caseLookbackPath.ts'
 import { monthDay } from '../lib/dateText.ts'
-import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, quotedMarginName } from '../lib/expenses.ts'
+import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, quotedMarginName, unfinishedCostsText } from '../lib/expenses.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel } from '../lib/payments.ts'
 import { monthChoices } from '../lib/reportPeriods.ts'
@@ -103,11 +103,15 @@ function ReportSection({ title, note, empty, children }: { title: string; note?:
   )
 }
 
-function MarginCell({ label, margin, atMost = false, cost, costLabel, danger }: { label: string; margin: Margin | null; atMost?: boolean; cost: number; costLabel: string; danger?: boolean }) {
+type MarginCellProps = { label: string; margin: Margin | null; atMost?: boolean; unfinished?: boolean; cost: number; costLabel: string; danger?: boolean }
+
+function MarginCell({ label, margin, atMost = false, unfinished = false, cost, costLabel, danger }: MarginCellProps) {
   return (
     <td className={`num${danger ? ' text-danger' : ''}`} data-label={label}>
       {atMost && '最多 '}
+      {unfinished && '約 '}
       {margin ? <ReportAmount value={margin.amount} /> : <span className="muted">沒填成本</span>}
+      {unfinished && <span className="report-table__sub text-warning">{unfinishedCostsText}</span>}
       {margin && margin.percent !== null && <span className="report-table__sub">{margin.percent}%</span>}
       <span className="report-table__sub">
         {costLabel} <ReportAmount value={cost} />
@@ -120,7 +124,7 @@ function AcceptedCaseCells({ totals, estimatedCost, expenseTotal }: { totals: Ac
   return (
     <>
       <MarginCell label={quotedMarginName} margin={totals.estimate} atMost={totals.estimate?.atMost} cost={estimatedCost} costLabel="成本" />
-      <MarginCell label="實際毛利" margin={totals.actual} cost={expenseTotal} costLabel="支出" danger={totals.overCost} />
+      <MarginCell label="實際毛利" margin={totals.actual} unfinished={!totals.complete} cost={expenseTotal} costLabel="支出" danger={totals.overCost} />
     </>
   )
 }
@@ -165,7 +169,7 @@ function AcceptedCases({ month, cases }: { month: string; cases: ReportAcceptedC
           </tr>
         </tfoot>
       </table>
-      <HelpFold topic="報價毛利怎麼算">照報價與變更單填的成本算；實際毛利用實際支出算。</HelpFold>
+      <HelpFold topic="毛利怎麼算">照報價與變更單填的成本算；實際毛利用實際支出算，還沒記齊的先照報價成本、談好的工錢扣。</HelpFold>
       {totals.uncostedCases > 0 && <p className="hint">有 {totals.uncostedCases} 個案件報價沒填成本，報價毛利不列合計。</p>}
       <a className="button button--secondary button--small no-print" href={acceptedMarginsExportUrl(month)} download>
         下載驗收案件毛利 CSV

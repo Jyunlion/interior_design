@@ -127,7 +127,7 @@ function SettlementPage() {
             </p>
           )}
           <SettlementStatus caseId={caseId} overview={overview} />
-          {caseData && state === 'confirmed' && <SettlementBilling caseData={caseData} />}
+          {caseData && state === 'confirmed' && <SettlementBilling caseData={caseData} due={overview.current.dueNow} />}
           {canShare && caseData && latest && (
             <ShareActions
               token={latest.shareToken}

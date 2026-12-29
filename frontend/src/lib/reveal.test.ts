@@ -78,9 +78,12 @@ describe('glideTo', () => {
   target.scrollIntoView = () => {
     top = 2000
   }
+  const screen = document.createElement('main')
 
   function startGlide() {
     top = 100
+    screen.append(target)
+    document.body.append(screen)
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout'] })
     stubReducedMotion(false)
     vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => top)
@@ -97,6 +100,7 @@ describe('glideTo', () => {
   }
 
   afterEach(() => {
+    screen.remove()
     vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
@@ -114,6 +118,21 @@ describe('glideTo', () => {
     top = 1100
     vi.advanceTimersByTime(500)
     expect(top).toBe(1100)
+  })
+
+  it('stops when its page is gone, so a page that starts at its top stays there', () => {
+    startGlide()
+    const placed = top
+    screen.remove()
+    vi.advanceTimersByTime(500)
+    expect(top).toBe(placed)
+  })
+
+  it('still gets there when only the revealed block is drawn again', () => {
+    startGlide()
+    target.remove()
+    vi.advanceTimersByTime(500)
+    expect(top).toBe(2000)
   })
 
   it('gives way to anything else that scrolls the page', () => {

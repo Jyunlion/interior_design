@@ -42,19 +42,19 @@ function CaseLifecycle({ caseData, onChanged, onDeleted }: Props) {
 
   if (!caseData.archivedAt) {
     return (
-      <section className="stack case-lifecycle">
+      <section className="stack">
         <ErrorText message={error} />
         <button type="button" className="button button--danger-text button--block" disabled={busy} onClick={archive}>
           封存案件
         </button>
-        <p className="muted">封存後案件會從列表隱藏，可隨時還原；已封存的案件才能永久刪除。</p>
+        <p className="hint">從列表隱藏，隨時可以還原。封存後才能永久刪除。</p>
       </section>
     )
   }
 
   const signedCount = caseData.summary.signedDocumentsCount
   return (
-    <section className="stack case-lifecycle">
+    <section className="stack">
       <ErrorText message={error} />
       {caseData.archiveReason && <p>暫不進行的原因：{caseData.archiveReason}</p>}
       <div className="button-row">
@@ -73,7 +73,7 @@ function CaseLifecycle({ caseData, onChanged, onDeleted }: Props) {
           {signedCount > 0 && (
             <p className="text-danger">
               <strong>注意：此案件有 {signedCount} 份業主已確認或簽認的報價／變更單。</strong>
-              這些是與業主的約定紀錄，建議先用上方「下載案件資料」留存後再刪除。
+              這些是與業主的約定紀錄，建議先用上方「下載」把案件資料留存後再刪除。
             </p>
           )}
           <label className="field">
