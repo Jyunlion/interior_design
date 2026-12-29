@@ -49,15 +49,15 @@ export function useCombinedReminder({ caseData, list, unit, label = `LINE 一次
     }
   }
 
-  const style = `button button--line${className && ` ${className}`}`
+  const style = (tone: string) => `button ${tone}${className && ` ${className}`}`
   const [only] = list
   const button =
     prepared || list.length === 0 ? null : list.length === 1 ? (
-      <LineShareLink className={style} message={todoReminderMessage(caseData, only)} onShared={() => record([only])}>
+      <LineShareLink className={style('button--line')} message={todoReminderMessage(caseData, only)} onShared={() => record([only])}>
         LINE 提醒業主
       </LineShareLink>
     ) : (
-      <button type="button" className={style} disabled={busy} onClick={() => void prepare()}>
+      <button type="button" className={style('button--primary')} disabled={busy} onClick={() => void prepare()}>
         {label}
       </button>
     )

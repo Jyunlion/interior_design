@@ -32,7 +32,7 @@ function RecentPayouts({ paid, from, showPayee = true }: Props) {
               <PaymentNotice batch={batch} onDone={() => setOpen('')} />
             ) : (
               <div className="button-row">
-                <button type="button" className="button button--line button--small" onClick={() => setOpen(key)}>
+                <button type="button" className="button button--primary button--small" onClick={() => setOpen(key)}>
                   傳付款通知
                 </button>
                 <LaborReceiptLinks payee={batch.payee} paid={batch.items} from={from} />

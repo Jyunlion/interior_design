@@ -31,7 +31,7 @@ function FinishChangeNotice({ caseData, change }: { caseData: Case; change: Fini
       {prepared ? (
         <ShareActions reveal token={prepared.token} title="延期說明，傳給業主" message={prepared.message} />
       ) : (
-        <button type="button" className="button button--line button--block" disabled={busy} onClick={() => void prepare()}>
+        <button type="button" className="button button--primary button--block" disabled={busy} onClick={() => void prepare()}>
           {change.toOn > change.fromOn ? '傳延期說明給業主' : '傳提前完工說明給業主'}
         </button>
       )}

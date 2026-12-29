@@ -1176,7 +1176,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
   const foot = (
     <div className="card-foot">
       {showsSend && (
-        <button type="button" className={`button ${leads ? 'button--line' : 'button--secondary'} button--small`} aria-label={unseen ? `傳給師傅：${unseen}` : undefined} onClick={() => askThenSend()}>
+        <button type="button" className={`button ${leads ? 'button--primary' : 'button--secondary'} button--small`} aria-label={unseen ? `傳給師傅：${unseen}` : undefined} onClick={() => askThenSend()}>
           傳給師傅
         </button>
       )}

@@ -74,7 +74,7 @@ function ReminderRow({ to, title, detail, warning, status, below, reminded, remi
             {reminded ? '再傳' : '提醒'}
           </a>
         ) : (
-          <button type="button" className="button button--line button--small" disabled={busy} aria-label={`產生連結再提醒${who}`} onClick={onCreateLink}>
+          <button type="button" className="button button--primary button--small" disabled={busy} aria-label={`產生連結再提醒${who}`} onClick={onCreateLink}>
             產生連結
           </button>
         )}

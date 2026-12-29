@@ -202,7 +202,7 @@ function DelayRiskRow({ caseData, risk }: { caseData: Case; risk: DelayRisk }) {
       {assignmentId !== undefined && (
         <div className="button-row">
           {risk.kind === 'unreported' && !token && (
-            <button type="button" className="button button--line button--small" disabled={busy} onClick={() => void createLink(assignmentId)}>
+            <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => void createLink(assignmentId)}>
               LINE 提醒師傅
             </button>
           )}
