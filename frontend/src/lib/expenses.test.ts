@@ -49,12 +49,15 @@ describe('grossMargin', () => {
 
   it('works out estimated and actual margins for accepted cases and their totals', () => {
     const accepted = (caseId: number, estimatedCost: number, expenseTotal: number, missingCostItems = 0) => ({ caseId, caseName: '', acceptedOn: '2026-11-10', contractTotal: 100000, estimatedCost, missingCostItems, expenseTotal })
-    expect(acceptedCaseMargins(accepted(1, 60000, 70000))).toEqual({ estimate: { amount: 40000, percent: 40, atMost: false }, actual: { amount: 30000, percent: 30 }, overCost: true })
+    expect(acceptedCaseMargins(accepted(1, 60000, 70000))).toEqual({ estimate: { amount: 40000, percent: 40, atMost: false }, actual: { amount: 30000, percent: 30 }, complete: true, overCost: true })
     expect(acceptedCaseMargins(accepted(1, 60000, 70000, 1)).overCost).toBe(false)
     expect(acceptedCaseMargins(accepted(1, 0, 70000)).estimate).toBeNull()
     expect(acceptedCaseTotals([accepted(1, 60000, 50000), accepted(2, 70000, 80000)])).toMatchObject({ contractTotal: 200000, estimatedCost: 130000, expenseTotal: 130000, estimate: { amount: 70000, percent: 35 }, overCost: false, uncostedCases: 0 })
     expect(acceptedCaseTotals([accepted(1, 60000, 90000), accepted(2, 0, 10000)])).toMatchObject({ estimate: null, overCost: false, uncostedCases: 1, actual: { amount: 100000, percent: 50 } })
     expect(acceptedCaseMargins({ ...accepted(1, 60000, 70000), contractTotal: 105000, contractTax: 5000 }).actual).toEqual({ amount: 30000, percent: 30 })
+    const unfinished = { ...accepted(2, 70000, 20000), finishedCost: 70000, costsIncomplete: true }
+    expect(acceptedCaseMargins(unfinished)).toMatchObject({ actual: { amount: 30000, percent: null }, complete: false })
+    expect(acceptedCaseTotals([accepted(1, 60000, 50000), unfinished])).toMatchObject({ expenseTotal: 70000, actual: { amount: 80000, percent: null }, complete: false })
     expect(acceptedCaseTotals([])).toMatchObject({ contractTotal: 0, estimate: null, actual: { amount: 0, percent: null } })
   })
 

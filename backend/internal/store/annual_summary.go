@@ -29,6 +29,9 @@ type AnnualCase struct {
 	Received      int64  `json:"received"`
 	Spent         int64  `json:"spent"`
 	Net           int64  `json:"net"`
+
+	Accepted        bool `json:"accepted"`
+	CostsIncomplete bool `json:"costsIncomplete"`
 }
 
 type AnnualSummary struct {
@@ -94,7 +97,7 @@ func (s *Store) AnnualSummary(ctx context.Context, year string) (AnnualSummary, 
 		return AnnualSummary{}, err
 	}
 	summary.summarize(start, collections, expenses, studioPayments)
-	if err := s.addAnnualContracts(ctx, summary.Cases); err != nil {
+	if err := s.addContractsAndCosts(ctx, summary.Cases); err != nil {
 		return AnnualSummary{}, err
 	}
 	return summary, nil
@@ -170,7 +173,7 @@ func (a *AnnualSummary) summarize(start time.Time, collections []ReportCollectio
 	sort.Slice(a.Cases, func(i, j int) bool { return a.Cases[i].CaseID < a.Cases[j].CaseID })
 }
 
-func (s *Store) addAnnualContracts(ctx context.Context, cases []AnnualCase) error {
+func (s *Store) addContractsAndCosts(ctx context.Context, cases []AnnualCase) error {
 	if len(cases) == 0 {
 		return nil
 	}
@@ -180,17 +183,16 @@ func (s *Store) addAnnualContracts(ctx context.Context, cases []AnnualCase) erro
 		ids[i] = c.CaseID
 		index[c.CaseID] = i
 	}
-	return eachRow(ctx, s.db, "annual case contracts",
-		`SELECT c.id,
-		   COALESCE((SELECT total FROM quotes q WHERE q.case_id = c.id AND q.status = ? ORDER BY q.version DESC LIMIT 1), 0) +
-		   COALESCE((SELECT SUM(total) FROM change_orders o WHERE o.case_id = c.id AND o.status = ?), 0)
-		 FROM cases c WHERE c.id = ANY(?)`, []any{QuoteConfirmed, ChangeOrderApproved, ids},
-		func(row rowScanner) error {
-			var caseID, total int64
-			if err := row.Scan(&caseID, &total); err != nil {
-				return err
-			}
-			cases[index[caseID]].ContractTotal = total
-			return nil
-		})
+	costs, err := s.listCaseCosts(ctx, `c.id = ANY(?)`, ids)
+	if err != nil {
+		return err
+	}
+	for _, cost := range costs {
+		c := &cases[index[cost.caseID]]
+		c.ContractTotal, c.Accepted = cost.contractTotal(), cost.AcceptedAt != ""
+		if profit := cost.report(cost.input); profit != nil {
+			c.CostsIncomplete = c.Accepted && profit.CostsIncomplete()
+		}
+	}
+	return nil
 }

@@ -48,7 +48,7 @@ function jsonResponse(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 
-function renderPage(overview: SettlementOverview, onIssue: () => SettlementRecord) {
+function renderPage(overview: SettlementOverview, onIssue: () => SettlementRecord, milestones: unknown[] = billable) {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -63,7 +63,7 @@ function renderPage(overview: SettlementOverview, onIssue: () => SettlementRecor
         return Promise.resolve(jsonResponse([]))
       }
       if (url.endsWith('/payments')) {
-        return Promise.resolve(jsonResponse({ milestones: billable, designFees: [], advances: [] }))
+        return Promise.resolve(jsonResponse({ milestones, designFees: [], advances: [] }))
       }
       if (url.endsWith('/request')) {
         const found = billable.find(({ id }) => url.includes(`/payments/${id}/`))
@@ -105,6 +105,13 @@ describe('SettlementPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '確定請款 2 期' }))
     expect(await screen.findByText(/^已請款 2 期，共 NT\$\s500,000/)).toBeInTheDocument()
     expect(document.querySelectorAll('a.button--line')).toHaveLength(1)
+  })
+
+  it('leads to setting the installments when the settlement was signed before there were any', async () => {
+    renderPage({ ready: true, current: settlement, latest: { ...confirmed, changed: false } }, () => confirmed, [])
+    const next = await screen.findByRole('link', { name: '設定付款期數 ›' })
+    expect(next).toHaveAttribute('href', '/cases/3?tab=payments#milestone-split')
+    expect(next.closest('footer')).toHaveTextContent('還沒設付款期數，設好才能請款 NT$ 500,000')
   })
 
   it('shows the amount to pay and what the signature locks next to the button', async () => {
