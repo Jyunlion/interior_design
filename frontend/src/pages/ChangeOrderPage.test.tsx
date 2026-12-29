@@ -89,7 +89,7 @@ describe('ChangeOrderPage new order draft', () => {
         if (url.endsWith('/selections')) {
           return respond([{ id: 1, location: '客廳', item: '地板', changeOrderId: 9 }, { id: 2, location: '客浴', item: '地磚', changeOrderId: 4 }])
         }
-        return respond(/client-requests|measurements|link-opens/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+        return respond(/client-requests|measurements|link-states/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
       }),
     )
     render(
@@ -129,7 +129,7 @@ describe('ChangeOrderPage new order draft', () => {
         if (url.endsWith('/selection-take-backs')) {
           return respond([{ id: 1, changeOrderId: 9, location: '客浴', item: '龍頭' }, { id: 2, changeOrderId: 3, location: '主臥', item: '窗簾' }])
         }
-        return respond(/client-requests|measurements|link-opens|catalog/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+        return respond(/client-requests|measurements|link-states|catalog/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
       }),
     )
     render(
@@ -183,7 +183,7 @@ describe('ChangeOrderPage new order draft', () => {
       if (url.endsWith('/selections')) {
         return respond(selections)
       }
-      return respond(/client-requests|measurements|link-opens|catalog|take-backs/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+      return respond(/client-requests|measurements|link-states|catalog|take-backs/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
     }))
     render(
       <MemoryRouter initialEntries={['/change-orders/9']}>
@@ -245,7 +245,7 @@ describe('ChangeOrderPage new order draft', () => {
       if (url.endsWith('/change-orders/9')) {
         return init?.method === 'DELETE' ? new Promise<Response>((resolve) => { finishDelete = () => resolve(new Response(null, { status: 204 })) }) : respond(order)
       }
-      return respond(/client-requests|measurements|link-opens|catalog|selections|take-backs/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+      return respond(/client-requests|measurements|link-states|catalog|selections|take-backs/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
     }))
     render(
       <MemoryRouter initialEntries={['/change-orders/9']}>
@@ -317,7 +317,7 @@ describe('ChangeOrderPage new order draft', () => {
       if (url.includes('/change-order-billing-preview')) {
         return respond({ billing: { merged: false, periods: [{ number: 3, name: '第 3 期' }] } })
       }
-      if (url.endsWith('/client-requests') || url.endsWith('/measurements') || url.endsWith('/link-opens')) {
+      if (url.endsWith('/client-requests') || url.endsWith('/measurements') || url.endsWith('/link-states')) {
         return respond([])
       }
       return respond(url.includes('/change-orders/') ? converted : { id: 7, name: '王宅', clientName: '' })
@@ -530,7 +530,7 @@ describe('ChangeOrderPage new order draft', () => {
         if (url.endsWith('/client-requests')) {
           return respond([request])
         }
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return respond([])
         }
         return respond(url.includes('/change-orders/') ? sent : { id: 7, name: '王宅', clientName: '王太太' })
@@ -553,7 +553,7 @@ describe('ChangeOrderPage new order draft', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
-        if (url.endsWith('/client-requests') || url.endsWith('/link-opens')) {
+        if (url.endsWith('/client-requests') || url.endsWith('/link-states')) {
           return respond([])
         }
         return respond(url.includes('/change-orders/') ? sent : { id: 7, name: '王宅', clientName: '王太太' })
@@ -581,7 +581,7 @@ describe('ChangeOrderPage new order draft', () => {
           posts.push(url)
           return respond({ ...sent, status: 'draft', shareToken: '' })
         }
-        if (url.endsWith('/client-requests') || url.endsWith('/link-opens')) {
+        if (url.endsWith('/client-requests') || url.endsWith('/link-states')) {
           return respond([])
         }
         return respond(url.includes('/change-orders/') ? sent : { id: 7, name: '王宅', clientName: '王太太' })
@@ -620,7 +620,7 @@ describe('ChangeOrderPage new order draft', () => {
           posts.push(url)
           return respond({ ...overdue, lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 2 })
         }
-        if (url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+        if (url.endsWith('/client-requests') || url.endsWith('/link-states') || url.endsWith('/measurements')) {
           return respond([])
         }
         return respond(url.includes('/change-orders/') ? overdue : { id: 7, name: '信義區', clientName: '王太太' })
@@ -658,7 +658,7 @@ describe('ChangeOrderPage new order draft', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
-        if (url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+        if (url.endsWith('/client-requests') || url.endsWith('/link-states') || url.endsWith('/measurements')) {
           return respond([])
         }
         return respond(url.includes('/change-orders/') ? waiting : { id: 7, name: '王宅', clientName: '' })
@@ -697,7 +697,7 @@ describe('ChangeOrderPage new order draft', () => {
         if (url.endsWith('/studio')) {
           return respond(completeStudio)
         }
-        return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
+        return respond(url.endsWith('/client-requests') || url.endsWith('/link-states') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
       }),
     )
     const item = { key: 'x', trade: '水電', name: '給水管', unit: '式', quantity: '1', unitPrice: '12000', brandModel: '', note: '', deduction: false }
@@ -722,7 +722,7 @@ describe('ChangeOrderPage new order draft', () => {
             answerOrder = () => resolve(new Response(JSON.stringify(existing), { status: 200, headers: { 'Content-Type': 'application/json' } }))
           })
         }
-        return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
+        return respond(url.endsWith('/client-requests') || url.endsWith('/link-states') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
       }),
     )
     render(
@@ -775,7 +775,7 @@ describe('ChangeOrderPage default unit reminder', () => {
         if (url.endsWith('/studio')) {
           return respond(completeStudio)
         }
-        return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
+        return respond(url.endsWith('/client-requests') || url.endsWith('/link-states') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
       }),
     )
     return calls
@@ -844,7 +844,7 @@ describe('ChangeOrderPage follow-ups', () => {
         if (url.endsWith('/crew-issues')) {
           return respond([issue])
         }
-        return respond(/client-requests|measurements|link-opens|selections/.test(url) ? [] : { id: 7, name: '王宅', clientName: '', summary: settled ? {} : summary })
+        return respond(/client-requests|measurements|link-states|selections/.test(url) ? [] : { id: 7, name: '王宅', clientName: '', summary: settled ? {} : summary })
       }),
     )
     render(
@@ -892,7 +892,7 @@ describe('ChangeOrderPage follow-ups', () => {
         if (url.endsWith('/change-orders/9')) {
           return respond({ ...saved, total: 0, items: [] })
         }
-        return respond(/client-requests|measurements|link-opens|catalog|selection/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+        return respond(/client-requests|measurements|link-states|catalog|selection/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
       }),
     )
     render(

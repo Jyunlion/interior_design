@@ -27,7 +27,7 @@ func TestLinkStatesFollowSendingAndOpening(t *testing.T) {
 	tc := newTestClient(t)
 	tc.login()
 	caseID := tc.newCase("傳送狀態")
-	statesPath := fmt.Sprintf("/api/cases/%d/link-opens", caseID)
+	statesPath := fmt.Sprintf("/api/cases/%d/link-states", caseID)
 	var link shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &link)
 	stateNow := func() store.LinkState {

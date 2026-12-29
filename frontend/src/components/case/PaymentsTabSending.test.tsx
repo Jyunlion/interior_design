@@ -36,7 +36,7 @@ function stubPayments(initial: Partial<Payments>, { bankAccount = '012', opens =
     if (url.endsWith('/studio')) {
       return { name: '林設計', phone: '02-1234', lineId: '', bankAccount }
     }
-    return url.endsWith('/link-opens') ? opens : url.endsWith('/quotes') ? [] : payments
+    return url.endsWith('/link-states') ? opens : url.endsWith('/quotes') ? [] : payments
   }
   vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
     Promise.resolve(new Response(JSON.stringify(answer(String(input), init?.method ?? 'GET')), { status: 200, headers: { 'Content-Type': 'application/json' } })),

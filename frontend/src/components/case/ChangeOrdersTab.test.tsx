@@ -16,7 +16,7 @@ const orders = [
 function show(shownCase = caseData, sentAt: string | null = '2020-01-02T02:05:00Z') {
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = String(input)
-    const body = url.endsWith('/change-orders') ? orders : url.endsWith('/reminded') ? { ...orders[1], lastRemindedAt: new Date().toISOString(), remindCount: 1 } : url.endsWith('/link-opens') ? [{ kind: 'change_order', targetId: 2, sentAt, openCount: 0 }] : []
+    const body = url.endsWith('/change-orders') ? orders : url.endsWith('/reminded') ? { ...orders[1], lastRemindedAt: new Date().toISOString(), remindCount: 1 } : url.endsWith('/link-states') ? [{ kind: 'change_order', targetId: 2, sentAt, openCount: 0 }] : []
     return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
   })
   vi.stubGlobal('fetch', fetchMock)

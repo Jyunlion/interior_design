@@ -53,7 +53,7 @@ function open({ aircons = [] as Aircon[], doors = [] as Door[], selections = [] 
     'GET /cases/7': { body: { id: 7, name: '陳宅', clientName: '陳小姐', areaPing: 30 } },
     'GET /studio': { body: { name: '木光', phone: '0912', lineId: 'wood', bankAccount: '1' } },
     'GET /catalog': { body: [{ id: 9, trade: '空調', name: '分離式冷氣 2.8 kW', unit: '台', unitPrice: 32000, brandModel: '', unitCost: 0, useCount: 3 }] },
-    'GET /link-opens': { body: [] },
+    'GET /link-states': { body: [] },
   })
   render(
     <MemoryRouter initialEntries={['/quotes/4']}>

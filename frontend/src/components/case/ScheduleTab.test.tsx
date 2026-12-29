@@ -660,7 +660,7 @@ describe('ScheduleTab', () => {
           saved = moved
           return Promise.resolve(jsonResponse({ ...moved, shareToken: 'tok', undoKey: 'u4' }))
         }
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([{ kind: 'crew', targetId: 4, firstOpenedAt: '2026-12-01T02:00:00Z', lastOpenedAt: '2026-12-01T02:00:00Z', openCount: 1 }]))
         }
         return Promise.resolve(jsonResponse(url.endsWith('/schedule') ? [saved] : []))
