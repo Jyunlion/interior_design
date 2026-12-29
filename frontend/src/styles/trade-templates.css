@@ -1,3 +1,21 @@
+.template-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.template-when .seen-by {
+  margin-left: 0;
+}
+
+.template-untouched {
+  margin: 0;
+  font-weight: 700;
+}
+
 .template-example {
   border: 1px dashed var(--muted);
   background: transparent;

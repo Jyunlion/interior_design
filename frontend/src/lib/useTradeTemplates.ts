@@ -3,29 +3,34 @@ import type { TradeLines } from './tradeLists.ts'
 import type { TradeTemplate } from './tradeTemplates.ts'
 import { errorMessage } from '../api/request.ts'
 
-export type StoredTemplate = TradeTemplate & { key: number }
+export type Kept<Template> = Template & { key: number }
 
-export type TemplateSource = {
-  load: () => Promise<TradeTemplate[]>
-  replace: (lists: TradeLines[]) => Promise<TradeTemplate[]>
-  reset: () => Promise<TradeTemplate[]>
+export type StoredTemplate = Kept<TradeTemplate>
+
+export type ListSource<Input, Template extends Input> = {
+  load: () => Promise<Template[]>
+  replace: (lists: Input[]) => Promise<Template[]>
+  reset: () => Promise<Template[]>
+  asInput: (template: Input) => Input
 }
 
-export function useTradeTemplates({ load, replace, reset }: TemplateSource) {
-  const [templates, setTemplates] = useState<StoredTemplate[] | null>(null)
+export type TemplateSource = Omit<ListSource<TradeLines, TradeTemplate>, 'asInput'>
+
+export function useTemplateList<Input extends object, Template extends Input>({ load, replace, reset, asInput }: ListSource<Input, Template>) {
+  const [templates, setTemplates] = useState<Kept<Template>[] | null>(null)
   const [error, setError] = useState('')
-  const stored = useRef<StoredTemplate[]>([])
+  const stored = useRef<Kept<Template>[]>([])
   const lastKey = useRef(0)
   const lastChange = useRef<Promise<unknown>>(Promise.resolve())
 
   const newKey = useCallback(() => ++lastKey.current, [])
 
-  const show = useCallback((next: StoredTemplate[]) => {
+  const show = useCallback((next: Kept<Template>[]) => {
     stored.current = next
     setTemplates(next)
   }, [])
 
-  const showAll = useCallback((lists: TradeTemplate[]) => show(lists.map((list) => ({ ...list, key: newKey() }))), [show, newKey])
+  const showAll = useCallback((lists: Template[]) => show(lists.map((list) => ({ ...list, key: newKey() }))), [show, newKey])
 
   useEffect(() => {
     load()
@@ -40,17 +45,17 @@ export function useTradeTemplates({ load, replace, reset }: TemplateSource) {
   }, [])
 
   const change = useCallback(
-    (edit: (current: (TradeLines & { key: number })[]) => (TradeLines & { key: number })[]) =>
+    (edit: (current: Kept<Input>[]) => Kept<Input>[]) =>
       inTurn(async () => {
         const wanted = edit(stored.current)
-        const saved = await replace(wanted.map(({ trade, lines }) => ({ trade, lines })))
+        const saved = await replace(wanted.map(asInput))
         show(saved.map((list, index) => ({ ...list, key: wanted[index].key })))
       }),
-    [inTurn, replace, show],
+    [inTurn, replace, asInput, show],
   )
 
   const put = useCallback(
-    (key: number, list: TradeLines) => change((current) => (current.some((other) => other.key === key) ? current.map((other) => (other.key === key ? { key, ...list } : other)) : [...current, { key, ...list }])),
+    (key: number, list: Input) => change((current) => (current.some((other) => other.key === key) ? current.map((other) => (other.key === key ? { key, ...list } : other)) : [...current, { key, ...list }])),
     [change],
   )
 
@@ -59,4 +64,10 @@ export function useTradeTemplates({ load, replace, reset }: TemplateSource) {
   const restoreExamples = useCallback(() => inTurn(async () => showAll(await reset())), [inTurn, showAll, reset])
 
   return { templates, error, newKey, put, remove, restoreExamples }
+}
+
+const asTradeLines = ({ trade, lines }: TradeLines): TradeLines => ({ trade, lines })
+
+export function useTradeTemplates(source: TemplateSource) {
+  return useTemplateList<TradeLines, TradeTemplate>({ ...source, asInput: asTradeLines })
 }
