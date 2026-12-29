@@ -23,6 +23,11 @@ const everyLink: [string, Partial<CaseTabState>][] = [
 ]
 
 describe('resolveCaseTab', () => {
+  it('keeps the visits next to the design until the quote is signed, then next to the crews', () => {
+    expect(resolveCaseTab('visits', 'design')).toMatchObject({ tab: 'design', designView: 'meetings' })
+    expect(resolveCaseTab('visits')).toMatchObject({ tab: 'site', siteView: 'schedule' })
+  })
+
   it.each(everyLink)('keeps ?tab=%s on the screen that shows it', (param, shown) => {
     expect(resolveCaseTab(param)).toEqual({ ...landingViews, ...shown })
     expect(resolveCaseTab(param, 'design')).toEqual({ ...landingViews, ...shown })

@@ -114,6 +114,8 @@ import { scheduleAnchor } from '../../lib/casePlaces.ts'
 import { withoutDrawingUpdates, withoutRepeatedGaps, nothingMissingText } from '../../lib/readinessGaps.ts'
 import type { FindOpen } from '../../lib/useLinkOpens.ts'
 import { useLinkOpens } from '../../lib/useLinkOpens.ts'
+import { beforeSigning } from '../../lib/attention.ts'
+import { useAskedVisit } from '../../lib/useAskedVisit.ts'
 
 async function saveWith<T>(run: RunAction, action: () => Promise<T>): Promise<{ ok: boolean; value?: T }> {
   const box: { value?: T } = {}
@@ -210,18 +212,13 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const orderVisit = orderCrew && contactsReady ? assignments?.find((visit) => sameTrade(visit.trade, orderTrade) && crewRename(contacts, orderCrew, visit.crewName) !== 'unknown') : undefined
   const orderVisitId = orderVisit?.id
   const { hash, key: arrival } = useLocation()
-  const askedVisit = params.get('visit')
-  const asksToBook = askedVisit !== null
+  const booking = useAskedVisit()
   const asksToAdd = params.get('add') === 'crew'
   const [adding, setAdding] = useState(false)
   const [addArrival, setAddArrival] = useState('')
   const [addingOn, setAddingOn] = useState('')
   const [addingUntil, setAddingUntil] = useState('')
   const [dismissedStart, setDismissedStart] = useState('')
-  const [booking, setBooking] = useState({ arrival: '', visit: '' })
-  if (asksToBook && booking.arrival !== arrival) {
-    setBooking({ arrival, visit: askedVisit })
-  }
   if (asksToAdd && addArrival !== arrival) {
     setAddArrival(arrival)
     setAddingOn(params.get('on') ?? '')
@@ -229,10 +226,10 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
     setAdding(true)
   }
   useEffect(() => {
-    if (asksToBook || asksToAdd) {
-      setParams((current) => new URLSearchParams([...current].filter(([name]) => !['visit', 'add', 'on', 'until'].includes(name))), { replace: true })
+    if (asksToAdd) {
+      setParams((current) => new URLSearchParams([...current].filter(([name]) => !['add', 'on', 'until'].includes(name))), { replace: true })
     }
-  }, [asksToBook, asksToAdd, setParams])
+  }, [asksToAdd, setParams])
   const loaded = assignments !== null
   const [settledBefore, setSettledBefore] = useState<number[] | null>(null)
   const [finishedChoice, setFinishedChoice] = useState<OpenChoice | null>(null)
@@ -467,7 +464,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       {nothingMissing && <p className="hint">{nothingMissing}</p>}
       {assignments && <SiteKeys caseData={caseData} visits={assignments} contacts={contacts} onChanged={onChanged} />}
       {caseData.stage?.phase === 'finished' && <ConstructionScope caseData={caseData} run={run} />}
-      <ClientAppointments key={booking.arrival} caseData={caseData} bookMeeting={booking.visit === 'meet'} moveVisit={Number(booking.visit) || undefined} onChanged={onChanged} />
+      {!beforeSigning(caseData) && <ClientAppointments key={booking.arrival} caseData={caseData} asked={booking.visit} onChanged={onChanged} />}
       {assignments && !caseData.acceptedAt && !caseData.archivedAt && (
         <Suspense fallback={null}>
           <MoveInCard caseData={caseData} assignments={assignments} />

@@ -95,7 +95,7 @@ describe('DaysAwayPage', () => {
   it('告訴業主後，那個約就寫約新時間', async () => {
     stubApi([trip], { ...plan, sent: [] })
     fireEvent.click(await screen.findByRole('link', { name: '用 LINE 告訴王宅 業主' }))
-    expect(await screen.findByRole('link', { name: /約新時間/ })).toHaveAttribute('href', '/cases/1?tab=schedule&visit=3')
+    expect(await screen.findByRole('link', { name: /約新時間/ })).toHaveAttribute('href', '/cases/1?tab=visits&visit=3')
   })
 
   it('施工中沒有約的業主收起來，不算還沒告訴的人', async () => {

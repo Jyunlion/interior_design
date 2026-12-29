@@ -195,6 +195,24 @@ func (tc *testClient) wantDesignStage(caseID int64, token, states string, next s
 	}
 }
 
+func TestAFirstMeetingIsSentThenWaitedFor(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("板橋 陳小姐")
+	var visit store.Appointment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{Title: "見面", StartsOn: "2026-12-05"}, http.StatusCreated, &visit)
+	if lead := tc.wantLeadNext("板橋 陳小姐", leadCaseCreated, leadWaitsForDesigner, store.StageMeet); !lead.NextStep.Unsent {
+		t.Fatalf("a meeting not sent yet = %+v", lead.NextStep)
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/appointments/%d/sent", visit.ID), nil, http.StatusOK, nil)
+	sent := tc.wantLeadNext("板橋 陳小姐", leadCaseCreated, leadWaitsForClient, store.StageEstimate)
+	tc.wantSameNextStep(sent)
+	if meet := tc.caseDetail(caseID).DesignStage.step(store.StageMeet); meet.Unsent || meet.On != "2026-12-05" {
+		t.Fatalf("a meeting sent to the client = %+v", meet)
+	}
+}
+
 func TestDesignStageFollowsACaseToTheSignature(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)

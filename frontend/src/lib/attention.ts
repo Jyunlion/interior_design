@@ -1,6 +1,7 @@
 import type { Case, CaseClientTodo, CaseSummary, DueDesignStep } from '../api/types.ts'
 import type { CaseTabTarget, LandingTab } from './caseTabs.ts'
 import { formatDay } from './dateText.ts'
+import { visitsTab } from './caseTabs.ts'
 
 export const followUpDays = 3
 
@@ -32,7 +33,8 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'quotes', when: (s) => s.quoteExpiresInDays !== undefined && s.quoteExpiresInDays !== null },
   { tab: 'top', when: (s) => Boolean(s.clientRemindsDue) },
   { tab: 'payments', when: (s) => Boolean(s.pendingTransferReports || s.overdueTransferReported) },
-  { tab: 'schedule', when: (s) => Boolean(s.appointmentRequests || s.openCrewIssues || s.crewFixes?.length) },
+  { tab: visitsTab, when: (s) => Boolean(s.appointmentRequests) },
+  { tab: 'schedule', when: (s) => Boolean(s.openCrewIssues || s.crewFixes?.length) },
   { tab: 'schedule', when: (s) => Boolean(s.unseenCrewChanges?.length) },
   { tab: 'documents', when: (s) => Boolean(s.unseenDrawings?.length) },
   { tab: 'top', when: (s) => Boolean(s.openCrewRequests) },

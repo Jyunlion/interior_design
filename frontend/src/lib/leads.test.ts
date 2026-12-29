@@ -30,7 +30,7 @@ describe('lead actions', () => {
     const answer = (about: Lead['action']['about']) => leadAction({ ...base, step: 'quote_sent', action: { kind: 'answer_client', about } })
     expect(answer('needs')).toEqual({ label: '看業主回覆的需求清單', to: '/cases/7/needs' })
     expect(answer('aircons')).toEqual({ label: '看業主回覆的冷氣配置表', to: '/cases/7/aircons' })
-    expect(answer('appointments')).toEqual({ label: '回覆業主改時間', to: '/cases/7?tab=schedule' })
+    expect(answer('appointments')).toEqual({ label: '回覆業主改時間', to: '/cases/7?tab=visits' })
     expect(answer('item_sizes')).toEqual({ label: '看業主改的尺寸', to: '/cases/7?tab=selections#item-sizes' })
     expect(answer('selections')).toEqual({ label: '補新的選材', to: '/cases/7?tab=selections' })
   })

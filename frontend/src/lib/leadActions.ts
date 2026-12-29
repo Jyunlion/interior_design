@@ -1,4 +1,5 @@
 import type { Lead, LeadActionKind, LeadReplyAbout } from '../api/types.ts'
+import { caseVisitsPath } from './agendaPath.ts'
 import { itemSizesPath, listPath } from './casePlaces.ts'
 import { firstMeetingMessage, intakeMessage } from './clientIntakes.ts'
 import { listNames } from './clientListNames.ts'
@@ -30,7 +31,7 @@ function replyScreen(caseId: number, about?: LeadReplyAbout): { label: string; t
     case undefined:
       return { label: actionLabels.answer_client, to: `/cases/${caseId}?tab=changes` }
     case 'appointments':
-      return { label: '回覆業主改時間', to: `/cases/${caseId}?tab=schedule` }
+      return { label: '回覆業主改時間', to: caseVisitsPath(caseId) }
     case 'item_sizes':
       return { label: '看業主改的尺寸', to: itemSizesPath(caseId) }
     case 'selections':

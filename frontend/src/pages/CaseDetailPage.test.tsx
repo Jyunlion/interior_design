@@ -678,7 +678,7 @@ describe('CaseDetailPage', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
-        const body = url.endsWith('/api/cases/1') ? caseData : url.endsWith('/design-overview') ? blankOverview : []
+        const body = url.endsWith('/api/cases/1') ? caseData : url.endsWith('/design-overview') ? blankOverview : url.endsWith('/appointments') ? { appointments: [], progressToken: '' } : []
         return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
       }),
     )

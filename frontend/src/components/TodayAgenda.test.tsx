@@ -182,7 +182,7 @@ describe('TodayAgenda', () => {
 
     stubToday({ visits: [later], crews: [crew(5, '木作', '2026-12-20', '2026-12-28')] })
     const working = renderAgenda()
-    expect(await screen.findByRole('link', { name: '下一個約 12/29（二） 09:00 林宅 業主丈量 ›' })).toHaveAttribute('href', '/cases/2?tab=schedule')
+    expect(await screen.findByRole('link', { name: '下一個約 12/29（二） 09:00 林宅 業主丈量 ›' })).toHaveAttribute('href', '/cases/2?tab=visits')
     expect(screen.getByText('今天沒有約人')).toBeInTheDocument()
     working.unmount()
 
@@ -203,7 +203,7 @@ describe('TodayAgenda', () => {
   it('drops a visit the client was told will move and asks for a new time', async () => {
     stubToday({ visits: [visit(3, '15:00', '選材', { moving: true })] })
     renderAgenda()
-    expect(await screen.findByRole('link', { name: '和林宅 業主約新時間（原本 12/23（三）） ›' })).toHaveAttribute('href', '/cases/2?tab=schedule&visit=3')
+    expect(await screen.findByRole('link', { name: '和林宅 業主約新時間（原本 12/23（三）） ›' })).toHaveAttribute('href', '/cases/2?tab=visits&visit=3')
     expect(screen.queryByRole('link', { name: /^15:00/ })).toBeNull()
     expect(screen.queryByRole('link', { name: /^下一個約/ })).toBeNull()
   })

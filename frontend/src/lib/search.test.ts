@@ -47,7 +47,7 @@ describe('searchHitPath', () => {
     expect(searchHitPath('expense', hit)).toBe('/cases/3?tab=expenses')
     expect(searchHitPath('deposit', hit)).toBe('/cases/3?tab=deposits')
     expect(searchHitPath('crew_request', hit)).toBe('/cases/3?tab=logs')
-    expect(searchHitPath('appointment', hit)).toBe('/cases/3?tab=schedule')
+    expect(searchHitPath('appointment', hit)).toBe('/cases/3?tab=visits')
     expect(searchHitPath('measurement', { ...hit, title: '主臥' })).toBe(`/cases/3/spaces/${encodeURIComponent('主臥')}`)
     expect(searchHitPath('need', hit)).toBe('/cases/3/needs?item=7')
     expect(searchHitPath('outlet', hit)).toBe('/cases/3/outlets?item=7')

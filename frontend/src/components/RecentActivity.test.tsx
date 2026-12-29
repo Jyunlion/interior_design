@@ -152,7 +152,7 @@ describe('RecentActivity', () => {
     await openCase(/^王宅 2 則/)
     const change = screen.getByText('王太太 想把 選材改到 12/22')
     expect(change).toHaveClass('text-danger')
-    expect(change.closest('a')).toHaveAttribute('href', '/cases/3?tab=schedule')
+    expect(change.closest('a')).toHaveAttribute('href', '/cases/3?tab=visits')
     expect(screen.getByText('留言：那天要上班')).toBeInTheDocument()
     expect(screen.getByText('王太太 回覆可以到 丈量 12/18')).not.toHaveClass('text-danger')
     const pending = decodeURIComponent((await screen.findByRole('link', { name: 'LINE 回覆業主' })).getAttribute('href')?.split('text=')[1] ?? '')

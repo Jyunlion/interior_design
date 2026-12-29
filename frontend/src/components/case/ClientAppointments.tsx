@@ -37,7 +37,9 @@ function toInput(appointment: Appointment): AppointmentInput {
   return { startsOn, startsAt, title, place, note, agreed: agreed && !appointment.moving }
 }
 
-function ClientAppointments({ caseData, bookMeeting = false, moveVisit, onChanged }: { caseData: Case; bookMeeting?: boolean; moveVisit?: number; onChanged?: () => void }) {
+function ClientAppointments({ caseData, asked = '', onChanged }: { caseData: Case; asked?: string; onChanged?: () => void }) {
+  const bookMeeting = asked === 'meet'
+  const moveVisit = Number(asked) || undefined
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [progressToken, setProgressToken] = useState('')
   const rows = useRowEditors(bookMeeting ? 'new' : moveVisit)

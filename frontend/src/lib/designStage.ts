@@ -1,5 +1,5 @@
 import type { Case, DesignStage, DesignStageStep, DesignStageStepKey } from '../api/types.ts'
-import { bookMeetingPath, firstMeetingPath } from './agendaPath.ts'
+import { bookMeetingPath, caseVisitsPath, firstMeetingPath } from './agendaPath.ts'
 import { monthDay } from './dateText.ts'
 import { finalPath } from './listEntry.ts'
 import { quotePath } from './quoteLinks.ts'
@@ -51,6 +51,9 @@ export function isSettledStep({ state }: DesignStageStep): boolean {
 export function designStepTarget(caseId: number, step: DesignStageStep): DesignStepTarget {
   switch (step.key) {
     case 'meet':
+      if (step.unsent) {
+        return { to: caseVisitsPath(caseId) }
+      }
       return step.state === 'done' ? { tab: 'meetings' } : { to: step.on ? firstMeetingPath(caseId) : bookMeetingPath(caseId) }
     case 'estimate':
       return { to: estimatePath(caseId) }
@@ -76,6 +79,9 @@ export function openQuoteId({ steps }: DesignStage): number | undefined {
 export function nextStepText(step: DesignStageStep, intakeAnswered = false): string {
   if (step.key === 'proposal' && step.state === 'asked') {
     return '照業主的意見改設計提案'
+  }
+  if (step.unsent) {
+    return '把見面時間傳給業主'
   }
   if (step.on) {
     const day = `${monthDay(step.on)} ${designStageStepNames[step.key]}`

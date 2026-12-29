@@ -278,7 +278,7 @@ func answerClient(replies store.CaseSummary) leadAction {
 
 func (l lead) onDesignStage(stage designStage) lead {
 	l.dismissed = stage.Dismissed
-	if stage.ClientTurn {
+	if stage.ClientTurn || stage.meetsBeforeEstimate() {
 		l.WaitingFor = leadWaitsForClient
 	}
 	if stage.Next != "" {

@@ -25,6 +25,7 @@ import { casePageApi } from '../../api/casePage.ts'
 import { errorMessage } from '../../api/request.ts'
 import { formatDay } from '../../lib/dateText.ts'
 import { upcomingAppointments } from '../../lib/appointmentDays.ts'
+import { caseVisitsPath } from '../../lib/agendaPath.ts'
 
 const dueLabels: Partial<Record<ClientTodoKind, string>> = { change_order: '回覆期限', task: '到期', client_item: '送到工地期限' }
 
@@ -230,7 +231,7 @@ function WaitingOnClient({ caseData, open = true, onChanged, onAlerts }: Props) 
       </ul>
       {visits > 0 && (
         <p className="hint">
-          另外有 <Link to={`/cases/${caseData.id}?tab=schedule`}>{visits} 個到場時間</Link>等業主回覆，業主的連結會一起算進要處理的件數。
+          另外有 <Link to={caseVisitsPath(caseData.id)}>{visits} 個到場時間</Link>等業主回覆，業主的連結會一起算進要處理的件數。
         </p>
       )}
       {notice && (

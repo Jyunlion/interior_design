@@ -41,7 +41,9 @@ export const siteViews = [
 
 export type SiteView = (typeof siteViews)[number]['key']
 
-export type CaseTabTarget = CaseTabKey | DesignView | QuoteView | MoneyView | SiteView
+export const visitsTab = 'visits'
+
+export type CaseTabTarget = typeof visitsTab | CaseTabKey | DesignView | QuoteView | MoneyView | SiteView
 
 export type CaseTabState = { tab: CaseTabKey; designView: DesignView; quoteView: QuoteView; moneyView: MoneyView; siteView: SiteView }
 
@@ -53,7 +55,8 @@ function viewOf<Key extends string>(views: readonly { key: Key }[], param: strin
   return views.find(({ key }) => key === param)?.key
 }
 
-export function resolveCaseTab(param: string | null, landing: LandingTab = 'quotes'): CaseTabState {
+export function resolveCaseTab(asked: string | null, landing: LandingTab = 'quotes'): CaseTabState {
+  const param = asked === visitsTab ? (landing === 'design' ? 'meetings' : 'schedule') : asked
   const designView = viewOf(designViews, param)
   if (designView) {
     return { ...defaultViews, tab: 'design', designView }

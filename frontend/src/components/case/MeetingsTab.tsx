@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { api } from '../../api/client.ts'
 import type { Case, MeetingInput, MeetingNote } from '../../api/types.ts'
@@ -7,12 +7,15 @@ import { remindedOnText } from '../../lib/clientReminders.ts'
 import { todoReminderMessage } from '../../lib/clientTodoReminders.ts'
 import { meetingTodo } from '../../lib/combinedReminder.ts'
 import { formatNearDate, formatNearDateTime, todayInTaipei } from '../../lib/format.ts'
-import { meetingAnchor } from '../../lib/agendaPath.ts'
+import { agendaPath, meetingAnchor } from '../../lib/agendaPath.ts'
 import { meetingMessage } from '../../lib/meetings.ts'
+import { beforeSigning } from '../../lib/attention.ts'
+import { useAskedVisit } from '../../lib/useAskedVisit.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import ActionBar from '../ActionBar.tsx'
 import EmptySketch, { type SketchRow } from '../EmptySketch.tsx'
 import ErrorText from '../ErrorText.tsx'
+import ClientAppointments from './ClientAppointments.tsx'
 import MeetingBody from '../meetings/MeetingBody.tsx'
 import MeetingsWaiting from '../meetings/MeetingsWaiting.tsx'
 import NextMeeting from '../meetings/NextMeeting.tsx'
@@ -35,6 +38,7 @@ const sampleRows: SketchRow[] = [
 
 function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const { hash } = useLocation()
+  const booking = useAskedVisit()
   const [notes, setNotes] = useState<MeetingNote[]>([])
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -78,7 +82,16 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
   return (
     <section className="stack">
       <ErrorText message={error} />
-      <NextMeeting caseData={caseData} />
+      {beforeSigning(caseData) ? (
+        <>
+          <ClientAppointments key={booking.arrival} caseData={caseData} asked={booking.visit} onChanged={onChanged} />
+          <Link className="button button--secondary" to={agendaPath(caseData.id)}>
+            準備這次要談的
+          </Link>
+        </>
+      ) : (
+        <NextMeeting caseData={caseData} />
+      )}
       <MeetingsWaiting caseData={caseData} notes={notes} onReminded={reminded} />
       {adding ? (
         <OpenedForm label="新增會議紀錄">
