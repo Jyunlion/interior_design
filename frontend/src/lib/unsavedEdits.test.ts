@@ -28,7 +28,7 @@ const sendingSavesFirst: readonly string[] = ['pages/ChangeOrderPage.tsx', 'page
 const addsLinesOneByOne: readonly string[] = ['pages/FirstMeetingPage.tsx', 'pages/MeetingAgendaPage.tsx']
 
 const plainLineLinks: readonly string[] = [
-  'components/AgreedPayConfirm.tsx', 'components/AppointmentReplyActions.tsx', 'components/CaseRemindButton.tsx', 'components/LineShareLink.tsx', 'components/PayablesList.tsx', 'components/ShareActions.tsx', 'components/TomorrowReminders.tsx',
+  'components/AgreedPayConfirm.tsx', 'components/AppointmentReplyActions.tsx', 'components/CaseRemindButton.tsx', 'components/LineShareLink.tsx', 'components/PayablesList.tsx', 'components/TomorrowReminders.tsx',
   'components/case/CaseClosingPack.tsx', 'components/case/CaseFeedback.tsx', 'components/case/CaseRepairs.tsx',
   'components/case/PaymentsTab.tsx', 'components/case/WarrantyCheckin.tsx', 'components/leads/useProspectActions.tsx',
 ]
@@ -45,7 +45,7 @@ describe('typing that is not saved yet', () => {
     expect(silent).toEqual([...nothingHereIsSent, ...formTakesThePlaceOfTheSendButton, ...sendingSavesFirst, ...addsLinesOneByOne].sort())
   })
 
-  it('is checked before LINE opens: new links use LineShareLink or ShareActions', () => {
+  it('is checked before LINE opens: new links use LineShareLink, ShareActions or useShareSending', () => {
     expect(filesWhere((source) => source.includes('href={lineShareUrl('))).toEqual([...plainLineLinks].sort())
   })
 })

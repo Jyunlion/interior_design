@@ -1038,7 +1038,7 @@ describe('PaymentsTab payment requests', () => {
   it('does not offer a combined reminder for a single requested installment', async () => {
     stubMilestones([{ ...base, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok' }], () => null)
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
-    expect(await screen.findByText('請款通知連結')).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: '請款連結' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /一起提醒/ })).toBeNull()
   })
 
@@ -1092,7 +1092,7 @@ describe('PaymentsTab payment requests', () => {
     fireEvent.click(screen.getByRole('button', { name: '確定撤回' }))
     expect(await screen.findByText(/^(2026\/)?12\/11 撤回請款$/)).toBeInTheDocument()
     expect(calls).toContain('POST /api/payments/21/withdraw')
-    expect(screen.queryByText('請款通知連結')).toBeNull()
+    expect(screen.queryByRole('group', { name: '請款連結' })).toBeNull()
     expect(within(openRowMenu({ about: '開工款' })).queryByRole('menuitem', { name: '撤回請款' })).toBeNull()
   })
 
@@ -1114,8 +1114,7 @@ describe('PaymentsTab payment requests', () => {
     const onChanged = vi.fn()
     render(<PaymentsTab caseData={caseData} onChanged={onChanged} />)
 
-    expect(await screen.findByText('提醒付款連結')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: /^提醒：開工款\sNT\$\s30,000$/ }))
+    fireEvent.click(await screen.findByRole('link', { name: /^提醒：開工款\sNT\$\s30,000$/ }))
     expect(await screen.findByText('上次提醒 12/10 09:05')).toBeInTheDocument()
     expect(calls).toContain('POST /api/payments/21/reminded')
     expect(onChanged).toHaveBeenCalled()
@@ -1126,8 +1125,8 @@ describe('PaymentsTab payment requests', () => {
     const calls = stubMilestones([requested], () => null)
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
 
-    expect(await screen.findByText('請款通知連結')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: /^再傳一次：開工款\sNT\$\s30,000$/ }))
+    expect(await screen.findByRole('group', { name: '請款連結' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: /^傳到 LINE：開工款\sNT\$\s30,000$/ }))
     expect(calls.some((call) => call.endsWith('/reminded'))).toBe(false)
   })
 
@@ -1727,7 +1726,8 @@ describe('PaymentsTab before the quote is confirmed', () => {
     })
     render(<PaymentsTab caseData={{ ...caseData, summary: { ...caseData.summary, contractTotal: 415000 } }} onChanged={() => undefined} />)
 
-    expect(await screen.findByText('30%：NT$ 108,900＋追加 NT$ 52,000')).toBeInTheDocument()
+    const sum = await screen.findByRole('list', { name: '金額怎麼來的' })
+    expect(within(sum).getAllByRole('listitem').map((line) => line.textContent)).toEqual(['原本 30% NT$ 108,900', '變更單 #1 吊櫃 +NT$ 52,000'])
     expect(screen.getByRole('button', { name: /^請款：簽約/ })).toBeInTheDocument()
   })
 })

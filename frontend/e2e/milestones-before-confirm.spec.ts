@@ -93,7 +93,9 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
   const paymentLink = await test.step('designer requests period 1 with the addition merged', async () => {
     await page.goto(`/cases/${caseId}?tab=payments`)
     const first = page.getByRole('listitem').filter({ hasText: '簽約' })
-    await expect(first.getByText('30%：NT$ 24,000＋追加 NT$ 12,000')).toBeVisible()
+    const sum = first.getByRole('list', { name: '金額怎麼來的' })
+    await expect(sum).toContainText('原本 30% NT$ 24,000')
+    await expect(sum).toContainText('+NT$ 12,000')
     await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 36,000' }).click()
     const requested = first.filter({ hasText: /(還沒|已)傳給業主/ })
     await skipStudioGateIfShown(page, requested)
