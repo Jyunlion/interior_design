@@ -73,7 +73,7 @@ describe('TaxPeriodPage', () => {
     expect(await screen.findByRole('heading', { name: '2026 年 9–10 月 營業稅期別' })).toBeInTheDocument()
     expect(String(fetchMock.mock.calls[0][0 as never])).toBe('/api/reports/tax-period?period=2026-09')
     expect(screen.getByLabelText('申報期別')).toHaveValue('2026-09')
-    expect(screen.getByRole('option', { name: '2026 年 11–12 月（進行中）' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '2026 年 11–12 月' })).toBeInTheDocument()
     expect(screen.getByText('僅供申報參考，以實際開立發票為準。')).toBeInTheDocument()
 
     const totals = within(screen.getByLabelText('本期合計'))
@@ -152,6 +152,14 @@ describe('TaxPeriodPage', () => {
     expect(refunds.getByText('折讓證明單號 ZG-0001')).toBeInTheDocument()
     expect(refunds.getByText('原發票 AB-12345678')).toBeInTheDocument()
     expect(refunds.queryByText('記得開立折讓證明單')).not.toBeInTheDocument()
+  })
+
+  it('says that the current period is still running', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-19T04:00:00Z'))
+    stub(() => report)
+    renderPage('/money/tax?period=2026-09')
+    expect(await screen.findByText(/・進行中$/)).toBeInTheDocument()
   })
 
   it('switches period through the address', async () => {

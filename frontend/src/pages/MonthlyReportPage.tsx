@@ -7,6 +7,7 @@ import HelpFold from '../components/HelpFold.tsx'
 import LongList from '../components/LongList.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PeriodStepper from '../components/PeriodStepper.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
 import StudioCostSummary from '../components/StudioCostSummary.tsx'
@@ -15,6 +16,8 @@ import { monthDay } from '../lib/dateText.ts'
 import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, quotedMarginName } from '../lib/expenses.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel } from '../lib/payments.ts'
+import { monthChoices } from '../lib/reportPeriods.ts'
+import { monthTitle } from '../lib/siteDiary.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 import { reportsApi } from '../api/reports.ts'
 import { acceptedMarginsExportUrl } from '../api/exportUrls.ts'
@@ -24,10 +27,6 @@ import { paymentMethodText } from '../lib/paymentText.ts'
 import '../styles/report-phone.css'
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
-
-function monthTitle(month: string): string {
-  return `${month.slice(0, 4)} 年 ${Number(month.slice(5, 7))} 月`
-}
 
 function Summary({ report }: { report: MonthlyReport }) {
   return (
@@ -517,9 +516,9 @@ function ReportBody({ report }: { report: MonthlyReport }) {
 
 function MonthlyReportPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const currentMonth = todayInTaipei().slice(0, 7)
+  const today = todayInTaipei()
   const requested = searchParams.get('month') ?? ''
-  const month = monthPattern.test(requested) ? requested : currentMonth
+  const month = monthPattern.test(requested) ? requested : today.slice(0, 7)
   const [report, setReport] = useState<MonthlyReport | null>(null)
   const [error, setError] = useState('')
 
@@ -544,22 +543,7 @@ function MonthlyReportPage() {
           </button>
         }
       />
-      <div className="stack no-print">
-        <label className="field">
-          <span>月份</span>
-          <input
-            className="input"
-            type="month"
-            value={month}
-            max={currentMonth}
-            onChange={(e) => {
-              if (monthPattern.test(e.target.value)) {
-                setSearchParams({ month: e.target.value }, { replace: true })
-              }
-            }}
-          />
-        </label>
-      </div>
+      <PeriodStepper label="月份" unit="個月" value={month} newestFirst={monthChoices(today, month)} onChange={(picked) => setSearchParams({ month: picked }, { replace: true })} />
       <ErrorText message={error} />
       {report && report.month === month && <ReportBody report={report} />}
     </main>
