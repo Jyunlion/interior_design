@@ -86,6 +86,13 @@ export function CommonText({ options, name, ...field }: TextProps & { name: stri
     field.onChange(field.value === option ? '' : option)
   }
 
+  function write() {
+    setTyping(true)
+    if (options.includes(field.value)) {
+      field.onChange('')
+    }
+  }
+
   return (
     <>
       <p id={titleId} className="cabinet-label">
@@ -97,7 +104,7 @@ export function CommonText({ options, name, ...field }: TextProps & { name: stri
             {option}
           </Chip>
         ))}
-        <Chip active={custom} label={`其他${field.label}`} onPick={() => setTyping(true)}>
+        <Chip active={custom} label={`其他${field.label}`} onPick={write}>
           其他
         </Chip>
       </div>

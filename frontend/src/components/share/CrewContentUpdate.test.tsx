@@ -35,6 +35,16 @@ describe('CrewContentUpdate', () => {
     expect(JSON.parse(String(fetched.mock.calls[0][1]?.body))).toEqual({ seen: 'v2' })
   })
 
+  it('shows a long list a few at a time and lets the crew confirm only after opening the rest', () => {
+    const many = Array.from({ length: 12 }, (_, index) => ({ ...outlet, id: index + 1, purpose: `用途 ${index + 1}` }))
+    render(<CrewContentUpdate token="tok" update={{ outlets: { before: many, after: many.map((one) => ({ ...one, heightCm: 110 })) }, seen: 'v2' }} onUpdated={vi.fn()} />)
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: '知道改了哪裡' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '再看 9 項改動' }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(12)
+    expect(screen.getByRole('button', { name: '知道改了哪裡' })).toBeInTheDocument()
+  })
+
   it('opens the drawing where a pin changed', () => {
     const drawing = { id: 2, groupId: 1, title: '平面配置圖', version: 1 } as CaseDocument
     const plans: SharedPlan[] = [{ documentId: 2, image: 'original', marks: [{ id: 4, number: 2, kind: 'outlet', itemId: 1, x: 0.5, y: 0.5 }], items: [] }]
