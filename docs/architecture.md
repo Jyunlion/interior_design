@@ -141,7 +141,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 ### 工地與師傅
 
-- **工地**：`site_logs`（`crews` 是當天來的工種，業主看不到，由 `ListProgressSiteLogs` 清掉）→ `photos`（`log_position`、`log_caption` 是日誌裡的順序與說明）。
+- **工地**：`site_logs`（`crews` 是當天來的工種，業主看不到，由 `ListProgressSiteLogs` 清掉；`only_me` 是只給自己看的日誌，新增任何給業主看照片的查詢都要用 `outsideOwnLogs` 排除）→ `photos`（`log_position`、`log_caption` 是日誌裡的順序與說明）。
   - `crew_assignments`（`known_*` 是師傅知道的日期，改日期一律經過 `moveCrewDates`；存的 `starts_on` 是填寫的日子，顯示與計算一律用 `WorkCalendar.CrewEntersOn` 的第一個可施工日，SQL 直接讀排程時用 `crewEntryDayOf`；`work_standards` 是排程當下的施工要求）→。
   - `crew_content_views`（師傅看過的設計師交代、施工要求、開關插座與確認過的櫃體：`shown` 是進場連結上次顯示的，`known` 是師傅按「知道改了哪裡」或回報完工時的，`done` 是回報完工時看過的。內容只由 `store/crew_content.go` 的一段 SQL 組成，要多追蹤一種內容就加在那裡）。
   - `crew_issues`（現場問題，可連到轉出的待辦與變更單；`fix_*` 指向請哪一次進場的師傅回來改，沿用補做流程）；`crew_take_overs`（接手前看過了沒，有問題就連到一筆現場問題，存當時看到的檢查項目），各工種要看什麼在 `studio_take_over_checks`。離場確認在 `site_leave_checks`（一次進場一天一筆，沒有進場的是設計師自己確認），要看什麼在 `studio_leave_checks`；日子用 `domain.ShiftDay`，清晨五點前算前一天。
@@ -177,7 +177,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 
 ### 業主與分享連結
 
-- **對外連結**：`share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。`sent_at` 是設計師傳到 LINE、複製或業主打開的時間，需求清單、開關插座表、櫃體表、燈具表、室內門表、冷氣配置表、選材、圖面簽名、驗收與點交從這裡起算等業主的天數，空的就是還沒傳（六張清單另看 `unsent`）。`content_baseline` 是連結建立時的內容指紋，給沒帶指紋的舊頁面比對。例外：需求調查與師傅的跨案連結把 token 存在自己的表。`sent_means_done` 為否的驗收連結，傳出不代表做完。
+- **對外連結**：`share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。`sent_at` 是設計師傳到 LINE、複製或業主打開的時間，需求清單、開關插座表、櫃體表、燈具表、室內門表、冷氣配置表、選材、圖面簽名、驗收與點交從這裡起算等業主的天數，空的就是還沒傳（六張清單另看 `unsent`）；`sends_tracked` 為否的是記錄傳送以前的舊連結，畫面不寫「還沒傳」。`POST`／`DELETE /api/share-links/{token}/sent` 記下與撤回，見面用 `/api/appointments/{id}/sent`。`link-states` 列出所有有效連結的傳送狀態，`link-opens` 只列打開過的，給還沒更新的舊畫面。`content_baseline` 是連結建立時的內容指紋，給沒帶指紋的舊頁面比對。例外：需求調查與師傅的跨案連結把 token 存在自己的表。`sent_means_done` 為否的驗收連結，傳出不代表做完。
 - **封面照片**：`cases.client_photo_id` 是業主進度頁最上面的照片（空白時自動挑），和設計師自己看的封面分開；`photos.source_document_id` 記從 3D 圖存成的照片。業主看到的文字存 `cases.client_title`、`cases.client_words`、`photos.client_caption`；日期調整那一行讀 `crew_shifts.created_at`。
 - **新家週報**：`weekly_reports`（`sent_at` 空白是草稿，傳出後是當下的快照）→ `weekly_report_photos`（刪照片就跟著消失）；`cases.weekly_report_off` 關提醒。進度連結的 `weekly` 與封面同一次查詢。
 - **報價連結的 `quoteBook`**（封面照片、各空間照片）由 `store/quote_book.go` 組出，照片能不能開也用它判斷；頁尾用 `adoptedStyleSheets` 加 `@page`，因為 CSP 不允許行內 `<style>`。
