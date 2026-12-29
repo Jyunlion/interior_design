@@ -149,7 +149,7 @@ describe('a walk through the home before handover', () => {
     await screen.findByRole('heading', { name: '主臥' })
     await waitFor(() => expect(records.map(({ punchRoom }) => punchRoom)).toEqual([{ room: '客廳', clear: true }]))
     press('客廳，沒問題')
-    press('✓ 沒問題')
+    press('沒問題')
     await waitFor(() => expect(records.map(({ punchRoom }) => punchRoom)).toContainEqual({ room: '客廳', clear: false }))
     press('沒問題')
     await screen.findByRole('heading', { name: '主臥' })
@@ -158,6 +158,21 @@ describe('a walk through the home before handover', () => {
     expect(await screen.findByText('還有 2 間沒看：主臥、客浴')).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: '去看主臥' }))
     await screen.findByText('在 /cases/1/walk?room=主臥')
+  })
+
+  it('keeps the shutter as the one big action on a phone whose camera is off', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)', addEventListener: () => undefined, removeEventListener: () => undefined }))
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: () => Promise.reject(new Error('NotAllowedError')) } })
+    try {
+      open('/cases/1/walk')
+      const shutter = (await screen.findByLabelText('用手機相機拍')).closest('label')
+      expect(shutter).toHaveClass('spot-camera__shutter')
+      expect(screen.getByLabelText('選照片').closest('label')).toHaveClass('spot-camera__side')
+      expect(screen.getByRole('button', { name: '沒問題' })).toHaveClass('spot-camera__side')
+      expect(screen.getByRole('button', { name: '再開一次相機' }).closest('.spot-camera__stage')).not.toBeNull()
+    } finally {
+      Reflect.deleteProperty(navigator, 'mediaDevices')
+    }
   })
 
   it('stays on the photo when the phone cannot hold it and the server refuses it', async () => {
