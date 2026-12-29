@@ -31,3 +31,14 @@
   color: var(--surface);
   stroke-width: 2.4;
 }
+
+.page-header > .design-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.page-header > .design-icon svg {
+  width: 18px;
+  height: 18px;
+}

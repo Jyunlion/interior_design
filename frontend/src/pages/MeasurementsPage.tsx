@@ -9,6 +9,7 @@ import MeasuredCaseArea from '../components/MeasuredCaseArea.tsx'
 import MeasurementConflict from '../components/MeasurementConflict.tsx'
 import MeasurementRow from '../components/MeasurementRow.tsx'
 import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
+import DesignIcon from '../components/DesignIcon.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import DimensionEditor from '../components/dimensions/DimensionEditor.tsx'
@@ -343,6 +344,7 @@ function MeasurementsPage() {
     <main className={picking ? 'page page--with-bar page--wide desk page--picking' : 'page page--with-bar page--wide desk'}>
       <PageHeader
         title="丈量尺寸"
+        icon={<DesignIcon shape="measurements" />}
         backTo={spaceBackPath(params, caseId) ?? `/cases/${caseId}?tab=design`}
         actions={
           <Link className="button button--quiet" to={`/cases/${caseId}?tab=quotes`}>

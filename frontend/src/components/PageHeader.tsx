@@ -3,12 +3,13 @@ import { Link } from 'react-router'
 
 type Props = {
   title: string
+  icon?: ReactNode
   backTo?: string
   backState?: object
   actions?: ReactNode
 }
 
-function PageHeader({ title, backTo, backState, actions }: Props) {
+function PageHeader({ title, icon, backTo, backState, actions }: Props) {
   return (
     <header className="page-header">
       {backTo && (
@@ -16,6 +17,7 @@ function PageHeader({ title, backTo, backState, actions }: Props) {
           ‹
         </Link>
       )}
+      {icon}
       <h1>{title}</h1>
       {actions && <div className="page-header__actions">{actions}</div>}
     </header>

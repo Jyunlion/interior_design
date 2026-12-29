@@ -13,6 +13,7 @@ import PlacementCard from '../components/furnishings/PlacementCard.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import MissingCasePage from '../components/MissingCasePage.tsx'
 import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
+import DesignIcon from '../components/DesignIcon.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import UndoNotice from '../components/UndoNotice.tsx'
@@ -104,7 +105,7 @@ function CaseFurnishingList({ caseId }: { caseId: number }) {
   if (missing) {
     return <MissingCasePage title={title} />
   }
-  const header = <PageHeader title={title} backTo={`/cases/${caseId}?tab=${params.get('from') === 'selections' ? 'selections' : 'design'}`} />
+  const header = <PageHeader title={title} icon={<DesignIcon shape="furnishings" />} backTo={`/cases/${caseId}?tab=${params.get('from') === 'selections' ? 'selections' : 'design'}`} />
   if (!list) {
     return (
       <main className="page">

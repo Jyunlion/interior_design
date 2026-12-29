@@ -7,6 +7,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import NeedsLeftList from '../components/final/NeedsLeftList.tsx'
 import OpenItems from '../components/final/OpenItems.tsx'
 import SettledList from '../components/final/SettledList.tsx'
+import DesignIcon from '../components/DesignIcon.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import { useCombinedReminder } from '../components/useCombinedReminder.tsx'
@@ -141,7 +142,7 @@ function FinalDesignPage() {
     (failure) => setError(errorMessage(failure)),
   )
 
-  const header = <PageHeader title="定案總覽" backTo={quoteBackPath(params, caseId) ?? `/cases/${caseId}?tab=${from}`} />
+  const header = <PageHeader title="定案總覽" icon={<DesignIcon shape="final" />} backTo={quoteBackPath(params, caseId) ?? `/cases/${caseId}?tab=${from}`} />
   if (!loaded) {
     return (
       <main className="page">
