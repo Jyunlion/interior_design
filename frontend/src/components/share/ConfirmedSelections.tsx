@@ -1,7 +1,6 @@
 import type { Selection } from '../../api/types.ts'
-import PhotoLinks from '../PhotoLinks.tsx'
+import SharePhotos from './SharePhotos.tsx'
 import ShareFold from './ShareFold.tsx'
-import { sharePhotoUrl } from '../../api/shareUrls.ts'
 
 function ConfirmedSelections({ token, selections }: { token: string; selections: Selection[] }) {
   if (selections.length === 0) {
@@ -16,7 +15,7 @@ function ConfirmedSelections({ token, selections }: { token: string; selections:
             <li key={selection.id} className="group__item">
               <span className="group__title">{title}</span>
               <span>{selection.spec}</span>
-              <PhotoLinks ids={selection.photoIds} srcFor={(id) => sharePhotoUrl(token, id)} alt={`${title} 樣品照片`} />
+              <SharePhotos token={token} ids={selection.photoIds} title={title} spec={selection.spec} />
             </li>
           )
         })}

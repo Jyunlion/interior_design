@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CaseDocument, DocumentApproval, ShareView } from '../../api/types.ts'
@@ -81,8 +81,10 @@ describe('DrawingApprovalView', () => {
     expect(await screen.findByRole('heading', { name: '平面配置圖' })).toBeInTheDocument()
     expect(screen.getByText('第 2 版')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '平面配置圖 第 2 版' })).toHaveAttribute('src', '/api/share/abc/document')
-    expect(screen.getByRole('link', { name: /放大看原圖/ })).toHaveAttribute('href', '/api/share/abc/document')
-    expect(screen.queryByRole('link', { name: '開啟原圖' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /放大看/ }))
+    expect(await screen.findByRole('dialog', { name: '看大圖' })).toHaveTextContent('平面配置圖 第 2 版')
+    fireEvent.click(screen.getByRole('button', { name: '關閉大圖' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '看大圖' })).toBeNull())
     expect(screen.getByText(/簽名後代表您同意依這一版施工/)).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })

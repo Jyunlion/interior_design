@@ -7,6 +7,7 @@ import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { useOpenedDrawing } from '../../lib/openedDrawings.ts'
 import ErrorText from '../ErrorText.tsx'
 import SignatureImage from '../SignatureImage.tsx'
+import DrawingImage from './DrawingImage.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import NextStep from './NextStep.tsx'
 import TellDesigner from './TellDesigner.tsx'
@@ -73,10 +74,10 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
           </div>
         )}
         {isImage ? (
-          <a className="document-preview-link" href={url} target="_blank" rel="noreferrer">
+          <DrawingImage documentId={document.id} url={url} title={`${document.title} 第 ${document.version} 版`} className="document-preview-link">
             <img className="document-preview" src={url} alt={`${document.title} 第 ${document.version} 版`} onError={() => setFailed(true)} />
-            <span className="document-preview-link__zoom">放大看原圖</span>
-          </a>
+            <span className="document-preview-link__zoom">放大看</span>
+          </DrawingImage>
         ) : (
           openLink(signing && opened ? '再看一次 PDF 圖面' : '開啟 PDF 圖面', readFirst ? 'primary' : 'secondary')
         )}
