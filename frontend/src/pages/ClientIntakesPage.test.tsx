@@ -111,6 +111,25 @@ describe('ClientIntakesPage', () => {
     expect(screen.getByText('近 12 個月來了 18 位新客，其中 7 位簽了設計委託單，5 位簽了工程報價。')).toBeInTheDocument()
   })
 
+  it('gives only the most urgent prospect the solid LINE button and shows where each one is', async () => {
+    const second: Lead = { ...submittedLead, id: 6, name: '陳先生', idleDays: 0 }
+    const waiting: Lead = { ...submittedLead, id: 7, name: '李小姐', step: 'intake_waiting', waitingFor: 'client', action: { kind: 'remind_intake' } }
+    stubApi([{ ...emptyBoard, leads: [submittedLead, second, waiting, quoteLead] }], [submitted])
+    renderPage()
+    const lines = [await screen.findByRole('link', { name: 'LINE 約見面：王美麗' }), screen.getByRole('link', { name: 'LINE 約見面：陳先生' }), screen.getByRole('link', { name: 'LINE 提醒填寫：李小姐' }), screen.getByRole('link', { name: 'LINE 提醒業主：林宅' })]
+    expect(lines.map((line) => line.classList.contains('button--line'))).toEqual([true, false, false, false])
+    expect(lines.map((line) => line.classList.contains('button--line-next'))).toEqual([false, true, true, true])
+    expect(screen.getAllByRole('img', { name: /^談到：/ }).map((tape) => tape.getAttribute('aria-label'))).toEqual(['談到：約見面', '談到：約見面', '談到：填調查', '談到：已建案'])
+  })
+
+  it('keeps the solid LINE button in the opened profile on a desk', async () => {
+    stubScreenWidth(1280)
+    stubApi([{ ...emptyBoard, leads: [submittedLead, quoteLead] }], [submitted])
+    renderPage()
+    expect(await screen.findByRole('link', { name: 'LINE 約見面：王美麗' })).toHaveClass('button--line')
+    expect(screen.getByRole('link', { name: 'LINE 提醒業主：林宅' })).toHaveClass('button--line-next')
+  })
+
   it('opens a prospect as a profile with the next step at the bottom, also from older links', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-08T02:00:00Z') })
     stubApi([{ ...emptyBoard, leads: [quoteLead, submittedLead] }], [submitted])

@@ -119,6 +119,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 狀態不只靠顏色：選中＝實底，完成＝勾，換你處理＝黃色加粗體字，虛線＝還沒生效或範例，停用要看得出原因。
 - 只有一個數字最重要的頁面（報價、結算單），把它放進底部操作列的 `action-bar__total`，後果寫在按鈕上方一行。要列印的頁面以列印為主要按鈕，LINE 用白底。
 - 整頁都空著時，開始的按鈕放在示意圖上方，不留空的底部操作列。
+- 主要按鈕不浮在內容上：有底部導覽的清單頁放在導覽上方不透明的 `library-bar`，電腦上放在清單標題那一列。
 - 有步驟的事畫成步驟並標出現在第幾步（交屋點交）；檢查類頁面先列各項還差幾筆，沒完成的在前，點開才看明細。
 
 ### 響應式與無障礙
@@ -246,7 +247,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 當面簡報（[proposal-present-mode](plans/2026-12-24-proposal-present-mode.md)）只放業主可以看的內容，照片在上、按鈕在拇指區，橫式改左右排。設計師替業主記的決定一律寫「當面」，不寫成業主已確認，不算簽認文件。
 - 提案草稿編輯（[proposal-from-liked-photos](plans/2026-12-24-proposal-from-liked-photos.md)）：照業主頁的節奏排大照片，點照片才出現動作與文字；文字欄用只有底線的 `ink-input`。1024px 以上左欄是業主看到的即時預覽，可拖曳照片與圖檔，每種拖曳都要有按鈕的做法。
 - 一起看照片（`PhotoDeck`，[style-chat-with-photos](plans/2026-12-24-style-chat-with-photos.md)）：業主拿著手機用的全螢幕，一次一張，右滑喜歡、左滑不喜歡，兩顆 68px 按鈕寫字加圖示，略過與回上一張在下面，捲尺寫看到第幾張。從一張照片不替業主下結論，結果先列張數再讓設計師改。
-- 洽談中的客人（[leads-next-step](plans/2026-12-24-leads-next-step.md)）：一人一列、一個下一步。階段文字只在 `lib/prospects.ts`，按鈕只在 `useProspectActions`。
+- 洽談中的客人（[leads-next-step](plans/2026-12-24-leads-next-step.md)）：一人一列、一個下一步，捲尺（`StepTape`）畫出談到哪一步。只有最急的那位用實底按鈕和有字的捲尺，其他人用白底綠框的 `button--line-next`；電腦上實底按鈕在右邊打開的那位。階段文字只在 `lib/prospects.ts`，按鈕只在 `useProspectActions`。
 
 **工地與師傅**
 - 工地排程（[site-schedule-tab](plans/2026-12-24-site-schedule-tab.md)）：現場問題一次一件，照片在前、一個主要動作。新增提醒加進 `lib/siteReminders.ts`，不另開黃框；一行提醒的樣式共用 `styles/reminders.css`。

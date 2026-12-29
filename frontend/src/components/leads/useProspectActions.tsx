@@ -17,13 +17,13 @@ import { estimatePath } from '../../lib/casePlaces.ts'
 
 type Form = 'meeting' | 'pause' | 'name'
 
-type Props = { prospect: Prospect; compact?: boolean; onChanged: () => void }
+type Props = { prospect: Prospect; compact?: boolean; leads?: boolean; onChanged: () => void }
 
 export type ProspectActions = { step: LeadActionView | null; main: ReactNode; menu: ReactNode; form: ReactNode; message: ReactNode; openMeeting: () => void }
 
 const portfolioLinkOf = ({ intake }: Prospect) => (intake?.portfolio ? shareUrl(intake.portfolio.token) : '')
 
-export function useProspectActions({ prospect, compact = false, onChanged }: Props): ProspectActions {
+export function useProspectActions({ prospect, compact = false, leads = true, onChanged }: Props): ProspectActions {
   const { name, lead, paused, intake } = prospect
   const [form, setForm] = useState<Form | null>(null)
   const [busy, setBusy] = useState(false)
@@ -51,14 +51,14 @@ export function useProspectActions({ prospect, compact = false, onChanged }: Pro
     if (step && lead) {
       if ('to' in step) {
         return (
-          <Link className={`button${size} ${lead.waitingFor === 'designer' ? 'button--primary' : 'button--secondary'}`} to={step.to} aria-label={`${step.label}：${name}`}>
+          <Link className={`button${size} ${leads && lead.waitingFor === 'designer' ? 'button--primary' : 'button--secondary'}`} to={step.to} aria-label={`${step.label}：${name}`}>
             {step.label}
           </Link>
         )
       }
       const record = () => void run(() => (lead.reminder ? recordTodoReminder(lead.id, lead.reminder) : intakeApi.recordReminder(lead.id)))
       return (
-        <a className={`button${size} button--line`} href={lineShareUrl(step.message)} target="_blank" rel="noreferrer" aria-label={`${step.label}：${name}`} onClick={step.records ? record : undefined}>
+        <a className={`button${size} ${leads ? 'button--line' : 'button--secondary button--line-next'}`} href={lineShareUrl(step.message)} target="_blank" rel="noreferrer" aria-label={`${step.label}：${name}`} onClick={step.records ? record : undefined}>
           {step.label}
         </a>
       )
