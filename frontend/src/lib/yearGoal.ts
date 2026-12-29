@@ -1,6 +1,7 @@
 import type { UsualCaseSource, YearCase, YearCaseUnsure, YearGoal } from '../api/types.ts'
 import { caseMarginPath, caseFormPath } from './casePlaces.ts'
 import { fullDate, monthDay } from './dateText.ts'
+import { unfinishedCostsText } from './expenses.ts'
 import { formatAmount } from './format.ts'
 import { finishDay, type NextCase } from './nextCase.ts'
 
@@ -27,7 +28,11 @@ function tenths(rounded: number): string {
 }
 
 export function isAtMost({ done, inHand, unsure }: Pick<YearGoal, 'done' | 'inHand' | 'unsure'>): boolean {
-  return unsure.length === 0 && [...done, ...inHand].some(({ atMost }) => atMost)
+  return unsure.length === 0 && !stillMissesCosts(done) && inHand.some(({ atMost }) => atMost)
+}
+
+export function stillMissesCosts(done: YearCase[]): boolean {
+  return done.some(({ costsIncomplete }) => costsIncomplete)
 }
 
 export type Missing = { amount: number; cases: number | null }
@@ -56,14 +61,7 @@ function earnedText(year: YearGoal): string {
   if (untouched(year)) {
     return year.unsure.some(({ completed }) => completed) ? '今年做完的案子還看不準' : '今年還沒有做完的案子'
   }
-  return year.earned < 0 ? `今年到現在還差 ${wanText(-year.earned)}才打平` : `${earnedLabel(year)} ${wanText(year.earned)}`
-}
-
-function earnedLabel({ done, unsure }: YearGoal): string {
-  if (!done.some(({ atMost }) => atMost)) {
-    return '今年已經留下'
-  }
-  return `今年到現在${unsure.length === 0 ? '最多' : '大約'}留下`
+  return year.earned < 0 ? `今年到現在還差 ${wanText(-year.earned)}才打平` : `${stillMissesCosts(year.done) ? '今年到現在大約留下' : '今年已經留下'} ${wanText(year.earned)}`
 }
 
 function reachText(year: YearGoal): string {
@@ -124,7 +122,7 @@ export function pictureText(year: YearGoal): string {
 }
 
 const unsureReasons: Record<YearCaseUnsure, string> = {
-  few_expenses: '驗收了，但支出還沒記齊',
+  few_expenses: `驗收了，但${unfinishedCostsText}`,
   no_costs: '簽了，但還沒有成本',
   no_finish: '沒填預計完工日，不知道算不算今年',
   no_acceptance: '封存時沒有驗收，不知道算哪一年',
@@ -149,18 +147,18 @@ export function yearCaseLink({ caseId, completed, unsure }: YearCase): string {
   }
 }
 
-export function yearCaseNote({ completed, on, atMost }: YearCase, today: string): string {
+export function yearCaseNote({ completed, on, atMost, costsIncomplete }: YearCase, today: string): string {
   const day = completed ? `${monthDay(on)} 驗收` : on <= today ? '等驗收，先算今年' : `預計 ${on.slice(0, 4) === today.slice(0, 4) ? monthDay(on) : fullDate(on)} 做完`
-  return atMost ? `${day}・成本還看不準` : day
+  return costsIncomplete ? `${day}・${unfinishedCostsText}` : atMost ? `${day}・成本還看不準` : day
 }
 
 export function usualCaseTitle({ profit }: YearGoal['usual']): string {
   return profit < 0 ? `平常一案虧 ${wanText(-profit)}` : `平常一案賺 ${wanText(profit)}`
 }
 
-export function usualCaseNote({ acceptedOn, completed, designFees }: UsualCaseSource, today: string): string {
+export function usualCaseNote({ acceptedOn, completed, designFees, costsIncomplete }: UsualCaseSource, today: string): string {
   const day = acceptedOn === '' ? (completed ? '已封存' : '手上的，還沒驗收') : `${acceptedOn.slice(0, 4) === today.slice(0, 4) ? monthDay(acceptedOn) : fullDate(acceptedOn)} 驗收`
-  return designFees > 0 ? `${day}・含設計費 ${wanText(designFees)}` : day
+  return [day, designFees > 0 ? `含設計費 ${wanText(designFees)}` : '', costsIncomplete ? unfinishedCostsText : ''].filter(Boolean).join('・')
 }
 
 export function isMiddle(index: number, count: number): boolean {

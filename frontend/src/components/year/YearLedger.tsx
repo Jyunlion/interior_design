@@ -4,7 +4,7 @@ import type { YearCase, YearGoal } from '../../api/types.ts'
 import { caseMarginPath } from '../../lib/casePlaces.ts'
 import { foldRows } from '../../lib/foldRows.ts'
 import { studioCostsPath } from '../../lib/studioCosts.ts'
-import { isAtMost, isMiddle, unsureText, usualCaseNote, usualCaseTitle, wanText, yearCaseLink, yearCaseNote } from '../../lib/yearGoal.ts'
+import { isAtMost, isMiddle, stillMissesCosts, unsureText, usualCaseNote, usualCaseTitle, wanText, yearCaseLink, yearCaseNote } from '../../lib/yearGoal.ts'
 import Money from '../Money.tsx'
 import MoneyFold from '../MoneyFold.tsx'
 import MoreRows from '../MoreRows.tsx'
@@ -25,7 +25,7 @@ function CaseRows({ cases, today, shown = casesShown }: { cases: YearCase[]; tod
             </span>
             {!found.unsure && (
               <span className="group__aside">
-                {found.completed && !found.atMost ? <Money amount={found.profit} /> : <span className="money">{`${found.atMost ? '最多' : '約'} ${wanText(found.profit)}`}</span>}
+                {found.completed && !found.costsIncomplete ? <Money amount={found.profit} /> : <span className="money">{`${found.atMost ? '最多' : '約'} ${wanText(found.profit)}`}</span>}
               </span>
             )}
             <span className="chevron" aria-hidden="true">
@@ -134,7 +134,7 @@ function YearLedger({ year }: { year: YearGoal }) {
         <CostsLine label="工作室開銷，到今天" amount={studioCostsPaid} />
         <Line label="合計">
           <strong>
-            {done.some(({ atMost }) => atMost) ? `約 ${wanText(year.earned)}` : <Money amount={year.earned} />}
+            {stillMissesCosts(done) ? `約 ${wanText(year.earned)}` : <Money amount={year.earned} />}
           </strong>
         </Line>
       </Section>
