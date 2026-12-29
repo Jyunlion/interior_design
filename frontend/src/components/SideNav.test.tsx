@@ -66,6 +66,16 @@ describe('SideNav', () => {
     expect(screen.getAllByRole('button', { name: '快速新增' })).toHaveLength(1)
   })
 
+  it.each([1280, 390])('draws a different icon before every label at %d px, hidden from screen readers', async (width) => {
+    stubScreenWidth(width)
+    openAt('/')
+    const links = await within(await nav()).findAllByRole('link')
+    const icons = links.map((link) => link.querySelector('svg[aria-hidden="true"]')?.innerHTML)
+
+    expect(icons).not.toContain(undefined)
+    expect(new Set(icons).size).toBe(links.length)
+  })
+
   it('goes back to the bottom navigation when the screen gets narrow', async () => {
     const resize = stubScreenWidth(1280)
     openAt('/')
