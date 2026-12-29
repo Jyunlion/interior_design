@@ -102,6 +102,11 @@ func (s *Store) TakeOverSite(ctx context.Context, visit CrewAssignment, offer *T
 			ON CONFLICT (crew_assignment_id) DO NOTHING`, visit.ID, offer.AfterTrade, string(lines), input.Name, now, input.Fine); err != nil {
 			return fmt.Errorf("insert take-over: %w", err)
 		}
+		if visit.StartsOn == s.taipeiToday() && visit.ArrivedAt == nil {
+			if err := recordArrival(ctx, tx, visit.ID, now); err != nil {
+				return err
+			}
+		}
 		if input.Fine {
 			return touchCase(ctx, tx, visit.CaseID, now)
 		}

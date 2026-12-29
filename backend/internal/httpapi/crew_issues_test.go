@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
@@ -460,6 +461,45 @@ func TestTheCrewPriceStaysOutOfTheChangeOrderDraft(t *testing.T) {
 		if order.Title != want || strings.Contains(order.Reason, "6000") || strings.Contains(order.Reason, "可以做嗎") {
 			t.Errorf("draft = %q / %q, want title %q without the amount", order.Title, order.Reason, want)
 		}
+	}
+}
+
+func TestTheAmountACrewNamedIsOfferedAsTheCostOnlyToTheDesigner(t *testing.T) {
+	t.Parallel()
+	env := newCrewIssueEnv(t)
+	draftOf := func(description string) (string, designerChangeOrder) {
+		env.t.Helper()
+		converted := env.act(env.report(store.CrewIssueInput{Name: "阿明", Description: description}).ID, "change-order", nil, http.StatusOK)
+		path := fmt.Sprintf("/api/change-orders/%d", *converted.ChangeOrderID)
+		var order designerChangeOrder
+		env.do(http.MethodGet, path, nil, http.StatusOK, &order)
+		return path, order
+	}
+	if _, order := draftOf("牆內漏水"); order.CrewAsked != nil {
+		t.Fatalf("a cost was made up: %+v", order.CrewAsked)
+	}
+	path, order := draftOf("水管爛掉，要兩工，一工3517")
+	if want := (store.CrewCost{Trade: "水電", Amount: 3517, Unit: "工", QuantityMilli: 2000}); order.CrewAsked == nil || *order.CrewAsked != want {
+		t.Fatalf("asked = %+v, want %+v", order.CrewAsked, want)
+	}
+	if len(order.Items) != 0 || order.Total != 0 {
+		t.Fatalf("the draft was priced by itself: %+v", order.Items)
+	}
+
+	line := item("水電", "換水管", "工", 2000, 5000)
+	line["unitCost"] = 3517
+	env.do(http.MethodPut, path, map[string]any{"title": order.Title, "reason": order.Reason, "items": []map[string]any{line}}, http.StatusOK, nil)
+	var saved designerChangeOrder
+	env.do(http.MethodGet, path, nil, http.StatusOK, &saved)
+	if saved.CrewAsked != nil || saved.Items[0].UnitCost != 3517 {
+		t.Fatalf("saved = %+v", saved)
+	}
+	var sent store.ChangeOrder
+	env.do(http.MethodPost, path+"/send", nil, http.StatusOK, &sent)
+	var seen json.RawMessage
+	env.crew.do(http.MethodGet, "/api/share/"+sent.ShareToken, nil, http.StatusOK, &seen)
+	if body := string(seen); strings.Contains(body, "3517") || strings.Contains(body, "crewAsked") || !strings.Contains(body, "換水管") {
+		t.Errorf("the client is sent the crew's cost: %s", body)
 	}
 }
 

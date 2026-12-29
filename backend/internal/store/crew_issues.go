@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -364,6 +365,30 @@ func crewIssueChangeOrderInput(issue CrewIssue, photoIDs []int64) ChangeOrderInp
 		reason += "：\n" + told
 	}
 	return ChangeOrderInput{Title: title, Reason: reason, Items: []domain.LineItem{}, PhotoIDs: photoIDs}
+}
+
+type CrewCost struct {
+	Trade         string `json:"trade"`
+	Amount        int64  `json:"amount"`
+	Unit          string `json:"unit"`
+	QuantityMilli int64  `json:"quantityMilli"`
+}
+
+func (s *Store) CrewCostOfOrder(ctx context.Context, orderID int64) (*CrewCost, error) {
+	var trade, description string
+	err := s.db.QueryRowContext(ctx, `SELECT a.trade, i.description FROM crew_issues i JOIN crew_assignments a ON a.id = i.crew_assignment_id
+		WHERE i.change_order_id = ? ORDER BY i.id LIMIT 1`, orderID).Scan(&trade, &description)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load the crew report behind change order: %w", err)
+	}
+	asked, ok := domain.SpokenCostIn(description)
+	if !ok {
+		return nil, nil
+	}
+	return &CrewCost{Trade: strings.TrimSpace(trade), Amount: asked.Amount, Unit: asked.Unit, QuantityMilli: asked.QuantityMilli}, nil
 }
 
 func setCrewIssueStatus(ctx context.Context, tx *Tx, id int64, status CrewIssueStatus, now string) error {

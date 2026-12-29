@@ -26,6 +26,7 @@ test('the next trade looks at what the previous one left, and the designer can t
     await expect(crewPage.getByRole('button', { name: '做完了，回報完工' })).toBeEnabled()
     await check.getByRole('button', { name: '都沒問題' }).click()
     await expect(crewPage.getByText(`${painter}看過木作做好的地方，都沒問題`)).toBeInViewport()
+    await expect(crewPage.getByRole('region', { name: '進場資訊' })).toContainText('到工地')
   })
 
   await test.step('it was a wrong tap: there is a crack to report', async () => {

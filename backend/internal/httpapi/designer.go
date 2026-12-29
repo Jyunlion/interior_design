@@ -646,13 +646,26 @@ func (a *api) createChangeOrder(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusCreated, order, err)
 }
 
+type designerChangeOrder struct {
+	store.ChangeOrder
+	CrewAsked *store.CrewCost `json:"crewAsked,omitempty"`
+}
+
 func (a *api) getChangeOrder(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
 	order, err := a.store.GetChangeOrder(r.Context(), id)
-	respond(w, http.StatusOK, order, err)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view := designerChangeOrder{ChangeOrder: order}
+	if order.Status == store.ChangeOrderDraft && len(order.Items) == 0 {
+		view.CrewAsked, err = a.store.CrewCostOfOrder(r.Context(), id)
+	}
+	respond(w, http.StatusOK, view, err)
 }
 
 func (a *api) recordChangeOrderReminder(w http.ResponseWriter, r *http.Request) {
