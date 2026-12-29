@@ -142,10 +142,6 @@
     border-radius: 0 0 var(--radius-group) var(--radius-group);
   }
 
-  .money-desk #uninvoiced .field {
-    max-width: 280px;
-  }
-
   .money-desk #uninvoiced .group > li {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 348px;

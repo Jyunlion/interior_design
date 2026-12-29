@@ -172,7 +172,7 @@ describe('ReceivablesPage', () => {
       </MemoryRouter>,
     )
     const pay = await screen.findByRole('link', { name: /還沒付師傅/ })
-    expect(pay).toHaveTextContent('另有 NT$ 91,000 待核對')
+    expect(pay).toHaveTextContent('還沒付師傅 NT$ 0待核對 NT$ 91,000')
     fireEvent.click(pay)
     expect(await screen.findByRole('link', { name: /阿明.*NT\$\s91,000去核對/ })).toHaveAttribute('href', '/cases/1?tab=expenses#crew-claims')
     expect(screen.queryByText('沒有還沒付師傅的錢。')).toBeNull()
@@ -651,7 +651,7 @@ describe('ReceivablesPage', () => {
         </MemoryRouter>,
       )
       const payables = await screen.findByRole('region', { name: '該付的錢' })
-      expect(screen.getByRole('link', { name: /還沒付師傅/ })).toHaveTextContent('NT$ 30,000該付了 NT$ 15,000其他還沒到付款日')
+      expect(screen.getByRole('link', { name: /還沒付師傅/ })).toHaveTextContent('還沒付師傅 該付了NT$ 15,000總共 NT$ 30,000')
       expect(payables).toHaveTextContent('1 筆到付款日了，NT$ 15,000另 1 筆還沒到付款日')
       fireEvent.click(within(payables).getByRole('button', { name: '全部標記已付' }))
       expect(payables).toHaveTextContent('其中 NT$ 15,000（1 筆）還沒到付款日。')
@@ -1007,13 +1007,19 @@ describe('ReceivablesPage uninvoiced payments', () => {
     }
   })
 
-  it('filters uninvoiced payments by month', async () => {
-    stubMoney(true, '/money#uninvoiced')
-    const section = await screen.findByRole('region', { name: '還沒開發票' })
-    await within(section).findByText('王宅・第 1 期')
-    fireEvent.change(within(section).getByLabelText('收款月份（不選就是全部）'), { target: { value: '2026-12' } })
-    await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
-    expect(within(section).getByText('林宅・設計費')).toBeInTheDocument()
+  it('filters uninvoiced payments by month, one tap from every month to this one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T04:00:00Z') })
+    try {
+      stubMoney(true, '/money#uninvoiced')
+      const section = await screen.findByRole('region', { name: '還沒開發票' })
+      await within(section).findByText('王宅・第 1 期')
+      expect(within(section).getByLabelText('收款月份')).toHaveDisplayValue('全部月份')
+      fireEvent.click(within(section).getByRole('button', { name: '上一個月：2026 年 12 月' }))
+      await waitFor(() => expect(within(section).queryByText('王宅・第 1 期')).not.toBeInTheDocument())
+      expect(within(section).getByText('林宅・設計費')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('folds the uninvoiced list with its count and total until it is opened', async () => {
