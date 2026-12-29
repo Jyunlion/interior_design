@@ -45,6 +45,13 @@ describe('DesignOverview', () => {
     expect(screen.getByRole('link', { name: /^丈量尺寸/ })).toHaveAttribute('href', '/cases/7/measurements')
   })
 
+  it('puts the next step on its row with a button, and keeps what has not started one tap away', async () => {
+    show(() => [{ ...overview, surfaceSpacesUnchosen: 7 }, 200])
+    expect(await screen.findByRole('link', { name: '丈量現場' })).toHaveAttribute('href', '/cases/7/measurements')
+    expect(screen.getByRole('link', { name: '燈具表 還沒開始' })).toHaveAttribute('href', '/cases/7/lights')
+    expect(screen.getByRole('link', { name: /^面材表/ })).toHaveTextContent('7 間還沒選')
+  })
+
   it('says when this phone still holds measurements that were not saved', async () => {
     saveLocalMeasurements(7, [], [{ ...blankMeasurement('客廳'), length: '520', width: '410' }])
     show((url) => [url.endsWith('/measurements') ? [] : overview, 200])
