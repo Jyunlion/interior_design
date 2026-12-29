@@ -220,7 +220,7 @@ describe('CaseCrewIssues', () => {
     const calls = stubApi([decided])
     renderIssues()
     fireEvent.click(await screen.findByRole('button', { name: 'LINE 告訴師傅' }))
-    expect(screen.getByLabelText('新的議定工錢（水電）')).toHaveValue('91000')
+    expect(await screen.findByLabelText('新的議定工錢（水電）')).toHaveValue('91000')
     expect(calls).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: '改工錢並告訴師傅' }))
     const line = await screen.findByRole('link', { name: '傳到 LINE' })
