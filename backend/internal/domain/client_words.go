@@ -25,6 +25,7 @@ var (
 		`\d{3,}\s*(?:[/／]|[一每])\s*` + pricedUnit,
 	}, "|"))
 	leadsToAmount    = regexp.MustCompile(`(?:追加|加價|加收|多收|補貼|補|加|收|算|要|需要|需|報|報價|工錢|工資|費用|價錢|師傅|另外|再|多|大概|大約|約|差不多|總共|共|一共|是|\s)+$`)
+	notMoney         = regexp.MustCompile(`[A-Za-z][A-Za-z\d]*\d[kK]|\d{4,}\s*[kK]|[48][kK]\s*(?:電視|螢幕|畫質|投影|攝影|監視)`)
 	groupedThousands = regexp.MustCompile(`(\d),(\d{3})`)
 	spokenClause     = regexp.MustCompile(`([^，,。！？!?；;、]*)([，,。！？!?；;、]*)`)
 	endsAsking       = regexp.MustCompile(`[嗎呢吧]\s*$`)
@@ -49,12 +50,21 @@ func WithoutAmounts(text string) string {
 	return strings.Join(kept, "\n")
 }
 
+func withoutLookalikes(text string) string {
+	return notMoney.ReplaceAllStringFunc(text, func(word string) string {
+		if strings.HasPrefix(strings.ToUpper(word), "NT") {
+			return word
+		}
+		return strings.Repeat("x", len(word))
+	})
+}
+
 func lineWithoutAmounts(line string) (string, bool) {
 	var kept strings.Builder
 	found, dropped := false, false
 	for _, clause := range spokenClause.FindAllStringSubmatch(groupedThousands.ReplaceAllString(line, "$1$2"), -1) {
 		text, end := clause[1], clause[2]
-		if at := spokenAmount.FindStringIndex(text); at != nil {
+		if at := spokenAmount.FindStringIndex(withoutLookalikes(text)); at != nil {
 			found, dropped = true, true
 			if before := leadsToAmount.ReplaceAllString(text[:at[0]], ""); utf8.RuneCountInString(strings.TrimSpace(before)) >= minKeptBeforeCost {
 				kept.WriteString(before + "，")
