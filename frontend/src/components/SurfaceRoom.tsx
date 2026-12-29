@@ -1,13 +1,19 @@
+import { Link } from 'react-router'
 import type { SurfaceInput, SurfaceSchedule } from '../api/types.ts'
 import { finishText, type FinishView, gapsOf, gapsText, type RoomView, sizeText, stateLabels, surfaceLabels, surfaceRowKey, type SurfaceView, quoteText } from '../lib/surfaces.ts'
+import { hiddenFromCrew } from '../lib/surfaceVisibility.ts'
 import type { Spec } from '../lib/sharedSpecs.ts'
 import type { RowEditors } from '../lib/useRowEditors.ts'
 import RowEditor from './RowEditor.tsx'
+import SeenBy from './SeenBy.tsx'
 import SurfaceEditor from './SurfaceEditor.tsx'
 
-type Props = { room: RoomView; schedule: SurfaceSchedule; rows: RowEditors; shared: Spec[]; startsOpen: boolean; onSave: (surfaces: SurfaceInput[]) => Promise<boolean> }
+type Props = { caseId: number; room: RoomView; schedule: SurfaceSchedule; rows: RowEditors; shared: Spec[]; startsOpen: boolean; onSave: (surfaces: SurfaceInput[]) => Promise<boolean> }
 
 function StateBadge({ state }: Pick<FinishView, 'state'>) {
+  if (state === 'own') {
+    return <SeenBy who="me" />
+  }
   const { label, tone } = stateLabels[state]
   return tone === 'muted' ? <span className="muted">{label}</span> : <span className={`badge badge--${tone}`}>{label}</span>
 }
@@ -40,8 +46,9 @@ function FinishLine({ surface, view, shared }: { surface: SurfaceView; view: Fin
   )
 }
 
-function SurfaceRow({ surface, schedule, rows, shared, onSave }: { surface: SurfaceView } & Pick<Props, 'schedule' | 'rows' | 'shared' | 'onSave'>) {
+function SurfaceRow({ caseId, surface, schedule, rows, shared, onSave }: { surface: SurfaceView } & Pick<Props, 'caseId' | 'schedule' | 'rows' | 'shared' | 'onSave'>) {
   const key = surfaceRowKey(surface)
+  const hidden = rows.isOpen(key) ? [] : hiddenFromCrew(caseId, surface)
   return (
     <li id={`surface-${key}`} className="surface-item">
       <button type="button" className="surface-row" aria-expanded={rows.isOpen(key)} onClick={() => rows.toggle(key)}>
@@ -50,6 +57,11 @@ function SurfaceRow({ surface, schedule, rows, shared, onSave }: { surface: Surf
         ))}
         {surface.overflow && <span className="text-warning">分出去的比整面還大，請檢查尺寸</span>}
       </button>
+      {hidden.map(({ to, label }) => (
+        <Link key={to} className="surface-hidden" to={to}>
+          {label} <span aria-hidden="true">›</span>
+        </Link>
+      ))}
       <RowEditor rows={rows} row={key}>
         <SurfaceEditor surface={surface} schedule={schedule} onSave={onSave} onDone={() => rows.close(key)} />
       </RowEditor>
@@ -57,7 +69,7 @@ function SurfaceRow({ surface, schedule, rows, shared, onSave }: { surface: Surf
   )
 }
 
-function SurfaceRoom({ room, schedule, rows, shared, startsOpen, onSave }: Props) {
+function SurfaceRoom({ caseId, room, schedule, rows, shared, startsOpen, onSave }: Props) {
   const gaps = gapsText(gapsOf(room.surfaces))
   return (
     <details id={`surfaces-${room.space}`} className="surface-room" open={startsOpen}>
@@ -70,7 +82,7 @@ function SurfaceRoom({ room, schedule, rows, shared, startsOpen, onSave }: Props
       </summary>
       <ul>
         {room.surfaces.map((surface) => (
-          <SurfaceRow key={surface.surface} surface={surface} schedule={schedule} rows={rows} shared={shared} onSave={onSave} />
+          <SurfaceRow key={surface.surface} caseId={caseId} surface={surface} schedule={schedule} rows={rows} shared={shared} onSave={onSave} />
         ))}
       </ul>
     </details>
