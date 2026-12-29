@@ -23,6 +23,7 @@ Goal: every interface starts from a deliberate, project-specific direction for h
    - information architecture and navigation, in the users' words and mental model;
    - every screen's states: loading, empty, error, partial and success;
    - interaction and feedback: response times, undo and confirmation, validation timing;
+   - visual hierarchy and signifiers: each screen's focal point, and how interactive elements and their states look;
    - forms and input, content and microcopy, responsive behavior, accessibility.
    Write project-specific rules where the domain needs them (e.g. checkout, booking, data entry under time pressure). Where the project deliberately departs from a baseline rule, write why.
 6. **Compare directions.** Draft two contrasting directions in one or two lines each, covering both UX (e.g. guided steps vs. one dense screen) and visuals, compare them against the users and content from step 2, and pick one. Then check the visuals against the generic traits listed in the `frontend-design` skill; revise anything that would look the same for any similar product, and say what changed.
@@ -46,8 +47,14 @@ Every project starts here and refines them in `docs/design.md`.
 - **Accessibility:** WCAG 2.2 AA: keyboard operable, visible focus never hidden, sufficient contrast, labeled controls, no puzzle-style authentication, reduced-motion support.
 - **Responsive:** works from 360 px wide up to desktop without horizontal scrolling; layouts and tables adapt instead of shrinking.
 - **Content:** plain zh-TW in the users' words, no internal jargon; buttons start with a verb and say what happens.
+- **Guide with visual hierarchy and signifiers, not text:** users see what matters and what they can do without reading instructions.
+  - Hierarchy: one focal point per screen, on the main content or the primary action. Show importance through size, weight, contrast, position and white space, and group related things by proximity. If everything is emphasized, nothing is.
+  - Signifiers: what can be used looks usable. Buttons look pressable, links look like links, fields look fillable, draggable items have a handle, expandable rows a chevron, and scrollable areas show part of the next item. Static content never looks clickable.
+  - State: current, selected, disabled and done are visible at a glance, never by color alone.
+  - Icons: a familiar icon may stand alone with an accessible name; an unfamiliar one gets a one- or two-word label, not a sentence.
+  - Test: imagine the screen without its helper text. If a first-time user can still tell what it is for, what matters most and what to do next, delete the text; if not, strengthen the hierarchy or signifiers first.
 - **On-screen text:** no explanatory text by default; headings, labels and buttons carry the meaning.
-  - When something is unclear, fix the name, layout or flow first. Add help only when users would otherwise enter something wrong, spend money, lose something, or miss a result the screen does not show: one sentence, next to where it matters, longer help behind 「了解更多」.
+  - When something is unclear, fix the hierarchy, signifiers, name, layout or flow first. Add help only when users would otherwise enter something wrong, spend money, lose something, or miss a result the screen does not show: one sentence, next to where it matters, longer help behind 「了解更多」.
   - Never repeat: no subtitle that restates the heading, no hint or placeholder that restates the label.
   - Requirements, design rationale, feature descriptions (「此功能會…」) and developer notes belong in the docs, not on the screen.
   - Error messages, accessible names and legally required text are not subject to trimming.
