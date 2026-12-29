@@ -89,7 +89,7 @@ import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
 import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import CrewReadinessGaps from './CrewReadinessGaps.tsx'
-import SentAlong from './SentAlong.tsx'
+import { SentAlong } from './lazySentAlong.ts'
 import VisitRest from './VisitRest.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
 import SiteKeys from '../keys/SiteKeys.tsx'
@@ -1269,7 +1269,11 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
           message={payOnly && pendingOrders.length > 0 ? workOrderMessage(assignment, pendingOrders, shareUrl(linkToken)) : payOnly ? agreedPayMessage(assignment, terms, shareUrl(linkToken)) : crewMessage(assignment, shareUrl(linkToken), linkWork, withPay, linkSelections, linkDrawings)}
           extra={
             <>
-              {!payOnly && <SentAlong assignment={assignment} onSave={(input) => run(() => visitsApi.updateCrewAssignment(assignment.id, input))} />}
+              {!payOnly && (
+                <Suspense>
+                  <SentAlong assignment={assignment} onSave={(input) => run(() => visitsApi.updateCrewAssignment(assignment.id, input))} />
+                </Suspense>
+              )}
               {payChoice}
             </>
           }
