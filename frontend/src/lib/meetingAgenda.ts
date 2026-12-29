@@ -174,7 +174,7 @@ function lineStatus(line: AgendaLine): string {
   }
   switch (line.kind) {
     case 'request':
-      return line.source ? `業主問${clientRequestSourceName({ sourceKind: line.source })}` : '業主想調整'
+      return line.source ? `業主問${clientRequestSourceName({ sourceKind: line.source })}` : '業主提問或調整'
     case 'need':
       return isAvoided({ text: line.title.slice(line.title.indexOf(' ') + 1), priority: 'must' }) ? '業主不要，還沒避開' : '「一定要」，還沒安排'
     case 'design_agreement':

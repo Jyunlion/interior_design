@@ -183,11 +183,11 @@ function RequestItem({ request, context, title = clientRequestTitle(request), on
   return (
     <li className="group__item">
       <div className="row">
-        <span className="group__title">{title || '想調整'}</span>
+        <span className="group__title">{title || '提問或調整'}</span>
         {request.status === 'received' ? (
           <RequestWait since={request.createdAt} />
         ) : (
-          <StatusBadge status={request.status} label={request.sourceKind && request.status === 'declined' ? '已回覆' : undefined} />
+          <StatusBadge status={request.status} label={request.status === 'declined' ? '已回覆' : undefined} />
         )}
       </div>
       <p className="pre-wrap">{request.description}</p>
@@ -200,14 +200,14 @@ function RequestItem({ request, context, title = clientRequestTitle(request), on
       <ErrorText message={error} />
       {request.status === 'received' && !declining && (
         <div className="button-row">
+          <button type="button" className="button button--primary button--small" onClick={() => setDeclining(true)}>
+            回覆業主
+          </button>
           {!request.sourceKind && (
-            <button type="button" className="button button--primary button--small" disabled={busy} onClick={convert}>
+            <button type="button" className="button button--quiet button--small" disabled={busy} onClick={convert}>
               轉成變更單草稿
             </button>
           )}
-          <button type="button" className={`button button--small ${request.sourceKind ? 'button--primary' : 'button--quiet'}`} onClick={() => setDeclining(true)}>
-            {request.sourceKind ? '回覆業主' : '不處理'}
-          </button>
         </div>
       )}
       {request.status === 'received' && declining && (
