@@ -62,6 +62,13 @@ describe('PeerShareCard while the saved link is still loading', () => {
     render(<PeerShareCard caseId={7} caseName="林宅" />)
     expect(await screen.findByRole('button', { name: '產生同業唯讀連結' })).toBeInTheDocument()
     expect(screen.queryByText('載入中…')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert').closest('details')).toHaveAttribute('open')
+  })
+
+  it('stays folded and says whether a link is out', async () => {
+    heldServer({ 'GET /cases/7/peer-link': { body: { token: 'existing' } } })
+    render(<PeerShareCard caseId={7} caseName="林宅" />)
+    expect((await screen.findByText('連結使用中')).closest('details')).not.toHaveAttribute('open')
   })
 })
 

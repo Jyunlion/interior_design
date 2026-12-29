@@ -691,8 +691,8 @@ describe('CaseFormPage', () => {
   describe('the folded parts when editing', () => {
     const fold = (title: RegExp) => screen.getByText(title, { selector: 'summary' }).closest('details') as HTMLDetailsElement
 
-    async function edit(hash = '') {
-      const saved = { id: 3, name: '王宅', warrantyStart: '', warrantyMonths: 12, startOn: '2026-11-20', finishOn: '2026-12-25', needsPermit: true, permitStage: 'reviewing', summary: {} }
+    async function edit(hash = '', change: object = {}) {
+      const saved = { id: 3, name: '王宅', warrantyStart: '', warrantyMonths: 12, startOn: '2026-11-20', finishOn: '2026-12-25', needsPermit: true, permitStage: 'reviewing', archivedAt: null, summary: {}, ...change }
       vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/warranty-items') ? [] : saved), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
       render(
         <MemoryRouter initialEntries={[`/cases/3/edit${hash}`]}>
@@ -725,6 +725,40 @@ describe('CaseFormPage', () => {
       expect(await screen.findByText('調整預計完工日請寫原因')).toBeInTheDocument()
       expect(fold(/^日期/)).toHaveAttribute('open')
       expect(fold(/^許可/)).not.toHaveAttribute('open')
+    })
+
+    it('open the warranty when its months or one of its lines cannot be saved', async () => {
+      await edit()
+      expect(fold(/^保固/)).toHaveTextContent('12 個月・驗收日起')
+      fireEvent.change(screen.getByLabelText('保固月數'), { target: { value: '0' } })
+      fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+      expect(await screen.findByText('保固月數請填 1 到 120 的整數')).toBeInTheDocument()
+      expect(fold(/^保固/)).toHaveAttribute('open')
+
+      fold(/^保固/).open = false
+      fireEvent(fold(/^保固/), new Event('toggle'))
+      expect(fold(/^保固/)).not.toHaveAttribute('open')
+      fireEvent.change(screen.getByLabelText(/^保固月數/), { target: { value: '12' } })
+      fireEvent.click(screen.getByRole('button', { name: '＋ 新增一項' }))
+      fireEvent.change(screen.getByLabelText('工種'), { target: { value: '磁磚' } })
+      fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+      expect(fold(/^保固/)).toContainElement(await screen.findByText('「磁磚」的保固月數請填 1 到 120 的整數'))
+      expect(fold(/^保固/)).toHaveAttribute('open')
+    })
+
+    it('keep downloads, sharing and archiving folded below the form, the dangerous one last, open only once archived', async () => {
+      await edit()
+      const titles = within(screen.getByRole('region', { name: '下載、分享與封存' })).getAllByText(/^(下載|分享給其他設計師|封存與刪除)$/, { selector: 'summary' })
+      expect(titles.map((title) => title.firstChild?.textContent)).toEqual(['下載', '分享給其他設計師', '封存與刪除'])
+      expect(titles.every((title) => !title.closest('details')?.open)).toBe(true)
+      expect(screen.getByRole('link', { name: /^案件資料.*不含照片/ })).toHaveAttribute('href', '/api/cases/3/export')
+      expect(screen.getByRole('link', { name: /^案件照片.*不含支出收據/ })).toHaveAttribute('download')
+    })
+
+    it('open the archiving part of an archived case so it can be brought back', async () => {
+      await edit('', { archivedAt: '2026-12-10T00:00:00Z', summary: { signedDocumentsCount: 0 } })
+      expect(fold(/^封存與刪除/)).toHaveAttribute('open')
+      expect(screen.getByRole('button', { name: '還原案件' })).toBeInTheDocument()
     })
 
     it('open the one whose value the browser refuses', async () => {
