@@ -10,7 +10,7 @@ Agent calls block the coordinator until every agent ends, so agents work as lane
 2. **Plan the wave**: up to 4 lanes, started in one message, all on this machine. Give each lane 2-3 items in order and the pages and shared files it may change. No page belongs to two lanes in a wave; home and the case page go to one lane each. An item that needs another item goes later in the same lane.
 3. **User testing overlaps**: when a round is due (`wf-autopilot` step 8), it takes one of the 4 lanes and tests `develop` as it was when the wave started. Its findings feed the next wave. Only the pre-release round runs alone.
 4. **Brief** each lane with its items, acceptance criteria, pages, the start time of the wave and this file's path.
-5. **After the wave**: merge the green PRs that lanes could not merge, run the full suites once on the latest `develop` (backend, then e2e) and fix failures before the next wave. Check each report as `wf-autopilot` step 6 says. Ship one docs-only PR with `docs/plans/README.md` and any condensing, and update `docs/autopilot.md`, including the timing rows.
+5. **After the wave**: merge the green PRs that lanes could not merge, run the full CI once on the latest `develop` (`gh api -X POST repos/Jyunlion/interior_design/actions/workflows/ci.yml/dispatches -f ref=develop`; it adds the upgrade rehearsal that PRs into `develop` skip) and fix failures before the next wave. Check each report as `wf-autopilot` step 6 says. Ship one docs-only PR with `docs/plans/README.md` and any condensing, and update `docs/autopilot.md`, including the timing rows.
 
 ## Lane agent, per item
 
@@ -48,4 +48,4 @@ This is the 「交件前檢查」 list that `wf-autopilot` refers to: when the f
 | Case page or 工地 tab content | e2e `sample-case`, `work-standards`, `case-page-landing` |
 | New button with a generic name (更多, 編輯) | grep `frontend/e2e` for that name first |
 | Component that loads data added, renamed or replaced | `silentLoads.test.ts` (or the whole `npm test`, about a minute) |
-| Sentence or button text changed, or now shown twice on a page | grep `frontend/e2e` for the old and new text; design tab also `meeting-agenda`, `case-alerts`, `client-intake` |
+| Sentence, label or button text changed (also breakdowns shared with client pages), or now shown twice on a page | grep `frontend/e2e` for the old and new text; design tab also `meeting-agenda`, `case-alerts`, `client-intake` |

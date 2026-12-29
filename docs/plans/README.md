@@ -51,7 +51,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [overdue-rule-consistency](2026-12-13-overdue-rule-consistency.md) | 逾期判斷全站一致 | #201 |
 | [client-transfer-status](2026-12-13-client-transfer-status.md) | 業主回報匯款後顯示等待確認 | #199 |
 | [e2e-flaky-steps](2026-12-13-e2e-flaky-steps.md) | 修正端對端測試偶發失敗 | #203 |
-| [settlement-transfer-report](2026-12-13-settlement-transfer-report.md) | 結算單「我已匯款」分配到已請款各期，照簽名付清後不用重簽 | #206、#758、#752 |
+| [settlement-transfer-report](2026-12-13-settlement-transfer-report.md) | 結算單「我已匯款」分配到已請款各期，照簽名付清後不用重簽 | #206、#758、#752、#777 |
 | [crew-my-schedule](2026-12-13-crew-my-schedule.md) | 師傅「我的行程」連結（跨案進場列表）與行事曆訂閱 | #205 |
 | [crew-schedule-confirm](2026-12-13-crew-schedule-confirm.md) | 「我的行程」每筆直接「確認會到」 | #215 |
 | [edit-forms-load-guard](2026-12-13-edit-forms-load-guard.md) | 編輯頁載入完成前不給輸入 | #207 |
@@ -260,7 +260,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [quote-new-version-before-sign](2026-12-24-quote-new-version-before-sign.md) | 還沒簽的報價直接改成下一版，原連結照用並列出差異 | #517 |
 | [design-stage-checklist](2026-12-24-design-stage-checklist.md) | 案件頁的設計階段清單與下一步，業主進度跟著走 | #518 |
 | [crew-claim-agreed-split](2026-12-24-crew-claim-agreed-split.md) | 師傅請款照講好的分期帶金額，詢價帶業主選的材料 | #521 |
-| [margin-wording-match](2026-12-24-margin-wording-match.md) | 毛利名稱與「最多」規則統一，折抵訊息只寫一個總計 | #522、#752 |
+| [margin-wording-match](2026-12-24-margin-wording-match.md) | 毛利名稱與「最多」規則統一，折抵訊息只寫一個總計 | #522、#752、#776 |
 | [stale-list-reload](2026-12-24-stale-list-reload.md) | 慢網路時晚到的舊清單不再蓋掉剛改的內容 | #524 |
 | [proposal-none-fits](2026-12-24-proposal-none-fits.md) | 業主可回「都不要，想再調整」，清單改稱「這份還要改」，定案總覽列出提案 | #519 |
 | [designer-daily-small-fixes](2026-12-24-designer-daily-small-fixes.md) | 需求漏加提醒、概算傳出才算傳過、天花高沿用、時程照委託單、插座同算法、洽談列表與案件頁同一個下一步 | #520、#523、#528 |
@@ -419,7 +419,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [stay-where-you-tapped](2026-12-28-stay-where-you-tapped.md) | 按完留在原處：開始挑從最上面、延後就地復原、件數馬上減 | #675 |
 | [new-lead-visit-and-move-in-search](2026-12-28-new-lead-visit-and-move-in-search.md) | 新客人的到場清單，搜尋冰箱、搬家找得到搬進來的日期 | #676 |
 | [steadier-server](2026-12-28-steadier-server.md) | 伺服器更不容易被拖垮，首頁與「還沒到場的料」查詢更快 | #689 |
-| [shorter-long-screens](2026-12-28-shorter-long-screens.md) | 報價編輯只留一列固定列與一個總額，工班排程同一句話只說一次，付款頁先列該付的 | #677、#755 |
+| [shorter-long-screens](2026-12-28-shorter-long-screens.md) | 報價編輯只留一列固定列與一個總額，工班排程同一句話只說一次，付款頁先列該付的 | #677、#755、#779 |
 | [small-daily-shortcuts](2026-12-28-small-daily-shortcuts.md) | 成本加成定單價、期名自動設請款時機、同名排第一、「不用記支出」算收好 | #684 |
 | [same-day-small-payments](2026-12-28-same-day-small-payments.md) | 同一天的幾筆小額合起來到 2 萬，付款前寫出合計 | #687 |
 | [design-handbook](2026-12-28-design-handbook.md) | 設計定案說明書：封面、每個空間、還沒定的，分業主版與師傅版，可列印或存 PDF | #688 |
@@ -442,7 +442,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [slimmer-schedule-and-quote](2026-12-28-slimmer-schedule-and-quote.md) | 排程分頁與報價頁再瘦身 | #705 |
 | [storage-check](2026-12-28-storage-check.md) | 收納夠不夠：家裡的東西對照櫃體表，少多少、在哪個空間 | #706 |
 | [design-cases-board](2026-12-28-design-cases-board.md) | 設計中的案件排在一起：做到哪、換誰、等幾天，會拖到開工的在前 | #707 |
-| [year-goal](2026-12-28-year-goal.md) | 今年賺到哪了：目標、已經留下、手上的案子、還差幾案 | #708 |
+| [year-goal](2026-12-28-year-goal.md) | 今年賺到哪了：目標、已經留下、手上的案子、還差幾案 | #708、#776 |
 | [leave-site-check](2026-12-28-leave-site-check.md) | 師傅離場前按一下確認水電門，沒人確認列進今天收尾 | #709 |
 | [before-moving-in](2026-12-28-before-moving-in.md) | 搬進來之前要辦的事：業主打勾，設計師可改 | #710 |
 | [steadier-under-load](2026-12-28-steadier-under-load.md) | 測試不看運氣；離開後不被上一頁帶走；同名師傅在收支也分開 | #711 |
@@ -452,5 +452,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [check-before-sending](2026-12-28-check-before-sending.md) | 送出報價前對一次：表上沒進報價的、沒定的、要先墊的列在同一處 | #715 |
 | [days-off-everywhere](2026-12-28-days-off-everywhere.md) | 告訴過要改時間就不再催；看板看得到不在；新功能都搜尋得到 | #716 |
 | [first-words-become-needs](2026-12-28-first-words-become-needs.md) | 新增案件寫的內容一鍵變成需求初稿；一定要／不要照選的顯示；換誰處理同一個判斷 | #717 |
-| [screens-that-guide](2026-12-29-screens-that-guide.md) | 用畫面引導：空白畫面示意、表單先問哪一間、開向與櫃型用圖選、誰看得到標記、結帳報表手機版面；展開箭頭、分享頁先看到要做的事、滑過才顯示 | #729～#742 |
-| [first-time-unaided](2026-12-29-first-time-unaided.md) | 第一次用不看說明：傳了沒看得出來、從來電到見面、數量不偷填、日誌只給自己看、業主待辦一份清單、師傅頁常用按鈕固定、還沒定的只有一份、結算後請款、師傅到場與改期 | #743～#751 |
+| [screens-that-guide](2026-12-29-screens-that-guide.md) | 用畫面引導：空白畫面示意、表單先問哪一間、開向與櫃型用圖選、誰看得到標記、結帳報表手機版面；展開箭頭、分享頁先看到要做的事、滑過才顯示 | #729～#742；第十五輪的畫面項目（#756、#761～#766、#768～#771、#773、#774、#778、#780、#781）規則在 [design.md](../design.md) |
+| [first-time-unaided](2026-12-29-first-time-unaided.md) | 第一次用不看說明：傳了沒看得出來、從來電到見面、數量不偷填、日誌只給自己看、業主待辦一份清單、師傅頁常用按鈕固定、還沒定的只有一份、結算後請款、師傅到場與改期 | #743～#751、#753 |
