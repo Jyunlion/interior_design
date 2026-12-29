@@ -645,12 +645,21 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 }
 
 func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case, beside ...viewRead) (*shareCrew, []store.ShareStopNotice, error) {
-	assignment, err := a.store.GetCrewAssignment(ctx, link.TargetID)
+	var (
+		assignment store.CrewAssignment
+		drawings   []store.CaseDocument
+		pins       []store.PlanPin
+		statement  string
+	)
+	err := a.store.TogetherWithMain(ctx,
+		readByID(&assignment, link.TargetID, a.store.GetCrewAssignment),
+		readByID(&drawings, link.CaseID, a.store.ListLatestDrawings),
+		readByID(&pins, link.CaseID, a.store.CasePlanPins),
+		readByID(&statement, link.TargetID, a.store.CrewStatementTokenForAssignment))
 	if err != nil {
 		return nil, nil, err
 	}
 	var (
-		drawings        []store.CaseDocument
 		drawingStatuses []store.CrewDrawingStatus
 		schedule        []store.CrewAssignment
 		work            store.CrewWork
@@ -658,7 +667,6 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 		requests        []shareCrewRequest
 		issues          []shareCrewIssue
 		claims          []shareCrewClaim
-		statement       string
 		materials       []shareCrewMaterial
 		selections      []shareCrewSelection
 		outlets         *store.CrewOutlets
@@ -668,7 +676,6 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 		aircons         *store.CrewAircons
 		undoablePhotos  []int64
 		stopNotices     []store.ShareStopNotice
-		pins            []store.PlanPin
 		takeOverChecks  []store.WorkStandardList
 		leaving         store.CrewLeaveState
 	)
@@ -684,8 +691,6 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 		readInto(&work, func(ctx context.Context) (store.CrewWork, error) {
 			return a.store.CrewWorkForTrade(ctx, assignment.CaseID, assignment.Trade)
 		}),
-		readByID(&drawings, link.CaseID, a.store.ListLatestDrawings),
-		readByID(&pins, link.CaseID, a.store.CasePlanPins),
 		readForCrew(&drawingStatuses, assignment, a.store.CrewDrawingStatusesFor),
 		readInto(&punchItems, func(ctx context.Context) ([]sharePunchItem, error) {
 			return a.sharePunchItems(ctx, store.PunchScope{CaseID: assignment.CaseID, Trade: assignment.Trade})
@@ -693,7 +698,6 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 		readForCrew(&requests, assignment, a.shareCrewRequests),
 		readForCrew(&issues, assignment, a.shareCrewIssues),
 		readForCrew(&claims, assignment, a.shareCrewClaims),
-		readByID(&statement, assignment.ID, a.store.CrewStatementTokenForAssignment),
 		readForCrew(&materials, assignment, a.shareCrewMaterials),
 		readInto(&stopNotices, func(ctx context.Context) ([]store.ShareStopNotice, error) {
 			return a.store.CrewShareStopNotices(ctx, c.ID, caseWorkCalendar(c), assignment.SundayWork)

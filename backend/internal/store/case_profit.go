@@ -183,6 +183,17 @@ func (crew profitCrewRow) expectedPay() int64 {
 	return agreed
 }
 
+func (row caseProfitRow) contractTotal() int64 {
+	var total int64
+	if row.Quote != nil {
+		total = row.Quote.Total
+	}
+	for _, change := range row.Changes {
+		total += change.Total
+	}
+	return total
+}
+
 func (row caseProfitRow) report(input domain.CaseProfitInput) *CaseProfitReport {
 	if row.Quote == nil && len(row.Changes) == 0 {
 		return nil

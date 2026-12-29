@@ -18,6 +18,8 @@ type ReportAcceptedCase struct {
 	EstimatedCost    int64  `json:"estimatedCost"`
 	MissingCostItems int    `json:"missingCostItems"`
 	ExpenseTotal     int64  `json:"expenseTotal"`
+	FinishedCost     int64  `json:"finishedCost"`
+	CostsIncomplete  bool   `json:"costsIncomplete"`
 }
 
 func (s *Store) reportAcceptedCases(ctx context.Context, from, to time.Time) ([]ReportAcceptedCase, error) {
@@ -59,6 +61,7 @@ func (s *Store) withEstimatedCosts(ctx context.Context, cases []ReportAcceptedCa
 	for i := range cases {
 		if profit := profits[cases[i].CaseID]; profit != nil {
 			cases[i].EstimatedCost, cases[i].MissingCostItems = profit.EstimatedCost()
+			cases[i].FinishedCost, cases[i].CostsIncomplete = profit.FinishedCost, profit.CostsIncomplete()
 		}
 	}
 	return cases, nil

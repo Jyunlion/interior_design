@@ -3086,6 +3086,8 @@ export type ReportAcceptedCase = {
   estimatedCost: number
   missingCostItems: number
   expenseTotal: number
+  finishedCost?: number
+  costsIncomplete?: boolean
 }
 
 export type ClientDoneTask = { id: number; title: string; doneOn: string; photoIds: number[]; acked: boolean; ackNote: string }
@@ -3182,7 +3184,7 @@ export type ShareBeforeAfterPair = { id: number; space: string; beforePhotoId: n
 
 export type AnnualMonth = { month: string; received: number; spent: number; net: number; advanceIn: number; advanceOut: number; studioCosts?: number; afterStudioCosts?: number }
 
-export type AnnualCase = { caseId: number; caseName: string; contractTotal: number; received: number; spent: number; net: number }
+export type AnnualCase = { caseId: number; caseName: string; contractTotal: number; received: number; spent: number; net: number; accepted?: boolean; costsIncomplete?: boolean }
 
 export type AnnualSummary = {
   year: string

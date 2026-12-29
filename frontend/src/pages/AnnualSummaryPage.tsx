@@ -9,7 +9,9 @@ import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
 import StudioCostSummary from '../components/StudioCostSummary.tsx'
 import ReportYearSelect from '../components/ReportYearSelect.tsx'
 import { defaultAnnualYear, isAnnualYear } from '../lib/annualSummary.ts'
+import { caseMarginPath } from '../lib/casePlaces.ts'
 import { monthName } from '../lib/dateText.ts'
+import { unfinishedCostsText } from '../lib/expenses.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel } from '../lib/payments.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
@@ -18,10 +20,11 @@ import { annualSummaryExportUrl } from '../api/exportUrls.ts'
 import { errorMessage } from '../api/request.ts'
 import '../styles/report-phone.css'
 
-function NetCell({ value, lead }: { value: number; lead?: string }) {
+function NetCell({ value, lead, unfinished = false }: { value: number; lead?: string; unfinished?: boolean }) {
   return (
     <td className={`num${lead ? ' report-table__lead' : ''}${value < 0 ? ' text-danger' : ''}`} data-lead={lead}>
       <ReportAmount value={value} />
+      {unfinished && <span className="report-table__sub text-warning">{unfinishedCostsText}</span>}
     </td>
   )
 }
@@ -38,6 +41,7 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 }
 
 function Summary({ summary }: { summary: AnnualSummary }) {
+  const unfinished = summary.cases.filter(({ costsIncomplete }) => costsIncomplete).length
   return (
     <dl className="report-summary" aria-label="全年合計">
       <div>
@@ -66,6 +70,7 @@ function Summary({ summary }: { summary: AnnualSummary }) {
         <dt>全年現金毛利</dt>
         <dd>
           <Money amount={summary.net} />
+          {unfinished > 0 && <span className="text-warning report-summary__note">{`${unfinished} 案${unfinishedCostsText}`}</span>}
         </dd>
       </div>
       <StudioCostSummary period="全年" total={summary.studioCosts ?? 0} after={summary.afterStudioCosts ?? summary.net} />
@@ -202,7 +207,9 @@ function CasesTable({ summary }: { summary: AnnualSummary }) {
         {summary.cases.map((c) => (
           <tr key={c.caseId}>
             <td>
-              {c.caseName}
+              <Link className="report-table__case" to={caseMarginPath(c.caseId, c.accepted ?? false)}>
+                {c.caseName}
+              </Link>
               <span className="report-table__sub">
                 合約 <ReportAmount value={c.contractTotal} />
               </span>
@@ -213,7 +220,7 @@ function CasesTable({ summary }: { summary: AnnualSummary }) {
             <td className="num" data-label="已付支出">
               <ReportAmount value={c.spent} />
             </td>
-            <NetCell lead="現金毛利" value={c.net} />
+            <NetCell lead="現金毛利" value={c.net} unfinished={c.costsIncomplete} />
           </tr>
         ))}
       </tbody>

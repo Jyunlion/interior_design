@@ -103,6 +103,7 @@ describe('MonthlyReportPage', () => {
       acceptedCases: [
         { caseId: 1, caseName: '王宅', acceptedOn: '2026-11-10', contractTotal: 1000000, estimatedCost: 700000, missingCostItems: 0, expenseTotal: 750000 },
         { caseId: 2, caseName: '林宅', acceptedOn: '2026-11-20', contractTotal: 500000, estimatedCost: 300000, missingCostItems: 2, expenseTotal: 250000 },
+        { caseId: 3, caseName: '陳宅', acceptedOn: '2026-11-25', contractTotal: 500000, estimatedCost: 300000, missingCostItems: 0, expenseTotal: 80000, finishedCost: 300000, costsIncomplete: true },
       ],
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(withAccepted), { headers: { 'Content-Type': 'application/json' } }))))
@@ -113,7 +114,8 @@ describe('MonthlyReportPage', () => {
       '案件合約報價毛利實際毛利',
       '王宅11/10 驗收1,000,000300,00030%成本 700,000250,00025%支出 750,000',
       '林宅11/20 驗收2 項沒填成本500,000最多 200,00040%成本 300,000250,00050%支出 250,000',
-      '合計1,500,000最多 500,00033.3%成本 1,000,000500,00033.3%支出 1,000,000',
+      '陳宅11/25 驗收500,000200,00040%成本 300,000約 200,000支出還沒記齊支出 80,000',
+      '合計2,000,000最多 700,00035%成本 1,300,000約 700,000支出還沒記齊支出 1,080,000',
     ])
     expect(within(rows[1]).getAllByRole('cell')[3]).toHaveClass('text-danger')
     expect(within(rows[2]).getAllByRole('cell')[3]).not.toHaveClass('text-danger')
