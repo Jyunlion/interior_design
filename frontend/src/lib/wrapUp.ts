@@ -1,5 +1,5 @@
 import type { Appointment, AppointmentReminder, CrewAssignment, CrewReminder, DayReminders, DayWrapUp, PayNotice, SiteLog, SiteVisit, WrapUpAgreement, WrapUpCrewFix, WrapUpDelivery, WrapUpMissingDrawings, WrapUpUnseenChange } from '../api/types.ts'
-import { appointmentWhen } from './appointments.ts'
+import { appointmentReplyState, appointmentWhen } from './appointments.ts'
 import { schedulePath } from './casePlaces.ts'
 import { fixerName, holdsUpNextCrew, nextCrewText } from './crewFixes.ts'
 import { contentSectionNames } from './crewSections.ts'
@@ -126,7 +126,7 @@ function crewItem(crew: CrewReminder): WrapUpItem {
 
 function appointmentItem(appointment: AppointmentReminder): WrapUpItem {
   const { intakeId, caseName, startsAt, title, place, reply } = appointment
-  const waiting = intakeId ? '還沒跟對方確認' : reply ? `業主想改到 ${appointmentWhen(reply)}` : '業主還沒回覆'
+  const waiting = intakeId ? '還沒跟對方確認' : reply ? `業主想改到 ${appointmentWhen(reply)}` : appointmentReplyState(appointment).label
   return {
     key: appointmentReminderKey(appointment),
     kind: 'appointment',

@@ -5,6 +5,7 @@ import { intakeTitle } from '../../lib/clientIntakes.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import AwayWarning from '../AwayWarning.tsx'
 import ErrorText from '../ErrorText.tsx'
+import VisitDayField, { VisitDayChips } from '../VisitDayField.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { errorMessage } from '../../api/request.ts'
 
@@ -33,11 +34,9 @@ function MeetingForm({ intake, onSaved, onCancel }: Props) {
 
   return (
     <form ref={form} className="stack" onSubmit={submit} aria-label={`見面時間：${intakeTitle(intake)}`}>
+      <VisitDayChips day={day} onPick={setDay} />
       <div className="grid-2">
-        <label className="field">
-          <span>見面日期</span>
-          <input className="input" type="date" required value={day} onChange={(e) => setDay(e.target.value)} />
-        </label>
+        <VisitDayField label="見面日期" day={day} onPick={setDay} />
         <label className="field">
           <span>時間（選填）</span>
           <input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} />

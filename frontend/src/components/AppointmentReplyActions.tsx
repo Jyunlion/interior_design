@@ -45,6 +45,7 @@ function AppointmentReplyActions({ appointment, onResolved }: Props) {
           href={lineShareUrl(appointmentReplyMessage({ name: appointment.caseName }, appointment, reply, true))}
           target="_blank"
           rel="noreferrer"
+          onClick={() => void visitsApi.recordAppointmentSent(appointment.id).then(onResolved, () => undefined)}
         >
           LINE 告訴業主已改好
         </a>

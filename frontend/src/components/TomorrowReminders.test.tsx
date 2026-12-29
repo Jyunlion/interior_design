@@ -11,7 +11,7 @@ function crew(id: number, trade: string, crewName: string, shareToken: string): 
 const reminders: DayReminders = {
   crews: [crew(1, '水電', '阿明', 'crew-a'), crew(2, '泥作', '', '')],
   appointments: [
-    { id: 5, caseId: 1, caseName: '王宅', createdAt: '2026-12-01T00:00:00Z', startsOn: '2026-12-11', startsAt: '10:00', title: '丈量', place: '', note: '', agreed: false, reply: null, clientName: '王大明', clientPhone: '0912-345-678', caseAddress: '', progressToken: '' },
+    { id: 5, caseId: 1, caseName: '王宅', createdAt: '2026-12-01T00:00:00Z', startsOn: '2026-12-11', startsAt: '10:00', title: '丈量', place: '', note: '', agreed: false, reply: null, clientName: '王大明', clientPhone: '0912-345-678', caseAddress: '', progressToken: 'progress-1' },
   ],
 }
 
@@ -34,7 +34,7 @@ describe('TomorrowReminders', () => {
     localStorage.clear()
   })
 
-  it('lists tomorrow by Taipei date, creates missing links on tap and marks who was reminded', async () => {
+  it('lists tomorrow by Taipei date, makes a missing crew link on tap and records who was reminded', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
     const calls: string[] = []
@@ -49,7 +49,7 @@ describe('TomorrowReminders', () => {
         if (url.endsWith('/schedule/2/link')) {
           return json({ token: 'crew-b' })
         }
-        return json({ token: 'progress-1' })
+        return json({ id: 5, sentAt: '2026-12-10T13:00:00Z' })
       }),
     )
     renderBlock()
@@ -57,7 +57,7 @@ describe('TomorrowReminders', () => {
     expect(await screen.findByRole('heading', { name: '明天 還有 3 個沒提醒' })).toBeInTheDocument()
     expect(calls).toEqual(['GET /api/day-reminders?day=2026-12-11'])
     expect(screen.getByRole('link', { name: '撥打給業主丈量' })).toHaveAttribute('href', 'tel:0912345678')
-    expect(screen.getByText('業主還沒回覆')).toBeInTheDocument()
+    expect(screen.getByText('還沒傳給業主')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '撥打給阿明' })).toBeNull()
 
     const remindMing = screen.getByRole('link', { name: '用 LINE 提醒阿明' })
@@ -72,13 +72,14 @@ describe('TomorrowReminders', () => {
     expect(decodeURIComponent(remindTiler.getAttribute('href') ?? '')).toContain('/s/crew-b')
     expect(calls).toContain('POST /api/schedule/2/link')
 
-    fireEvent.click(screen.getByRole('button', { name: '產生連結再提醒業主丈量' }))
-    const remindClient = await screen.findByRole('link', { name: '用 LINE 提醒業主丈量' })
+    const remindClient = screen.getByRole('link', { name: '用 LINE 提醒業主丈量' })
     const text = decodeURIComponent(remindClient.getAttribute('href') ?? '')
     expect(text).toContain('王大明您好')
     expect(text).toContain('/s/progress-1')
     expect(text).toContain('按「可以到」或「想改時間」')
-    expect(calls).toContain('POST /api/cases/1/progress-link')
+    fireEvent.click(remindClient)
+    expect(await screen.findByText('已傳 12/10 21:00，還沒回覆')).toBeInTheDocument()
+    expect(calls).toContain('POST /api/appointments/5/sent')
   })
 
   it('leaves out crews who confirmed the week plan or got it today, and asks the rest again', async () => {
