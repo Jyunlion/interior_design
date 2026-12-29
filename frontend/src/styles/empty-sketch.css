@@ -1,0 +1,73 @@
+.empty-sketch {
+  display: grid;
+  gap: 12px;
+}
+
+.empty-sketch__title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.empty-sketch__sample {
+  position: relative;
+  padding: 28px 16px 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  border: 1px dashed var(--muted);
+  border-radius: var(--radius-group);
+  user-select: none;
+}
+
+.empty-sketch__tag {
+  position: absolute;
+  top: 0;
+  left: 16px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  background: var(--tape-soft);
+  border-radius: 0 0 6px 6px;
+}
+
+.empty-sketch__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.empty-sketch__row + .empty-sketch__row {
+  border-top: 1px dashed var(--rule);
+}
+
+.empty-sketch__what {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.empty-sketch__name {
+  font-weight: 600;
+}
+
+.empty-sketch__end {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.empty-sketch__mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+
+.empty-sketch__mark--done {
+  background: radial-gradient(circle, var(--muted) 45%, transparent 50%);
+}
+
+@media print {
+  .empty-sketch__sample {
+    display: none;
+  }
+}
