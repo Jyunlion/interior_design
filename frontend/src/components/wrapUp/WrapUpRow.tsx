@@ -59,14 +59,14 @@ function WrapUpRow({ item: { title, detail, skipLabel, kind }, settled, onSettle
     )
   }
   return (
-    <li className={`wrap-row wrap-row--${kind}`}>
+    <li className={`wrap-row reveal-row wrap-row--${kind}`}>
       <h3 className="wrap-row__title">{title}</h3>
       {detail && <p className="wrap-row__detail">{detail}</p>}
       {children({ busy, act, settle: onSettled })}
       <ErrorText message={error} />
       {skipLabel && (
-        <button type="button" className="wrap-row__skip" aria-label={`${skipLabel}：${title}，${detail}`} onClick={onSkip}>
-          {skipLabel}
+        <button type="button" className="wrap-row__skip reveal-cue reveal-cue--end" aria-label={`${skipLabel}：${title}，${detail}`} onClick={onSkip}>
+          <span className="reveal">{skipLabel}</span>
         </button>
       )}
     </li>

@@ -65,13 +65,13 @@ function DiaryPhotos({ log, kept, first, onOpen }: Pick<Props, 'log' | 'kept' | 
 function DiaryDay({ log, crews, kept, seenByClient, first, onOpen }: Props) {
   const text = diaryText(log)
   return (
-    <li id={siteLogAnchor(log.id)} className={`diary-day${log.concealedWork ? ' diary-day--concealed' : ''}`}>
+    <li id={siteLogAnchor(log.id)} className={`diary-day reveal-row${log.concealedWork ? ' diary-day--concealed' : ''}`}>
       <div className="diary-day__head">
         <strong>{formatDay(log.logDate)}</strong>
         {log.concealedWork && <span className="badge badge--warning">隱蔽工程</span>}
         {log.stopReason && <span className="badge">停工：{stopReasonLabel(log.stopReason)}</span>}
-        <Link className="button button--quiet button--small" to={`/cases/${log.caseId}/site-logs/${log.id}/edit`} aria-label={`編輯 ${log.logDate} 日誌`}>
-          編輯
+        <Link className="button button--quiet button--small reveal-cue" to={`/cases/${log.caseId}/site-logs/${log.id}/edit`} aria-label={`編輯 ${log.logDate} 日誌`}>
+          <span className="reveal">編輯</span>
         </Link>
       </div>
       {log.photoIds.length > 0 && <DiaryPhotos log={log} kept={kept} first={first} onOpen={onOpen} />}

@@ -15,7 +15,7 @@ function PlanSpotLink({ kind, id, name, look = 'column' }: Props) {
   const text = link.placed ? '在圖上' : '標到圖上'
   const looks = { button: 'button button--quiet button--small', column: 'plan-spot', icon: 'plan-spot plan-spot--icon' }
   return (
-    <Link className={`${looks[look]}${link.placed && look !== 'button' ? ' plan-spot--placed' : ''}`} to={link.to} aria-label={`${text}：${name}`}>
+    <Link className={`${looks[look]}${link.placed && look !== 'button' ? ' plan-spot--placed' : ''}${!link.placed && look === 'icon' ? ' reveal' : ''}`} to={link.to} aria-label={`${text}：${name}`}>
       {look !== 'button' && (
         <svg viewBox="0 0 20 24" aria-hidden="true" focusable="false">
           <path d="M10 1.5a7.5 7.5 0 0 1 7.5 7.5C17.5 14 10 22.5 10 22.5S2.5 14 2.5 9A7.5 7.5 0 0 1 10 1.5z" />

@@ -45,3 +45,10 @@
   min-height: 44px;
   font-weight: 700;
 }
+
+@media screen and (hover: hover) and (pointer: fine) {
+  .keep-photo-spot:not(:hover, :focus-within) > .keep-photo:not(.keep-photo--kept) svg {
+    background: none;
+    filter: drop-shadow(0 0 2px rgb(28 43 45 / 80%));
+  }
+}
