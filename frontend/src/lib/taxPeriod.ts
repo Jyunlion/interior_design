@@ -1,4 +1,4 @@
-export type TaxPeriodOption = { period: string; label: string; current: boolean }
+export type TaxPeriodOption = { period: string; label: string }
 
 const periodPattern = /^(\d{4})-(0[13579]|11)$/
 
@@ -31,11 +31,16 @@ export function defaultTaxPeriod(today: string): string {
   return periodOf(previous.year, previous.month)
 }
 
+export function isCurrentTaxPeriod(period: string, today: string): boolean {
+  const { year, month } = currentPeriodStart(today)
+  return period === periodOf(year, month)
+}
+
 export function taxPeriodOptions(today: string, count = 12): TaxPeriodOption[] {
   const current = currentPeriodStart(today)
   return Array.from({ length: count }, (_, back) => {
     const { year, month } = shiftPeriod(current, back)
     const period = periodOf(year, month)
-    return { period, label: back === 0 ? `${taxPeriodLabel(period)}（進行中）` : taxPeriodLabel(period), current: back === 0 }
+    return { period, label: taxPeriodLabel(period) }
   })
 }
