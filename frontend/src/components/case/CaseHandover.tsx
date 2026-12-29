@@ -402,10 +402,9 @@ function CaseHandover({ caseData, shown = true, leads = true, onLoaded }: Props)
                 onShared={() => void run(() => recordLinkSent(data.token))}
               />
             ) : (
-              shown &&
-              !writing && (
+              shown && (
                 <ActionBar>
-                  <button type="button" className={`button acceptance-steps__send ${leads ? 'button--primary' : 'button--secondary'}`} onClick={() => createLink()}>
+                  <button type="button" className={`button acceptance-steps__send ${leads && !writing ? 'button--primary' : 'button--secondary'}`} onClick={() => createLink()}>
                     點交連結給業主
                   </button>
                 </ActionBar>
