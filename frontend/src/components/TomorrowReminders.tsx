@@ -74,8 +74,8 @@ function ReminderRow({ to, title, detail, warning, status, below, reminded, remi
             {reminded ? '再傳' : '提醒'}
           </a>
         ) : (
-          <button type="button" className="button button--primary button--small" disabled={busy} aria-label={`產生連結再提醒${who}`} onClick={onCreateLink}>
-            產生連結
+          <button type="button" className="button button--line button--small" disabled={busy} aria-label={`用 LINE 提醒${who}`} onClick={onCreateLink}>
+            提醒
           </button>
         )}
         {phone && (
@@ -115,12 +115,25 @@ function TomorrowReminders() {
     saveReminded(today, next)
   }
 
-  async function createLink(key: string, create: () => Promise<void>) {
-    setBusy(key)
+  function crewTold(crew: CrewReminder) {
+    rememberDatesTold(crew)
+    markReminded(crewReminderKey(crew))
+  }
+
+  async function linkThenRemind(crew: CrewReminder) {
+    const line = window.open('', '_blank')
+    setBusy(crewReminderKey(crew))
     try {
-      await create()
+      const { token } = await casePageApi.crewAssignmentLink(crew.id)
+      setCrewTokens((tokens) => ({ ...tokens, [crew.id]: token }))
       setError('')
+      if (line) {
+        line.opener = null
+        line.location.replace(lineShareUrl(crewReminderMessage(crew, token)))
+        crewTold(crew)
+      }
     } catch (failure) {
+      line?.close()
       setError(errorMessage(failure))
     }
     setBusy('')
@@ -157,16 +170,8 @@ function TomorrowReminders() {
         busy={busy === key}
         phone={crew.crewPhone}
         visitId={crew.id}
-        onCreateLink={() =>
-          createLink(key, async () => {
-            const link = await casePageApi.crewAssignmentLink(crew.id)
-            setCrewTokens((tokens) => ({ ...tokens, [crew.id]: link.token }))
-          })
-        }
-        onReminded={() => {
-          rememberDatesTold(crew)
-          markReminded(key)
-        }}
+        onCreateLink={() => void linkThenRemind(crew)}
+        onReminded={() => crewTold(crew)}
       />
     )
   }

@@ -61,7 +61,7 @@ describe('ScheduleTab', () => {
     expect(screen.getByRole('button', { name: /^做完了/ })).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('says once for the group that nobody was asked to confirm, and still takes a phone confirmation per crew', async () => {
+  it('marks each folded crew that nobody asked to confirm, says it once while every card is open, and still takes a phone confirmation per crew', async () => {
     const today = todayInTaipei()
     const base = { caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, agreedPay: 30000 }
     const visits = ['水電', '泥作', '木作', '油漆'].map((trade, index) => ({ ...base, id: index + 1, trade, crewName: `阿${trade}`, startsOn: addDays(today, index + 1), endsOn: addDays(today, index + 1) }))
@@ -73,8 +73,8 @@ describe('ScheduleTab', () => {
       return page
     }
     const { unmount } = await open(visits)
-    expect(screen.getAllByText(/還沒請師傅確認進場/).map(({ textContent }) => textContent)).toEqual(['4 組都還沒請師傅確認進場'])
-    expect(screen.queryByText(/還缺/)).toBeNull()
+    expect(screen.getAllByText('還沒請')).toHaveLength(4)
+    expect(screen.queryByText(/還沒請師傅確認進場|缺 \d+ 項/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^油漆・阿油漆/ }))
     expect(screen.getByRole('button', { name: '阿油漆電話確認了' })).toBeInTheDocument()
     expect(screen.getAllByText(/還沒(請師傅)?確認進場/)).toHaveLength(1)

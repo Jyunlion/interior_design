@@ -13,9 +13,9 @@ const list = (length: number) => Array.from({ length }, (_, index) => ({ ...base
 
 describe('crewFold', () => {
   it('folds a crew whose work is confirmed, saying when pay is still open', () => {
-    expect(crewFold(done, list(1), today, '')).toEqual({ kind: 'done', note: '✓ 已確認完工' })
-    expect(crewFold({ ...done, photoIds: [3, 4] }, list(1), today, '')?.note).toBe('✓ 已確認完工・2 張照片')
-    expect(crewFold({ ...done, agreedPay: 60000, claimedPay: 20000 }, list(1), today, '')?.note).toBe('✓ 已確認完工・工錢還沒記完')
+    expect(crewFold(done, list(1), today)).toEqual({ kind: 'done', note: '✓ 已確認完工' })
+    expect(crewFold({ ...done, photoIds: [3, 4] }, list(1), today)?.note).toBe('✓ 已確認完工・2 張照片')
+    expect(crewFold({ ...done, agreedPay: 60000, claimedPay: 20000 }, list(1), today)?.note).toBe('✓ 已確認完工・工錢還沒記完')
   })
 
   it.each([
@@ -25,30 +25,31 @@ describe('crewFold', () => {
     ['with photos missing', { photoItems: [{ id: 1, name: '管線', photoIds: [], waived: false }] }],
     ['whose content changed after it was done', { doneChange: {} }],
   ])('keeps a crew open that is %s', (_, extra) => {
-    expect(crewFold({ ...done, ...extra } as unknown as CaseCrewAssignment, list(9), today, '')).toBeNull()
+    expect(crewFold({ ...done, ...extra } as unknown as CaseCrewAssignment, list(9), today)).toBeNull()
   })
 
   it('keeps only the last finished crew open until the trade after it has started', () => {
     const nextTrade = { assignmentId: 9, startsOn: '2026-12-24' }
     const first = { ...done, id: 1, nextTrade } as unknown as CaseCrewAssignment
     const last = { ...done, id: 2, endsOn: '2026-12-18', nextTrade } as unknown as CaseCrewAssignment
-    expect(crewFold(first, [first, last], today, '')?.kind).toBe('done')
-    expect(crewFold(last, [first, last], today, '')).toBeNull()
+    expect(crewFold(first, [first, last], today)?.kind).toBe('done')
+    expect(crewFold(last, [first, last], today)).toBeNull()
     const started = { ...last, nextTrade: { ...nextTrade, startsOn: '2026-12-21' } } as unknown as CaseCrewAssignment
-    expect(crewFold(started, [started], today, '')?.kind).toBe('done')
+    expect(crewFold(started, [started], today)?.kind).toBe('done')
   })
 
   it('folds crews on site or still to come once the list is long, saying what they still wait for', () => {
-    expect(crewFold(later, list(4), today, '改了日期，師傅還沒看過', gaps(3))).toEqual({ kind: 'ahead', note: '還缺 3 項・改過的內容師傅還沒看過' })
-    expect(crewFold({ ...later, confirmedAt: '2026-12-20T08:00:00Z' }, list(4), today, '')).toEqual({ kind: 'ahead', note: '師傅已確認進場' })
-    expect(crewFold(later, list(3), today, '')).toBeNull()
-    expect(crewFold({ ...later, reschedule: { startsOn: '2027-01-05' } } as unknown as CaseCrewAssignment, list(9), today, '')).toBeNull()
+    expect(crewFold(later, list(4), today, gaps(3))).toEqual({ kind: 'ahead', note: '缺 3 項' })
+    expect(crewFold({ ...later, confirmedAt: '2026-12-20T08:00:00Z' }, list(4), today)).toEqual({ kind: 'ahead', note: '' })
+    expect(crewFold(later, list(4), today, { ...gaps(1), gaps: [{ kind: 'crew' }] })?.note).toBe('')
+    expect(crewFold(later, list(3), today)).toBeNull()
+    expect(crewFold({ ...later, reschedule: { startsOn: '2027-01-05' } } as unknown as CaseCrewAssignment, list(9), today)).toBeNull()
   })
 
-  it('folds today’s crew too, and says when one is late', () => {
-    expect(crewFold({ ...base, startsOn: today, endsOn: today }, list(9), today, '')).toEqual({ kind: 'ahead', note: '' })
-    expect(crewFold(base, list(9), today, '')?.note).toBe('過了預定完工日還沒回報')
-    expect(crewFold(base, list(3), today, '')).toBeNull()
+  it('folds today’s crew and a late one too', () => {
+    expect(crewFold({ ...base, startsOn: today, endsOn: today }, list(9), today)).toEqual({ kind: 'ahead', note: '' })
+    expect(crewFold(base, list(9), today)?.kind).toBe('ahead')
+    expect(crewFold(base, list(3), today)).toBeNull()
   })
 })
 
