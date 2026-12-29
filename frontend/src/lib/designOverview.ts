@@ -3,7 +3,7 @@ import { firstMeetingPath } from './agendaPath.ts'
 import { beforeSigning } from './attention.ts'
 import type { CaseTabTarget } from './caseTabs.ts'
 import { monthDay } from './dateText.ts'
-import { finalHeadline, gapKind } from './finalDesign.ts'
+import { finalHeadline, gapKind, hasUnstarted } from './finalDesign.ts'
 import { leftOpenText } from './leftOpen.ts'
 import { finalPath } from './listEntry.ts'
 import { spacesPath } from './spacePaths.ts'
@@ -220,7 +220,7 @@ export function selectionsState(overview: DesignOverview, summary: CaseSummary):
 
 export function finalState({ final }: DesignOverview): RowState {
   const text = finalHeadline(final)
-  if (final.open.length > 0) {
+  if (final.open.length > 0 || (final.settled.length > 0 && hasUnstarted(final))) {
     return started(text)
   }
   return final.settled.length > 0 ? done(text) : { text: '還沒有內容', mark: 'none' }

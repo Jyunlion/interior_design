@@ -116,7 +116,11 @@ export function neededText(crew: OpenFinalItem['crew'], today: string): string {
   return `${crew.trade} ${formatDay(crew.startsOn)}${crew.startsOn < today ? '已進場' : '進場'}`
 }
 
-export function finalHeadline({ open, settled, unsigned, needsLeft = [] }: FinalDesign): string {
+export function hasUnstarted({ absent }: Pick<FinalDesign, 'absent'>): boolean {
+  return absent.some((kind) => startableKinds.includes(kind))
+}
+
+export function finalHeadline({ open, settled, unsigned, absent, needsLeft = [] }: FinalDesign): string {
   if (open.length > 0) {
     return `還有 ${open.length} 件沒定`
   }
@@ -125,6 +129,9 @@ export function finalHeadline({ open, settled, unsigned, needsLeft = [] }: Final
   }
   if (settled.length === 0) {
     return unsigned.length > 0 ? '還沒有業主確認過的內容' : '還沒有要定案的內容'
+  }
+  if (hasUnstarted({ absent })) {
+    return '已開始的都定了'
   }
   return unsigned.length > 0 ? '請業主確認的都定了' : '都定案了'
 }

@@ -5,7 +5,7 @@ import type { SheetNotice } from '../lib/sheetNotices.ts'
 
 type Other = { name: string; to: string }
 
-export function circuitNotice(gaps: CircuitGap[], other: Other, addOutlets: (outlets: OutletInput[]) => void): SheetNotice[] {
+export function circuitNotice(gaps: CircuitGap[], other: Other, addOutlets: (outlets: OutletInput[]) => void, nothingListed = false): SheetNotice[] {
   if (gaps.length === 0) {
     return []
   }
@@ -28,8 +28,8 @@ export function circuitNotice(gaps: CircuitGap[], other: Other, addOutlets: (out
       id: 'circuits',
       kind: 'gap',
       quiet: true,
-      title: `${gaps.length} 個空間的冷氣專用迴路，兩張表寫的不一樣`,
-      details: { label: '哪裡不一樣', content },
+      title: nothingListed ? `冷氣要 ${gaps.reduce((sum, { needed }) => sum + needed, 0)} 迴專用迴路，還沒列進來` : `${gaps.length} 個空間的冷氣專用迴路，兩張表寫的不一樣`,
+      details: { label: nothingListed ? '哪幾間' : '哪裡不一樣', content },
       action:
         missing.length > 0
           ? () => (

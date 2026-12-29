@@ -124,6 +124,13 @@ describe('OutletsPage', () => {
     await vi.waitFor(() => expect(saves()).toHaveLength(1))
   })
 
+  it('calls circuits the air conditioners need missing, not different, while the list is empty', async () => {
+    showPage([], { ...list, outlets: [], airconCircuits: [{ space: '主臥', quantity: 1 }, { space: '客廳', quantity: 2 }] })
+    expect(await screen.findByText('冷氣要 3 迴專用迴路，還沒列進來')).toBeInTheDocument()
+    expect(screen.queryByText(/不一樣/)).toBeNull()
+    expect(screen.getByRole('button', { name: '補進開關插座表' })).toBeInTheDocument()
+  })
+
   it('says nothing when no crew has seen an older list', async () => {
     showPage([{ ...electrician, contentChange: undefined }])
     expect(await screen.findByRole('button', { name: /雙插/ })).toBeInTheDocument()

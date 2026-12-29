@@ -27,7 +27,7 @@ export function wiringGap({ outlets, switch: switched, ...space }: LightSpace, l
 export type WiringGap = { space: string; text: string }
 
 export function wiringGaps({ spaces, wiringListed, lights }: Pick<LightList, 'spaces' | 'wiringListed' | 'lights'>): WiringGap[] {
-  if (!wiringListed) {
+  if (!wiringListed || lights.length === 0) {
     return []
   }
   return spaces.map((space) => ({ space: space.name, text: wiringGap(space, lights) })).filter(({ text }) => text !== '')

@@ -53,6 +53,7 @@ describe('CabinetsPage', () => {
     expect(sent).toEqual([{ url: '/api/cases/7/cabinets', body: { cabinets: [{ space: '客廳', name: '電視櫃', kind: '系統櫃', form: '矮櫃', widthCm: 240, depthCm: 40, heightCm: 45, toCeiling: false, door: '木紋', board: '', hardware: '抽屜', interior: '', note: '', holds: 'other' }] } }])
     expect(field('櫃子名稱')).toHaveValue('')
     expect(field('寬（cm）')).toHaveValue('')
+    expect([field('深（cm）'), field('高（cm）')].map((input) => (input as HTMLInputElement).value)).toEqual(['', ''])
     expect(field('門板或面材')).toHaveValue('木紋')
   })
 

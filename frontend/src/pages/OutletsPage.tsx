@@ -91,7 +91,7 @@ function OutletsPage() {
         crew={{ news: crewNews, redo: '封牆前要請他回來補做。', held }}
         quote={(list) => <ListQuoteCard list={outletQuote} caseId={caseId} listed={{ counts: countOutlets(list.outlets), note: '' }} />}
         extraNotices={(list, run) =>
-          circuitNotice(list.airconCircuits?.length ? circuitGaps(list.airconCircuits, circuitsListed(list.outlets)) : [], { name: '冷氣配置表', to: listPath('aircons', caseId) }, (outlets) => void add(run)(outlets))
+          circuitNotice(list.airconCircuits?.length ? circuitGaps(list.airconCircuits, circuitsListed(list.outlets)) : [], { name: '冷氣配置表', to: listPath('aircons', caseId) }, (outlets) => void add(run)(outlets), list.outlets.length === 0)
         }
       />
     </PlanSpots>
