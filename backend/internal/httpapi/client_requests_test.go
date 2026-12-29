@@ -58,7 +58,7 @@ func TestClientRequestBecomesChangeOrderDraft(t *testing.T) {
 	tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activity)
 	found := false
 	for _, entry := range activity {
-		found = found || (entry.Kind == store.ActivityClientRequest && entry.Title == "想調整：主臥" && entry.By == "王太太")
+		found = found || (entry.Kind == store.ActivityClientRequest && entry.Title == "提問或調整：主臥" && entry.By == "王太太")
 	}
 	if !found {
 		t.Fatalf("activity: %+v", activity)
