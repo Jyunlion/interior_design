@@ -249,7 +249,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 **工地與師傅**
 - 工地排程（[site-schedule-tab](plans/2026-12-24-site-schedule-tab.md)）：現場問題一次一件，照片在前、一個主要動作。新增提醒加進 `lib/siteReminders.ts`，不另開黃框；一行提醒的樣式共用 `styles/reminders.css`。
 - 工班看板（[crew-week-board](plans/2026-12-24-crew-week-board.md)、[desk-crew-board](plans/2026-12-24-desk-crew-board.md)）：實線淺綠＝師傅已確認、虛線＝還沒確認、斜線＝不能施工、紅框加底線＝撞期、直角灰框＝材料到貨、點狀格加「不在」＝設計師不在。拖曳只帶入新日期，放開後一律在面板確認才存，並且要有鍵盤與按鈕的做法；存後可復原（[schedule-after-signing](plans/2026-12-24-schedule-after-signing.md)）。「傳下週行程」見 [next-week-to-crews](plans/2026-12-25-next-week-to-crews.md)。
-- 師傅通訊錄（[crew-book](plans/2026-12-24-crew-book.md)）：一人一列加兩週捲尺（`WeeksTape`：黃＝已確認、淺黃框＝還沒確認、灰＝沒排、黑線＝星期一）；師傅頁是名片，「撥打」是主要按鈕，「編輯」直接看得到；改電話會同步到還沒完工的排程。
+- 師傅通訊錄（[crew-book](plans/2026-12-24-crew-book.md)）：一人一列，兩週內有排的才畫捲尺（`WeeksTape`：黃＝已確認、淺黃框＝還沒確認、灰＝沒排、黑線＝星期一），沒排的只寫一行下次哪天進場；超過 10 位時「最近合作」以外的工種收合，標題列寫未付與今天幾位沒排，空得越久排越前；師傅頁是名片，「撥打」是主要按鈕，「編輯」直接看得到；改電話會同步到還沒完工的排程。
 - 選師傅的地方用 `CrewGlance` 顯示一個重點和最近記的一句話，最多兩行，沒有紀錄不佔位置。師傅沒有排程時寫「這幾天沒排」，不寫「有空」。
 - 電話確認（`PhoneConfirm`，[confirmed-by-phone](plans/2026-12-26-confirmed-by-phone.md)）：左邊寫狀態，右邊是「電話確認了」或「復原」，標示文字一律「電話確認」；別人代班的日子用斜線。
 - 打給師傅的 `tel:` 連結加 `data-call="visit:<id>"` 或 `"contact:<id>"`，回來才會問講了什麼；程式直接撥號用 `rememberCall`，打給業主、廠商的不加。回來那一行在底部導覽上方，有對話框時移到頂端，45 秒後自己消失（[phone-agreements](plans/2026-12-26-phone-agreements.md)）。
@@ -261,6 +261,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 **金流**
 - 業主請款（[case-money-tab](plans/2026-12-24-case-money-tab.md)）：最上面 `PaymentStory` 一條捲尺畫出整份合約各期；每期一列（`InstallmentFoldHead`：期號、名稱、金額、一個狀態），只展開現在要處理的（`stageToOpen`），底部按鈕已有的動作列裡不重複，少用的放「更多」；連到某一期用 `installmentPath`（`#payment-<id>`），會打開並捲到那一期。
 - 收支頁（[who-owes-me](plans/2026-12-24-who-owes-me.md)）：最上面兩張卡「已請款未收」「還沒付師傅」切換兩邊並記住選擇，師傅請款還沒核對的寫「另有 NT$ X 待核對」；在列上處理，記完由下方深色列提供復原。合計一律連到明細；收到減付出不叫「淨收」或「賺」。
+- 結算單簽名後（[settlement-transfer-report](plans/2026-12-13-settlement-transfer-report.md)）：業主頁最上面先說現在的狀態（綠底「已付清」、黃底「尾款還剩」），簽名的內容不改寫，付清後收合；簽名當時的應付金額不再用大字。
 - 數字卡（`.figures`）：兩欄並排，金額 18px、可在「NT$」後換行，360 寬下七位數也不被切掉；整列卡（`.figure--wide`）金額 22px。
 - 現金流（[cash-flow-picture](plans/2026-12-25-cash-flow-picture.md)、[cash-flow-same-basis](plans/2026-12-25-cash-flow-same-basis.md)）：先一句答案再一張圖；黃色只標收款日，含估計一律虛線；沒填帳上現金時不寫「不夠」；沒算進 60 天的每一筆都列出金額與原因。會受案件紀錄影響的收支頁面用 `useMoneyLoad` 載入。
 - 試算（[cash-flow-what-if](plans/2026-12-25-cash-flow-what-if.md)、[trial-whole-case](plans/2026-12-26-trial-whole-case.md)）：整張卡用虛線框，底部導覽換成試算操作列，灰實線是原本；超過 60 天的部分畫淡並標「以後只看大概」。

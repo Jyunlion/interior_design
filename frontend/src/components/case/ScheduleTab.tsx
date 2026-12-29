@@ -91,7 +91,7 @@ import CrewReadinessGaps from './CrewReadinessGaps.tsx'
 import { SentAlong } from './lazySentAlong.ts'
 import VisitRest from './VisitRest.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
-import SiteKeys from '../keys/SiteKeys.tsx'
+import { SiteKeys } from '../keys/lazySiteKeys.ts'
 import { MoveInCard } from './lazyMoveIn.ts'
 import { CrewLaborDays, VisitRecords } from './lazyVisitRecords.ts'
 import '../../styles/crew-card.css'
@@ -190,6 +190,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   }, [])
 
   useEffect(loadNames, [loadNames])
+  useEffect(() => void SiteKeys.preload(), [])
 
   function load() {
     void loadAssignments()
@@ -463,7 +464,11 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       {leftovers.phase === 'failed' && <LoadRetryNotice text="不用再進場的師傅沒載入。" onRetry={leftovers.reload} />}
       <CalledOffVisits caseId={caseData.id} visits={calledOff} onChanged={leftovers.set} onBroughtBack={datesShifted} />
       {nothingMissing && <p className="hint">{nothingMissing}</p>}
-      {assignments && <SiteKeys caseData={caseData} visits={assignments} contacts={contacts} onChanged={onChanged} />}
+      {assignments && (
+        <Suspense fallback={null}>
+          <SiteKeys caseData={caseData} visits={assignments} contacts={contacts} onChanged={onChanged} />
+        </Suspense>
+      )}
       {caseData.stage?.phase === 'finished' && <ConstructionScope caseData={caseData} run={run} />}
       {!beforeSigning(caseData) && <ClientAppointments key={booking.arrival} caseData={caseData} asked={booking.visit} onChanged={onChanged} />}
       {assignments && !caseData.acceptedAt && !caseData.archivedAt && (
