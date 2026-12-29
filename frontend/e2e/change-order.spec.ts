@@ -39,7 +39,7 @@ test('designer sends an add-and-deduct change order, client signs, contract tota
   await test.step('the list shows it waiting for the client', async () => {
     await page.goto(`/cases/${caseId}?tab=changes`)
     const waiting = page.getByRole('region', { name: '等業主簽' })
-    await expect(waiting).toContainText('今天傳出')
+    await expect(waiting).toContainText('還沒傳給業主')
     await waiting.getByRole('link', { name: '#1 拆除後發現給水管老舊', exact: true }).click()
   })
 
