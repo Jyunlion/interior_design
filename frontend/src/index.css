@@ -1455,6 +1455,23 @@ details > summary {
   cursor: pointer;
 }
 
+details > summary::after {
+  content: "▾" / "";
+  flex-shrink: 0;
+  margin-left: 0.375rem;
+  color: var(--primary);
+}
+
+details:where([open]) > summary::after {
+  content: "▴" / "";
+}
+
+@media print {
+  details > summary::after {
+    display: none;
+  }
+}
+
 @keyframes slide-up {
   from {
     transform: translateY(24px);

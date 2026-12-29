@@ -74,14 +74,6 @@
   font-size: 0.875rem;
 }
 
-.check-row__turn {
-  color: var(--primary);
-}
-
-details[open] > .check-row .check-row__turn {
-  transform: rotate(180deg);
-}
-
 .check-records {
   display: flex;
   flex-direction: column;
@@ -114,7 +106,6 @@ details[open] > .check-row .check-row__turn {
 }
 
 @media print {
-  .check-row__turn,
   .check-records .button {
     display: none;
   }

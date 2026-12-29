@@ -1,3 +1,7 @@
+.catalog-row .group__main {
+  flex: 1;
+}
+
 .catalog-row {
   scroll-margin-top: calc(var(--header-height) + 72px);
 }

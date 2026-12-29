@@ -91,6 +91,29 @@
   cursor: pointer;
 }
 
+.sheet-row__main[aria-expanded] {
+  position: relative;
+  padding-right: 36px;
+}
+
+.sheet-row__main[aria-expanded]::after {
+  content: "▾" / "";
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  color: var(--primary);
+}
+
+.sheet-row__main[aria-expanded="true"]::after {
+  content: "▴" / "";
+}
+
+@media print {
+  .sheet-row__main[aria-expanded]::after {
+    display: none;
+  }
+}
+
 .sheet-row__line {
   display: flex;
   align-items: baseline;

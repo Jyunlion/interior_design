@@ -119,15 +119,11 @@
 }
 
 .past-week > summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0 10px;
-  min-height: 44px;
-  cursor: pointer;
 }
 
 .past-week > summary > .muted {
+  flex: 1;
   font-weight: 400;
 }
 
