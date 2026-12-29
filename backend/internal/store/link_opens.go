@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 )
@@ -12,6 +13,17 @@ type LinkOpen struct {
 	FirstOpenedAt time.Time `json:"firstOpenedAt"`
 	LastOpenedAt  time.Time `json:"lastOpenedAt"`
 	OpenCount     int       `json:"openCount"`
+}
+
+type LinkState struct {
+	Kind          ShareKind  `json:"kind"`
+	TargetID      int64      `json:"targetId"`
+	Token         string     `json:"token"`
+	SentAt        *time.Time `json:"sentAt"`
+	SendUnknown   bool       `json:"sendUnknown,omitempty"`
+	FirstOpenedAt *time.Time `json:"firstOpenedAt"`
+	LastOpenedAt  *time.Time `json:"lastOpenedAt"`
+	OpenCount     int        `json:"openCount"`
 }
 
 const LinkVisitWindow = 10 * time.Minute
@@ -87,6 +99,27 @@ func (s *Store) ListLinkOpens(ctx context.Context, caseID int64) ([]LinkOpen, er
 		return nil, fmt.Errorf("iterate link opens: %w", err)
 	}
 	return opens, nil
+}
+
+func (s *Store) ListLinkStates(ctx context.Context, caseID int64) ([]LinkState, error) {
+	if _, err := s.GetCase(ctx, caseID); err != nil {
+		return nil, err
+	}
+	states := []LinkState{}
+	err := eachRow(ctx, s.db, "link states",
+		`SELECT kind, target_id, (array_agg(token ORDER BY created_at DESC))[1], MAX(sent_at), MAX(sent_at) IS NULL AND NOT bool_and(sends_tracked),
+		   MIN(first_opened_at), MAX(last_opened_at), SUM(open_count) FROM share_links
+		 WHERE case_id = ? AND revoked_at IS NULL GROUP BY kind, target_id ORDER BY kind, target_id`, []any{caseID}, func(row rowScanner) error {
+			var state LinkState
+			var sent, first, last sql.NullString
+			if err := row.Scan(&state.Kind, &state.TargetID, &state.Token, &sent, &state.SendUnknown, &first, &last, &state.OpenCount); err != nil {
+				return err
+			}
+			state.SentAt, state.FirstOpenedAt, state.LastOpenedAt = parseTime(sent), parseTime(first), parseTime(last)
+			states = append(states, state)
+			return nil
+		})
+	return states, err
 }
 
 func forgetOpens(ctx context.Context, tx *Tx, kind ShareKind, targetID int64) error {

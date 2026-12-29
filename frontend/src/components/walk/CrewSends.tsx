@@ -11,9 +11,9 @@ import ActionBar from '../ActionBar.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import AcceptancePanel from '../case/AcceptancePanel.tsx'
-import { casesApi } from '../../api/cases.ts'
 import { punchApi } from '../../api/punch.ts'
 import { errorMessage } from '../../api/request.ts'
+import { recordLinkSent } from '../../lib/sentLinks.ts'
 
 type Props = {
   of: WalkCase
@@ -62,7 +62,7 @@ function CrewSends({ of, title, groups, waiting, messageOf, clientFirst = false 
 
   async function tellClient(token: string) {
     try {
-      await casesApi.recordShareLinkSent(token)
+      await recordLinkSent(token)
       setClientTold(true)
     } catch (failure) {
       setError(errorMessage(failure))

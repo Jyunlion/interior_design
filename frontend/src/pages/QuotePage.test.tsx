@@ -350,8 +350,8 @@ describe('QuotePage awaiting client confirmation', () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '業主連結' })
     expect(card).toHaveTextContent('等待業主確認')
-    await waitFor(() => expect(card).toHaveTextContent(/業主 .* 已讀，共開了 2 次/))
-    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    await waitFor(() => expect(card).toHaveTextContent(/業主看過 .*，共開了 2 次/))
+    const line = await screen.findByRole('link', { name: '再傳一次' })
     expect(line.closest('.action-bar')).not.toBeNull()
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('/s/tok123')
     expect(within(card).getByRole('link', { name: '預覽業主畫面' })).toHaveAttribute('href', expect.stringContaining('/s/tok123'))
@@ -363,7 +363,16 @@ describe('QuotePage awaiting client confirmation', () => {
     stubSent([])
     renderPage()
     const card = await screen.findByRole('region', { name: '業主連結' })
-    expect(card).toHaveTextContent('業主還沒開啟連結')
+    await waitFor(() => expect(card).toHaveTextContent('還沒傳給業主'))
+  })
+
+  it('says it was sent as soon as the designer leaves for LINE, and lets them take it back', async () => {
+    const posts = stubSent([])
+    renderPage()
+    const card = await screen.findByRole('region', { name: '業主連結' })
+    await waitFor(() => expect(card).toHaveTextContent('還沒傳給業主'))
+    fireEvent.click(await screen.findByRole('link', { name: '傳到 LINE' }))
+    await waitFor(() => expect(posts).toContain('/api/share-links/tok123/sent'))
   })
 
   it('asks before withdrawing and explains the client link stops working', async () => {

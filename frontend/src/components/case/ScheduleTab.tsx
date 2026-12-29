@@ -44,7 +44,7 @@ import { crewPayExpense } from '../../lib/crewPayExpense.ts'
 import { listedPhotoNames, photoListAnchor } from '../../lib/photoLists.ts'
 import { linesForTrade } from '../../lib/tradeLists.ts'
 import { maxStandards } from '../../lib/workStandards.ts'
-import { openedLabel } from '../../lib/linkOpens.ts'
+import { openedLabel, sendPhase } from '../../lib/linkOpens.ts'
 import { crewMessage, rescheduleReply } from '../../lib/schedule.ts'
 import { revealHeading, revealWhenSettled } from '../../lib/reveal.ts'
 import { workableDates } from '../../lib/crewReschedule.ts'
@@ -902,11 +902,15 @@ function crewStatus(assignment: CrewAssignment, findOpen: FindOpen, past: boolea
     return ''
   }
   const open = findOpen('crew', assignment.id)
-  const datesSeen = crewDatesSeenLabel(assignment, Boolean(open))
+  const phase = sendPhase(open)
+  const datesSeen = crewDatesSeenLabel(assignment, phase === 'seen')
   if (datesSeen) {
     return datesSeen
   }
-  return open ? `${openedLabel(open, '師傅')}，還沒確認進場` : ''
+  if (phase === 'seen') {
+    return `${openedLabel(open, '師傅')}，還沒確認進場`
+  }
+  return phase === 'sent' ? openedLabel(open, '師傅') : ''
 }
 
 function statusClass(assignment: CrewAssignment, past: boolean): string {
@@ -1269,7 +1273,8 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
           onClose={stopSharing}
           message={payOnly && pendingOrders.length > 0 ? workOrderMessage(assignment, pendingOrders, shareUrl(linkToken)) : payOnly ? agreedPayMessage(assignment, terms, shareUrl(linkToken)) : crewMessage(assignment, shareUrl(linkToken), linkWork, withPay, linkSelections, linkDrawings)}
           extra={payChoice}
-          onShared={payOnly ? undefined : () => rememberDatesTold(assignment)}
+          onShared={payOnly ? undefined : () => void run(() => rememberDatesTold(assignment))}
+          undoable
         />
       )}
     </li>

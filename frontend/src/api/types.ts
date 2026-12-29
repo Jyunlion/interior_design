@@ -778,11 +778,14 @@ export type SharePunchItem = {
 
 export type SharePunch = { trade: string; crewName: string; items: SharePunchItem[] }
 
-export type LinkOpen = {
+export type LinkState = {
   kind: ShareKind
   targetId: number
-  firstOpenedAt: string
-  lastOpenedAt: string
+  token?: string
+  sentAt?: string | null
+  sendUnknown?: boolean
+  firstOpenedAt?: string | null
+  lastOpenedAt?: string | null
   openCount: number
 }
 
@@ -2591,6 +2594,9 @@ export type Appointment = AppointmentInput & {
   prospect?: boolean
   moving?: boolean
   reply: AppointmentReply | null
+  sentAt?: string | null
+  sendUnknown?: boolean
+  seenAt?: string | null
   createdAt: string
 }
 

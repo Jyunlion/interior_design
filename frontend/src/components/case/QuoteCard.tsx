@@ -1,9 +1,10 @@
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
-import type { Case, Quote } from '../../api/types.ts'
+import type { Case, LinkState, Quote } from '../../api/types.ts'
 import { daysWaitingSince, remindedOnText } from '../../lib/clientReminders.ts'
 import { monthDay } from '../../lib/dateText.ts'
 import { formatNearDateTime } from '../../lib/format.ts'
+import { openedLabel, sendPhase } from '../../lib/linkOpens.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { longWaitDays } from '../../lib/waitingSince.ts'
@@ -12,15 +13,16 @@ import StatusBadge from '../StatusBadge.tsx'
 import '../../styles/quote-change.css'
 import { photoUrl } from '../../api/fileUrls.ts'
 
-type Props = { quote: Quote; caseData: Case; replacedVersion: number; blocked: boolean; opened: string; today: string; children?: ReactNode }
+type Props = { quote: Quote; caseData: Case; replacedVersion: number; blocked: boolean; link: LinkState | undefined; today: string; children?: ReactNode }
 
-function SentFacts({ quote, blocked, opened, today }: Pick<Props, 'quote' | 'blocked' | 'opened' | 'today'>) {
+function SentFacts({ quote, blocked, link, today }: Pick<Props, 'quote' | 'blocked' | 'link' | 'today'>) {
+  const phase = sendPhase(link)
   const days = quote.sentAt ? Math.max(0, daysWaitingSince(quote.sentAt, today)) : 0
   return (
     <>
       <span className="quote-card__line">
-        {quote.sentAt && <span className={days >= longWaitDays ? 'text-warning' : undefined}>{days > 0 ? `傳出 ${days} 天` : '今天傳出'}</span>}
-        <span>{opened}</span>
+        {quote.sentAt && phase !== 'unsent' && (days > 0 || phase === 'unknown') && <span className={days >= longWaitDays ? 'text-warning' : undefined}>{days > 0 ? `傳出 ${days} 天` : '今天傳出'}</span>}
+        {phase !== 'unsent' && <span>{openedLabel(link)}</span>}
       </span>
       {blocked && <span className="text-warning">設計費折抵變了，要先更新報價，業主才能簽</span>}
       {quote.validUntil && (
@@ -31,7 +33,7 @@ function SentFacts({ quote, blocked, opened, today }: Pick<Props, 'quote' | 'blo
   )
 }
 
-function QuoteCard({ quote, caseData, replacedVersion, blocked, opened, today, children }: Props) {
+function QuoteCard({ quote, caseData, replacedVersion, blocked, link, today, children }: Props) {
   const [broken, setBroken] = useState(false)
   const photoId = broken ? 0 : (caseData.coverPhotoId ?? 0)
   return (
@@ -47,11 +49,11 @@ function QuoteCard({ quote, caseData, replacedVersion, blocked, opened, today, c
       </div>
       <div className="quote-card__facts">
         <span className="quote-card__line">
-          <StatusBadge status={quote.status} />
+          {quote.status === 'sent' && sendPhase(link) === 'unsent' ? <StatusBadge status="draft" label="還沒傳給業主" /> : <StatusBadge status={quote.status} />}
           {quote.expired && <span className="badge badge--overdue">已過期</span>}
         </span>
         {quote.status === 'draft' && replacedVersion > 0 && <span className="text-warning">業主手上還是第 {replacedVersion} 版，現在不能簽</span>}
-        {quote.status === 'sent' && <SentFacts quote={quote} blocked={blocked} opened={opened} today={today} />}
+        {quote.status === 'sent' && <SentFacts quote={quote} blocked={blocked} link={link} today={today} />}
         {quote.confirmedBy && (
           <span>
             {quote.confirmedBy} 於 {formatNearDateTime(quote.confirmedAt)} 確認

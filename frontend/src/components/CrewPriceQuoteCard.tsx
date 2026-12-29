@@ -6,8 +6,8 @@ import { formatMoney, formatShortDate, formatShortDateTime } from '../lib/format
 import { newWorkOrderPath } from '../lib/workOrders.ts'
 import Money from './Money.tsx'
 import ShareActions from './ShareActions.tsx'
-import { casesApi } from '../api/cases.ts'
 import { lineTitle, quantityText } from '../lib/workOrderText.ts'
+import { recordLinkSent } from '../lib/sentLinks.ts'
 
 type Props = {
   caseId: number
@@ -81,7 +81,7 @@ function CrewPriceQuoteCard({ caseId, request, ranked, changed, busy, onUse, onS
   const incomplete = result !== null && result.unpriced > 0
 
   async function recordSent() {
-    await casesApi.recordShareLinkSent(quote.shareToken).catch(() => undefined)
+    await recordLinkSent(quote.shareToken).catch(() => undefined)
     onShared()
   }
 

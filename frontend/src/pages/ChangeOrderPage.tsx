@@ -9,7 +9,6 @@ import CrewResultNotice from '../components/CrewResultNotice.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
-import LineShareLink from '../components/LineShareLink.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
@@ -34,9 +33,7 @@ import { changeOrderNeedsReminder } from '../lib/clientReminders.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
 import { formatDateTime, formatShortDateTime, todayInTaipei } from '../lib/format.ts'
-import { openedLabel } from '../lib/linkOpens.ts'
 import { selectionPath, selectionsFromChangeOrder } from '../lib/selections.ts'
-import { messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, isUntouchedBlank, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
@@ -63,6 +60,7 @@ import { ApiError, errorMessage } from '../api/request.ts'
 import { formatDay } from '../lib/dateText.ts'
 import { selectionTitle } from '../lib/selectionDecisions.ts'
 import { useLinkOpens } from '../lib/useLinkOpens.ts'
+import SendDocumentLink from '../components/SendDocumentLink.tsx'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
@@ -437,7 +435,7 @@ function ChangeOrderPage() {
       <PageHeader title={order ? `變更單 #${order.number}` : '新增變更單'} backTo={backTo} />
       <div className="held-while-sending" inert={sending}>
       {order && awaitingClient && (
-        <SentShareCard token={order.shareToken} message={message} needs={messageNeeds} opened={openedLabel(findOpen('change_order', order.id))} sentFromBar />
+        <SentShareCard token={order.shareToken} message={message} needs={messageNeeds} link={findOpen('change_order', order.id)} sentFromBar />
       )}
       {order && !awaitingClient && (
         <p className="row">
@@ -603,9 +601,7 @@ function ChangeOrderPage() {
           </>
         )}
         {order && awaitingClient && (
-          <LineShareLink className="button button--line" message={messageWithLink(message, order.shareToken)} needs={messageNeeds}>
-            傳到 LINE
-          </LineShareLink>
+          <SendDocumentLink token={order.shareToken} message={message} needs={messageNeeds} link={findOpen('change_order', order.id)} />
         )}
       </ActionBar>
     </main>

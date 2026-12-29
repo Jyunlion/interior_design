@@ -1,4 +1,4 @@
-import type { DoorList, AirconList, DrawingSet, FinishChange, Case, CaseKey, DesignOverview, Expense, ChangeOrder, Crew, CaseCrewAssignment, CoverHold, CrewContact, LineDay, SettlementOverview, Payments, CaseDocument, CaseProfit, LinkOpen, MeetingNote, Proposal, PunchItem, RepairRequest, Quote, Selection, Todo, TodoInput, SiteLog, StopDays, TodoBulkInput, TodoBulkResult, TodoTemplate, ClientRequest, CaseDrawingViews, CaseDrawingReviews, CrewRequest, CrewIssue, PhotoListTemplate, WorkStandardTemplate, ConcealedPhotoGroup, CrewClaim, CrewDrawingNames, CrewMessageItem, CrewSelectionCount, Deposit, CaseAppointments, TodoAckInput, Measurement, CaseClientItems, SelectionOrders, CaseMaterialOrders, CaseHandover, CaseFeedback, WarrantyCheckin, CaseBeforeAfter, SelectionTakeBack, FamilyOpinion, CaseEstimates, DesignSchedule, SurfaceSchedule, OutletList, CabinetList, LightList, CaseMoveIn } from './types.ts'
+import type { DoorList, AirconList, DrawingSet, FinishChange, Case, CaseKey, DesignOverview, Expense, ChangeOrder, Crew, CaseCrewAssignment, CoverHold, CrewContact, LineDay, SettlementOverview, Payments, CaseDocument, CaseProfit, LinkState, MeetingNote, Proposal, PunchItem, RepairRequest, Quote, Selection, Todo, TodoInput, SiteLog, StopDays, TodoBulkInput, TodoBulkResult, TodoTemplate, ClientRequest, CaseDrawingViews, CaseDrawingReviews, CrewRequest, CrewIssue, PhotoListTemplate, WorkStandardTemplate, ConcealedPhotoGroup, CrewClaim, CrewDrawingNames, CrewMessageItem, CrewSelectionCount, Deposit, CaseAppointments, TodoAckInput, Measurement, CaseClientItems, SelectionOrders, CaseMaterialOrders, CaseHandover, CaseFeedback, WarrantyCheckin, CaseBeforeAfter, SelectionTakeBack, FamilyOpinion, CaseEstimates, DesignSchedule, SurfaceSchedule, OutletList, CabinetList, LightList, CaseMoveIn } from './types.ts'
 import { request } from './request.ts'
 import { todoBulkInput, crewRequestHandleInput, todoAckInput, todoInput } from './inputs.ts'
 
@@ -30,7 +30,7 @@ export const casePageApi = {
   listPunchItems: (caseId: number) => request<PunchItem[]>('GET', `/cases/${caseId}/punch-items`),
   listMeetings: (caseId: number) => request<MeetingNote[]>('GET', `/cases/${caseId}/meetings`),
   listProposals: (caseId: number) => request<Proposal[]>('GET', `/cases/${caseId}/proposals`),
-  listLinkOpens: (caseId: number) => request<LinkOpen[]>('GET', `/cases/${caseId}/link-opens`),
+  listLinkOpens: (caseId: number) => request<LinkState[]>('GET', `/cases/${caseId}/link-opens`),
   listDocuments: (caseId: number) => request<CaseDocument[]>('GET', `/cases/${caseId}/documents`),
   listDrawingViews: (caseId: number) => request<CaseDrawingViews>('GET', `/cases/${caseId}/drawing-views`),
   drawingSet: (caseId: number) => request<DrawingSet>('GET', `/cases/${caseId}/drawing-set`),

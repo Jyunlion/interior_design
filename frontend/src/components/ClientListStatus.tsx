@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
-import type { LinkOpen, ListConfirmation } from '../api/types.ts'
+import type { LinkState, ListConfirmation } from '../api/types.ts'
 import { type Decided, listStatus, type SharedListState } from '../lib/clientList.ts'
 import { formatNearDateTime } from '../lib/format.ts'
 import { openedLabel } from '../lib/linkOpens.ts'
 import StatusBadge from './StatusBadge.tsx'
 
-type StatusProps = { list: SharedListState; decided?: Decided; summary: string; opened?: LinkOpen; children?: ReactNode }
+type StatusProps = { list: SharedListState; decided?: Decided; summary: string; opened?: LinkState; children?: ReactNode }
 
 export function ClientListStatus({ list, decided, summary, opened, children }: StatusProps) {
   const [latest] = list.confirmations

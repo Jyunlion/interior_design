@@ -28,7 +28,7 @@ func TestRepeatedOpensWithinTenMinutesCountAsOneVisit(t *testing.T) {
 	client.do(http.MethodGet, "/api/share/"+progress.Token, nil, http.StatusOK, nil)
 
 	var opens []store.LinkOpen
-	tc.do(http.MethodGet, linkOpensPath, nil, http.StatusOK, &opens)
+	opens = tc.openedLinks(linkOpensPath)
 	if len(opens) != 1 || opens[0].OpenCount != 1 || !opens[0].FirstOpenedAt.Equal(firstVisit) || !opens[0].LastOpenedAt.Equal(firstVisit) {
 		t.Fatalf("opens within ten minutes = %+v, want one visit at %v", opens, firstVisit)
 	}
@@ -36,7 +36,7 @@ func TestRepeatedOpensWithinTenMinutesCountAsOneVisit(t *testing.T) {
 	*tc.clock = firstVisit.Add(10 * time.Minute)
 	secondVisit := *tc.clock
 	client.do(http.MethodGet, "/api/share/"+progress.Token, nil, http.StatusOK, nil)
-	tc.do(http.MethodGet, linkOpensPath, nil, http.StatusOK, &opens)
+	opens = tc.openedLinks(linkOpensPath)
 	if len(opens) != 1 || opens[0].OpenCount != 2 || !opens[0].FirstOpenedAt.Equal(firstVisit) || !opens[0].LastOpenedAt.Equal(secondVisit) {
 		t.Fatalf("opens after ten minutes = %+v, want second visit at %v", opens, secondVisit)
 	}
@@ -64,14 +64,14 @@ func TestReceiptOpenRightAfterPaymentIsRecordedDespiteRecentOpen(t *testing.T) {
 	receiptOpen := *tc.clock
 	client.do(http.MethodGet, "/api/share/"+requested.ShareToken, nil, http.StatusOK, nil)
 	var opens []store.LinkOpen
-	tc.do(http.MethodGet, linkOpensPath, nil, http.StatusOK, &opens)
+	opens = tc.openedLinks(linkOpensPath)
 	if len(opens) != 1 || !opens[0].LastOpenedAt.Equal(receiptOpen) || !opens[0].LastOpenedAt.After(recordedAt) || opens[0].OpenCount != 2 {
 		t.Fatalf("opens after receipt = %+v, want last open %v", opens, receiptOpen)
 	}
 
 	*tc.clock = tc.clock.Add(time.Minute)
 	client.do(http.MethodGet, "/api/share/"+requested.ShareToken, nil, http.StatusOK, nil)
-	tc.do(http.MethodGet, linkOpensPath, nil, http.StatusOK, &opens)
+	opens = tc.openedLinks(linkOpensPath)
 	if len(opens) != 1 || !opens[0].LastOpenedAt.Equal(receiptOpen) || opens[0].OpenCount != 2 {
 		t.Fatalf("repeat receipt open = %+v, want still deduped", opens)
 	}

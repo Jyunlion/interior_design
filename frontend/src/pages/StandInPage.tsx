@@ -17,10 +17,10 @@ import { standInPath } from '../lib/standInPath.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { useSingleRun } from '../lib/useSingleRun.ts'
 import '../styles/stand-in.css'
-import { casesApi } from '../api/cases.ts'
 import { errorMessage } from '../api/request.ts'
 import { formatDayRange } from '../lib/dateText.ts'
 import { schedulePath } from '../lib/casePlaces.ts'
+import { recordLinkSent } from '../lib/sentLinks.ts'
 
 async function withQuestions(place: StandInPlace, standIn: StandIn): Promise<StandIn> {
   const unasked = stillNeeded(standIn, todayInTaipei()) ? toAskFirst(standIn.candidates) : []
@@ -108,7 +108,7 @@ function StandInBody({ standIn, place, onPlace, onLoaded, onReload }: BodyProps)
 
   async function asked({ ask }: StandInCandidate) {
     if (ask) {
-      await casesApi.recordShareLinkSent(ask.shareToken).catch(() => undefined)
+      await recordLinkSent(ask.shareToken).catch(() => undefined)
       onReload()
     }
   }

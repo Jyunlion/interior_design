@@ -595,7 +595,7 @@ describe('ChangeOrderPage new order draft', () => {
       </MemoryRouter>,
     )
     const card = await screen.findByRole('region', { name: '業主連結' })
-    await waitFor(() => expect(card).toHaveTextContent('業主還沒開啟連結'))
+    await waitFor(() => expect(card).toHaveTextContent('還沒傳給業主'))
     expect(screen.getByText('同意後這筆追加會併入工程款第 2 期（木作進場）請款')).toBeInTheDocument()
     const lineLinks = await screen.findAllByRole('link', { name: '傳到 LINE' })
     expect(lineLinks[lineLinks.length - 1].closest('.action-bar')).not.toBeNull()
@@ -866,7 +866,7 @@ describe('ChangeOrderPage follow-ups', () => {
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('業主同意變更了')
     fireEvent.click(line)
     await waitFor(() => expect(screen.queryByRole('region', { name: '告訴師傅業主的決定' })).toBeNull())
-    expect(posts).toEqual(['/api/schedule/5/link', '/api/crew-issues/4/line-sent'])
+    expect(posts.filter((path) => !path.startsWith('/api/share-links/'))).toEqual(['/api/schedule/5/link', '/api/crew-issues/4/line-sent'])
   })
 
   it('goes away when the designer says the crew needs no message', async () => {

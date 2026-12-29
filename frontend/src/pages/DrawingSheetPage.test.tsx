@@ -305,7 +305,7 @@ describe('DrawingSheetPage', () => {
     expect(sent.map(({ path }) => path)).toEqual(['/documents/2/approval'])
     fireEvent.click(send)
     expect(await screen.findByText('等業主簽名')).toBeInTheDocument()
-    expect(screen.getByText('業主還沒開啟連結')).toBeInTheDocument()
+    expect(sent.map(({ path }) => path)).toContain('/share-links/tok/sent')
     expect(within(openRowMenu()).getByRole('menuitem', { name: '再傳確認連結' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'LINE 提醒業主' })).not.toBeInTheDocument()
   })

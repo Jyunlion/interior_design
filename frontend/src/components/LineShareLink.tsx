@@ -1,15 +1,23 @@
+import { markLinkSent } from '../lib/sentLinks.ts'
 import { useNothingUnsaved } from '../lib/unsavedEdits.ts'
 import type { Needed } from '../lib/useLoaded.ts'
 import { lineShareUrl } from '../lib/share.ts'
 import { allLoaded } from '../lib/useWhenLoaded.ts'
 
-type Props = { message: string; needs?: Needed[]; className: string; children: string; label?: string; onShared?: () => void }
+type Props = { token?: string; message: string; needs?: Needed[]; className: string; children: string; label?: string; onShared?: () => void }
 
-function LineShareLink({ message, needs = [], className, children, label, onShared }: Props) {
+function LineShareLink({ token, message, needs = [], className, children, label, onShared }: Props) {
   const nothingUnsaved = useNothingUnsaved()
+  function handleShared() {
+    if (token) {
+      markLinkSent(token)
+    }
+    onShared?.()
+  }
+
   if (allLoaded(needs)) {
     return (
-      <a className={className} aria-label={label} href={lineShareUrl(message)} target="_blank" rel="noreferrer" onClick={(event) => nothingUnsaved(event) && onShared?.()}>
+      <a className={className} aria-label={label} href={lineShareUrl(message)} target="_blank" rel="noreferrer" onClick={(event) => nothingUnsaved(event) && handleShared()}>
         {children}
       </a>
     )

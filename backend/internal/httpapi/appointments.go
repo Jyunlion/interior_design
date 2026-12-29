@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -34,6 +35,8 @@ func (a *api) registerAppointments(mux *http.ServeMux) {
 		"POST /api/cases/{id}/appointments":              a.createAppointment,
 		"PUT /api/appointments/{id}":                     a.updateAppointment,
 		"DELETE /api/appointments/{id}":                  a.deleteAppointment,
+		"POST /api/appointments/{id}/sent":               a.changeAppointment((*store.Store).RecordAppointmentSent),
+		"DELETE /api/appointments/{id}/sent":             a.changeAppointment((*store.Store).TakeBackAppointmentSent),
 		"POST /api/appointments/{id}/reschedule/accept":  a.resolveAppointmentReschedule(true),
 		"POST /api/appointments/{id}/reschedule/dismiss": a.resolveAppointmentReschedule(false),
 		"GET /api/day-reminders":                         a.dayReminders,
@@ -64,6 +67,17 @@ func (a *api) replyAppointment(w http.ResponseWriter, r *http.Request) {
 	}
 	view, err := a.buildShareView(r.Context(), link)
 	respond(w, http.StatusOK, view, err)
+}
+
+func (a *api) changeAppointment(change func(*store.Store, context.Context, int64) (store.Appointment, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(w, r, "id")
+		if !ok {
+			return
+		}
+		appointment, err := change(a.store, r.Context(), id)
+		respond(w, http.StatusOK, appointment, err)
+	}
 }
 
 func (a *api) resolveAppointmentReschedule(accept bool) http.HandlerFunc {
