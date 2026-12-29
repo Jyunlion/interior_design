@@ -19,7 +19,7 @@ Agent calls block the coordinator until every agent ends, so agents work as lane
 3. Run e2e specs and whole Go packages under `flock /tmp/autopilot-heavy.lock <command>`: on 4 cores they make each other fail. Time the wait for the lock apart from the run.
 4. Merge the latest `develop`, push once and open the PR. Wait for CI with one blocking command that reads the REST check runs; meanwhile only read code for the next item. When CI is red, fix this item before the next; never rerun hoping.
 5. When backend, frontend and `e2e` are green, run this check and the merge as one command under `flock /tmp/autopilot-merge.lock` (a lock ends with its command), never the wait for CI:
-   - Merge only through `.agents/skills/repo-operations/scripts/merge-green.sh <pr> <head sha>`: it refuses unless all three jobs succeeded on that commit. A wait that timed out is not green.
+   - Merge only through `.agents/skills/repo-operations/scripts/merge-green.sh <pr> <head sha>`: it refuses unless all three jobs succeeded on that commit and `develop` did not change the same files outside docs. A wait that timed out is not green.
    - `develop` has no new product code since the push, or only `docs/` files overlap and merge cleanly: squash-merge.
    - It has, in other files: merge it locally without pushing, run typecheck, build, `npm run size`, `go vet` and the item's own tests, then squash-merge the PR.
    - It has, in the same files, or that check fails: release the lock, push the merged and fixed branch, and wait for CI again.
@@ -47,3 +47,5 @@ This is the 「交件前檢查」 list that `wf-autopilot` refers to: when the f
 | New chunk name in `frontend/codeSplitting.ts` | `go test ./internal/httpapi -run 'Chunk\|Preload'` and `e2e/share-preload.spec.ts` |
 | Case page or 工地 tab content | e2e `sample-case`, `work-standards`, `case-page-landing` |
 | New button with a generic name (更多, 編輯) | grep `frontend/e2e` for that name first |
+| Component that loads data added, renamed or replaced | `silentLoads.test.ts` (or the whole `npm test`, about a minute) |
+| Sentence or button text changed, or now shown twice on a page | grep `frontend/e2e` for the old and new text; design tab also `meeting-agenda`, `case-alerts`, `client-intake` |
