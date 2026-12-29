@@ -38,6 +38,9 @@ export function crewNotes({ assignment: crew, waits, unseen }: NotedVisit, today
     const confirmed = crewReviewState(crew) === 'confirmed'
     return [...(confirmed ? (['done'] as const) : []), ...(confirmed && crewPayExpense(crew) !== null ? (['payOpen'] as const) : []), ...(payNotAgreed ? (['payNotAgreed'] as const) : [])]
   }
+  if (!everyCardOpen) {
+    return []
+  }
   const asked = waits?.gaps.find((gap) => gap.kind === 'crew')
   const listed: [CrewNote, boolean][] = [
     ['overdue', crew.endsOn < today],

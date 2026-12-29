@@ -53,6 +53,7 @@ import { shareUrl } from '../../lib/share.ts'
 import { waitsForPhoneConfirm } from '../../lib/phoneConfirm.ts'
 import { standInPath } from '../../lib/standInPath.ts'
 import { siteOverlapText } from '../../lib/siteOverlap.ts'
+import { crewMark } from '../../lib/crewMark.ts'
 import { cardsStayOpen, sharedNotesOf, withoutSharedAsk, type SharedNotes } from '../../lib/sharedNotes.ts'
 import { siteReminders } from '../../lib/siteReminders.ts'
 import { dayOfVisit, emptyDaysBefore, restReason, tapeTicks, visitGroup, visitGroups, visitTape, type VisitGroup } from '../../lib/siteVisits.ts'
@@ -293,7 +294,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const leading = assignments && leadingCrew(assignments, today)
   const placed = (assignments ?? []).map((assignment) => {
     const waits = readiness.find((crew) => crew.assignmentId === assignment.id)
-    const settled = crewFold(assignment, assignments ?? [], today, '', waits)?.kind === 'done'
+    const settled = crewFold(assignment, assignments ?? [], today, waits)?.kind === 'done'
     return { assignment, waits, settled }
   })
   if (assignments && settledBefore === null) {
@@ -1026,7 +1027,8 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
     setEditing('date')
   })
 
-  const fold = crewFold(assignment, crews, today, unseen, missing, shared)
+  const fold = crewFold(assignment, crews, today, missing, shared)
+  const mark = fold?.kind === 'ahead' ? crewMark(assignment, today, unseen, waiting) : null
   const [startsOpen] = useState(fold === null || justAdded || startOrder)
   const { open, linked, toggle, keepOpen } = useCrewFold(assignment.id, startsOpen)
   const folded = fold !== null && !open
@@ -1167,21 +1169,24 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
     )
   }
 
-  const heading = (
-    <>
-      <span className="group__title">
-        {assignment.trade}
-        {assignment.crewName && <span className="muted">・{assignment.crewName}</span>}
-      </span>
-      <span className="muted">{formatDayRange(assignment.startsOn, assignment.endsOn)}</span>
-      {inProgress && dayOfVisit(tape, group === 'resting') && <span className="visit__day">{dayOfVisit(tape, group === 'resting')}</span>}
-    </>
+  const title = (
+    <span className="group__title">
+      {assignment.trade}
+      {assignment.crewName && <span className="muted">・{assignment.crewName}</span>}
+    </span>
   )
+  const dates = formatDayRange(assignment.startsOn, assignment.endsOn)
+  const day = inProgress && dayOfVisit(tape, group === 'resting')
   const foldRow = fold && (
     <button type="button" className="crew-fold" aria-expanded={open} onClick={toggleFold}>
       <span className="crew-fold__main">
-        {heading}
-        {folded && fold.note && <span className={`crew-fold__note${fold.kind === 'done' ? ' crew-fold__note--done' : ''}`}>{fold.note}</span>}
+        {title}
+        {folded && mark && <span className={`crew-mark crew-mark--${mark.tone}`}>{mark.text}</span>}
+        <span className="crew-fold__facts">
+          <span>{dates}</span>
+          {day && <span>{day}</span>}
+          {folded && fold.note && <span className={fold.kind === 'done' ? 'crew-fold__done' : 'crew-fold__lacks'}>{fold.note}</span>}
+        </span>
         {folded && clashes.length > 0 && <span className="crew-fold__note text-danger">撞期：{clashes.map((clash) => `${daysText(clash.days)}也排在${clashSites(clash, assignment.caseId)}`).join('、')}</span>}
       </span>
       <span aria-hidden="true">{open ? '▴' : '▾'}</span>
@@ -1252,7 +1257,13 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
 
   return (
     <li ref={item} id={scheduleAnchor(assignment.id)} tabIndex={-1} className={itemClass} style={tapeStyle} hidden={hidden}>
-      {foldRow ?? <div className="row">{heading}</div>}
+      {foldRow ?? (
+        <div className="row">
+          {title}
+          <span className="muted">{dates}</span>
+          {day && <span className="visit__day">{day}</span>}
+        </div>
+      )}
       {!news && saved}
       {Boolean(assignment.coveredDays?.length) && <p className="muted">{offDaysText(assignment.coveredDays ?? [])}</p>}
       <ClashLines clashes={clashes} caseId={assignment.caseId} />

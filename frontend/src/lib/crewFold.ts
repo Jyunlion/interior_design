@@ -35,14 +35,7 @@ export function saysAsked(shared: SharedNotes): boolean {
   return shared.has('notAsked') || shared.has('notConfirmed')
 }
 
-function confirmedNote({ confirmedAt, confirmedByPhone }: CaseCrewAssignment, shared: SharedNotes): string {
-  if (!confirmedAt || shared.has(confirmedByPhone ? 'confirmedByPhone' : 'confirmed')) {
-    return ''
-  }
-  return confirmedByPhone ? '電話確認進場' : '師傅已確認進場'
-}
-
-export function crewFold(crew: CaseCrewAssignment, crews: CaseCrewAssignment[], today: string, unseen: string, readiness?: CrewReadiness, shared: SharedNotes = noSharedNotes): CrewFold | null {
+export function crewFold(crew: CaseCrewAssignment, crews: CaseCrewAssignment[], today: string, readiness?: CrewReadiness, shared: SharedNotes = noSharedNotes): CrewFold | null {
   if (waitsForDesigner(crew) || tellsNextTrade(crew, crews, today)) {
     return null
   }
@@ -52,14 +45,6 @@ export function crewFold(crew: CaseCrewAssignment, crews: CaseCrewAssignment[], 
   if (crew.doneAt || cardsStayOpen(crews)) {
     return null
   }
-  return {
-    kind: 'ahead',
-    note:
-      joined([
-        crew.endsOn < today && !shared.has('overdue') && '過了預定完工日還沒回報',
-        readiness && `${saysAsked(shared) ? '另' : '還'}缺 ${readiness.gaps.length} 項`,
-        unseen && !shared.has('unseen') && '改過的內容師傅還沒看過',
-        !shared.has('insurance') && assignmentInsuranceWarning(crew, today)?.level === 'danger' && '意外險會過期',
-      ]) || confirmedNote(crew, shared),
-  }
+  const missing = readiness?.gaps.filter(({ kind }) => kind !== 'crew').length ?? 0
+  return { kind: 'ahead', note: joined([missing > 0 && `缺 ${missing} 項`, assignmentInsuranceWarning(crew, today)?.level === 'danger' && '意外險會過期']) }
 }

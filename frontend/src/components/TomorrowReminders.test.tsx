@@ -15,8 +15,8 @@ const reminders: DayReminders = {
   ],
 }
 
-function json(body: unknown) {
-  return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
+function json(body: unknown, status = 200) {
+  return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
 }
 
 function renderBlock() {
@@ -30,6 +30,7 @@ function renderBlock() {
 describe('TomorrowReminders', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     vi.useRealTimers()
     localStorage.clear()
   })
@@ -67,10 +68,15 @@ describe('TomorrowReminders', () => {
     expect(screen.getByRole('heading', { name: '明天 還有 2 個沒提醒' })).toBeInTheDocument()
     expect(localStorage.getItem('reminded:2026-12-10')).toBe('["crew-1"]')
 
-    fireEvent.click(screen.getByRole('button', { name: '產生連結再提醒泥作師傅' }))
-    const remindTiler = await screen.findByRole('link', { name: '用 LINE 提醒泥作師傅' })
-    expect(decodeURIComponent(remindTiler.getAttribute('href') ?? '')).toContain('/s/crew-b')
+    const line = { opener: window, location: { replace: vi.fn() }, close: vi.fn() }
+    const open = vi.spyOn(window, 'open').mockReturnValue(line as unknown as Window)
+    fireEvent.click(screen.getByRole('button', { name: '用 LINE 提醒泥作師傅' }))
+    expect(open).toHaveBeenCalledOnce()
+    expect(await screen.findByRole('link', { name: '再傳 LINE 提醒泥作師傅' })).toBeInTheDocument()
+    expect(decodeURIComponent(line.location.replace.mock.calls[0][0])).toContain('/s/crew-b')
+    expect(line.opener).toBeNull()
     expect(calls).toContain('POST /api/schedule/2/link')
+    expect(screen.getByRole('heading', { name: '明天 還有 1 個沒提醒' })).toBeInTheDocument()
 
     const remindClient = screen.getByRole('link', { name: '用 LINE 提醒業主丈量' })
     const text = decodeURIComponent(remindClient.getAttribute('href') ?? '')
@@ -80,6 +86,36 @@ describe('TomorrowReminders', () => {
     fireEvent.click(remindClient)
     expect(await screen.findByText('已傳 12/10 21:00，還沒回覆')).toBeInTheDocument()
     expect(calls).toContain('POST /api/appointments/5/sent')
+  })
+
+  it.each([
+    ['the phone blocks the new window', false, true],
+    ['the link cannot be made', true, false],
+  ])('does not count a crew as reminded when %s', async (_, opens, linked) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T13:00:00Z'))
+    const line = { opener: window, location: { replace: vi.fn() }, close: vi.fn() }
+    vi.spyOn(window, 'open').mockReturnValue(opens ? (line as unknown as Window) : null)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          return linked ? json({ token: 'crew-b' }) : json({ error: '連結沒產生' }, 500)
+        }
+        return json({ crews: [crew(2, '泥作', '', '')], appointments: [] })
+      }),
+    )
+    renderBlock()
+    fireEvent.click(await screen.findByRole('button', { name: '用 LINE 提醒泥作師傅' }))
+    if (linked) {
+      const again = await screen.findByRole('link', { name: '用 LINE 提醒泥作師傅' })
+      expect(decodeURIComponent(again.getAttribute('href') ?? '')).toContain('/s/crew-b')
+    } else {
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(line.close).toHaveBeenCalled()
+      expect(line.location.replace).not.toHaveBeenCalled()
+    }
+    expect(screen.getByRole('heading', { name: '明天 還有 1 個沒提醒' })).toBeInTheDocument()
   })
 
   it('leaves out crews who confirmed the week plan or got it today, and asks the rest again', async () => {
@@ -118,7 +154,7 @@ describe('TomorrowReminders', () => {
     expect(screen.getByRole('link', { name: /^新客見面：林小姐/ })).toHaveAttribute('href', '/intakes?open=9')
     expect(screen.getByText('12/11（五） 10:00・板橋區文化路 1 號')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '撥打給林小姐' })).toHaveAttribute('href', 'tel:0912345678')
-    expect(screen.queryByRole('button', { name: /產生連結/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /LINE/ })).toBeNull()
     const text = (who: string) => new URL(screen.getByRole('link', { name: `用 LINE 提醒${who}` }).getAttribute('href') ?? '').searchParams.get('text')
     expect(text('林小姐')).toBe('林小姐您好，跟您確認明天的見面：\n時間：12/11（五） 10:00\n地點：板橋區文化路 1 號\n時間或地點需要調整的話，直接回覆我就可以，謝謝！')
     expect(text('新客')).toBe('您好，跟您確認明天的見面：\n時間：12/11（五）\n時間需要調整的話，直接回覆我就可以，謝謝！')
