@@ -63,6 +63,7 @@ test('a claim above the agreed pay is checked before it is recorded, and the mar
     const row = claimFold.getByRole('listitem').filter({ hasText: '水電工錢' })
     await row.getByRole('button', { name: '修改後重送' }).click()
     await claimFold.getByRole('button', { name: '送給設計師核對' }).click()
+    await claimFold.getByRole('alertdialog', { name: '送出前確認' }).getByRole('button', { name: '還是要送' }).click()
     await claimFold.getByRole('button', { name: '修改請款 NT$ 160,000' }).click()
     const form = claimFold.getByRole('form', { name: '修改請款' })
     await form.getByLabel(/明細/).fill('水電工錢含追加')

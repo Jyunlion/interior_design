@@ -26,7 +26,7 @@ import { sharePhotoUrl } from '../../api/shareUrls.ts'
 import { errorMessage } from '../../api/request.ts'
 import { claimStatusBadge, claimStatusLabel } from '../../lib/crewClaimStatus.ts'
 
-const claimsTitleId = 'crew-claims-title'
+export const claimsTitleId = 'crew-claims-title'
 
 type ClaimRowProps = UpdateProps & { crew: ShareCrew; claim: ShareCrewClaim; resubmitting: boolean; onResubmit: (id: number | null) => void }
 
@@ -111,14 +111,14 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
       return
     }
     setError('')
-    const reason = correcting && parsed === from.amount ? '' : earlyClaimReason(crew, parsed, todayInTaipei())
+    const reason = correcting && parsed === from.amount ? '' : [earlyClaimReason(crew, parsed, todayInTaipei()), overAgreed].filter(Boolean).join('\n')
     if (reason && reason !== early) {
       setEarly(reason)
       return
     }
     setBusy(true)
     try {
-      onUpdated(await crewShareApi.submitCrewClaim(token, { name: name.trim(), amount: parsed, description: details, photoIds, resubmittedFrom: from?.id ?? null }))
+      onUpdated(await crewShareApi.submitCrewClaim(token, { name: name.trim(), amount: parsed, description: details, photoIds, resubmittedFrom: from?.id ?? null }), '✓ 已告訴設計師，核對後會記帳')
       signer.remember(name)
       onClose()
     } catch (failure) {
@@ -140,7 +140,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
       {stagesLine && <p className="hint">{stagesLine}</p>}
       {crew.pay && <p className="hint">{wholeAmounts(crewPayLine(crew.pay))}</p>}
       {crew.labor && <p className="hint">{wholeAmounts(crewLaborLine(crew.labor))}</p>}
-      {overAgreed && (
+      {overAgreed && !early && (
         <p className="notice notice--warning" role="status">
           {overAgreed}
         </p>
@@ -172,8 +172,8 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
       <SignerNameField field={signer} />
       <ErrorText message={error} />
       {early ? (
-        <div className="notice notice--warning stack" role="alertdialog" aria-label="還沒到請款的時候">
-          <p>{early}</p>
+        <div className="notice notice--warning stack" role="alertdialog" aria-label="送出前確認">
+          <p className="pre-wrap">{early}</p>
           <div className="button-row button-row--split">
             <button type="button" className="button button--secondary" disabled={busy} onClick={() => setEarly('')}>
               先不送
@@ -269,8 +269,12 @@ export function ReturnedClaimsNotice({ claims, main = false }: { claims: ShareCr
   )
 }
 
-function CrewClaims({ token, crew, onUpdated }: UpdateProps & { crew: ShareCrew }) {
-  const [open, setOpen] = useState(false)
+type CrewClaimsProps = UpdateProps & { crew: ShareCrew; filling?: boolean; onFilling?: (filling: boolean) => void }
+
+function CrewClaims({ token, crew, onUpdated, filling, onFilling }: CrewClaimsProps) {
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = filling ?? ownOpen
+  const setOpen = onFilling ?? setOwnOpen
   const [resubmitting, setResubmitting] = useState<number | null>(null)
   const claims = crew.claims ?? []
   const table = crewPayTable(crew)

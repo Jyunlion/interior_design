@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import type { ShareView } from '../../api/types.ts'
 import { maxSignerNameLength, missingNameError, useSignerField, useSignerName } from '../../lib/signerName.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
@@ -20,9 +21,11 @@ type ConfirmProps = {
   compactName?: boolean
   second?: boolean
   precheck?: () => boolean
+  buttonPlace?: HTMLElement | null
 }
 
-function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName, onNameChange, compactName = false, second = false, precheck }: ConfirmProps) {
+function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireSignature = false, initialName, onNameChange, compactName = false, second = false, precheck, buttonPlace }: ConfirmProps) {
+  const formId = useId()
   const reloadWhenChanged = useReloadWhenChanged()
   const [ownName, setOwnName, rememberOwnName] = useSignerName(initialName)
   const field = useSignerField()
@@ -72,8 +75,14 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
     }
   }
 
+  const button = (
+    <button type="submit" form={formId} className={`button ${second ? 'button--secondary' : 'button--primary'}`} disabled={busy || Boolean(blocker)}>
+      {label}
+    </button>
+  )
+
   return (
-    <form className="stack card no-print" onSubmit={handleSubmit}>
+    <form id={formId} className="stack card no-print" onSubmit={handleSubmit}>
       {hint && <p className="hint">{hint}</p>}
       {compactName ? (
         <SignerNameField field={field} />
@@ -107,9 +116,7 @@ function ConfirmForm({ label, hint, onConfirm, onUpdated, blocker = '', requireS
       )}
       <ErrorText message={error} />
       {blocker && <p className="text-warning">{blocker}</p>}
-      <button type="submit" className={`button ${second ? 'button--secondary' : 'button--primary'}`} disabled={busy || Boolean(blocker)}>
-        {label}
-      </button>
+      {buttonPlace ? createPortal(button, buttonPlace) : button}
     </form>
   )
 }

@@ -1,7 +1,5 @@
 .crew-changes {
-  display: grid;
-  gap: 10px;
-  padding: 14px;
+  padding: 0 14px;
   background: var(--surface);
   border: 1px solid var(--rule);
   border-left: 4px solid var(--tape);
@@ -41,4 +39,31 @@
 .crew-changes li,
 .crew-rework__changes li {
   white-space: pre-wrap;
+}
+
+.crew-changes summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  position: relative;
+  min-height: 52px;
+  padding: 6px 24px 6px 0;
+}
+
+.crew-changes summary::after {
+  position: absolute;
+  right: 0;
+}
+
+.crew-changes__count {
+  flex: 1 1 7rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.crew-changes__body {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 14px;
 }

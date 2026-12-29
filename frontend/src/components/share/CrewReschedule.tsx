@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { ShareCrew, ShareView } from '../../api/types.ts'
+import type { ShareCrew } from '../../api/types.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { applyReasonChip, initialRescheduleStart, isUnchanged, latestReschedule, missingReason, nextWorkable, nobodyWorks, overlapWarning, pickedReason, rescheduleReasons, type WorkableDay } from '../../lib/crewReschedule.ts'
 import { laterDays, quickDays } from '../../lib/quickDays.ts'
@@ -11,6 +11,7 @@ import SignerNameField from './SignerNameField.tsx'
 import { crewShareApi } from '../../api/crewShare.ts'
 import { errorMessage } from '../../api/request.ts'
 import { formatDay, slashDate } from '../../lib/dateText.ts'
+import type { Updated } from './updateProps.ts'
 import DayRangeText from './DayRangeText.tsx'
 
 const maxReasonLength = 300
@@ -32,7 +33,7 @@ function OffDayNotice({ off, field, onPick }: { off: WorkableDay; field: string;
 type Props = {
   token: string
   crew: ShareCrew
-  onUpdated: (view: ShareView) => void
+  onUpdated: Updated
 }
 
 function CrewReschedule({ token, crew, onUpdated }: Props) {
@@ -88,6 +89,7 @@ function CrewReschedule({ token, crew, onUpdated }: Props) {
           endsOn,
           reason: reason.trim(),
         }),
+        '✓ 已告訴設計師，等回覆',
       )
       signer.remember(name)
       setOpen(false)

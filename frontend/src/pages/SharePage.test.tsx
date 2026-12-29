@@ -944,8 +944,8 @@ describe('SharePage', () => {
     expect(boxes).toHaveLength(3)
     expect(within(checklist).queryByText('取消陽台插座')).toBeNull()
     boxes.forEach((box) => expect(box).toBeChecked())
-    fireEvent.click(within(checklist).getByLabelText('廚房加迴路（變更單 #2）'))
-    fireEvent.click(within(checklist).getByLabelText('浴室排水'))
+    fireEvent.click(within(checklist).getByRole('checkbox', { name: '廚房加迴路（變更單 #2）' }))
+    fireEvent.click(within(checklist).getByRole('checkbox', { name: '浴室排水' }))
     fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
 
     const report = await screen.findByRole('region', { name: '完工回報' })

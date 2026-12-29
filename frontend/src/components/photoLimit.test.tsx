@@ -17,7 +17,6 @@ describe('photo limit', () => {
   it('lets the crew remove a wrong photo from a full completion report', () => {
     const crew = { photoIds: Array.from({ length: 10 }, (_, index) => index + 1), work: { items: [] }, unfinished: [], doneAt: null, startsOn: '2026-12-23', endsOn: '2026-12-24' } as unknown as ShareCrew
     render(<CrewDone token="crew" crew={crew} onUpdated={vi.fn()} />)
-    fireEvent.click(screen.getByRole('button', { name: '已經做完了？回報完工' }))
     expect(screen.queryByText('拍照或選照片（最多 10 張）')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '移除照片 1' }))
     expect(screen.getAllByAltText('完工照片')).toHaveLength(9)

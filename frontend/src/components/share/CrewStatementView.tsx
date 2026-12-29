@@ -57,9 +57,17 @@ function CrewStatementView({ statement, children }: { statement: CrewStatementSh
   return (
     <section className="stack">
       <p className="muted">{crewGreeting(statement.crewName, '師傅您好')}，以下是各案付給您的款項。</p>
-      <dl className="statement-totals" aria-label="合計">
+      <dl className={`statement-totals${pending.length > 0 ? ' statement-totals--waiting' : ''}`} aria-label="合計">
+        {pending.length > 0 && (
+          <div className="statement-totals__pending">
+            <dt>等設計師核對 {pending.length} 筆</dt>
+            <dd>
+              <Money amount={crewClaimsTotal(pending)} />
+            </dd>
+          </div>
+        )}
         <div className="statement-totals__unpaid">
-          <dt className={statement.unpaidTotal > 0 ? 'text-danger' : 'muted'}>未付合計</dt>
+          <dt className={statement.unpaidTotal > 0 ? 'text-danger' : 'muted'}>未付合計{pending.length > 0 && <span className="statement-totals__note">不含核對中的</span>}</dt>
           <dd>
             <Money amount={statement.unpaidTotal} className={statement.unpaidTotal > 0 ? 'text-danger' : undefined} />
           </dd>
@@ -70,15 +78,6 @@ function CrewStatementView({ statement, children }: { statement: CrewStatementSh
             <Money amount={statement.paidTotal} />
           </dd>
         </div>
-        {pending.length > 0 && (
-          <div className="statement-totals__pending">
-            <dt>待核對 {pending.length} 筆，共</dt>
-            <dd>
-              <Money amount={crewClaimsTotal(pending)} />
-            </dd>
-            <dd className="muted">設計師核對後才會算進未付合計</dd>
-          </div>
-        )}
       </dl>
       {children}
       <OpenClaims claims={statement.claims} />

@@ -13,10 +13,10 @@ function show(claims: CrewStatementClaim[]) {
 describe('CrewStatementView', () => {
   it('says how much is still waiting to be checked next to an unpaid total of zero', () => {
     const totals = show([claim, { ...claim, amount: 8000 }, { ...claim, amount: 500, status: 'returned' }])
-    expect(totals).toHaveTextContent('待核對 2 筆，共NT$ 20,000')
+    expect(totals).toHaveTextContent('等設計師核對 2 筆NT$ 20,000')
   })
 
   it('says nothing when no claim is waiting', () => {
-    expect(show([{ ...claim, status: 'returned' }])).not.toHaveTextContent('待核對')
+    expect(show([{ ...claim, status: 'returned' }])).not.toHaveTextContent('核對')
   })
 })

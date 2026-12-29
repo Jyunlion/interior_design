@@ -33,7 +33,7 @@ test('a hidden leak reported on site becomes a change order the client signs bef
 
   await test.step('crew reports the leak with a photo and stops to wait', async () => {
     await crewPage.goto(crewPath)
-    await crewPage.getByRole('button', { name: '回報現場問題' }).click()
+    await crewPage.getByRole('button', { name: '回報問題' }).click()
     const form = crewPage.getByRole('form', { name: '回報現場問題' })
     await form.getByLabel('發生什麼事').fill(leak)
     await form.locator('input[type="file"]').setInputFiles(photo)
@@ -42,7 +42,9 @@ test('a hidden leak reported on site becomes a change order the client signs bef
     await form.getByRole('button', { name: '送給設計師' }).click()
     await expect(form).toHaveCount(0)
     await expect(crewPage.getByRole('region', { name: '先不要做' })).toContainText('停下來等設計師回覆')
-    await crewPage.getByRole('link', { name: '「現場問題」' }).click()
+    await crewPage.getByRole('group').filter({ has: crewPage.getByRole('heading', { name: '現場問題', exact: true }) }).evaluate((fold: HTMLDetailsElement) => {
+      fold.open = true
+    })
     await expect(issues.getByText('等設計師回覆')).toBeVisible()
     await expect(issues.getByText('1 件等回覆')).toBeVisible()
     await expect(issues.getByRole('img', { name: '現場問題照片' })).toHaveCount(1)
@@ -154,14 +156,16 @@ test('the crew withdraws a mistaken report, and a reply reaches the next one', a
     await crewPage.getByRole('button', { name: button }).click()
     await crewPage.getByLabel('發生什麼事').fill(description)
     await crewPage.getByRole('button', { name: '送給設計師' }).click()
-    await crewPage.getByRole('link', { name: '「現場問題」' }).click()
+    await crewPage.getByRole('group').filter({ has: crewPage.getByRole('heading', { name: '現場問題', exact: true }) }).evaluate((fold: HTMLDetailsElement) => {
+      fold.open = true
+    })
     await expect(issues.getByRole('listitem').filter({ hasText: description })).toBeVisible()
   }
 
   await test.step('crew sends two reports and withdraws the first', async () => {
     await crewPage.goto(crewPath)
-    await report(mistake, '回報現場問題')
-    await report(mismatch, '回報現場問題')
+    await report(mistake, '回報問題')
+    await report(mismatch, '回報問題')
     const wrong = issues.getByRole('listitem').filter({ hasText: mistake })
     await wrong.getByRole('button', { name: '撤回' }).click()
     await wrong.getByRole('button', { name: '確定撤回' }).click()

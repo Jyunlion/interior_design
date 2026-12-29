@@ -1,6 +1,6 @@
 import type { CrewCabinetLine, ShareCrewCabinets } from '../../api/types.ts'
 import { cabinetPending, cabinetsForTrade, cabinetTotals, isRequested } from '../../lib/cabinets.ts'
-import { groupBySpace } from '../../lib/clientList.ts'
+import { groupBySpace, listDetail } from '../../lib/clientList.ts'
 import { formatDate } from '../../lib/format.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
 import ShareFold from './ShareFold.tsx'
@@ -66,7 +66,7 @@ function CrewCabinets({ cabinets, trade, changed }: { cabinets?: ShareCrewCabine
   const shared = unclear.length + others.length > 0
   const { meta, tone, text } = standingOf(cabinets, [...mine, ...unclear], shared ? `，你要做 ${mine.length} 座` : '')
   return (
-    <ShareFold id="crew-cabinets-title" title="櫃體" meta={meta} metaTone={tone} open={changed}>
+    <ShareFold id="crew-cabinets-title" title="櫃體" meta={meta} metaTone={tone} detail={listDetail(lines, changed)}>
       <p className={tone ? 'text-danger' : 'muted'}>{text}</p>
       {lines.length > 0 && (
         <p>

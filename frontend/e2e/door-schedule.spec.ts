@@ -46,6 +46,7 @@ test('the door schedule takes its sizes from the measurements, goes to the clien
     await clientPage.getByRole('button', { name: /^確認/ }).click()
     await expect(clientPage.getByRole('heading', { name: '室內門表（第 1 版）' })).toBeVisible()
     await crewPage.reload()
+    await crewPage.locator('#crew-doors-title').click()
     await expect(crewPage.getByRole('region', { name: '主臥', exact: true })).toContainText('寬 90 × 高 210 cm')
     await crewPage.getByRole('button', { name: '知道改了哪裡' }).click()
     await expect(crewPage.getByRole('button', { name: '知道改了哪裡' })).toHaveCount(0)

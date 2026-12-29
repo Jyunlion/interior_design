@@ -3198,7 +3198,11 @@ html {
 }
 
 .share-fold__summary {
-  gap: 8px;
+  position: relative;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 0 8px;
+  padding-right: 28px;
   min-height: 52px;
   list-style: none;
 }
@@ -3208,6 +3212,9 @@ html {
 }
 
 .share-fold__summary::after {
+  position: absolute;
+  top: 10px;
+  right: 0;
   content: "▾";
   color: var(--primary);
   font-size: 1.25rem;
@@ -3219,12 +3226,13 @@ html {
 }
 
 .share-fold__title {
-  flex-shrink: 0;
+  min-width: 0;
   margin: 0;
   font-size: 1.125rem;
 }
 
 .share-fold__meta {
+  flex: 1 1 4rem;
   min-width: 0;
   margin-left: auto;
   overflow-wrap: anywhere;
@@ -3270,24 +3278,28 @@ html {
 }
 
 .statement-totals__pending {
-  display: flex;
   flex: 1 0 100%;
-  flex-wrap: wrap;
-  gap: 0 6px;
-  padding-top: 12px;
-  border-top: 1px solid var(--rule);
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
 }
 
-.statement-totals .statement-totals__pending .muted {
-  flex-basis: 100%;
-  font-size: 0.9375rem;
-  font-weight: 400;
-}
-
-.statement-totals__pending dt,
-.statement-totals__pending dd {
-  font-size: 1.0625rem;
+.statement-totals__pending dt {
   font-weight: 700;
+}
+
+.statement-totals__pending dd {
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
+.statement-totals--waiting .statement-totals__unpaid dd {
+  font-size: 1.25rem;
+}
+
+.statement-totals__note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 .peer-facts {

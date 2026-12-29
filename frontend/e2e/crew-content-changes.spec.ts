@@ -25,7 +25,7 @@ test('changed standards, note and outlets are announced once, and stay marked un
   })
 
   const { client, clientPage, clientFailures } = await openClient(browser)
-  const update = clientPage.getByRole('region', { name: '設計師改了內容，和你上次看的不同' })
+  const update = clientPage.getByRole('region', { name: '設計師改了內容' })
   await test.step('the crew reads the link once', async () => {
     await clientPage.goto(`/s/${token}`)
     await expect(clientPage.getByRole('region', { name: '施工要求' })).toContainText('先放樣再配管')
@@ -70,11 +70,13 @@ test('changed standards, note and outlets are announced once, and stay marked un
 
   await test.step('the case link shows what was added, changed and removed until the crew says so', async () => {
     await clientPage.goto(`/s/${token}`)
+    await update.getByRole('heading', { name: '設計師改了內容' }).click()
     await expect(update.getByRole('listitem')).toHaveText(['新增「完工拍照給我」', '拿掉「先放樣再配管」', '原本「先做客廳」，改成「先做主臥」', '「客廳：雙插（電視櫃）」數量 2 改成 3'])
     await page.reload()
     await expect(row.getByText(/看過修改的內容/)).toBeVisible()
     await expect(unseen).toHaveCount(0)
     await clientPage.reload()
+    await update.getByRole('heading', { name: '設計師改了內容' }).click()
     await update.getByRole('button', { name: '知道改了哪裡' }).click()
     await expect(update).toHaveCount(0)
     await clientPage.reload()

@@ -28,7 +28,7 @@ export async function collidingText(page: Page): Promise<string[]> {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const text = node.textContent?.trim() ?? ''
       const parent = node.parentElement
-      if (!text || !parent?.checkVisibility()) {
+      if (!text || !parent?.checkVisibility() || parent.closest('.action-bar')) {
         continue
       }
       const range = document.createRange()
