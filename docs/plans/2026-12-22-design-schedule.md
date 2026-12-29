@@ -42,7 +42,6 @@
 
 - 寫入都回傳整份時程 `{steps, startOn, started, signed, progressToken, agreedEnd}`（每步的 `finished` 是業主看到的完成），畫面不自己推算；只有存檔前的提醒用案件的可施工日先估最後一步的日期。
 - 日期計算在 `domain/design_steps.go`，預計完成日在 `domain/design_days.go`，資料在 `store/design_steps.go`；開工判斷只有一份 SQL（`constructionStarted`）。
-- 傳出用原本的 `POST /api/share-links/{token}/sent` 記錄。進度連結多 `designSteps`（簽約或開工後改用 `openDesignSteps`）與 `designDateChanges`，案件摘要多 `designStepsDue`（同一個查詢，不加次數）。
 - 進度連結在 LINE 的預覽標題改成「案件進度」，設計階段也適用。
 
 ## 風險

@@ -28,8 +28,6 @@
 
 ## 技術設計
 
-- `backend/internal/domain/trade.go`：`TradeKey(string) string`、`SameTrade(a, b string) bool`。
-- `frontend/src/lib/tradeKey.ts`：`tradeKey`、`sameTrade`。
 - 共用測試表 `frontend/src/lib/tradeKey.cases.json`，Go（`domain/trade_test.go` 讀 `../../../frontend/...`，同 `frontend_contract_test.go` 的做法）與 Vitest 都跑同一份。
 - 重大決策：SQL 的 `trade = ?` 改成在 Go 比。每案的排程、缺失、報價項目筆數都很少，撈出該案資料在 Go 比最簡單，不必在 PostgreSQL 再寫一份正規化函式或加儲存的正規化欄位（兩份規則容易不同步）。
 - 套用點：

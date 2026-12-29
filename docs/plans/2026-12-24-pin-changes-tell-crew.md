@@ -26,8 +26,6 @@
 
 ## 技術設計
 - 後端：`store/crew_pin_changes.go`（比對、留住、放開、補上舊資料）、`store/plan_viewers.go`（誰看到哪些圖釘）。`crew_content_views` 的 JSON 多 `pins`，沒有這個欄位代表還沒有比對基準。新表 `plan_pin_holds`，隨圖面刪除，納入刪案與還原。
-- API：`POST /api/documents/{id}/pins-finished`；`contentChange`、`contentUpdate` 多 `pins`；圖面多 `preview`；標位置畫面多 `viewers`；圖面 `?size=thumb` 對已轉圖的 PDF 回縮圖。
-- 前端：`lib/{pinChanges,planKinds}.ts`、`components/case/PunchForm.tsx`。
 
 ## 風險
 - 直接關掉瀏覽器時，「標完了」的通知可能沒送出，最晚 10 分鐘後才提醒。

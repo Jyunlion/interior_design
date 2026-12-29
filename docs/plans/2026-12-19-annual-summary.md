@@ -25,9 +25,6 @@
 - **查詢數固定**：讀工作室資料、整年收款、整年已付支出、各案合約、退款等各讀一次，與月份數、案件數無關；測試設預算（6 次）。退給業主的款項算負的收入（[client-refund-record](2026-12-19-client-refund-record.md)）。
 
 ## 技術設計
-- `store.AnnualSummary(ctx, year string)`：重用 `reportCollections`、`reportPaidExpenses` 查整年，在記憶體依 `paidOn` 前 7 碼分月；合約一次查 `cases.id = ANY(?)`。
-- 回應 `{ year, from, to, asOf, studio, months: [{ month, received, spent, net, advanceIn, advanceOut }], received, spent, net, advanceIn, advanceOut, receivedByMethod, cases: [{ caseId, caseName, contractTotal, received, spent, net }] }`。
-- API（設計師登入）：`GET /api/reports/annual?year=YYYY`、`GET /api/reports/annual.csv?year=YYYY`（`annual-YYYY.csv`；月份表＋合計、代墊附註、付款方式小計、各案表＋合計；文字欄位經 `spreadsheetSafe`）。
 - 前端：月報版頭抽成 `components/ReportStudioHeader.tsx` 兩頁共用；`pages/AnnualSummaryPage.tsx`、`lib/annualSummary.ts`（預設年度、年度選單）、路由、收支頁入口、`api/client.ts`／`types.ts`。沒有新的寫入型別，`inputs.ts` 不變。不新增資料表。
 
 ## 風險

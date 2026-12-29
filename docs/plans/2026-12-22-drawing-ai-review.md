@@ -24,12 +24,9 @@
 - 圖片超過 2576 px 或 4 MB 先縮小再送（模型上限就是 2576 px）；PDF 上限 10 MB（Cloud Run 記憶體 256 MB）。
 
 ## 技術設計
-- 新套件 `internal/drawingreview`（呼叫 Claude、提示詞、輸出格式），不依賴其他 internal 套件；`store` 組請求與存結果，`httpapi` 控制流程。
 - 資料表 `drawing_reviews`（主鍵 `document_id`）、`drawing_review_items`（`todo_id` 指向轉成的待辦，待辦刪除後可再加入）。
 - API：
-  - `GET /api/cases/{id}/drawing-reviews` → `{ enabled, reviews }`
   - `POST /api/documents/{id}/review`（`{ focus }`）→ review；沒金鑰 503、檢查中 409、AI 失敗 502（額度用完、金鑰錯誤、忙線各有說明）
-  - `POST /api/documents/{id}/review/todos`（`{ itemIds }`）→ review
 
 ## 風險
 - 建議品質只用自製範例圖實測過一次（2026-12-22），之後不再跑付費測試；同日稍後改過的提示詞（拿掉「最多 12 項」「標題 40 字」，補上設計師指定重點）沒有實測。真實圖面要由設計師試用回饋。

@@ -17,5 +17,4 @@
 - 批次刪除只刪單價 0 且沒用過（`use_count = 0`）的項目；送出過的報價或變更單用過的 0 元項目（例如贈送）保留，確認文字寫出保留幾項。刪除不看搜尋字，只在沒有搜尋時顯示按鈕；套組存的是項目內容，不受影響。
 
 ## 技術設計
-- `DELETE /api/catalog/unpriced` → `{ deleted }`（`store.DeleteUnusedUnpricedCatalog`）。
 - 前端 `lib/items.ts` 的 `isUnpriced`／`unpricedItems`／`unpricedMessage`；`LineItemsEditor` 透過 `editorRef.revealItem(key, 'unitPrice')`打開項目並聚焦單價；`UnpricedNotice` 放進 `ActionBar` 新的 `notice` 位置。

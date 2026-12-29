@@ -29,5 +29,3 @@
 - 看過新日期不用時間比較：改日期時清空 `dates_seen_at`，打開連結時補上；10 分鐘內重開不計次的規則，遇到還沒看過的新日期不適用。與開啟紀錄同一句 SQL，不多來回。
 - 部署前已確認的、開過的，由 `schema.sql` 補上；部署前就改過日期但還沒確認的，查不到原本日期，不顯示。
 - API：排程多 `dateChange`、`datesSeenAt`；進場連結與我的行程多 `dateChange`（只有日期）。
-- 師傅各頁頁首的字放大鈕改為靠右浮動，標題自動繞開；`e2e/large-text.spec.ts` 檢查所有分享頁頁首文字不在按鈕底下。
-- 換人集中在 `store/crew_replacement.go`，前端判斷在 `lib/crewReplacement.ts`。

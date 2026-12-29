@@ -29,10 +29,6 @@
 ## 技術設計
 - `domain.SplitTaxIncluded(amount int64) (net, tax int64)`：5% 含稅拆未稅與稅額。
 - `store.ParseTaxPeriod(period string) (time.Time, error)`；`store.TaxPeriodReport(ctx, start)` 一次查詢該期所有收款（`paid_at` 介於期別起訖），依收款日、id 排序，分成有號碼列（含 `net`、`tax`）與未開發票計數；另讀 `studio_profile.issues_invoices`。
-- API（設計師登入）：
-  - `GET /api/reports/tax-period?period=YYYY-MM` →
-    `{ period, from, to, issuesInvoices, invoiced: [{ paymentId, caseId, caseName, name, kind, paidOn, receiptNo, amount, net, tax }], totals: { count, amount, net, tax }, uninvoicedCount, uninvoicedTotal }`（`from`、`to` 是期別第一天與最後一天，`YYYY-MM-DD`）
-  - `GET /api/reports/tax-period.csv?period=YYYY-MM` → `tax-period-YYYY-MM.csv`，欄位「收款日、案件、款項、發票號碼、含稅金額、未稅金額、稅額」，最後一列「合計」；文字欄位經 `spreadsheetSafe`。
 - 前端：`lib/taxPeriod.ts`（期別清單、預設期別、標題）、`pages/TaxPeriodPage.tsx`、`App.tsx` 路由、`ReceivablesPage` 入口與 `#uninvoiced` 捲動、`api/client.ts`／`types.ts`。沒有新的寫入型別，`inputs.ts` 不變。
 - 不新增資料表或欄位。
 

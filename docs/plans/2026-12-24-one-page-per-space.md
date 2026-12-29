@@ -22,7 +22,6 @@
 
 ## 技術
 - `GET /api/cases/{id}/spaces`（`store/case_spaces.go`）一次讀完，查詢次數固定（測試上限 20，不隨資料變多）；不新增資料表。
-- 空間寫法在 `domain/space_places.go`；「定了」與缺項在 `lib/spaceSheet.ts`；返回在 `lib/spacePaths.ts`。
 
 ## 重大決策（已照建議處理）
 - 數字只算「要決定的事」，照片、報價、缺失不算進去。

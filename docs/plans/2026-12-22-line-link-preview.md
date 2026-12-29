@@ -25,7 +25,6 @@
 - `store.SharePreview`：一句 SQL 查 `share_links`、`crew_contacts`、`client_intakes` 的有效 token 並帶出工作室名稱；token 不是 32 bytes base64url 就不查資料庫。
 - `httpapi/share_meta.go`：`shareMetaByKind` 列出每種連結的文字；所有動態值經 `html.EscapeString`。查詢逾時 2 秒，失敗就用通用預覽，頁面照常打開。
 - `share_preload.go`：含預載標籤的 `index.html` 仍依檔案時間與大小快取，每次請求再插入預覽標籤。`Cache-Control: no-cache` 不變；`/s/` 改用內容 ETag 取代 `Last-Modified`，否則停用連結或改工作室名稱後，瀏覽器會拿到 304 而留著舊標題。
-- noindex 同時放在 `X-Robots-Tag` 與 meta。
 
 ## 風險
 - 每次開分享頁的 HTML 多一次資料庫查詢（主鍵與唯一索引）；資料庫剛喚醒時 HTML 最多多等 2 秒。

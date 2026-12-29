@@ -26,11 +26,5 @@
 - **查詢數固定**：讀工作室、讀通訊錄、讀整年已付支出各一次，共 3 次；測試設預算。
 - 明細隨彙總一起回傳（單一設計師一年數千筆以內），點開不再發請求。
 
-## 技術設計
-- `store.PayeeAnnual(ctx, year)`：重用 `ParseAnnualYear`；`SELECT ... FROM case_expenses e JOIN cases c` 篩選與 `reportPaidExpenses` 相同，多帶 `e.note`；在記憶體依師傅本名／別名對照表分組。
-- 回應 `{ year, from, to, asOf, studio, largeThreshold, paid, count, largeCount, advance, payees: [{ key, crewId, name, aliases, trades, paid, count, largeCount, advance, expenses: [{ expenseId, caseId, caseName, paidOn, payee, trade, note, amount, advance }] }] }`。
-- API（設計師登入）：`GET /api/reports/payees?year=YYYY`、`GET /api/reports/payees.csv?year=YYYY`（`payees-YYYY.csv`；彙總表＋合計，空一列後明細表；文字欄位經 `spreadsheetSafe`）。
-- 前端：`pages/PayeeAnnualPage.tsx`、路由、`api/client.ts`／`types.ts`、收支頁與年度總表入口。沒有寫入型別，`inputs.ts` 不變；不新增資料表。
-
 ## 風險
 - 付款對象寫法不一（例如「陳師傅」與「陳大明」）而未設別名時會分成兩列；頁面提示到師傅頁加別名即可合併。

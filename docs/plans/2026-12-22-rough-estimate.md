@@ -98,9 +98,6 @@
 
 ## 技術設計
 
-- 表：`case_estimates`（每版一列，`lines` 為 JSON，`low_total`／`high_total` 供洽談清單讀取）、`estimate_defaults`（主鍵 `trade_key, house_type, level`）。
-- API：`GET／POST /api/cases/{id}/estimates`、`GET /api/cases/{id}/estimate-suggestion`、`PUT／DELETE /api/estimates/{id}`、`POST /api/estimates/{id}/send|withdraw`。
-- 業主的報價連結多 `priorEstimate { total, taxRate, token }`（`store.EstimateBeforeQuote`）；說明文字在 `lib/estimateExplanation.ts`。
 - 計算在 `domain/estimate.go`；樣本與預設在 `store/estimate_suggestions.go`；對照在 `lib/estimateCompare.ts`。
 - 案件刪除、單案下載、備份還原都含概算；`estimate_defaults` 跨案，刪案不受影響。分享給其他設計師的唯讀案件不含概算。
 

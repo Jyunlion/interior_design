@@ -26,7 +26,6 @@
 - 「已逾期 N 天」以台北日期計算，期限當天不算逾期（與既有 `clientItemOverdue` 一致）。
 
 ## 技術設計
-- 後端：`store/input_invoice.go` `normalizeInputInvoiceNo`（`ExpenseInput.normalized()` 使用）；`httpapi/helpers.go` 新增錯誤訊息對照。不改 schema、API 欄位。
 - 前端：`ShareActions` 加選填 `lineLabel`；`DocumentsTab.tsx`、`DrawingApprovalView.tsx`；`lib/clientItems.ts` 新增 `clientItemOverdueDays`、`clientItemDeadlineText`、`clientItemsDueSummary`，`clientItemsReminder` 加選填 `today`；`lib/receiptNo.ts` 新增 `parseInputInvoiceNo`、`inputInvoiceError`；`ExpensesTab.tsx` 改用 `useFieldError`；`index.css` 結尾加 `.document-preview-link`。
 
 ## 風險

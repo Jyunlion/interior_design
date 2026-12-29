@@ -52,7 +52,6 @@
 | POST | `/api/cases/{id}/furnishings/drop` | 拿掉還沒找款式的 |
 | POST | `/api/cases/{id}/furnishings/due` | 業主的期限訂在擺場日前 |
 
-- `Selection` 多 `clientBuys`；`GET …/design-overview` 多 `furnishings`（總數、齊了幾件、還沒找款式幾件）。
 - 前端 `FurnishingsPage` 是單獨一包，首頁與案件頁第一次下載不含它。
 
 ## 風險

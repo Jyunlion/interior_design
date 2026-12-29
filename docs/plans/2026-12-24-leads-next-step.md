@@ -45,9 +45,5 @@
 - 預算放在風格前面：手機一行放不下時，先截掉的是風格。
 - 筆記不帶進案件的「想怎麼住、備註」：那一格會進圖面檢查；建案後在介紹裡仍看得到。
 
-## 技術設計
-- `PUT /api/client-intakes/{id}`（稱呼、筆記）；`GET /api/leads` 多 `metOn` 與案件的 `phone`、`address`、`areaPing`。沒有改資料表。
-- `lib/prospects.ts`：分組、階段、一行需求、介紹分組、往來紀錄。`components/leads/useProspectActions.tsx`：主按鈕與選單，清單與介紹共用。
-
 ## 風險
 - 往來紀錄只有系統知道的事；需求調查只留最近一次打開與提醒的時間。

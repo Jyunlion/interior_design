@@ -25,5 +25,4 @@
 
 ## 技術設計
 - `lib/caseSummaryAlerts.ts`：`homeTaskAlerts` 用 `Record<TaskGroup, …>` 登記，新增首頁種類沒登記就編譯失敗；`caseSummaryAlerts.test.ts` 逐一走過 `TodayFocus`、首頁各列與 `CaseSummary` 每個欄位。
-- 業主待辦、師傅要的東西、師傅請款與待辦：先用摘要的一列，區塊載入後換成明細（`until`）。載入失敗時那一列還在。
 - 後端：`BillingTriggerAgreementSigned`（`agreement_signed`）併入原本的請款時機查詢；案件摘要多 `payablesDue`、`payablesDueAmount`、`payablesDueOn`（同一個查詢，業主連結不帶）。查詢與來回次數不變，資料表不變。

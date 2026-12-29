@@ -50,7 +50,6 @@
 ## 技術設計
 
 - `store/agreed_content.go`：每種連結的指紋（在 PostgreSQL 算，一次查詢）、`ensureLinkSeen`、基準值的寫入與啟動時補值。
-- 欄位：`share_links.content_baseline`、`crew_contacts.statement_baseline`、`case_appointments.content_changed_at`。
 - 前端：`lib/sharedPage.ts`（指紋與重新載入）、`share/ContentChangedNotice.tsx`；`ConfirmForm` 不重新掛載，輸入才留得住。
 - 既有路由多收 `seen: string[]`：`confirm`、`visits/{id}/confirm`、`handover-items/{id}/received`、`statement-reply`、`appointments/{id}/reply`。回應多 `fingerprint`。
 

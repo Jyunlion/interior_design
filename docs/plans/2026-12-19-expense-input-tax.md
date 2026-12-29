@@ -26,10 +26,7 @@
 - 號碼用專屬的 `normalizeInputInvoiceNo`（#308）：進項一定是統一發票，格式不符就拒絕。收款的發票／收據號碼（#98）維持寬鬆（`normalizeReceiptNo`，最多 30 字），因為那個欄位也填收據號碼、沒開發票的工作室也會用。工作室沒開發票時後端仍接受並保存（後端不看開關）。
 
 ## 技術設計
-- schema：`ALTER TABLE case_expenses ADD COLUMN IF NOT EXISTS invoice_no TEXT NOT NULL DEFAULT ''`（附加在 `schema.sql` 結尾；備份是整表傾印，不需改）。
 - `store.ExpenseInput` 加 `InvoiceNo string json:"invoiceNo"`；`normalized()` 呼叫 `normalizeInputInvoiceNo`；insert／update／scan 帶上欄位。押金、師傅請款建立的支出預設空白。
-- `store.TaxPeriodReport` 加 `Inputs []TaxPeriodInput`（`expenseId, caseId, caseName, spentOn, payee, invoiceNo, advance, amount, net, tax`）、`InputTotals TaxPeriodTotals`、`EstimatedTax int64`（銷項稅額 − 進項稅額）。查詢 `TRIM(invoice_no) <> '' AND spent_on` 介於期別起訖，依 `spent_on, id` 排序。
-- CSV：銷項合計後空一列，接「進項」標題列、欄位「支出日、案件、付款對象、發票號碼、含稅金額、未稅金額、稅額」、明細、合計，再空一列寫「估計應納」或「估計留抵」與金額。文字欄位經 `spreadsheetSafe`。
 - 前端：`types.ts`（`ExpenseInput.invoiceNo`、`TaxPeriodReport` 新欄位）、`inputs.ts` 欄位清單、`receiptNo.ts`（目前是 `useInvoiceSetting`）、`ExpensesTab.tsx` 表單與明細、`deposits.ts` 預設值、`TaxPeriodPage.tsx` 進項區塊與估計應納。
 
 ## 風險

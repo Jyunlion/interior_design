@@ -17,8 +17,3 @@
 ## 重大決策
 - 首頁列在多案時展開各案，最下面一個連結到總表（[simpler-home](2026-12-22-simpler-home.md)）；單案直接開案件。
 - 「LINE 一次問某某（N 項）」只含篩選中且未標記到貨的項目，送貨地址不放（跨多案會太長，單筆「LINE 問廠商」仍附地址）。
-
-## 技術設計
-- store：`OpenMaterialOrders(ctx)` 一次 JOIN `cases` 查詢（帶案名、地址），Go 端 `sortOpenMaterialOrders` 排序；抽出 `scanMaterialOrder` 與既有查詢共用。
-- API：`GET /api/material-orders` → `{orders: OpenMaterialOrder[]}`（`MaterialOrder` 欄位＋`caseName`、`caseAddress`），設計師專用；查詢數固定（測試保證不隨案件數成長）。
-- 前端：`lib/materialOrders.ts` 新增 `vendorBatchMessage`、`materialOrderCasePath`、`materialOrdersPagePath`；`todayTasks.ts` 多案改 `to: '/materials'`；`CaseListPage` 加連結。不新增輸入型別、不改 schema。

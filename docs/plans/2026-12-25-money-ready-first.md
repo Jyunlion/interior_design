@@ -33,7 +33,6 @@
 
 - `domain/implied_trigger.go` 是唯一規則；SQL（`milestoneTriggerQuery`）用同一個樣式字串，報價分期、合約、預估用 `WithImpliedTriggers`。
 - `MilestoneTrigger.implied` 告訴畫面這是照期名；`summary.firstReportedMilestoneId` 與 `waitingSince.transferReports` 只給設計師，分享連結清掉。
-- 順序只改 `lib/taskRank.ts`。沒有改資料表。
 
 ## 風險
 

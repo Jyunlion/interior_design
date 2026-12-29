@@ -29,7 +29,6 @@
 - 資料表：`cases` 加 `budget BIGINT NOT NULL DEFAULT 0`（`ALTER TABLE ... ADD COLUMN IF NOT EXISTS`，附加在 `schema.sql` 末尾）。備份還原依欄位自動處理。
 - API：`CaseInput` 加 `budget`（0–1,000,000,000，負數或超過回 400）；前端 `caseInput` 欄位清單同步。`GET /api/cases/{id}` 的 `caseDetail` 在預算 >0 且有報價時加 `budgetQuote: {quoteId, version, status, total, taxRate}`（只多一個查詢）。
 - 防外洩：分享頁用 `shareCase` 不含預算；同業連結（`buildPeerView`）把 `Budget` 歸零；leak sweep 加 `budget` 到 denied keys 並在種子案件填預算。
-- 前端：`lib/budgetGap.ts`（`budgetGap`、`topTrades`）純函式；`components/QuoteBudget.tsx` 呈現；`QuotePage`、`CaseDetailPage`、`CaseFormPage`、`caseDraftFromIntake` 接上。
 
 ## 風險
 - `CaseInput` 多欄位：舊前端快取版本送出時不帶 `budget` 會把預算存成 0；只影響部署瞬間。
@@ -42,6 +41,4 @@
 - 目標：施工中也知道離業主預算還有多少。
 - 案件頁：有已確認報價時，`CaseBudget` 改用 `summary.contractTotal`（已確認報價＋已簽變更單，含稅，沿用 `completeSummary` 的算法，不另算）對照預算，標籤「合約（含已簽變更單）」；待簽（已送出未簽）變更單以灰字「另有 N 張待簽變更單 ±X」列出，金額用 `summary.pendingChangeTotal`；連結改「看變更單 ›」切到變更單分頁。還沒確認報價時維持對照最新一版報價。
 - 變更單頁：草稿（可編輯）時在項目下方顯示「簽了之後：超出預算 Y（N%）」／「仍在預算內，還剩 Y」／「剛好用完預算」，算法是合約總額＋這張草稿含稅總額；沒預算或沒合約不顯示。
-- API：`budgetQuote` 加 `pendingChangeCount`（狀態 `sent` 的變更單張數），在原本那個查詢裡用子查詢取得，查詢數不變；leak sweep 的 denied keys 加 `pendingChangeCount`。
-- 前端：`lib/budgetGap.ts` 加 `afterSignGap`、`afterSignText`、`pendingChangesText`；`QuoteBudget` 加 `note`；新元件 `components/CaseBudget.tsx`。
 - 假設：「待簽」只算已送出給業主的變更單（與 `pendingChangeTotal` 一致），草稿不算；變更單頁的「簽了之後」只加這張，不含其他待簽單。

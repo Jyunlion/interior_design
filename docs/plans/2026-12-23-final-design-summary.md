@@ -44,7 +44,6 @@
 ## 技術設計
 
 - `store/final_design.go`、`store/final_design_client.go`：平行讀取（`Store.Together`），設計師 12 次、業主 12 次查詢，不隨筆數增加。工種判斷 `wiresOutlets`、`buildsCabinets`、`concernsTrade` 和進場準備共用；測試確認進場準備會問業主的每一件都出現在這裡，而且對到同一組工班。
-- 前端：`lib/finalDesign.ts`、`components/case/ReadinessGapRow.tsx`（從進場準備抽出共用）、`pages/{FinalDesignPage,AgreedDesignPage}.tsx`、`styles/final-design.css`。清單頁用 `?via=final` 記得返回定案總覽（`lib/listEntry.ts`）。沒有新增套件、資料表或寫入。
 
 | 方法 | 路徑 | 說明 |
 |------|------|------|

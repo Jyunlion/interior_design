@@ -25,8 +25,4 @@
 - 不做「上次看過後有更新」標記：只有連結的最後開啟時間，不知道是哪一份圖看過。後來由 #451 [drawing-revision-notes](2026-12-22-drawing-revision-notes.md) 改成師傅逐張按「我看過新版」。
 
 ## 技術設計
-- `case_documents.trades`（換行分隔文字，同 `crew_contacts.trades`），寫入時整個 `group_id` 一起更新；備份、匯出、刪除案件不用改。
 - `POST /api/cases/{id}/documents` 多可重複的表單欄位 `trades`；新增 `PUT /api/documents/{id}/trades`，內容 `{"trades": []}`，回傳文件。`CaseDocument.trades` 沒標時不輸出，`ForClient` 清掉。
-- `POST /api/schedule/{id}/link` 與 `GET /api/day-reminders` 的師傅多 `drawings`（同工種圖面名稱）。
-- 案件摘要多 `drawingRemindsBlocking`，查詢次數不變。
-- 前端：`lib/crewDrawings.ts`、`lib/drawingTrades.ts`、`DrawingTradesField`、`share/CrewDrawings`。

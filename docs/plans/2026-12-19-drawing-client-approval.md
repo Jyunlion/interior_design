@@ -27,16 +27,12 @@
 
 ## 技術設計
 - 資料表 `document_approvals`（新）：`document_id`（PK，FK `case_documents`）、`requested_at`、`confirmed_at`、`confirmed_by`、`confirmed_ip`、`confirmed_user_agent`、`last_reminded_at`、`remind_count`。簽名圖存既有 `signatures`（kind `drawing`，target 為文件版本 id）。備份自動涵蓋新表；還原測試補種子。
-- 分享連結 kind `drawing_approval`，target 為文件版本 id。
 - `CaseDocument` 加 `approval`（`requestedAt`、`confirmedAt`、`confirmedBy`、`signed`、`shareToken`、`lastRemindedAt`、`remindCount`），由 `LEFT JOIN document_approvals` 一併查出；給業主的版本用 `ForClient()` 去掉提醒欄位，師傅版本拿掉整個 `approval`。
 - API：
   - `POST /api/documents/{id}/approval` → `{token}`：建立確認請求與連結（已確認仍回同一連結）。
   - `POST /api/documents/{id}/approval/reminded` → `CaseDocument`：記錄 LINE 提醒；只在最新版、未確認時可用。
-  - `GET /api/share/{token}` kind `drawing_approval` → `drawingApproval: {document, latestVersion, superseded}`。
   - `POST /api/share/{token}/confirm`（姓名 + 必填簽名）→ 確認；舊版或已確認回 409。
-  - `GET /api/share/{token}/document`、`/signature` 支援新 kind。
 - 待您處理：`clientTodo` 新 kind `drawing`，來源為最新版、未確認、有有效連結的確認請求；列入 3 天等待提醒（`waitReminderKinds`）。
-- 案件資料下載：`documents[].approval` 自動帶出。
 
 ## 風險
 - `documentColumns` 改為 JOIN，所有文件查詢都經過；以既有文件測試涵蓋。

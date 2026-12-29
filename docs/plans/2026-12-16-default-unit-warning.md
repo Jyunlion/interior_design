@@ -18,7 +18,5 @@
 - 項目庫來源：常用前 200 筆加上每個候選名稱（最多 5 個）的搜尋結果；沒有候選項目時不發請求。
 
 ## 技術設計
-- `lib/defaultUnit.ts`：`defaultUnitCandidates`、`defaultUnitMatches(drafts, catalog)`、`applyCatalogMatch(item, match, areaPing)`。
 - `lib/useDefaultUnitGuard.ts`：送出前讀項目庫並決定要不要提醒。
 - `components/DefaultUnitNotice.tsx`：提醒卡（`role="alert"`），按鈕 48px。
-- `QuotePage`、`ChangeOrderPage` 在送出鈕流程插入檢查。

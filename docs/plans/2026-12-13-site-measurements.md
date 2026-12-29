@@ -8,7 +8,6 @@
 
 ## 資料
 
-- 新表 `case_measurements`（`schema.sql` 末端）：`case_id`、`position`、`name`、`length_cm`、`width_cm`、`height_cm`（0 表示沒量）、`note`。全部存整數公分。
 - API 照分項保固的「整份取代」：`GET/PUT /api/cases/{id}/measurements`，`{ "items": [...] }`。只有設計師登入可用，分享連結不讀這張表。
 - 全部備份自動含新表（備份還原測試的種子資料加一筆）；單案匯出加 `measurements`；刪除案件一併刪；`cmd/restore` 加中文標籤。從過去案件複製報價只複製報價，不碰丈量。
 

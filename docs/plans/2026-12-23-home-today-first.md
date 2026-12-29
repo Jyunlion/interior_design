@@ -39,7 +39,6 @@
 
 ## 技術設計
 - 後端：案件摘要多 `deliveriesToday`（只給設計師），沿用原本的未到貨查詢，不增加資料庫來回；分享頁清空。
-- 前端：`lib/todayAgenda.ts`＋`TodayAgenda`、`HomeFold`；`lib/unsavedEdits.ts`＋`UnsavedEdits`（掛在 `RequireLogin`，排程每一列另有一層，只問那一列）；`CaseMargins`、`PayablesList`、`TakenBackNotice`。
 
 ## 結果
 同一份測試資料、390 寬：首頁 3,560 → 2,933px，收支頁 9,250 → 3,200px。

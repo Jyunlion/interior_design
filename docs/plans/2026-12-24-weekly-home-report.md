@@ -45,8 +45,6 @@
 
 ## 技術設計
 - 表 `weekly_reports`（`sent_at` 空白是草稿）、`weekly_report_photos`；欄位 `cases.weekly_report_off`。
-- API：`GET/POST /api/cases/{id}/weekly-reports`、`DELETE /api/weekly-reports/{id}`、`PUT /api/cases/{id}/weekly-report-reminder`。進度連結的 `progress.weekly` 與封面同一次查詢，不多一趟。
-- 前端：`lib/weeklyDraft.ts`（初稿與選照片）、`lib/weeklyReport.ts`（LINE 文字）、`components/weekly/`、`components/share/WeekStory.tsx`、`WeeklyStories.tsx`。
 - 業主端看不到草稿、看過時間與可選照片清單；師傅與其他設計師的連結完全沒有週報。
 
 ## 風險

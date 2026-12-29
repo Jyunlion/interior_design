@@ -7,9 +7,6 @@
 
 ## 資料
 - `punch_items (case_id, location, description, trade, status open|fixed, created_at, fixed_at)`
-- `photos.punch_item_id`：缺失照片
-- `cases.accepted_at / accepted_by / accepted_ip / accepted_user_agent`：業主簽認驗收紀錄（與報價、變更單簽認相同的存證欄位）
-- 分享連結新種類 `acceptance`（target = 案件）
 
 ## API
 | 方法 | 路徑 | 說明 |

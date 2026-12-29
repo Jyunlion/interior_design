@@ -51,7 +51,6 @@
 ## 設計
 - `store/move_in.go` 記是否顯示、改過的日期、自己加的項目與業主上次看到的日期；進度頁由 `ClientCover` 同一句 SQL 帶出，不增加查詢。看過的日期和選材決定日一樣在回應後記錄（`unseenDays`）。
 - API：`GET／PUT /api/cases/{id}/move-in`、`POST …/move-in/told`、`POST …/move-in/items`、`PUT／DELETE …/move-in/items/{key}`，都回整份清單。進度連結多 `progress.moveIn`，沒有開就不出現。
-- 前端：`lib/moveIn.ts`（共用說法）、`lib/moveInMessage.ts`（LINE 文字）、`components/share/MoveInDays.tsx`、`components/case/MoveInCard.tsx`（延後載入）。
 
 ## 風險
 - 丈量後 14 天與提前天數是一般行情，不是廠商的承諾；頁尾請業主付訂金前再跟設計師確認一次。

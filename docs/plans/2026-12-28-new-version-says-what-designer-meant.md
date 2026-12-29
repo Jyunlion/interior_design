@@ -22,7 +22,6 @@
 
 ## 設計
 - `domain.DiffQuotes` 用這一版的 `left_out` 標 `removed[].later`；`versionDiff.bySpace` 由 `previousQuote` 同一句 SQL 帶出，沒有多一次查詢，也沒有新欄位。
-- 前端：`lib/quoteDiff.ts`、`QuoteVersionDiff`、`WordingChanges`、`firstView`。
 
 ## 風險
 - 同名同空間的兩項一個延後、一個不做時，依試算的順序對應，金額可能對調；項目和總額不受影響。

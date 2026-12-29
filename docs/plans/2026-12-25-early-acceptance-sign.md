@@ -46,8 +46,6 @@
 ## 設計
 - `domain/work_left.go`：唯一判斷「還差什麼」；`store/construction_scope.go` 供應事實，警示、業主頁、待辦、進度階段都用它。
 - 資料：`share_links.sent_means_done`（預設 TRUE，新傳的驗收連結寫 FALSE）、`cancelled_acceptances`。都是新增，前一版可照跑。
-- API：`POST /api/cases/{id}/acceptance-link` 多回 `workLeft`、`canClose`；`GET /api/cases/{id}/acceptance`、`POST /api/cases/{id}/acceptance/cancel` `{reason}`；驗收分享頁多 `unfinished`、`cancelledAt`。
-- 前端：`components/case/{AcceptancePanel,SignedAcceptance}.tsx`、`lib/acceptance.ts`。
 
 ## 風險
 - 有排工班卻從不按「確認完工」的設計師，第一次傳驗收連結會多看到一次警示。

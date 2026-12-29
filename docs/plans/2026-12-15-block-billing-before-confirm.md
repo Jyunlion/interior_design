@@ -10,7 +10,3 @@
 ## 範圍
 - 包含：`POST /api/payments/{id}/request` 對工程款（`construction`，含保留款）在案件沒有確認報價時回 409「報價還沒確認，業主簽名後才能請款」；報價連結預計分期表加「金額會隨報價調整，以確認後為準。」。
 - 不包含：設計費、代墊款請款（與報價無關，照舊允許）；記錄收款（簽約前先收訂金仍可記）；已請款的工程款重送請款（不重新檢查，避免舊資料卡住）。
-
-## 技術設計
-- `store.RequestPayment` 在尚未請款時呼叫 `requireConfirmedQuoteForConstruction`（一個查詢：款項種類為工程款且案件沒有 `confirmed` 報價）→ `ErrWrongState: quote is not confirmed yet`，訊息表加中文。
-- 前端 `InstallmentSchedule` 在 `plan.planned` 時多一行 `muted` 說明。

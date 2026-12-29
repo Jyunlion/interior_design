@@ -15,7 +15,3 @@
 - 師傅還沒同意工錢時預設勾選，已同意就不勾（原本一律不勾，[simpler-case-page](2026-12-22-simpler-case-page.md) 改）。
 - 案件卡片只計「結束日在最近 14 天內、師傅連結有產生且沒停用」的排程：沒傳過連結的師傅本來就無法回報，太久以前的多半已口頭結案，避免長期掛著雜訊。排程分頁的標記則不設這些限制（只在設計師端）。
 - 卡片標籤用 info 色：提醒但不催，避免每案都跑進「需要處理」。
-
-## 技術設計
-- 前端 `crewMessage(assignment, link, work, { withPay })`；`ShareActions` 新增 `extra` 插槽放勾選框。
-- `caseSummaryColumns` 加子查詢；分享進度（`share.go`）清成 0。

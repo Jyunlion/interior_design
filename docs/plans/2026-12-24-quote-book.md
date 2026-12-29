@@ -24,9 +24,7 @@
 
 ## 技術設計
 
-- `store/quote_book.go` 組出 `quoteBook`（`photo`、`samples`），`sharePhotoVisible` 用同一份資料判斷。
 - 前端分段沿用 `lib/itemSections.ts`；`lib/quoteBook.ts` 只算比例與挑字，不算錢。
-- 頁尾文字每份不同，CSP 不允許行內 `<style>`，改用 `adoptedStyleSheets` 加 `@page` 邊界框（`lib/usePrintFooter.ts`）。
 
 ## 重大決策（已照建議處理）
 

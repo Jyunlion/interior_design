@@ -46,7 +46,6 @@
 - `domain/crew_shift.go`：順延的日期計算。`store/crew_shift.go`：預覽、確認、復原。
 - API：`GET /api/schedule/{id}/shift?startsOn&endsOn&crewName&sundayWork&picked`（預覽）、`POST /api/schedule/{id}/shift`、`POST /api/cases/{id}/shift-undo`。通知清單是 `GET /api/shift-notices`（不含範例與封存的案件）、`GET /api/cases/{id}/shift-notices`、`POST /api/cases/{id}/shift-notice`（記一位已傳，或整份結束）。預覽回傳 `version`（日期與完工日的指紋），確認時帶回，伺服器鎖住該案排程後重算比對，不同就 409。
 - 新表 `crew_shifts`：每案只留最近一次順延前的日期與確認狀態，給復原用；`notice` 欄是通知清單（改之前的日期、原因、要另外改時間的項目、已傳給誰），師傅的日期、連結與確認狀態每次讀最新的。
-- 前端：`components/schedule/ShiftSheet.tsx`（延遲載入），看板、排程編輯表單、師傅要求改期共用。
 
 ## 風險
 - 沒填師傅名字的排程查不到撞期，和看板相同。

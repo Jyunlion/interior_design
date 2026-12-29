@@ -12,14 +12,14 @@
 | `DATA_DIR` | `./data` | 本機照片資料夾的上層目錄 |
 | `ADDR` / `PORT` | `:8080` | 監聽位址（Cloud Run 會自動給 `PORT`） |
 | `COOKIE_SECURE` | `false` | 走 HTTPS 時設為 `true` |
-| `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面（`assets/` 優先送打包好的 Brotli，其餘文字檔自動 gzip；`assets/` 雜湊檔快取一年，其餘每次重新驗證；不存在的 `assets/` 檔回 404；`/s/` 分享連結的 HTML 依 `.vite/manifest.json` 加上分享頁與該種連結畫面程式檔的 `modulepreload`，並加上 LINE 預覽標籤與 noindex；設計師頁面也依網址加上 `modulepreload`） |
+| `STATIC_DIR` | （無） | 指向 `frontend/dist`，由後端直接提供前端頁面（壓縮、快取與 `modulepreload` 見 [architecture.md](architecture.md)） |
 | `GEMINI_API_KEY` | （無） | Google Gemini API 金鑰（免費層）；有設定時 LINE 對話整理優先用 Gemini |
 | `ANTHROPIC_API_KEY` | （無） | Claude API 金鑰。AI 檢查圖面只用它，沒設就不顯示該功能；LINE 對話整理在沒設 Gemini 時才用它，兩個都沒設時只依時間列出訊息 |
 | `DRAWING_REVIEW_MODEL` | `claude-opus-5-6` | AI 檢查圖面用的模型 |
 | `DIGEST_MODEL` | Gemini：`gemini-3.5-flash-lite`；Claude：`claude-haiku-5-5` | LINE 對話整理用的模型 |
 | `PHOTO_PREFIX` | （無） | 照片物件名稱前綴；測試站用 `dev/`，和正式照片分開 |
 | `SITE_LABEL` | （無） | 有設定時每頁頂端顯示提示條、分頁標題加上標記（測試站用「測試站」） |
-| `OFFLINE_APP` | （開啟） | 設成 `off` 時 `/sw.js` 改回一支會自我移除的 Service Worker，見「離線開啟的緊急關閉」 |
+| `OFFLINE_APP` | （開啟） | 離線功能的 kill switch（緊急關閉）：設成 `off` 會移除手機上的 Service Worker，見「離線開啟的 kill switch」 |
 | `JOB_TOKEN` | （無） | 每日排程呼叫 `/api/jobs/daily-digest`、`/api/jobs/daily-backup` 用的密語；沒設定時排程 API 關閉 |
 
 ## 正式站（免費方案）
@@ -37,10 +37,10 @@
 
 | 項目 | 做法 |
 |------|------|
-| 功能變更 | 各自的分支 → PR 到 `develop` → 本機跑過相關檢查、GitHub CI 通過後由 AI 合併 → `deploy-dev.yml` 自動部署測試站 |
-| 上線 | 說「上線」「發布」，AI 從 `develop` 切暫時分支 `release/<日期>` 開 PR 到 `main`（repo 會自動刪除已合併的來源分支，所以不用 `develop` 當來源）；CI 通過後由 AI 用 merge commit 合併（不要 squash），有需要你先做的事才會停下來等你。`main` 的 CI 通過後 `deploy.yml` 自動部署，也可在 Actions → Deploy → Run workflow 手動執行；secrets 沒設齊時跳過部署 |
+| 功能變更 | 各自的分支 → PR 到 `develop` → CI 通過後由 AI 合併 → `deploy-dev.yml` 自動部署測試站 |
+| 上線 | 說「上線」「發布」，AI 從 `develop` 切暫時分支 `release/<日期>` 開 PR 到 `main`（已合併的來源分支會自動刪除，所以不用 `develop`）；CI 通過後由 AI 用 merge commit 合併（不要 squash），有需要你先做的事才會停下來等你。`main` 的 CI 通過後 `deploy.yml` 自動部署，也可在 Actions → Deploy → Run workflow 手動執行；secrets 沒設齊時跳過部署 |
 | CI | repo 自 2026-12-11 公開，Actions 免費。每個 PR 都跑完整 CI（後端測試 `backend-test` 分三份、檢查 `backend-lint`，PR 到 `main` 時再加升級演練 `backend-upgrade`，由 `backend` 彙總；端對端 `e2e-test` 分四份：`main` 兩份、`studio-global`、WebKit，由 `e2e` 彙總；彙總的任一份失敗它就失敗。Go 編譯與瀏覽器快取由 `warm-cache.yml` 準備。另有前端、漏洞掃描、`workflows`（actionlint、zizmor、Dependabot schema）、Docker 建置），只改文件的 PR 不跑；合併進 `main` 後只再跑後端與前端 |
-| 套件更新 | Dependabot 每週一 08:00（台北）對 `develop` 開分類合併的 PR（Go、npm、Docker 映像、Actions），新版本冷卻 7 天。小版本更新在檢查全綠後由 `ci.yml` 的 `dependabot-merge` 自動合併並部署測試站；大版本、Actions 更新和檢查失敗的留給 AI 看過再處理，每週研究排程（週一 08:47）會順便清掉。英文 `chore(deps)` 標題不受中文標題規則限制。Go 小版本與 Node 大版本要連同 `go.mod`、`ci.yml`、golangci-lint 手動升級，後端測試 `internal/repocheck` 會擋下版本不一致 |
+| 套件更新 | Dependabot 每週一 08:00（台北）對 `develop` 開分類合併的 PR（Go、npm、Docker 映像、Actions），新版本冷卻 7 天。小版本更新在檢查全綠後由 `ci.yml` 的 `dependabot-merge` 自動合併並部署測試站；大版本、Actions 更新和檢查失敗的留給 AI 看過再處理，每週研究排程（週一 08:47）會順便清掉。Go 小版本與 Node 大版本要連同 `go.mod`、`ci.yml`、golangci-lint 手動升級，後端測試 `internal/repocheck` 會擋下版本不一致 |
 | Ruleset `protect-develop` | 禁止刪除 `develop`、禁止 force push |
 | Ruleset `protect-main` | 禁止刪除與 force push；只能透過 PR 合併，且 `backend`、`frontend` 檢查要通過 |
 | Fork PR | 外部人士從 fork 開的 PR 要你核准後才會跑 Actions |
@@ -48,10 +48,10 @@
 
 ## 上線前的升級演練（`backend/cmd/rehearse`）
 
-PR 到 `main` 時由 CI 自動執行：正式版建資料 → 換新版 → 退回正式版並寫入 → 再換新版並寫入 → 再退回，每一步比對回應，最後用新版還原正式版的備份。沒過就不能合併。規則見[計畫](plans/2026-12-26-upgrade-rehearsal.md)。
+PR 到 `main` 時由 CI 自動執行：正式版建資料後，反覆升級與 rollback 並寫入，每一步比對回應，最後用新版還原正式版的備份。沒過就不能合併。規則見[計畫](plans/2026-12-26-upgrade-rehearsal.md)。
 
 - 本機執行（約 1～2 分鐘，只接受本機的 PostgreSQL，用完會刪掉自己建的資料庫）：`cd backend && TEST_DATABASE_URL=<本機 postgres> go run ./cmd/rehearse`。預設拿 `origin/main` 和目前的程式比；`-old`、`-new` 可改成其他 ref 或原始碼資料夾。上線前先 `git fetch origin main`。
-- 欄位增加不算問題。欄位不見、值變了、少一筆或多一筆都會列出來。確定是故意改的，就在 `backend/cmd/rehearse/expected.go` 加一條，寫明正式版的 commit、欄位和原因；正式版換了以後那一條自動失效，可以刪掉。
+- 除了新增欄位，任何回應差異（少欄位、值不同、筆數不同）都會列出來。故意改的就在 `backend/cmd/rehearse/expected.go` 加一條，寫明正式版的 commit、欄位和原因；正式版換了以後自動失效，刪掉即可。
 
 ## 記憶體上限
 
@@ -106,23 +106,23 @@ rm key.json
 
 ### 每日自動備份
 
-- 內容和「下載全部資料備份」相同，gzip 壓縮後存到照片的儲存空間（`PHOTO_BUCKET`，沒設時 `DATA_DIR/uploads`）的 `backups/interior-design-backup-YYYYMMDD.json.gz`（台灣日期，同一天重跑會覆蓋），每次執行後刪除 30 天以前的檔案。照片、文件、分享連結的網址都讀不到 `backups/` 底下的檔案；只有登入後在「工作室資料 › 備份」按「下載最近的自動備份」能下載。
+- 內容和「下載全部資料備份」相同，gzip 壓縮後存到照片的儲存空間（`PHOTO_BUCKET`，沒設時 `DATA_DIR/uploads`）的 `backups/interior-design-backup-YYYYMMDD.json.gz`（台灣日期；冪等，同一天重跑會覆蓋），每次執行後刪除 30 天以前的檔案。照片、文件、分享連結的網址都讀不到 `backups/` 底下的檔案；只有登入後在「工作室資料 › 備份」按「下載最近的自動備份」能下載。
 - 備份成功後接著清理分享連結上傳、7 天以上還沒附到任何紀錄的照片（業主、師傅、轉帳截圖、需求單照片；設計師自己上傳的不動），檔案和資料列一起刪；檔案刪不掉時保留資料列，隔天再試。每次最多各 500 張，結果寫在回應的 `shareUploads` 與結構化 log `share_upload_cleanup`（失敗為 `share_upload_cleanup_failed`）。
-- 觸發：`POST /api/jobs/daily-digest`（LINE 每日整理的排程）會先做備份；沒有設定那個排程的話，另建一個只呼叫 `POST /api/jobs/daily-backup` 的排程（同樣帶 `X-Job-Token`）。兩個都設也沒關係，同一天只留一份。設定方式：照「LINE 對話每日整理」第 2～4 步設定 `JOB_TOKEN` 與排程（不用申請 AI 金鑰）；只要備份的話，第 4 步的工作名稱改 `daily-backup`、`--uri` 改 `$URL/api/jobs/daily-backup`、`--attempt-deadline` 改 `300s`。
+- 觸發：`POST /api/jobs/daily-digest`（LINE 每日整理的排程）會先做備份；沒有設定那個排程的話，另建一個只呼叫 `POST /api/jobs/daily-backup` 的排程（同樣帶 `X-Job-Token`）。設定方式：照「LINE 對話每日整理」第 2～4 步設定 `JOB_TOKEN` 與排程（不用申請 AI 金鑰）；只要備份的話，第 4 步的工作名稱改 `daily-backup`、`--uri` 改 `$URL/api/jobs/daily-backup`、`--attempt-deadline` 改 `300s`。
 - 用量：50 個案件一份約 0.2～2 MB，30 份約 6～60 MB，遠低於 Cloud Storage 免費額度。
 - 失敗警示：每次失敗都記下時間與錯誤摘要（`auto_backup_failures`，只留最近一次，網址中的帳密會遮掉），並寫一行 `severity=ERROR`、`event=auto_backup_failed` 的結構化 log，可在 Cloud Logging 用 `jsonPayload.event="auto_backup_failed"` 篩選或建立通知。自動備份成功過之後，若台灣日期已 2 天沒有成功（例如排程被停掉）或最近一次執行失敗，首頁會顯示「自動備份已經 N 天沒有成功」警示並連到「工作室資料」，該頁顯示最近一次失敗的原因；從沒設定排程的安裝不會被提醒。
 - 自動備份檔可直接還原：`go run ./cmd/restore --dry-run interior-design-backup-YYYYMMDD.json.gz`（還原工具會自動解壓縮）。
 
 ### 從備份還原（`backend/cmd/restore`）
 
-- 備份涵蓋：`tables` 區塊是資料庫每張資料表的完整內容（保留 id 與關聯、分享連結 token、簽名圖、工作室標誌、LINE 對話等），另附給人看的整理版（工作室、項目庫、各案件）。不含：登入狀態（`sessions`）、登入失敗紀錄（`login_failures`）、自動備份清單與失敗紀錄（`auto_backups`、`auto_backup_failures`），以及照片與文件「檔案本身」；照片／文件只有紀錄，檔案要另外保留 bucket 或 `DATA_DIR/uploads`（用同一個 `PHOTO_BUCKET`／`PHOTO_PREFIX` 就能接回）。
+- 備份涵蓋：`tables` 區塊是資料庫每張資料表的完整內容（含 id、分享連結 token、簽名圖與工作室標誌），另附給人看的整理版（工作室、項目庫、各案件）。不含：登入狀態（`sessions`）、登入失敗紀錄（`login_failures`）、自動備份清單與失敗紀錄（`auto_backups`、`auto_backup_failures`），以及照片與文件「檔案本身」；照片／文件只有紀錄，檔案要另外保留 bucket 或 `DATA_DIR/uploads`（用同一個 `PHOTO_BUCKET`／`PHOTO_PREFIX` 就能接回）。
 - 只能還原到空白資料庫（已有任何資料就拒絕，預設的日誌常用片語除外），整個還原在同一個交易內，完成後把 id 序號接續到最大值。
 - 先檢查：`cd backend && go run ./cmd/restore --dry-run backup.json`（沒設 `DATABASE_URL` 只檢查檔案；有設則在交易內試還原後復原）。
 - 還原：`DATABASE_URL=<新的空白資料庫> go run ./cmd/restore backup.json`，結束會列出各資料表筆數。舊版備份檔（沒有 `tables`）無法還原，請重新下載。
 
 ## 測試站（`develop`）
 
-測試站是第二個 Cloud Run 服務 `interior-design-dev`，跑 `develop` 分支最新的版本，可以在手機上直接操作還沒上線的功能。每頁頂端有橘色「測試站」提示條。
+第二個 Cloud Run 服務 `interior-design-dev`，跑 `develop` 最新的版本，每頁頂端有橘色「測試站」提示條。
 
 | 部分 | 和正式站的差別 |
 |------|----------------|
@@ -143,7 +143,7 @@ rm key.json
 
 ## LINE 對話每日整理（選用）
 
-LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯入：聊天室右上角選單 →「其他設定」→「傳送聊天記錄」存成 `.txt`，到案件「工地」分頁的「施工日誌」→「LINE 對話整理」匯入。整份重複匯入沒關係，舊訊息會自動略過。單次上限 10 MB，UTF-8 或 UTF-16 的 `.txt` 都可以。
+LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯入：聊天室右上角選單 →「其他設定」→「傳送聊天記錄」存成 `.txt`，到案件「工地」分頁的「施工日誌」→「LINE 對話整理」匯入。匯入是冪等的，可以整份重匯。單次上限 10 MB，UTF-8 或 UTF-16 的 `.txt` 都可以。
 
 1. 申請 AI 金鑰（選用，沒設定也能用，只是不會有 AI 重點整理）：
    - 免費（預設建議）：到 [Google AI Studio](https://aistudio.google.com/apikey) 用 Google 帳號登入，按「Create API key」，不要綁帳單就會維持免費層。免費層每天的次數足夠每個案件每天整理一次。注意：免費層送出的內容可能被 Google 用來改進產品，業主與工班的對話會被看到；介意的話改用下面的 Claude，或之後在 AI Studio 綁帳單改成付費層。
@@ -182,7 +182,7 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
 ## 每年更新國定假日資料
 
-國定假日是寫死在 `backend/internal/domain/holidays_tw.go` 的靜態資料（目前到 2027 年）；前端沒有自己的副本，可施工日一律由後端算好隨 API 回傳。資料過期時，`domain` 的 `TestHolidayDataIsCurrentToday` 會失敗（以台北時間的今天為準：今年一定要有；每年 7 月 1 日起也要有明年的資料，留半年補，不會在元旦讓 CI 突然全紅），訊息會指到這一節。資料用完的年份，案件日期若超過資料年，國定假日視為未知（不排除），案件表單的「國定假日不施工」下方會提示「國定假日資料只到 YYYY 年」。
+國定假日是寫死在 `backend/internal/domain/holidays_tw.go` 的靜態資料（目前到 2027 年）；前端沒有自己的副本，可施工日一律由後端算好隨 API 回傳。資料過期時，`domain` 的 `TestHolidayDataIsCurrentToday` 會失敗（台北時間：一定要有今年的資料，7 月 1 日起也要有明年的，留半年補），訊息會指到這一節。資料用完的年份，案件日期若超過資料年，國定假日視為未知（不排除），案件表單的「國定假日不施工」下方會提示「國定假日資料只到 YYYY 年」。
 
 每年 6 月前後行政院人事行政總處公布下一年度的辦公日曆表（含補假、調整放假），照下列步驟更新：
 
@@ -194,11 +194,11 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
 已存案件的可施工日是即時依這份資料計算，更新後不用搬資料；已排好的完工日不會自動改，需要的話請設計師在案件頁重新調整。
 
-## 離線開啟的緊急關閉
+## 離線開啟的 kill switch
 
 設計師的手機會裝一支 Service Worker（`/sw.js`），沒網路也能打開 App（規則見 [open-offline](plans/2026-12-24-open-offline.md)）。
 
-- **關掉它**：在 Cloud Run 服務加環境變數 `OFFLINE_APP=off`。設計師下次打開 App，或把開著的 App 切回畫面、恢復連線時，手機上的 Service Worker 與它存的資料會在幾秒內一起移除，之後和以前一樣要連線才能打開；還沒送出的草稿與照片不受影響。Deploy 會整組覆寫環境變數，要長期關閉就同時改 `deploy.yml` 的 `env_vars`。
+- **關掉它**：在 Cloud Run 服務加環境變數 `OFFLINE_APP=off`。設計師下次打開、切回 App 或恢復連線時，Service Worker 與它存的資料會在幾秒內移除，之後要連線才能打開；還沒送出的草稿與照片不受影響。Deploy 會整組覆寫環境變數，要長期關閉就同時改 `deploy.yml` 的 `env_vars`。
 - **再打開**：拿掉這個變數，下次打開會重新安裝。
 - **退回沒有 `/sw.js` 的舊版**：不用做任何事。連線時一律拿伺服器上的版本，手機留著的那支只在沒網路時出現。要連它也移除，部署有這個開關的版本並設成 `off`。
 

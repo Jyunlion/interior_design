@@ -21,9 +21,5 @@
 - 讀回來後若到期文件不是剛好一份（資料已變），直接開案件並捲到「等業主處理」。
 - 記錄成功後首頁把該案 `clientRemindsDue` 減 1，標示、按鈕與 chip 數字立即更新。
 
-## 技術設計
-- `lib/clientTodoReminders.ts`：`canRemindTodo`、`remindedRecently`（3 個台北日，與後端 `countRemindsDue` 一致）、`remindersDue`、`todoReminderMessage`、`recordTodoReminder`；`WaitingOnClient` 改用它。
-- `components/CaseRemindButton.tsx`：兩步驟按鈕；`CaseListPage` 加篩選。
-
 ## 風險
 - 記錄的是「按了按鈕」不是「真的傳出」，與其他提醒相同。

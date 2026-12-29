@@ -37,7 +37,6 @@
 - **重新登入就要再按一次**，寧可多按一下，也不讓別的登入替她送出。
 
 ## 技術設計
-- 表 `quick_records (key, case_id, fingerprint, record_id, added_to_log, created_at)`，刪除案件時一起刪，納入備份。`store/quick_records.go`。
 - `GET /api/expense-payees`：近 365 天的付款對象，常付的在前，最多 30 個。
 - 前端：`lib/quickSend.ts`（傳送、鎖、重試、結果）、`lib/useQuickDraft.ts`（面板內的儲存流程）、`lib/quickContent.ts`（草稿轉成要送的內容）、`components/quick/QuickSender.tsx`（登入後閒置時載入）。`sessionHint` 的值改成每次登入不同。
 

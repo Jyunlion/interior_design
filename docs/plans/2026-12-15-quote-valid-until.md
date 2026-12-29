@@ -22,4 +22,3 @@
 
 ## 設計
 - API：`PUT /api/quotes/{id}/valid-until`（`{ validUntil }`）；`Quote` 多 `validUntil`、`expired`。確認時過期回 409「報價已過期，請聯絡設計師更新」。
-- 前端：`QuoteValidity` 元件（報價頁）；`QuoteView` 顯示期限與過期提示並隱藏確認表單；`WaitingOnClient` 顯示「報價有效至」；LINE 訊息附上有效期限。
