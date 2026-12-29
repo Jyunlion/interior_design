@@ -25,6 +25,7 @@ test('the cabinet table goes from presets to the client, to the carpenter only o
 
   await test.step('presets, a width typed on site and a cabinet from a past case', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
+    await page.getByRole('group', { name: '工地工具' }).getByRole('button', { name: '更多' }).click()
     await page.getByRole('link', { name: /^定案總覽/ }).click()
     await page.getByRole('link', { name: '櫃體表', exact: true }).click()
     const composer = page.getByRole('region', { name: '加櫃子' })

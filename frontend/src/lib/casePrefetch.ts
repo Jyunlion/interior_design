@@ -87,6 +87,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     leftoverVisitsApi.list(caseId)
     casePageApi.listCaseKeys(caseId)
     casePageApi.moveIn(caseId)
+    casePageApi.listLineDays(caseId)
   } else if (tab === 'site') {
     casePageApi.listSiteLogs(caseId)
     casePageApi.listCaseSchedule(caseId)
@@ -94,7 +95,6 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     casePageApi.listLineDays(caseId)
     photoSpotsApi.list(caseId)
     keptPhotosApi.listOfCase(caseId)
-    casePageApi.concealedPhotos(caseId)
   } else if (tab === 'punch') {
     casePageApi.listPunchItems(caseId)
     acceptanceApi.record(caseId)
