@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { stubScreenWidth } from '../test/wideScreen.ts'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Portfolio, PortfolioSource } from '../api/types.ts'
@@ -60,6 +61,16 @@ describe('作品集', () => {
     fireEvent.click(screen.getByRole('button', { name: '排順序' }))
     fireEvent.click(screen.getByRole('button', { name: '「作品2」往前' }))
     await waitFor(() => expect(sent.find(({ method }) => method === 'PUT')?.body).toEqual({ workIds: [2, 1] }))
+  })
+
+  it('傳作品集不浮在作品上：手機在導覽上方，電腦在標題那一列', async () => {
+    serve({ portfolio: portfolioOf([portfolioWork(1)]) })
+    open('/catalog/portfolio')
+    expect((await screen.findByRole('button', { name: '傳作品集' })).closest('.library-bar')).not.toBeNull()
+    cleanup()
+    stubScreenWidth(1280)
+    open('/catalog/portfolio')
+    expect((await screen.findByRole('button', { name: '傳作品集' })).closest('.inspirations__count')).not.toBeNull()
   })
 
   it('還沒有作品時只有一個主要動作', async () => {

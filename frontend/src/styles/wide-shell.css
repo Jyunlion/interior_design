@@ -57,10 +57,6 @@
     margin-right: auto;
   }
 
-  .page .inspirations__add {
-    bottom: 24px;
-  }
-
   .page.desk {
     --desk-side: clamp(328px, 29vw, 392px);
     --desk-gap: 24px;
