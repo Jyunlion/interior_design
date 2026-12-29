@@ -14,13 +14,16 @@ type allowedChange struct {
 }
 
 const (
-	round13     = "73bb501a"
-	staysSigned = "已簽名的報價在新版送出後照樣有效，設計階段不退回等確認（docs/plans/2026-12-29-first-time-unaided.md）"
+	round13       = "73bb501a"
+	staysSigned   = "已簽名的報價在新版送出後照樣有效，設計階段不退回等確認（docs/plans/2026-12-29-first-time-unaided.md）"
+	ownTradesLeft = "接手前的清單只留前工種自己做的地方（docs/plans/2026-12-28-crew-take-over-check.md）"
 )
 
 var expectedChanges = []allowedChange{
 	{production: round13, route: "/api/cases/{id}", field: "stage.design", reason: staysSigned},
 	{production: round13, route: "/api/share/{progress}", field: "progress.stage.design", reason: staysSigned},
+	{production: round13, route: "/api/share/{crew}", field: "crew.takeOver.lines[]", reason: ownTradesLeft},
+	{production: round13, route: "/api/share/{crew}", field: "crew.takeOver.seen", reason: ownTradesLeft},
 }
 
 func allowedFor(production string) []allowedChange {

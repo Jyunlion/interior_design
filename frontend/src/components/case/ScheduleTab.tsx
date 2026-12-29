@@ -78,7 +78,6 @@ import CrewHandoffReview from './CrewHandoffReview.tsx'
 import ConstructionScope from './ConstructionScope.tsx'
 import CrewGlance from '../crews/CrewGlance.tsx'
 import CrewDoneReview from './CrewDoneReview.tsx'
-import CrewLaborDays from './CrewLaborDays.tsx'
 import CrewWorkOrders from './CrewWorkOrders.tsx'
 import CrewPhotoChecklist from './CrewPhotoChecklist.tsx'
 import PhotoListField from './PhotoListField.tsx'
@@ -94,7 +93,7 @@ import VisitRest from './VisitRest.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
 import SiteKeys from '../keys/SiteKeys.tsx'
 import { MoveInCard } from './lazyMoveIn.ts'
-import { TakeOverLine } from './lazyTakeOver.ts'
+import { CrewLaborDays, VisitRecords } from './lazyVisitRecords.ts'
 import '../../styles/crew-card.css'
 import '../../styles/visits.css'
 import { assignmentInsuranceWarning, uninsuredCrewNames } from '../../lib/crewInsurance.ts'
@@ -1230,9 +1229,9 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       ) : (
         (status || (ahead && crewGap)) && !askedInReadiness && <p className={statusClass(assignment, past)}>{status || askText}</p>
       )}
-      {assignment.takeOver && (
+      {(assignment.takeOver || assignment.leaves) && (
         <Suspense fallback={null}>
-          <TakeOverLine taken={assignment.takeOver} />
+          <VisitRecords visit={assignment} />
         </Suspense>
       )}
       {unseen && <p className="visit__news">{unseen}</p>}
@@ -1297,7 +1296,11 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
         onClosed={() => setRecordingCall(false)}
         onChanged={() => void run(() => Promise.resolve())}
       />
-      <CrewLaborDays assignment={assignment} run={run} />
+      {assignment.dayRate && (
+        <Suspense fallback={null}>
+          <CrewLaborDays assignment={assignment} run={run} />
+        </Suspense>
+      )}
       {ahead ? (
         <VisitRest assignment={assignment} missing={missing} forced={linked || decidingExtras || startOrder}>
           {readinessGaps}

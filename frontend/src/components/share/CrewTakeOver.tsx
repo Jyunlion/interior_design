@@ -35,18 +35,18 @@ function Answered({ takeOver, today, onProblem }: { takeOver: ShareTakeOver; tod
   if (!answer) {
     return null
   }
-  const waiting = answer.reported && !answer.withdrawn
+  const waiting = answer.reported && !answer.withdrawn && answer.outcome !== 'fixed' && answer.outcome !== 'handled'
   return (
     <div className="crew-take-over__answer">
       <p className={`notice ${waiting ? '' : 'notice--done'}`} role="status">
         {takeOverAnswerText(takeOver.afterTrade, answer, today)}
-        {waiting && (
+        {waiting && !answer.outcome && (
           <>
             ，回覆會出現在 <FoldLink to={issuesTitleId}>「現場問題」</FoldLink>
           </>
         )}
       </p>
-      {onProblem && !waiting && (
+      {onProblem && (!answer.reported || answer.withdrawn) && (
         <button type="button" className="button button--quiet button--small no-print" onClick={onProblem}>
           按錯了，有問題
         </button>
@@ -97,11 +97,16 @@ function CrewTakeOver({ token, crew, today, main, onUpdated }: Props) {
   }
 
   const arriving = crew.startsOn === today
+  const ahead = crew.startsOn > today
   if (takeOver.answer && !reporting) {
     return <Answered takeOver={takeOver} today={today} onProblem={arriving ? () => setReporting(true) : undefined} />
   }
   const answers = reporting ? (
     <IssueForm token={token} onUpdated={onUpdated} onClose={() => setReporting(false)} situations={takeOverSituations} placeholder={`例：${takeOver.afterTrade}做好的地方，門邊有一條縫`} send={send} />
+  ) : ahead ? (
+    <button type="button" className="button button--secondary button--block no-print" onClick={() => setReporting(true)}>
+      先去看過，有問題拍照回報
+    </button>
   ) : (
     <>
       <SignerNameField field={signer} />
@@ -128,7 +133,7 @@ function CrewTakeOver({ token, crew, today, main, onUpdated }: Props) {
   )
   if (!arriving) {
     return (
-      <ShareFold id={titleId} title={title} meta={asksTakeOver(crew) ? '還沒回覆' : undefined} className="crew-take-over">
+      <ShareFold id={titleId} title={title} meta={ahead ? '明天' : asksTakeOver(crew) ? '還沒回覆' : undefined} className="crew-take-over">
         {body}
       </ShareFold>
     )
