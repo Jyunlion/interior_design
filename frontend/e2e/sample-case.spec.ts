@@ -13,7 +13,7 @@ test('one tap opens a sample case that shows what clients and crews see, and rem
 
   const sample = page.getByRole('region', { name: '範例案件' })
   await sample.getByRole('button', { name: '報價' }).click()
-  await expect(page.getByRole('article').getByText('NT$ 1,000,000')).toBeVisible()
+  await expect(page.getByRole('region', { name: '目前合約' }).getByText('NT$ 1,000,000')).toBeVisible()
 
   await page.getByRole('tab', { name: '設計', exact: true }).click()
   await page.getByRole('link', { name: /空間總覽/ }).click()
