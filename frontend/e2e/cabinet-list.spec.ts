@@ -53,7 +53,7 @@ test('the cabinet table goes from presets to the client, to the carpenter only o
     const hanging = results.getByRole('listitem', { name: '要掛的衣服' })
     await expect(hanging).toContainText('主臥：少')
     await hanging.getByRole('button', { name: '加成需求：要掛的衣服' }).click()
-    await expect(hanging.getByRole('link', { name: /^已在需求清單：要掛的衣服的收納還少約/ })).toBeVisible()
+    await expect(hanging.getByRole('link', { name: /^已在需求清單：收納要放得下掛的衣服，還差約/ })).toBeVisible()
     await expect(page.getByText(/^已自動儲存/)).toBeVisible()
     await page.reload()
     await expect(page.getByText('大人 2 位')).toBeVisible()

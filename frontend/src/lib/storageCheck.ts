@@ -140,10 +140,9 @@ export function verdictOf(row: StorageRow, listed: boolean): string {
 }
 
 export function storageNeed(row: StorageRow): NeedInput {
-  const owned = row.asked ? `家裡約 ${row.owned} ${units[row.kind]}` : ''
-  const room = row.kind === 'shoes' && row.asked ? '' : `約 ${amountText(row.kind, row.need)}`
-  const facts = (row.have === 0 ? [owned, room] : [owned]).filter(Boolean).join('，')
-  const text = `${row.title}${row.have === 0 ? '要有收納的位置' : `的收納還少約 ${piecesText(row.kind, shortBy(row))}`}${facts && `（${facts}）`}`
+  const owned = row.asked ? `（家裡約 ${row.owned} ${units[row.kind]}）` : ''
+  const lacks = row.have === 0 ? '還沒留位置' : `還差約 ${piecesText(row.kind, shortBy(row))}`
+  const text = `收納要放得下${row.title.replace(/要(?=[掛摺])/, '')}，${lacks}${owned}`
   return { space: row.place, text, priority: 'want', sourceKey: `storage:${row.key}` }
 }
 

@@ -15,6 +15,11 @@ describe('what was written while making the case', () => {
     ])
   })
 
+  it('keeps the size, layout and state of the house as facts, and what should change as a wish', () => {
+    expect(lines('28 坪三房兩廳，屋齡 35 年老公寓，西曬，主臥 4 坪')).toEqual(['全室|28 坪三房兩廳|fact', '全室|屋齡 35 年老公寓|fact', '全室|西曬|fact', '主臥|4 坪|fact'])
+    expect(lines('三房改兩房。格局想打通。西曬要遮。老屋有壁癌')).toEqual(['全室|三房改兩房|want', '全室|格局想打通|want', '全室|西曬要遮|want', '全室|老屋有壁癌|must'])
+  })
+
   it('keeps together what only makes sense together', () => {
     expect(lines('客廳不要電視牆，放大餐桌')).toEqual(['客廳|不要電視牆，放大餐桌|want'])
     expect(lines('不要玻璃，怕小孩撞到。客廳、餐廳打通')).toEqual(['全室|不要玻璃，怕小孩撞到|want', '全室|客廳、餐廳打通|want'])

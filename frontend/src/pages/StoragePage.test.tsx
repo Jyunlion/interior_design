@@ -17,7 +17,7 @@ function show(check: Partial<StorageCheck>, after: Partial<StorageCheck> = {}) {
     'PUT /cases/1/storage/belongings': { body: {} },
     'PUT /cases/1/first-meeting/answers': { body: household },
     'PUT /cases/1/storage/cabinets': { body: { ...loaded, ...after } },
-    'POST /cases/1/needs': { body: { needs: [{ id: 5, space: '玄關', text: '鞋子要有收納的位置', priority: 'want', sourceKey: 'storage:shoes', status: 'open' }] } },
+    'POST /cases/1/needs': { body: { needs: [{ id: 5, space: '玄關', text: '收納要放得下鞋子，還差約 8 雙', priority: 'want', sourceKey: 'storage:shoes', status: 'open' }] } },
   })
   render(
     <MemoryRouter initialEntries={['/cases/1/storage?from=first-meeting']}>
@@ -71,6 +71,6 @@ it('lists cabinets it cannot count, fills their use from the name in one tap and
   expect(result.getByText('玄關：少 8 雙')).toBeInTheDocument()
   fireEvent.click(result.getByRole('button', { name: '加成需求：鞋子' }))
   expect(await result.findByRole('link', { name: /^已在需求清單/ })).toHaveAttribute('href', '/cases/1/needs')
-  expect(server.sent('POST', '/cases/1/needs')[0].body).toEqual({ needs: [{ space: '玄關', text: '鞋子的收納還少約 8 雙（家裡約 16 雙）', priority: 'want', sourceKey: 'storage:shoes' }] })
+  expect(server.sent('POST', '/cases/1/needs')[0].body).toEqual({ needs: [{ space: '玄關', text: '收納要放得下鞋子，還差約 8 雙（家裡約 16 雙）', priority: 'want', sourceKey: 'storage:shoes' }] })
   expect(result.queryByRole('button')).toBeNull()
 })
