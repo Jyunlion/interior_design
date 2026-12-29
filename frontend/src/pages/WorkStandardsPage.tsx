@@ -10,7 +10,8 @@ function WorkStandardsPage() {
   return (
     <TradeTemplates
       title="各工種的施工要求"
-      hint="排工班時依工種帶入，師傅在連結裡逐條看。"
+      seenBy="crew"
+      when="排工班時帶入"
       emptyText="目前沒有任何工種，排工班時不會帶入施工要求。"
       savedText="已儲存，之後排工班會用新的清單；排好的工班不會變。"
       deletedEffect={(trade) => `之後排「${trade}」不會帶入施工要求；排好的工班不會變。`}

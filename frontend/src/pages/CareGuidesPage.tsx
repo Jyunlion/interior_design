@@ -16,7 +16,8 @@ function CareGuidesPage() {
   return (
     <TradeTemplates
       title="保養與使用須知"
-      hint="驗收後，業主的進度連結會列出本案工種的須知。"
+      seenBy="client"
+      when="驗收後出現"
       emptyText="目前沒有任何工種，業主連結不會顯示保養須知。"
       savedText="已儲存，已驗收案件的進度連結也會用新的內容。"
       deletedEffect={(trade) => `業主的進度連結不會再列出「${trade}」的須知，已驗收的案件也一樣。`}

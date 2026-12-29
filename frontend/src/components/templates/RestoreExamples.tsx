@@ -2,7 +2,7 @@ import { useState } from 'react'
 import ErrorText from '../ErrorText.tsx'
 import { errorMessage } from '../../api/request.ts'
 
-function RestoreExamples({ onRestore }: { onRestore: () => Promise<unknown> }) {
+function RestoreExamples({ lost, onRestore }: { lost: string; onRestore: () => Promise<unknown> }) {
   const [phase, setPhase] = useState<'closed' | 'asking' | 'busy' | 'done'>('closed')
   const [error, setError] = useState('')
 
@@ -34,7 +34,7 @@ function RestoreExamples({ onRestore }: { onRestore: () => Promise<unknown> }) {
   }
   return (
     <div className="notice notice--warning stack" role="alertdialog" aria-label="全部換回範例">
-      <p>每個工種都會換回內建的範例，你改過和新增的內容會不見，救不回來。</p>
+      <p>{lost}，你改過和新增的內容會不見，救不回來。</p>
       <ErrorText message={error} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary button--small" onClick={() => setPhase('closed')}>
