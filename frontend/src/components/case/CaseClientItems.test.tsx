@@ -60,7 +60,7 @@ describe('CaseClientItems', () => {
     fireEvent.click(within(section).getByRole('button', { name: '＋ 新增自備品' }))
     fireEvent.change(within(section).getByLabelText('品名'), { target: { value: '嵌燈' } })
     fireEvent.change(within(section).getByLabelText('數量'), { target: { value: '12' } })
-    fireEvent.change(within(section).getByLabelText('規格提醒（選填，業主看得到）'), { target: { value: '開孔 9.5 cm' } })
+    fireEvent.change(within(section).getByLabelText(/^規格提醒（選填）/), { target: { value: '開孔 9.5 cm' } })
     fireEvent.change(within(section).getByLabelText('配合工種（選填）'), { target: { value: '水電' } })
     fireEvent.click(within(section).getByRole('button', { name: '帶入 水電 進場前 2 天（12/20（日））' }))
     fireEvent.click(within(section).getByRole('button', { name: '已買' }))

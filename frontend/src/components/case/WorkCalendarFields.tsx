@@ -4,6 +4,7 @@ import { useUndoableRemoval } from '../../lib/useUndoableRemoval.ts'
 import { weekdayLabels } from '../../lib/workCalendar.ts'
 import UndoNotice from '../UndoNotice.tsx'
 import { formatDay } from '../../lib/dateText.ts'
+import SeenBy from '../SeenBy.tsx'
 
 type CalendarFields = Pick<CaseInput, 'offWeekdays' | 'workOnHolidays' | 'extraOffDates' | 'workHours'>
 
@@ -67,7 +68,7 @@ function WorkCalendarFields({ value, startOn = '', finishOn = '', holidayThrough
         <label htmlFor="extra-off-date">其他不施工日（選填，例：社區大掃除）</label>
         <div className="row">
           <input id="extra-off-date" className="input" type="date" value={extraDate} onChange={(e) => setExtraDate(e.target.value)} onBlur={addExtraDate} />
-          <button type="button" className="button button--secondary button--small" disabled={!extraDate} onClick={addExtraDate}>
+          <button type="button" className="button button--secondary button--small work-calendar__add" disabled={!extraDate} onClick={addExtraDate}>
             加入
           </button>
         </div>
@@ -89,7 +90,10 @@ function WorkCalendarFields({ value, startOn = '', finishOn = '', holidayThrough
         <UndoNotice removal={removal} />
       </div>
       <label className="field">
-        <span>可施工時間（選填）</span>
+        <span>
+          可施工時間（選填）
+          <SeenBy who="crew" />
+        </span>
         <input
           className="input"
           maxLength={100}
@@ -97,7 +101,7 @@ function WorkCalendarFields({ value, startOn = '', finishOn = '', holidayThrough
           placeholder="例：08:30–17:30，12:00–13:30 禁止敲打"
           onChange={(e) => onChange({ workHours: e.target.value })}
         />
-        <span className="hint">只寫幾點到幾點，哪幾天施工在上面選。師傅的進場連結看得到。</span>
+        <span className="hint">只寫幾點到幾點。</span>
       </label>
     </fieldset>
   )

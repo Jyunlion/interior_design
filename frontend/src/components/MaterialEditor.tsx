@@ -18,6 +18,7 @@ import { useFieldError } from '../lib/useFieldError.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import '../styles/materials.css'
 import { errorMessage } from '../api/request.ts'
+import SeenBy from './SeenBy.tsx'
 
 const materialUnits = commonUnits.filter((unit) => unit !== '式' && unit !== '處')
 
@@ -217,7 +218,8 @@ function MaterialEditor({ id, known, listed, onStored, onAdded, onDeleted, stays
             ))}
           </div>
           <h2 className="section-title">
-            廠商與價格 <span className="muted">業主和師傅看不到</span>
+            廠商與價格
+            <SeenBy who="me" />
           </h2>
           <label className="field">
             <span>廠商（選填）</span>

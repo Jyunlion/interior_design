@@ -34,6 +34,7 @@ import { casePageApi } from '../api/casePage.ts'
 import { siteLogsApi } from '../api/siteLogs.ts'
 import { errorMessage } from '../api/request.ts'
 import { crewsOnDay } from '../lib/crewsOnDay.ts'
+import SeenBy from '../components/SeenBy.tsx'
 
 const missingDay = '請選日期'
 const missingReason = '請選停工原因'
@@ -328,7 +329,7 @@ function SiteLogFormPage() {
               />
             </div>
             {sameDayLog && <p className="hint">{joinsLog(sameDayLog, logDate === today)}</p>}
-            {progressLink.value && <p className="hint">業主在進度頁看得到這篇日誌</p>}
+            {progressLink.value && <p className="hint">這篇日誌<SeenBy who="client" /></p>}
             <ErrorText message={error} reveal />
             {logId !== null &&
               (confirmingDelete ? (

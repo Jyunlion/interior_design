@@ -26,6 +26,7 @@ import { useLatestCallback } from '../lib/useLatestCallback.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { workTimes } from '../lib/workTimes.ts'
 import { usePrintPage } from '../lib/usePrintPage.ts'
+import { caseFormPath } from '../lib/casePlaces.ts'
 import '../styles/site-wall.css'
 import '../styles/neighbor-notice.css'
 
@@ -123,7 +124,7 @@ function NoticeDesk({ caseId, notice: kept, onChange }: { caseId: number; notice
         {saidDays && (
           <p className="notice notice--warning">
             案件的可施工時間寫的是{saidDays}，施工日卻是{openDays(notice.workCalendar) || '每天都不施工'}。{days && '紙上照施工日印。'}
-            <Link to={`/cases/${caseId}/edit`}>去改成一樣的</Link>
+            <Link to={caseFormPath(caseId, 'site')}>去改成一樣的</Link>
           </p>
         )}
         {notice.sundayTrades.length > 0 && (

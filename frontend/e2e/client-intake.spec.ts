@@ -154,7 +154,7 @@ test('prospect fills the intake link with a photo and the designer turns it into
     await expect(row.getByText(/14:00 .*見面/)).toBeVisible()
     await expect(row.getByRole('link', { name: `抓概算：${caseName}` })).toHaveAttribute('href', `/cases/${caseId}/estimate`)
     await pickFromMore(row, '暫不進行')
-    await row.getByLabel('原因（選填，只有你看得到）').fill('預算不夠')
+    await row.getByLabel('原因（選填）').fill('預算不夠')
     await row.getByRole('button', { name: '確定暫不進行' }).click()
     await expect(row).toHaveCount(0)
     await page.getByText(/^暫不進行 \d+ 位$/).click()

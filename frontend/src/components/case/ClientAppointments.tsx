@@ -362,7 +362,10 @@ function AppointmentForm({ today, initial: current, submitLabel, replyNotice = f
         <input className="input" maxLength={200} placeholder="例：冠軍建材台北店" value={input.place} onChange={(e) => set({ place: e.target.value })} />
       </label>
       <label className="field">
-        <span>給業主的備註（選填，業主看得到）</span>
+        <span>
+          給業主的備註（選填）
+          <SeenBy who="client" />
+        </span>
         <input className="input" maxLength={500} placeholder="例：約 1 小時，請帶印章" value={input.note} onChange={(e) => set({ note: e.target.value })} />
       </label>
       <div className="button-row button-row--split">

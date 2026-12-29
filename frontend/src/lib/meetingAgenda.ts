@@ -4,7 +4,7 @@ import { appointmentWhen } from './appointments.ts'
 import { isAvoided } from './needs.ts'
 import { finalKindNames, neededText, recordScreen, gapScreen } from './finalDesign.ts'
 import { formatDay } from './dateText.ts'
-import { listPath } from './casePlaces.ts'
+import { listPath, caseFormPath } from './casePlaces.ts'
 import { appointmentDayLabel } from './appointmentDays.ts'
 import { leftOpenText } from './leftOpen.ts'
 import { clientRequestSourceName, questionTabs } from './clientRequestNames.ts'
@@ -222,8 +222,9 @@ function intakeScreen(caseId: number, key: string): { to: string; label: string 
   switch (key) {
     case 'intake:house':
       return null
-    case 'intake:budget':
     case 'intake:finish':
+      return { to: caseFormPath(caseId, 'dates', agendaRecordPath(caseId)), label: '去案件資料' }
+    case 'intake:budget':
       return { to: `/cases/${caseId}/edit?return=${encodeURIComponent(agendaRecordPath(caseId))}`, label: '去案件資料' }
     default:
       return { to: viaAgendaPath(listPath('needs', caseId)), label: `去${finalKindNames.needs}` }

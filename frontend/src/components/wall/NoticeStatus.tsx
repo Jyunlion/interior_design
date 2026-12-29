@@ -7,8 +7,8 @@ const changeText: Record<NoticeChange, string> = { period: '施工期間', hours
 const gapText: Record<NoticeGap, { text: string; link?: string; tab?: string }> = {
   schedule: { text: '還沒排工班，不知道哪幾天施工。', link: '去排工班', tab: '?tab=schedule' },
   over: { text: '排好的日期都過了，公告上會是舊的日期。', link: '去改排程', tab: '?tab=schedule' },
-  hours: { text: '還沒寫可以施工的時間。', link: '去填施工時間', tab: '/edit' },
-  hoursPrivate: { text: '施工時間那一格有電話、密碼或業主姓名，不能貼出去。', link: '去改施工時間', tab: '/edit' },
+  hours: { text: '還沒寫可以施工的時間。', link: '去填施工時間', tab: '/edit#case-site' },
+  hoursPrivate: { text: '施工時間那一格有電話、密碼或業主姓名，不能貼出去。', link: '去改施工時間', tab: '/edit#case-site' },
   contact: { text: '還沒寫聯絡電話，在這一頁的「聯絡電話」填。' },
 }
 

@@ -77,7 +77,7 @@ export async function createIntakeLink(page: Page, label: string, note = ''): Pr
     await start.click()
   }
   await form.getByLabel('稱呼（選填，會出現在對方畫面）').fill(label)
-  await form.getByLabel('備註（選填，只有你看得到）').fill(note)
+  await form.getByLabel('備註（選填）').fill(note)
   await form.getByRole('button', { name: '產生需求調查連結' }).click()
   const created = page.getByRole('region', { name: '需求調查連結已產生' })
   const href = await created.getByRole('link', { name: '預覽對方畫面' }).getAttribute('href')

@@ -59,7 +59,7 @@ describe('CaseHandover', () => {
     const card = await screen.findByRole('region', { name: '交屋點交' })
     expect(currentStep(card)).toBe('1列品項')
     expect(within(card).queryByText(/就不能再改/)).not.toBeInTheDocument()
-    expect(within(card).getByRole('link', { name: '保固卡設定' })).toHaveAttribute('href', '/cases/3/edit')
+    expect(within(card).getByRole('link', { name: '保固卡設定' })).toHaveAttribute('href', '/cases/3/edit#case-warranty')
     expect(within(card).getByRole('link', { name: '保養須知' })).toHaveAttribute('href', '/studio/care-guides')
     expect(within(card).queryByRole('button', { name: '點交連結給業主' })).not.toBeInTheDocument()
     fireEvent.click(within(card).getByRole('button', { name: '＋ 大門鑰匙' }))

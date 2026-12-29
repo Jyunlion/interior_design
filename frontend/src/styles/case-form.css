@@ -2,6 +2,23 @@
   border-top: 1px solid var(--rule);
 }
 
+.form-fold,
+.case-warranty {
+  scroll-margin-top: calc(var(--header-height) + 12px);
+}
+
+.form-fold + .form-fold {
+  margin-top: -10px;
+}
+
+.form-fold[open] > .stack {
+  padding-bottom: 16px;
+}
+
+.work-calendar__add {
+  flex: none;
+}
+
 .form-fold > summary {
   min-height: 56px;
   justify-content: space-between;
@@ -22,7 +39,11 @@
 }
 
 .form-fold__later {
+  min-width: 0;
   margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
   font-size: 0.875rem;
   font-weight: 400;

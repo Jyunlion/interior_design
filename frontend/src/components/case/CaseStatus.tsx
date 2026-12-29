@@ -16,6 +16,7 @@ import CaseRefundLine from './CaseRefundLine.tsx'
 import CaseStopDays from './CaseStopDays.tsx'
 import '../../styles/case-status.css'
 import { netReceived } from '../../lib/refundText.ts'
+import { caseFormPath } from '../../lib/casePlaces.ts'
 
 type Props = { caseData: Case; moneyShown: boolean; onShowChanges: () => void }
 
@@ -65,7 +66,7 @@ function CaseStatus({ caseData, moneyShown, onShowChanges }: Props) {
               {caseData.permitStage !== 'certified' && (
                 <>
                   {' '}
-                  <Link to={`/cases/${caseData.id}/edit`}>更新許可進度</Link>
+                  <Link to={caseFormPath(caseData.id, 'permit')}>更新許可進度</Link>
                 </>
               )}
             </p>

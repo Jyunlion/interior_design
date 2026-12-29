@@ -17,6 +17,7 @@ import { visitsApi } from '../api/visits.ts'
 import { errorMessage } from '../api/request.ts'
 import { formatDayRange } from '../lib/dateText.ts'
 import { noticeStatus, unsentCases } from '../lib/stopNoticeStatus.ts'
+import SeenBy from '../components/SeenBy.tsx'
 
 type Editing = { id: number | null; draft: StopNoticeDraft }
 
@@ -241,7 +242,10 @@ function NoticeForm({ editing, cases, onCancel, onSaved }: { editing: Editing; c
         </label>
       </div>
       <label className="field">
-        <span>公告內容（業主與師傅都看得到）</span>
+        <span>
+          公告內容
+          <SeenBy who="both" />
+        </span>
         <textarea className="input" rows={3} maxLength={500} value={draft.message} onChange={(e) => update({ message: e.target.value }, 'message')} {...fields.control('message')} />
         <ErrorText id={fields.errorId('message')} message={fields.message('message')} />
       </label>

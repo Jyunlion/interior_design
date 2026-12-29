@@ -1,6 +1,6 @@
 import type { CaseCashGap, CashGapLeftOut, CashGapReason, CashGapSuggestion, CashLow, InstallmentTermsChange } from '../api/cashGap.ts'
 import { tradeName } from './caseProfit.ts'
-import { materialOrderCasePath } from './casePlaces.ts'
+import { materialOrderCasePath, caseFormPath } from './casePlaces.ts'
 import { monthDay } from './dateText.ts'
 import { unbrokenMoney } from './format.ts'
 
@@ -29,7 +29,7 @@ function amountText(amount: number | undefined): string {
 export function missingLine({ reason, names, amount }: CashGapLeftOut, caseId: number, signed: boolean): GapLine {
   const schedule = { to: `/cases/${caseId}?tab=schedule`, label: '去排程' }
   const expenses = { to: `/cases/${caseId}?tab=expenses`, label: '去支出' }
-  const caseDetails = { to: `/cases/${caseId}/edit`, label: '去案件資料' }
+  const caseDetails = { to: caseFormPath(caseId, 'dates'), label: '去案件資料' }
   const lines: Record<CashGapReason, GapLine> = {
     cost: { text: `${namesText(names)}還沒有成本，${signed ? '談好工錢就會算進來' : '在報價的項目填成本'}`, ...(signed ? schedule : {}) },
     materials: { text: `${namesText(names)}的材料費還沒記`, ...expenses },

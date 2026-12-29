@@ -244,13 +244,13 @@ describe('quick capture', () => {
     await openSheet()
     press('寫日誌')
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/cases/1/appointments', expect.anything()))
-    expect(screen.queryByText('業主在進度頁看得到這篇日誌')).toBeNull()
+    expect(screen.queryByText('這篇日誌')).toBeNull()
     page.unmount()
     server.progressToken = 'token'
     openPage({ id: 1, name: '大安陳宅' })
     await openSheet()
     press('寫日誌')
-    expect(await screen.findByText('業主在進度頁看得到這篇日誌')).toBeInTheDocument()
+    expect(await screen.findByText('這篇日誌')).toBeInTheDocument()
   })
 
   it('closes with Escape and leaves no extra step in the history', async () => {

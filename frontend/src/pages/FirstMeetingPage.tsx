@@ -22,6 +22,7 @@ import '../styles/meeting-agenda.css'
 import { needsPath } from '../lib/casePlaces.ts'
 import { siteVisitPath } from '../lib/siteVisitPath.ts'
 import { storagePath } from '../lib/storagePath.ts'
+import SeenBy from '../components/SeenBy.tsx'
 
 const nothingToFill: FirstMeetingFields = { budget: 0, areaPing: 0, startOn: '', finishOn: '' }
 
@@ -206,7 +207,7 @@ function MeetingQuestions() {
   return (
     <main className="page page--with-bar">
       <PageHeader title="第一次見面要問的" backTo={backPath(params, caseId)} />
-      <p className="muted">{meeting.case.name}・只有你看得到</p>
+      <p className="muted">{meeting.case.name}<SeenBy who="me" /></p>
       <ErrorText message={error} />
       <StylePhotosLink caseId={caseId} seen={meeting.photos} />
       {byTopic(questions).map(({ topic, questions: asked }) => (

@@ -107,6 +107,7 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
     await expect(page.getByRole('heading', { name: '編輯案件' })).toBeVisible()
     await page.getByLabel('地址').fill('台北市大安區和平東路一段 1 號')
     await page.getByLabel('坪數').fill('28.5')
+    await page.locator('summary').filter({ hasText: '日期' }).click()
     await page.getByLabel('預計開工').fill('2027-01-04')
     await page.getByLabel('預計完工').fill('2027-03-31')
     const saved = page.waitForResponse((response) => response.request().method() === 'PUT' && /\/api\/cases\/\d+$/.test(response.url()))

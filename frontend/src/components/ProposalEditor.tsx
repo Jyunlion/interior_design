@@ -45,6 +45,7 @@ import '../styles/proposal-board.css'
 import '../styles/proposal-layout.css'
 import { designApi } from '../api/design.ts'
 import { errorMessage } from '../api/request.ts'
+import SeenBy from './SeenBy.tsx'
 
 type Props = {
   proposal: Proposal
@@ -401,7 +402,10 @@ function ProposalEditor({ proposal, caseName, taste, onSent, onDeleted, children
             </div>
           ))}
           <label className="field">
-            <span>內部備註（業主看不到）</span>
+            <span>
+              內部備註
+              <SeenBy who="me" />
+            </span>
             <textarea className="input" rows={2} maxLength={2000} value={draft.designerNote} onChange={(e) => change((current) => ({ ...current, designerNote: e.target.value }))} />
           </label>
           <ProposalDelete label={draft.title} onDelete={remove} />

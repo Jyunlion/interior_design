@@ -1,18 +1,25 @@
 import { Link } from 'react-router'
 import type { ConstructionContractInput, ContractFacts } from '../api/types.ts'
 import { missingFacts, templateDifferences, type MissingPlace } from '../lib/contractChecks.ts'
-import { listPath } from '../lib/casePlaces.ts'
+import { listPath, type CaseFormPart, caseFormPath } from '../lib/casePlaces.ts'
 import { needTitle } from '../lib/needs.ts'
 import { studioLink } from '../lib/studioProfile.ts'
+import SeenBy from './SeenBy.tsx'
 import '../styles/contract.css'
 
 type Props = { caseId: number; input: ConstructionContractInput; facts: ContractFacts; onClientAddress: () => void }
 
-function placePath(place: Exclude<MissingPlace, 'clientAddress'>, caseId: number): string {
+const factParts: Record<string, CaseFormPart> = { 預計開工日: 'dates', 預計完工日: 'dates', 保固月數: 'warranty' }
+
+function placePath(place: Exclude<MissingPlace, 'clientAddress'>, caseId: number, [first]: string[]): string {
   if (place === 'studio') {
     return studioLink(window.location.pathname, 'contract')
   }
-  return place === 'case' ? `/cases/${caseId}/edit?return=${encodeURIComponent(window.location.pathname)}` : `/cases/${caseId}?tab=payments`
+  if (place === 'payments') {
+    return `/cases/${caseId}?tab=payments`
+  }
+  const part = factParts[first]
+  return part ? caseFormPath(caseId, part, window.location.pathname) : `/cases/${caseId}/edit?return=${encodeURIComponent(window.location.pathname)}`
 }
 
 function ContractChecks({ caseId, input, facts, onClientAddress }: Props) {
@@ -24,8 +31,10 @@ function ContractChecks({ caseId, input, facts, onClientAddress }: Props) {
   }
   return (
     <section className="card stack" aria-labelledby="contract-checks-title">
-      <h2 id="contract-checks-title">傳送前看一下</h2>
-      <p className="hint">業主看不到這一塊。</p>
+      <h2 id="contract-checks-title">
+        傳送前看一下
+        <SeenBy who="me" />
+      </h2>
       {missing.length > 0 && (
         <ul className="contract-checks" aria-label="還沒填">
           {missing.map(({ place, names, required }) => (
@@ -39,7 +48,7 @@ function ContractChecks({ caseId, input, facts, onClientAddress }: Props) {
                   去填
                 </button>
               ) : (
-                <Link className="button button--secondary button--small" aria-label={`去填${names.join('、')}`} to={placePath(place, caseId)}>
+                <Link className="button button--secondary button--small" aria-label={`去填${names.join('、')}`} to={placePath(place, caseId, names)}>
                   去填
                 </Link>
               )}

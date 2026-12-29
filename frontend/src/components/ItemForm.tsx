@@ -15,6 +15,7 @@ import Money from './Money.tsx'
 import MoneyField from './MoneyField.tsx'
 import MoneyReading from './MoneyReading.tsx'
 import { grossMargin } from '../lib/profitDrop.ts'
+import SeenBy from './SeenBy.tsx'
 
 export type FieldAlert = { key: string; field: ItemField; seq: number }
 
@@ -173,7 +174,12 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
             <input className="input" value={item.note} onChange={(event) => onUpdate({ note: event.target.value })} />
           </label>
           <MoneyField
-            label="成本單價（元，只有你看得到）"
+            label={
+              <>
+                成本單價（元）
+                <SeenBy who="me" />
+              </>
+            }
             inputRef={bindField('unitCost')}
             value={item.unitCost ?? ''}
             placeholder="工班或材料報價"

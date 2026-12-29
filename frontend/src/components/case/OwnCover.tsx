@@ -6,6 +6,7 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import { casesApi } from '../../api/cases.ts'
 import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
+import SeenBy from '../SeenBy.tsx'
 
 const noCover = 0
 
@@ -36,7 +37,9 @@ function OwnCover({ caseId, coverPhotoId, onSaved }: Props) {
 
   return (
     <>
-      <p className="muted">只有你看得到，業主的連結不會出現。</p>
+      <p>
+        <SeenBy who="me" />
+      </p>
       <ErrorText reveal message={error} />
       {choices ? (
         <>

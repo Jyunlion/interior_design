@@ -33,7 +33,7 @@ describe('HalfYearPage', () => {
   it('counts the cases a month and places a client by the month picked, without saving it', async () => {
     const fetchMock = show(() => Response.json(workload), '/schedule/half-year?lead=intake-3')
     expect(await screen.findByText('12 月到 2 月最滿，同時 1 案。')).toBeInTheDocument()
-    expect(caseRow('周宅').getByRole('link', { name: '填開工日 ›' })).toHaveAttribute('href', '/cases/2/edit?return=%2Fschedule%2Fhalf-year')
+    expect(caseRow('周宅').getByRole('link', { name: '填開工日 ›' })).toHaveAttribute('href', '/cases/2/edit?return=%2Fschedule%2Fhalf-year#case-dates')
     expect(screen.getByRole('link', { name: '返回' })).toHaveAttribute('href', '/intakes?open=3')
     expect(caseRow('林小姐').getByRole('link', { name: '現金撐得住嗎 ›' })).toHaveAttribute('href', '/money/cash-flow?try=intake-3')
 

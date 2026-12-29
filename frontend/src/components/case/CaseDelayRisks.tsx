@@ -16,6 +16,7 @@ import { casesApi } from '../../api/cases.ts'
 import { errorMessage } from '../../api/request.ts'
 import { formatDay } from '../../lib/dateText.ts'
 import { scheduleAnchor } from '../../lib/casePlaces.ts'
+import SeenBy from '../SeenBy.tsx'
 
 type Props = {
   caseData: Case
@@ -145,7 +146,10 @@ function FinishAdjustForm({ caseData, assignments, onCancel, onSaved }: { caseDa
         </span>
       </label>
       <label className="field">
-        <span>調整原因（必填）</span>
+        <span>
+          調整原因（必填）
+          <SeenBy who="client" />
+        </span>
         <textarea
           className="input"
           rows={2}
@@ -159,7 +163,6 @@ function FinishAdjustForm({ caseData, assignments, onCancel, onSaved }: { caseDa
           }}
         />
         <ErrorText id={fields.errorId('reason')} message={fields.message('reason')} />
-        <span className="hint">業主的進度連結也看得到。</span>
       </label>
       <ErrorText message={error} />
       <div className="button-row">
