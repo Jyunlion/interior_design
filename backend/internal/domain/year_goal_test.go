@@ -66,7 +66,7 @@ func TestYearCasesNameWhatCannotBeCounted(t *testing.T) {
 	t.Parallel()
 	archived := yearCase(6, 100000, 60000, 60000)
 	archived.Archived, archived.Money.Completed = true, true
-	owed := acceptedYearCase(8, "2026-05-01", 100000, 60000, 60000)
+	owed := acceptedYearCase(8, "2026-05-01", 100000, 60000, 40000)
 	owed.Money.OpenOrderTrades = []string{"木作"}
 	designOnly := YearCaseInput{ID: 9, AcceptedOn: "2026-05-01", DesignFees: 80000}
 	partly := openYearCase(10, "2026-08-01", 100000, 60000)
@@ -83,7 +83,7 @@ func TestYearCasesNameWhatCannotBeCounted(t *testing.T) {
 		acceptedYearCase(11, "2026-02-03", 100000, 0, 70000),
 	}, "2026-06-15")
 	want := map[int64]YearCaseUnsure{
-		1: YearCaseFewExpenses, 2: YearCaseFewExpenses, 3: YearCaseFewExpenses, 4: YearCaseNoCosts, 5: YearCaseNoFinish, 6: YearCaseNoAcceptance, 7: YearCaseNoQuote,
+		2: YearCaseFewExpenses, 3: YearCaseFewExpenses, 4: YearCaseNoCosts, 5: YearCaseNoFinish, 6: YearCaseNoAcceptance, 7: YearCaseNoQuote,
 	}
 	if len(year.Unsure) != len(want) {
 		t.Errorf("unsure = %+v", year.Unsure)
@@ -93,11 +93,39 @@ func TestYearCasesNameWhatCannotBeCounted(t *testing.T) {
 			t.Errorf("case %d is unsure because %q, want %q", unsure.CaseID, unsure.Unsure, want[unsure.CaseID])
 		}
 	}
-	if !slices.Equal(idsOf(year.Done), []int64{11, 8}) || year.Done[0].AtMost || !year.Done[1].AtMost {
-		t.Errorf("done = %+v, want the one that still owes marked as at most", year.Done)
+	if !slices.Equal(idsOf(year.Done), []int64{1, 11, 8}) || year.Done[1].CostsIncomplete {
+		t.Errorf("done = %+v", year.Done)
+	}
+	for _, waiting := range []YearCase{year.Done[0], year.Done[2]} {
+		if !waiting.CostsIncomplete || waiting.AtMost || waiting.Profit != 40000 {
+			t.Errorf("case %d = %+v, want about 40000 with the quoted cost taken off", waiting.CaseID, waiting)
+		}
 	}
 	if !slices.Equal(idsOf(year.InHand), []int64{10}) || !year.InHand[0].AtMost {
 		t.Errorf("in hand = %+v, want the partly costed case as at most", year.InHand)
+	}
+}
+
+func TestYearCasesTakeOffWhatIsNotRecordedYet(t *testing.T) {
+	t.Parallel()
+	partly := acceptedYearCase(1, "2026-02-01", 200000, 60000, 60000)
+	partly.Money.Quote.Items = append(partly.Money.Quote.Items, LineItem{Trade: "油漆", Name: "全室", QuantityMilli: 1000, UnitPrice: 30000, UnitCost: 20000})
+	owed := acceptedYearCase(2, "2026-02-02", 200000, 60000, 60000)
+	owed.Money.Crews = []ProfitCrew{{AssignmentID: 3, Trade: "油漆", Crew: "阿明", Agreed: 25000, HasAgreement: true}}
+	recorded := acceptedYearCase(3, "2026-02-03", 200000, 60000, 60000)
+	blank := acceptedYearCase(4, "2026-02-04", 200000, 60000, 0)
+	year := YearCasesOf([]YearCaseInput{partly, owed, recorded, blank}, "2026-06-15")
+	want := []YearCase{{CaseID: 1, Profit: 120000, CostsIncomplete: true}, {CaseID: 2, Profit: 115000, CostsIncomplete: true}, {CaseID: 3, Profit: 140000}, {CaseID: 4, Profit: 140000, CostsIncomplete: true}}
+	if len(year.Done) != len(want) {
+		t.Fatalf("done = %+v", year.Done)
+	}
+	for i, done := range year.Done {
+		if done.CaseID != want[i].CaseID || done.Profit != want[i].Profit || done.CostsIncomplete != want[i].CostsIncomplete || done.AtMost {
+			t.Errorf("done = %+v, want %+v", done, want[i])
+		}
+	}
+	if len(year.UsualFrom) != 3 || year.UsualFrom[0].CaseID != 3 || year.UsualFrom[0].CostsIncomplete || !year.UsualFrom[1].CostsIncomplete {
+		t.Errorf("usual from = %+v, want the cases with enough recorded, not the blank one", year.UsualFrom)
 	}
 }
 
