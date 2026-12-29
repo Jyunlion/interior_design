@@ -1,10 +1,8 @@
 import type { CaseLookback, LookbackTrade } from '../api/caseLookback.ts'
 import { tradeName } from './caseProfit.ts'
-import { expectedMargin, finishedMargin, quotedMarginName } from './expenses.ts'
+import { expectedMargin, finishedMargin, quotedMarginName, unfinishedCostsText } from './expenses.ts'
 import { unbrokenMoney } from './format.ts'
 import type { Margin } from './profitDrop.ts'
-
-const unfinishedNote = '支出還沒記齊'
 
 export type Story = { clauses: string[]; note: string }
 
@@ -48,7 +46,7 @@ function biggestText(lookback: CaseLookback, less: number): string {
 
 function marginNote({ report, quotedCost, missingCost }: CaseLookback, { provisional, margin }: LookbackMargin): string {
   if (provisional) {
-    return unfinishedNote
+    return unfinishedCostsText
   }
   if (!report || margin.percent === null) {
     return ''
