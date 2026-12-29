@@ -52,6 +52,20 @@ describe('PaymentOverview', () => {
     expect(screen.getByText('尚未付 NT$ 1,427,501')).toBeInTheDocument()
   })
 
+  it('says a reported transfer is waiting and marks the card only when something is due now', () => {
+    const lines = (extra: object) => ({ ...money, retentionHeld: 0, designFees: empty, advances: empty, construction: { lines: [{ name: '完工', amount: 249000, status: 'requested' as const, dueOn: '2027-01-05', token: 't', ...extra }], total: 249000, paid: 0, remaining: 249000 } })
+    const { rerender } = render(<PaymentOverview money={lines({})} today="2026-12-29" />)
+    const card = screen.getByRole('region', { name: '款項' })
+    expect(card).toHaveClass('money-card--due')
+    rerender(<PaymentOverview money={lines({ transferReported: true, reportedAmount: 249000 })} today="2026-12-29" />)
+    expect(card.querySelector('.share-fold__meta')).toHaveTextContent('已回報匯款 NT$ 249,000，等待設計師確認')
+    expect(card).not.toHaveClass('money-card--due')
+    rerender(<PaymentOverview money={lines({ transferReported: true, reportedAmount: 49000 })} today="2026-12-29" />)
+    expect(card.querySelector('.share-fold__meta')).toHaveTextContent('尚未付 NT$ 200,000，已回報匯款 NT$ 49,000，等待設計師確認')
+    rerender(<PaymentOverview money={lines({ status: 'pending', dueOn: undefined, token: undefined })} today="2026-12-29" />)
+    expect(card).not.toHaveClass('money-card--due')
+  })
+
   it('leads with what is due now, then shows each total once', () => {
     render(<PaymentOverview money={money} today="2026-12-10" />)
     const card = screen.getByRole('region', { name: '款項' })

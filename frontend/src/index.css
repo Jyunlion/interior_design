@@ -2388,7 +2388,7 @@ details:where([open]) > summary::after {
   border: 1px dashed #8a5a00;
 }
 
-.money-card {
+.money-card--due {
   border-left: 4px solid var(--tape);
 }
 
