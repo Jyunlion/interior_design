@@ -31,7 +31,7 @@ function pageHeight(): number {
 
 let stopGliding: () => void = () => undefined
 
-function glideAlong(jump: () => void) {
+function glideAlong(screen: Element, jump: () => void) {
   stopGliding()
   const from = window.scrollY
   jump()
@@ -52,12 +52,12 @@ function glideAlong(jump: () => void) {
   stopGliding = stop
   function move(now: number) {
     const shift = Math.abs(window.scrollY - placed)
-    const samePage = window.location.pathname === page
+    const samePage = window.location.pathname === page && screen.isConnected
     if (shift > placeSlack || !samePage) {
       stop()
       const contentShifted = samePage && shift <= Math.abs(pageHeight() - height) + placeSlack
       if (contentShifted) {
-        glideAlong(jump)
+        glideAlong(screen, jump)
       }
       return
     }
@@ -76,9 +76,12 @@ function glideAlong(jump: () => void) {
 }
 
 export function glideTo(element: Element | null | undefined, options: Pick<ScrollIntoViewOptions, 'block' | 'inline'>) {
-  const jump = () => element?.scrollIntoView?.({ ...options, behavior: 'auto' })
+  if (!element) {
+    return
+  }
+  const jump = () => element.scrollIntoView?.({ ...options, behavior: 'auto' })
   if (scrollBehavior() === 'smooth') {
-    glideAlong(jump)
+    glideAlong(element.closest('main') ?? element, jump)
   } else {
     jump()
   }
