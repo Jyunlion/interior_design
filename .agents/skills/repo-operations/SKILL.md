@@ -28,7 +28,7 @@ These rules override the `wf-*` skills where they differ. Setup and commands: `d
 
 ## Autopilot
 
-`docs/plans/README.md` counts as a shared doc, so item agents report their requirement # and plan, and the coordinating session updates that index once per batch. After a run, clear the rows of 「批次紀錄」 in `docs/autopilot.md` but keep its timing baseline and the decision not to use one environment per item.
+Read `references/autopilot-lanes.md` before starting or resuming a run: it replaces the one-PR-per-batch flow of `wf-autopilot` and `wf-ship`. `docs/plans/README.md` counts as a shared doc, so item agents report their requirement # and plan, and the coordinating session updates that index once per wave. After a run, clear the rows of 「批次紀錄」 in `docs/autopilot.md` but keep its timing baselines, the result of the lanes trial and the decision not to use one environment per item.
 
 ## Weekly research
 
