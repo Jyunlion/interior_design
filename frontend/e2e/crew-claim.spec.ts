@@ -79,6 +79,9 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     await page.getByRole('button', { name: /^師傅請款 1 筆 NT\$ 36,000/ }).click()
     const section = page.getByRole('region', { name: '師傅請款' })
     await expect(section.getByText('（1 筆待核對）')).toBeVisible()
+    await page.goto(`/cases/${caseId}?tab=expenses#crew-claims`)
+    const spent = page.getByText('支出合計').locator('xpath=..')
+    await expect(spent).toContainText('NT$ 0')
     const claim = section.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })
     await expect(claim.getByText(`水電・${crewName}`)).toBeVisible()
     await expect(claim.getByRole('img', { name: '師傅附的請款單據' })).toHaveCount(1)
@@ -92,6 +95,7 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     await form.getByRole('button', { name: '確定記成支出' }).click()
     await expect(claim.getByText('傳 LINE 告訴師傅')).toBeVisible()
     await expect(claim.getByText('已付款')).toBeVisible()
+    await expect(spent).toContainText('NT$ 36,000')
   })
 
   await test.step('crew link shows the claim as paid', async () => {
