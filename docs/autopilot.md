@@ -5,7 +5,7 @@
 
 ## 排程
 - 自動繼續：無（結束時已刪除，下次開始再建立）
-- 每週研究：「每週設計師研究文件更新」（trig_01QSk54fV7m9kVq913iAB9kF），每週一 08:47（台北）；順便處理還開著的 Dependabot PR（規則見 `AGENTS.md`）
+- 每週研究：「每週設計師研究文件更新」（trig_01QSk54fV7m9kVq913iAB9kF），每週一 08:47（台北）；順便處理還開著的 Dependabot PR（規則見 `repo-operations`）
 
 ## 發想時逐頁看畫面
 接在 `wf-autopilot` 的發想步驟之前，每輪開始與每次補需求時做：
