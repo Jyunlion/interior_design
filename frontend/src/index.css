@@ -1343,11 +1343,18 @@ button.chip-link {
 }
 
 .doc-header {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 24px 0 16px;
+  display: flow-root;
+  padding: 16px 0 12px;
   border-bottom: 2px solid var(--ink);
+}
+
+.doc-header > :is(h1, p) {
+  margin: 0;
+}
+
+.doc-header > .large-text-toggle {
+  float: right;
+  margin: -8px 0 4px 12px;
 }
 
 .doc-header__kind {
@@ -3835,7 +3842,6 @@ html {
 
 .quote-diff__summary {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
   min-height: 48px;
@@ -3845,6 +3851,7 @@ html {
 
 .quote-diff__delta {
   margin-left: auto;
+  text-align: right;
   color: var(--primary);
 }
 
@@ -4148,6 +4155,12 @@ button.before-after-pick__slot {
   align-items: center;
   gap: 6px;
   text-decoration: none;
+}
+
+.document-preview-link__zoom {
+  padding: 10px 16px;
+  color: var(--primary);
+  font-weight: 700;
 }
 
 .document-preview-link .document-preview {

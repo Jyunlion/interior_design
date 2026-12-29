@@ -167,6 +167,14 @@
   cursor: pointer;
 }
 
+.quote-opening__changes--calm {
+  padding-inline: 0;
+  border-left: 0;
+  background: none;
+  color: var(--primary);
+  font-weight: 700;
+}
+
 .quote-opening__left-out {
   min-height: 44px;
   padding: 8px 12px;

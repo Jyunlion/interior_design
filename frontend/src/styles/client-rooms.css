@@ -97,14 +97,30 @@
 .client-row__body {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 12px;
   min-height: 48px;
   padding: 10px 16px;
 }
 
-.client-row__body > p {
+.client-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.client-row__text > p {
   margin: 0;
+}
+
+.client-row__cue {
+  flex: none;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.7;
 }
 
 .client-row__marks {

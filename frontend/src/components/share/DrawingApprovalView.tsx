@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { DrawingApprovalView as Approval } from '../../api/types.ts'
 import { categoryLabel, formatFileSize } from '../../lib/documents.ts'
 import { previousApprovalText } from '../../lib/drawingUpdates.ts'
@@ -17,6 +18,9 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
   const confirmation = document.approval
   const url = shareDocumentUrl(token)
   const isImage = document.contentType.startsWith('image/')
+  const [opened, setOpened] = useState(false)
+  const signing = !superseded && !confirmation?.confirmedAt
+  const readFirst = signing && !isImage && !opened
   return (
     <section className="stack">
       <div className="card stack">
@@ -46,15 +50,12 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
         {isImage ? (
           <a className="document-preview-link" href={url} target="_blank" rel="noreferrer">
             <img className="document-preview" src={url} alt={`${document.title} 第 ${document.version} 版`} />
-            <span className="muted">點圖可放大看原圖</span>
+            <span className="document-preview-link__zoom">放大看原圖</span>
           </a>
         ) : (
-          <>
-            <p className="muted">請先開啟 PDF 看完內容，再回到這頁簽名。</p>
-            <a className="button button--primary button--block" href={url} target="_blank" rel="noreferrer">
-              開啟 PDF 圖面
-            </a>
-          </>
+          <a className={`button ${readFirst ? 'button--primary' : 'button--secondary'} button--block`} href={url} target="_blank" rel="noreferrer" onClick={() => setOpened(true)}>
+            {signing && opened ? '再看一次 PDF 圖面' : '開啟 PDF 圖面'}
+          </a>
         )}
       </div>
       {superseded && (
@@ -72,7 +73,8 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
         !superseded && (
           <ConfirmForm
             label="我確認這一版圖面"
-            hint={`${isImage ? '請先看過上方圖面。' : '請先開啟 PDF 看過內容。'}有地方要改就先不要簽，在 LINE 跟設計師說。簽名後代表您同意依這一版施工；之後若要修改，設計師會上傳新版再請您確認。`}
+            hint="簽名後代表您同意依這一版施工。有地方要改就先不要簽，在 LINE 跟設計師說。"
+            second={readFirst}
             requireSignature
             onConfirm={(name, signature) => shareApi.confirmShare(token, name, { signature })}
             onUpdated={onUpdated}

@@ -30,7 +30,7 @@ describe('SelectionsView', () => {
       />,
     )
 
-    expect(screen.getByText('共 2 項待您確認，請對照樣品或照片看過品牌、型號、色號。可以先回覆看好的幾項，其他的之後再回。')).toBeTruthy()
+    expect(screen.getByText('共 2 項待您確認，可以分次回覆')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '林先生' } })
     for (const radio of screen.getAllByRole('radio')) {
       expect(radio).not.toBeChecked()
@@ -39,17 +39,28 @@ describe('SelectionsView', () => {
     expect(screen.getByText('還沒選任何一項，請至少回覆一項再送出。')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('radio', { name: /選項 B/ }))
+    expect(screen.getByText('✓ 已選')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: /就用這個/ }))
     fireEvent.click(screen.getByRole('button', { name: '確認這 2 項選材' }))
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
     expect(body).toEqual({ name: '林先生', choices: [3, 2], replies: [], seen: ['主臥/地板', '浴室/壁磚'] })
   })
 
+  it('leads with the picture, which picks the option when tapped and opens large from its own link', () => {
+    render(<SelectionsView token="tok" selections={[{ ...selection(1, '主臥', '地板', '白橡木'), photoIds: [8, 9] }]} onUpdated={vi.fn()} />)
+    const [picture, other] = screen.getAllByRole('img', { name: '主臥・地板 樣品照片' })
+    expect(picture.closest('a')).toBeNull()
+    expect(other.closest('a')).toHaveAttribute('href', '/api/share/tok/photos/9')
+    expect(screen.getByRole('link', { name: '放大：主臥・地板 樣品照片' })).toHaveAttribute('href', '/api/share/tok/photos/8')
+    fireEvent.click(picture)
+    expect(screen.getByRole('radio', { name: /就用這個/ })).toBeChecked()
+  })
+
   it('never shows a moved or cancelled day that has already passed', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-05T04:00:00Z') })
     const dated = (id: number, item: string, by: string, changedFrom: string) => ({ ...selection(id, '客浴', item, '白'), decision: { by, changedFrom } })
     render(<SelectionsView token="tok" selections={[dated(2, '門檻', '2027-01-03', '2027-01-01'), dated(3, '地磚', '', '2027-01-02')]} onUpdated={vi.fn()} />)
-    const [passed, cancelled] = screen.getAllByRole('group')
+    const [passed, cancelled] = screen.getAllByRole('group', { name: /請/ })
     expect(passed).toHaveTextContent('門檻要先訂貨，麻煩您先選這項')
     expect(cancelled).toHaveTextContent('原本的決定期限取消了，不用趕')
     expect(document.body.textContent).not.toMatch(/1\/[123]（/)
@@ -60,7 +71,7 @@ describe('SelectionsView', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-05T04:00:00Z') })
     const own = (id: number, item: string, by: string) => ({ ...selection(id, '客廳', item, '灰'), clientBuys: true, decision: { by } })
     render(<SelectionsView token="tok" selections={[own(1, '沙發', '2027-01-10'), own(2, '茶几', '2027-01-04')]} onUpdated={vi.fn()} />)
-    const [passed, ahead] = screen.getAllByRole('group')
+    const [passed, ahead] = screen.getAllByRole('group', { name: /請/ })
     expect(passed).toHaveTextContent('茶几要留時間買，麻煩您先選這項')
     expect(ahead).toHaveTextContent('請在 1/10（日）前決定，才來得及買沙發')
     expect(document.body).not.toHaveTextContent('訂貨')
@@ -71,7 +82,7 @@ describe('SelectionsView', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-05T04:00:00Z') })
     const dated = (id: number, item: string, by: string, changedFrom?: string) => ({ ...selection(id, '客浴', item, '白'), decision: { by, changedFrom } })
     render(<SelectionsView token="tok" selections={[selection(1, '客浴', '鏡櫃', '白'), dated(2, '門檻', '2027-01-20', '2027-01-18'), dated(3, '地磚', '2027-01-10'), dated(4, '壁磚', '2027-01-04')]} onUpdated={vi.fn()} />)
-    const items = screen.getAllByRole('group')
+    const items = screen.getAllByRole('group', { name: /請/ })
     expect(items.map((item) => item.querySelector('legend')?.textContent)).toEqual(['客浴・壁磚 請確認', '客浴・地磚 請確認', '客浴・門檻 請確認', '客浴・鏡櫃 請確認'])
     expect(items[0]).toHaveTextContent('壁磚要先訂貨，麻煩您先選這項')
     expect(items[1]).toHaveTextContent('請在 1/10（日）前決定，地磚要先訂貨')
@@ -352,7 +363,7 @@ describe('SelectionsView', () => {
     const older = Array.from({ length: 13 }, (_, index): Selection => ({ ...selection(20 + index, '主臥', `項目 ${index}`, '白'), ...answered }))
     const view = render(<SelectionsView token="tok" selections={[selection(1, '客廳', '地板', '超耐磨'), ...older]} onUpdated={vi.fn()} />)
     const form = screen.getByLabelText('您的姓名').closest('form')!
-    const fold = view.container.querySelector('details')!
+    const fold = view.container.querySelector('#selections-answered-title')!.closest('details')!
     expect(form.compareDocumentPosition(fold)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(fold.open).toBe(false)
     expect(fold.querySelector('summary')).toHaveTextContent('已回覆的選材13 項')

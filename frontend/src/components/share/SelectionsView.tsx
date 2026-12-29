@@ -28,15 +28,29 @@ import type { UpdateProps } from './updateProps.ts'
 import { shareApi } from '../../api/share.ts'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
 import { thumbUrl } from '../../api/fileUrls.ts'
+import { screenUrl } from '../../lib/photoSizes.ts'
 import { ApiError } from '../../api/request.ts'
 
 const maxComment = 500
 const shownConfirmed = 3
 const noQuestions: ShareQuestions = { canAsk: false, items: [] }
 
+function OptionPicture({ token, photoId, title }: { token: string; photoId: number; title: string }) {
+  const url = sharePhotoUrl(token, photoId)
+  return (
+    <span className="selection-option__picture">
+      <img src={screenUrl(url)} alt={`${title} 樣品照片`} loading="lazy" />
+      <a href={url} target="_blank" rel="noreferrer" aria-label={`放大：${title} 樣品照片`} className="selection-option__zoom no-print">
+        放大
+      </a>
+    </span>
+  )
+}
+
 function SelectionDetails({ token, selection, original, priceMissing = false, offered = false }: { token: string; selection: Selection; original?: Selection; priceMissing?: boolean; offered?: boolean }) {
   const title = selectionTitle(selection)
   const ownPrice = ownPurchaseText(selection, '您')
+  const photoIds = offered ? selection.photoIds.slice(1) : selection.photoIds
   const price = ownPrice ? `${ownPrice}（不含在報價裡）` : original ? swapPriceText(original, selection) : offered ? offeredPriceText(selection.priceDelta) : priceDeltaText(selection.priceDelta)
   return (
     <>
@@ -47,9 +61,9 @@ function SelectionDetails({ token, selection, original, priceMissing = false, of
       {price && <p className="selection-price">{price}</p>}
       {priceMissing && !price && <p className="muted">設計師還沒寫價差</p>}
       {selection.note && <p className="muted pre-wrap">{selection.note}</p>}
-      {selection.photoIds.length > 0 && (
+      {photoIds.length > 0 && (
         <div className="photo-grid">
-          {selection.photoIds.map((id) => (
+          {photoIds.map((id) => (
             <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
               <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${title} 樣品照片`} loading="lazy" />
             </a>
@@ -80,13 +94,19 @@ type ItemProps = {
   onChange: (answer: ItemAnswer) => void
 }
 
-function Choice({ name, checked, label, className = '', onPick, foot, children }: { name: string; checked: boolean; label: string; className?: string; onPick: () => void; foot?: ReactNode; children?: ReactNode }) {
+function Choice({ name, checked, label, className = '', onPick, picture, foot, children }: { name: string; checked: boolean; label: string; className?: string; onPick: () => void; picture?: ReactNode; foot?: ReactNode; children?: ReactNode }) {
   return (
     <div className={`selection-option${checked ? ' selection-option--picked' : ''} ${className}`}>
       <label className="selection-option__pick">
+        {picture}
         <span className="checkbox">
           <input type="radio" name={name} checked={checked} onChange={onPick} />
           <strong>{label}</strong>
+          {checked && (
+            <span className="selection-option__mark" aria-hidden="true">
+              ✓ 已選
+            </span>
+          )}
         </span>
         {children}
       </label>
@@ -178,6 +198,7 @@ function WaitingItem({ token, pointed, group, answer, previous, change, priceMis
             checked={answer.pick === option.id}
             label={single ? (original ? '換成這款' : '就用這個') : `選項 ${optionLetter(index)}`}
             onPick={() => onChange({ ...answer, pick: option.id, none: false })}
+            picture={option.photoIds.length > 0 && <OptionPicture token={token} photoId={option.photoIds[0]} title={`${group.title}${single ? '' : ` 選項 ${optionLetter(index)}`}`} />}
             foot={
               <FamilyLike
                 family={family}
@@ -431,8 +452,7 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
       {selections.length === 0 && <p className="muted">目前沒有選材紀錄。</p>}
       {groups.length > 0 && (
         <p className="muted">
-          共 {groups.length} 項待您確認，請對照樣品或照片看過品牌、型號、色號。
-          {groups.length > 1 && '可以先回覆看好的幾項，其他的之後再回。'}
+          共 {groups.length} 項待您確認{groups.length > 1 && '，可以分次回覆'}
         </p>
       )}
       {gone && (
@@ -440,7 +460,7 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
           「{gone}」剛有人回覆了，或設計師拿掉了，意見沒有存。
         </p>
       )}
-      {groups.length > 0 && <FamilyPanel token={token} place={picked.size > 0 ? window.location.hash.slice(1) : ''} family={family} what="家裡的選材要決定了" why="點一下就能標喜歡哪個；" howTo="在每個選項按「喜歡」，" />}
+      {groups.length > 0 && <FamilyPanel token={token} place={picked.size > 0 ? window.location.hash.slice(1) : ''} family={family} what="家裡的選材要決定了" />}
       <PlainTerms texts={groups.flatMap((group) => group.options.flatMap(({ item, spec, note }) => [item, spec, note]))} />
       {groups.length > 0 && (
         <ul className="group">

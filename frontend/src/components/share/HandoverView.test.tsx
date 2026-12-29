@@ -30,6 +30,12 @@ describe('HandoverView', () => {
     expect(JSON.parse(String(init?.body))).toEqual({ received: true, seen: [] })
   })
 
+  it('says what will be here before anything is listed', () => {
+    render(<HandoverView token="tok" handover={{ items: [], signedAt: null, signedBy: '', signed: false }} onUpdated={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: '還沒有要點交的東西' })).toBeInTheDocument()
+    expect(screen.queryByRole('list')).toBeNull()
+  })
+
   it('shows a tick right away and accepts another tap while the first request is still pending', async () => {
     const resolvers: Array<() => void> = []
     const fetchMock = vi.fn(

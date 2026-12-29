@@ -80,9 +80,9 @@ describe('DrawingApprovalView', () => {
     expect(await screen.findByRole('heading', { name: '平面配置圖' })).toBeInTheDocument()
     expect(screen.getByText('第 2 版')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '平面配置圖 第 2 版' })).toHaveAttribute('src', '/api/share/abc/document')
-    expect(screen.getByRole('link', { name: /點圖可放大看原圖/ })).toHaveAttribute('href', '/api/share/abc/document')
+    expect(screen.getByRole('link', { name: /放大看原圖/ })).toHaveAttribute('href', '/api/share/abc/document')
     expect(screen.queryByRole('link', { name: '開啟原圖' })).not.toBeInTheDocument()
-    expect(screen.getByText(/請先看過上方圖面/)).toBeInTheDocument()
+    expect(screen.getByText(/簽名後代表您同意依這一版施工/)).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })
     const pad = screen.getByRole('img', { name: '簽名區' })
@@ -96,15 +96,22 @@ describe('DrawingApprovalView', () => {
     expect(screen.queryByRole('button', { name: '我確認這一版圖面' })).not.toBeInTheDocument()
   })
 
-  it('asks the client to open a PDF drawing before signing', async () => {
+  it('leads with opening a PDF drawing, then with signing, without blocking either', async () => {
     const pdf = view(pending)
     if (pdf.drawingApproval) {
       pdf.drawingApproval.document.contentType = 'application/pdf'
     }
     renderShare(vi.fn(() => Promise.resolve(jsonResponse(pdf))))
-    expect(await screen.findByRole('link', { name: '開啟 PDF 圖面' })).toHaveAttribute('href', '/api/share/abc/document')
+    const pdfLink = await screen.findByRole('link', { name: '開啟 PDF 圖面' })
+    expect(pdfLink).toHaveAttribute('href', '/api/share/abc/document')
     expect(screen.queryByRole('img', { name: '平面配置圖 第 2 版' })).not.toBeInTheDocument()
-    expect(screen.getByText(/請先開啟 PDF 看過內容/)).toBeInTheDocument()
+    const sign = screen.getByRole('button', { name: '我確認這一版圖面' })
+    expect(pdfLink).toHaveClass('button--primary')
+    expect(sign).toHaveClass('button--secondary')
+    expect(sign).toBeEnabled()
+    fireEvent.click(pdfLink)
+    expect(screen.getByRole('link', { name: '再看一次 PDF 圖面' })).toHaveClass('button--secondary')
+    expect(sign).toHaveClass('button--primary')
   })
 
   it('tells the client an old link is outdated and blocks signing it', async () => {

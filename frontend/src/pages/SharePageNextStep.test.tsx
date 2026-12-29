@@ -160,7 +160,7 @@ describe('answering documents one after another from the progress link', () => {
     fireEvent.click(screen.getByRole('button', { name: /^確認這份需求清單/ }))
     expect(await screen.findByText(/已送出，設計師會收到通知/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /回進度頁/ })).toBeNull()
-    expect(screen.getByText('還有其他事要回覆的話，請打開設計師傳給您的進度連結。')).toBeInTheDocument()
+    expect(screen.queryByText(/進度連結/)).toBeNull()
     expect(screen.queryByRole('region', { name: '下一件事' })).toBeNull()
     expect(asked).toEqual(['GET needs-token', 'POST needs-token/needs-confirm'])
     expect(document.body.innerHTML).not.toContain('progress-token')

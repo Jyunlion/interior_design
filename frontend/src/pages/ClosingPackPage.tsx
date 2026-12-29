@@ -158,7 +158,7 @@ function ClosingPackPage() {
   useStudioLook(loaded?.view.color)
 
   if (!loaded) {
-    return <ShareLoading failure={failure} onRetry={retry} />
+    return <ShareLoading token={token} title="還沒有結案資料" failure={failure} onRetry={retry} />
   }
   const { view, progress, extra: closing } = loaded
   const careGuides = progress.careGuides ?? []

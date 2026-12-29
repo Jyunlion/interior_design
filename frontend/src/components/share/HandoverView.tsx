@@ -54,15 +54,20 @@ function HandoverView({ token, handover, progressToken, onUpdated }: UpdateProps
     })
   }
 
+  if (handover.items.length === 0) {
+    return (
+      <section className="card stack">
+        <h2>還沒有要點交的東西</h2>
+        <p>交屋時設計師會列出鑰匙、遙控器這些東西，到時打開這個連結逐項打勾、簽收。</p>
+      </section>
+    )
+  }
+
   return (
     <section className="stack">
-      {handover.items.length === 0 ? (
-        <p className="muted">目前沒有要點交的品項。</p>
-      ) : (
-        <p className="muted">
-          共 {handover.items.length} 項，已確認收到 {received} 項
-        </p>
-      )}
+      <p className="muted">
+        共 {handover.items.length} 項，已確認收到 {received} 項
+      </p>
       <ul className="group">
         {handover.items.map((item) => (
           <li key={item.id} className="group__item handover-item">
@@ -99,15 +104,7 @@ function HandoverView({ token, handover, progressToken, onUpdated }: UpdateProps
       ) : pending > 0 || syncing ? (
         <p className="hint">全部勾完後在這裡簽名。有東西沒收到或數量不對，請直接跟設計師說。</p>
       ) : (
-        handover.items.length > 0 && (
-          <ConfirmForm
-            label="我確認都收到了"
-            hint="簽名代表您已收到以上品項與數量，簽收後清單不能再修改。"
-            requireSignature
-            onConfirm={confirm}
-            onUpdated={onUpdated}
-          />
-        )
+        <ConfirmForm label="我確認都收到了" hint="簽名代表您已收到以上品項與數量，簽收後清單不能再修改。" requireSignature onConfirm={confirm} onUpdated={onUpdated} />
       )}
     </section>
   )

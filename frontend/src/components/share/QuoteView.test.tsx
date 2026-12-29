@@ -41,7 +41,7 @@ describe('QuoteView', () => {
   it('says nothing about a design fee when none was signed, and offers to ask first', () => {
     renderQuote()
     expect(screen.queryByText(/設計費/)).toBeNull()
-    expect(screen.getByRole('button', { name: '先問設計師' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '簽名前先問設計師' })).toBeInTheDocument()
   })
 
   it('lists the design credit on its own line and says the unpaid fee is still due', () => {
@@ -81,7 +81,7 @@ describe('QuoteView of a quote changed before signing', () => {
     expect(screen.getByText('修改中')).toBeInTheDocument()
     expect(screen.getByText(/先不用簽/)).toHaveTextContent('從這個連結就能看到第 2 版')
     expect(screen.getByText('天花板')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '先問設計師' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '簽名前先問設計師' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '我確認這份報價' })).toBeNull()
   })
 
