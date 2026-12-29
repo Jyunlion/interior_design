@@ -1937,6 +1937,10 @@ details > summary {
     display: none;
   }
 
+  body:has(.report-page) {
+    page: report;
+  }
+
   .report-page {
     padding: 0;
     max-width: none;
