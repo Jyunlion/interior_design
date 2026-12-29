@@ -198,7 +198,7 @@ describe('ChangeOrderPage new order draft', () => {
   it('saves what was typed as a new draft after the client take back deleted this one', async () => {
     const writes = openDraftWhileTheClientTakesBack(404, [selection(1, '檯面', 'draft', null), selection(2, '水槽', 'draft', null)])
     fireEvent.change(await screen.findByLabelText('標題'), { target: { value: '廚房追加' } })
-    fireEvent.change(screen.getByLabelText('原因說明'), { target: { value: '業主確認的選材和原報價有價差：\n廚房 檯面：石英石\n牆面要補平' } })
+    fireEvent.change(screen.getByLabelText(/^原因說明/), { target: { value: '業主確認的選材和原報價有價差：\n廚房 檯面：石英石\n牆面要補平' } })
     fireEvent.click(screen.getByRole('button', { name: /廚房 水槽/ }))
     fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '水槽開孔' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
@@ -280,6 +280,39 @@ describe('ChangeOrderPage new order draft', () => {
     const previewUrl = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/change-order-billing-preview'))
     expect(previewUrl).toContain('/cases/7/change-order-billing-preview?amount=12000')
     expect(previewUrl).not.toContain('changeOrderId')
+  })
+
+  it('asks before the client reads an amount written in the reason', async () => {
+    const sentPaths: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          sentPaths.push(url)
+          return respond({ ...saved, status: 'sent', shareToken: 'tok' }, 201)
+        }
+        if (url.endsWith('/studio')) {
+          return respond(completeStudio)
+        }
+        return respond(url.endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '王太太' } : [])
+      }),
+    )
+    const item = { key: 'x', trade: '水電', name: '給水管', unit: '式', quantity: '1', unitPrice: '9000', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '更換給水管', reason: '排水管爛掉，追加 6000 元，可以做嗎？', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    const warning = screen.getByRole('group', { name: '業主會讀到的金額' })
+    expect(warning).toHaveTextContent('追加 6000 元')
+    fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
+    expect(warning).toHaveFocus()
+    await settleEffects()
+    expect(sentPaths).toEqual([])
+
+    fireEvent.click(within(warning).getByRole('button', { name: '刪掉這句' }))
+    expect(screen.getByLabelText(/^原因說明/)).toHaveValue('排水管爛掉')
+    expect(warning).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
   })
 
   it('shows how signing the draft moves the budget gap, and nothing without a budget', async () => {

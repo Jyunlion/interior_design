@@ -31,7 +31,8 @@ const (
 	maxCrewIssueReplyRunes     = 300
 	crewIssueTitleRunes        = 20
 	crewIssueTodoTitle         = "現場問題（%s）：%s"
-	crewIssueChangeOrderNote   = "現場施工發現問題（%s，%s）：\n%s"
+	crewIssueChangeOrderNote   = "現場施工發現問題（%s，%s）"
+	crewIssueUntitledOrder     = "%s現場問題"
 )
 
 type CrewIssueInput struct {
@@ -347,8 +348,15 @@ func singleLine(text string) string {
 }
 
 func crewIssueChangeOrderInput(issue CrewIssue, photoIDs []int64) ChangeOrderInput {
-	title := truncateRunes(singleLine(issue.Description), crewIssueTitleRunes)
-	reason := fmt.Sprintf(crewIssueChangeOrderNote, strings.TrimSpace(issue.Trade), issue.CreatedAt.In(domain.Taipei).Format("1/2"), issue.Description)
+	trade := strings.TrimSpace(issue.Trade)
+	told := domain.WithoutAmounts(issue.Description)
+	title := truncateRunes(singleLine(told), crewIssueTitleRunes)
+	reason := fmt.Sprintf(crewIssueChangeOrderNote, trade, issue.CreatedAt.In(domain.Taipei).Format("1/2"))
+	if title == "" {
+		title = fmt.Sprintf(crewIssueUntitledOrder, trade)
+	} else {
+		reason += "：\n" + told
+	}
 	return ChangeOrderInput{Title: title, Reason: reason, Items: []domain.LineItem{}, PhotoIDs: photoIDs}
 }
 
