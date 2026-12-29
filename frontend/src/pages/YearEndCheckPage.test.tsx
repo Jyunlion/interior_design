@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { YearEndCheck, YearEndExpense } from '../api/types.ts'
@@ -83,7 +83,7 @@ describe('YearEndCheckPage', () => {
 
     expect(await screen.findByRole('heading', { name: '2026 年底結帳檢查' })).toBeInTheDocument()
     const uninvoiced = within(screen.getByRole('region', { name: '收款未開發票' }))
-    expect(uninvoiced.getByText('1 筆・NT$ 40,000')).toBeInTheDocument()
+    expect(uninvoiced.getByText('收款未開發票').closest('summary')).toHaveTextContent('收款未開發票1 筆NT$ 40,000')
     expect(uninvoiced.getByRole('link', { name: /王宅・第四期/ })).toHaveAttribute('href', '/cases/1?tab=payments')
     expect(uninvoiced.getByRole('link', { name: '到收支頁填發票號碼' })).toHaveAttribute('href', '/money#uninvoiced')
 
@@ -96,8 +96,8 @@ describe('YearEndCheckPage', () => {
     fireEvent.click(receipts.getByRole('button', { name: '顯示全部 12 筆' }))
     expect(receipts.getAllByRole('link')).toHaveLength(12)
 
-    expect(within(screen.getByRole('region', { name: '支出沒分到案件' })).getByText('✓ 都齊了')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: '支出沒填進項發票號碼' })).getByText('✓ 都齊了')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '支出沒分到案件' })).getByText('都齊了')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '支出沒填進項發票號碼' })).getByText('都齊了')).toBeInTheDocument()
 
     const payees = within(screen.getByRole('region', { name: '付款對象不在師傅通訊錄' }))
     expect(payees.getByRole('link', { name: /王小華/ })).toHaveAttribute('href', '/crews')
@@ -112,6 +112,42 @@ describe('YearEndCheckPage', () => {
     expect(screen.queryByText('今年的帳都齊了')).not.toBeInTheDocument()
   })
 
+  it('opens as an overview, unfinished checks first, and unfolds the one that is tapped', async () => {
+    stub(busy)
+    renderPage('/money/year-end?year=2026')
+    expect(await screen.findByText('還有 4 項要補')).toBeInTheDocument()
+    const titles = screen.getAllByRole('listitem').map((item) => within(item).queryByRole('heading')?.textContent).filter(Boolean)
+    expect(titles).toEqual(['收款未開發票', '已請款未收', '支出沒附收據照片', '付款對象不在師傅通訊錄', '溢收還沒退給業主', '支出沒分到案件', '支出沒填進項發票號碼'])
+    const record = screen.getByRole('link', { name: /王宅・尾款/ })
+    expect(record).not.toBeVisible()
+    const summary = screen.getByText('已請款未收').closest('summary') as HTMLElement
+    fireEvent.click(summary)
+    expect(record).toBeVisible()
+    expect(screen.getByTestId('location')).toHaveTextContent('year=2026&open=unpaid')
+    expect(screen.getByRole('link', { name: '到收支頁填發票號碼' })).not.toBeVisible()
+    fireEvent.click(summary)
+    expect(record).not.toBeVisible()
+  })
+
+  it('comes back from a record with the same check open', async () => {
+    stub(busy)
+    renderPage('/money/year-end?year=2026&open=unpaid')
+    expect(await screen.findByRole('link', { name: /王宅・尾款/ })).toBeVisible()
+  })
+
+  it('prints every record of every check, then folds again', async () => {
+    stub(busy)
+    renderPage('/money/year-end?year=2026')
+    const receipts = within(await screen.findByRole('region', { name: '支出沒附收據照片' }))
+    act(() => void window.dispatchEvent(new Event('beforeprint')))
+    expect(receipts.getAllByRole('link')).toHaveLength(12)
+    receipts.getAllByRole('link').forEach((link) => expect(link).toBeVisible())
+    expect(receipts.queryByRole('button')).not.toBeInTheDocument()
+    act(() => void window.dispatchEvent(new Event('afterprint')))
+    expect(receipts.getAllByRole('link')).toHaveLength(10)
+    expect(receipts.getAllByRole('link')[0]).not.toBeVisible()
+  })
+
   it('hides invoice sections when the studio does not issue invoices and says all clear', async () => {
     stub(clear)
     renderPage('/money/year-end?year=2026')
@@ -119,7 +155,7 @@ describe('YearEndCheckPage', () => {
     expect(screen.queryByRole('region', { name: '收款未開發票' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '支出沒填進項發票號碼' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '營業稅各期' })).not.toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: '已請款未收' })).getByText('✓ 都齊了')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '已請款未收' })).getByText('都齊了')).toBeInTheDocument()
   })
 
   it('lists unrefunded overpayments as a gap and refunds made this year', async () => {
@@ -132,7 +168,7 @@ describe('YearEndCheckPage', () => {
     })
     renderPage('/money/year-end?year=2026')
     const open = within(await screen.findByRole('region', { name: '溢收還沒退給業主' }))
-    expect(open.getByText('1 筆・NT$ 6,000')).toBeInTheDocument()
+    expect(open.getByRole('heading').closest('summary')).toHaveTextContent('1 筆NT$ 6,000')
     expect(open.getByRole('link', { name: /陳宅/ })).toHaveAttribute('href', '/cases/4/settlement')
     expect(screen.queryByText('今年的帳都齊了')).not.toBeInTheDocument()
     const refunds = within(screen.getByRole('region', { name: '今年退給業主的款項' }))

@@ -9,7 +9,3 @@ export function defaultYearEndYear(today: string): string {
   const month = Number(today.slice(5, 7))
   return String(month <= 2 ? year - 1 : year)
 }
-
-export function yearEndVisible<T>(items: T[], expanded: boolean, limit = 10): T[] {
-  return expanded ? items : items.slice(0, limit)
-}
