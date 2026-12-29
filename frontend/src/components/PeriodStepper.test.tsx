@@ -40,7 +40,7 @@ describe('report periods', () => {
     expect(yearChoices(today, '2019').at(-1)).toEqual({ value: '2019', label: '2019 年' })
     expect(monthChoices(today, '2026-12')).toHaveLength(60)
     expect(monthChoices(today, '2020-05').at(-1)?.value).toBe('2020-05')
-    expect(taxPeriodChoices(today, '2026-11')[0]).toEqual({ value: '2026-11', label: '2026 年 11–12 月（進行中）' })
+    expect(taxPeriodChoices(today, '2026-11')[0]).toEqual({ value: '2026-11', label: '2026 年 11–12 月' })
     expect(taxPeriodChoices(today, '2027-01')[0].value).toBe('2027-01')
   })
 })

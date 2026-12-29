@@ -9,7 +9,7 @@ import PeriodStepper from '../components/PeriodStepper.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import { monthDay } from '../lib/dateText.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
-import { defaultTaxPeriod, isTaxPeriod, taxPeriodLabel } from '../lib/taxPeriod.ts'
+import { defaultTaxPeriod, isCurrentTaxPeriod, isTaxPeriod, taxPeriodLabel } from '../lib/taxPeriod.ts'
 import { taxPeriodChoices } from '../lib/reportPeriods.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 import { reportsApi } from '../api/reports.ts'
@@ -284,6 +284,7 @@ function ReportBody({ report }: { report: TaxPeriodReport }) {
         <h1 className="report__title">{taxPeriodLabel(report.period)} 營業稅期別</h1>
         <p className="muted">
           {formatDate(report.from)}–{formatDate(report.to)}
+          {isCurrentTaxPeriod(report.period, todayInTaipei()) && '・進行中'}
         </p>
       </header>
       <EstimatedTax report={report} />
