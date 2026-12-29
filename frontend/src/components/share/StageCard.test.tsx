@@ -3,6 +3,17 @@ import { describe, expect, it } from 'vitest'
 import StageCard from './StageCard.tsx'
 
 describe('StageCard', () => {
+  it.each([
+    [{ phase: 'not_started' }, '0%'],
+    [{ phase: 'working' }, '0%'],
+    [{ phase: 'working', percent: 35 }, '35%'],
+    [{ phase: 'finished' }, '100%'],
+    [{ phase: 'unscheduled' }, undefined],
+  ] as const)('fills the tape as far as the work has come: %o', (stage, width) => {
+    const { container } = render(<StageCard stage={{ current: [], next: [], ...stage }} />)
+    expect(container.querySelector<HTMLElement>('.tape__fill')?.style.width).toBe(width)
+  })
+
   it('shows the current trade, the next trade and the completion bar', () => {
     render(
       <StageCard
