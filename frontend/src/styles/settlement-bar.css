@@ -23,3 +23,11 @@
   color: var(--primary);
   font-size: 1.5rem;
 }
+
+.settlement-due--paid {
+  color: var(--ok);
+}
+
+.settlement-due--paid .money {
+  color: inherit;
+}

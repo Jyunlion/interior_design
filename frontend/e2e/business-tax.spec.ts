@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, signOnPad, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, signOnPad, taipeiToday, uniqueSuffix } from './journey.ts'
 
 test('5% business tax flows from quote through milestones and change order into the settlement', async ({ page, browser }) => {
   const caseName = `E2E 吳宅含稅 ${uniqueSuffix()}`
@@ -138,6 +138,24 @@ test('5% business tax flows from quote through milestones and change order into 
     await expect(statement.locator('.statement__row', { hasText: '變更單 #1' })).toContainText('NT$ 12,600')
     await expect(statement.locator('.statement__row', { hasText: '結算工程總價' }).first()).toContainText('NT$ 96,600')
     await expect(statement.locator('.statement__row', { hasText: '本次應付尾款' })).toContainText('NT$ 96,600')
+  })
+
+  await test.step('paying what the client signed for says paid without another signature', async () => {
+    await clientPage.getByLabel('您的姓名').fill('吳小姐')
+    await signOnPad(clientPage)
+    await clientPage.getByRole('button', { name: '我確認結算金額' }).click()
+    await expect(clientPage.getByText(/吳小姐 已於 .* 確認這份結算單/)).toBeVisible()
+    const { milestones } = (await (await page.request.get(`/api/cases/${caseId}/payments`)).json()) as { milestones: { id: number; amount: number }[] }
+    for (const milestone of milestones) {
+      await apiCall(page, 'POST', `/payments/${milestone.id}/paid`, { paidAmount: milestone.amount, paidOn: taipeiToday(), receiptNo: '', method: 'transfer', accountLast5: '' })
+    }
+    await clientPage.reload()
+    await expect(clientPage.getByRole('region', { name: '已付清' })).toContainText('NT$ 96,600')
+    await expect(clientPage.getByRole('region', { name: '匯款帳號' })).toHaveCount(0)
+    await expect(clientPage.locator('.statement')).toBeHidden()
+    await page.reload()
+    await expect(page.locator('.settlement-due')).toHaveText('業主已付清NT$ 96,600')
+    await expect(page.getByRole('button', { name: /產生第/ })).toHaveCount(0)
   })
 
   await client.close()

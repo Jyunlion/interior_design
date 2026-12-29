@@ -16,7 +16,8 @@ import SignatureImage from '../components/SignatureImage.tsx'
 import { daysWaitingSince, settlementReminderMessage, waitedTooLong } from '../lib/clientReminders.ts'
 import { formatDateTime, todayInTaipei } from '../lib/format.ts'
 import { openedLabel } from '../lib/linkOpens.ts'
-import { amountDue, issueLabel, settlementMessage, settlementState } from '../lib/settlement.ts'
+import { amountDue, issueLabel, settlementMessage, settlementPaidMessage, settlementState } from '../lib/settlement.ts'
+import { paidStanding } from '../lib/settlementPaid.ts'
 import { shareUrl } from '../lib/share.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import { casePageApi } from '../api/casePage.ts'
@@ -103,7 +104,8 @@ function SettlementPage() {
   const state = settlementState(latest)
   const settled = state === 'waiting' || state === 'confirmed'
   const canShare = latest?.shareToken && settled
-  const due = overview ? amountDue(overview.current, overview.refunds ?? []) : { label: '', amount: 0 }
+  const standing = state === 'confirmed' && latest?.paid ? paidStanding(latest.paid) : null
+  const due = standing ? { label: standing.settled ? `業主${standing.title}` : standing.title, amount: standing.amount } : overview ? amountDue(overview.current, overview.refunds ?? []) : { label: '', amount: 0 }
   const waitingDays = latest && latest.shareToken && state === 'waiting' ? daysWaitingSince(latest.issuedAt, todayInTaipei()) : null
   return (
     <main className="page page--with-bar">
@@ -119,7 +121,7 @@ function SettlementPage() {
       {overview?.ready && (
         <>
           {settled && (
-            <p className="settlement-due">
+            <p className={`settlement-due${standing?.settled ? ' settlement-due--paid' : ''}`}>
               {due.label}
               <Money amount={due.amount} />
             </p>
@@ -130,7 +132,7 @@ function SettlementPage() {
             <ShareActions
               token={latest.shareToken}
               title={state === 'confirmed' ? '業主已確認，可再傳一次留存' : '傳給業主確認結算金額'}
-              message={settlementMessage(caseData, latest.settlement)}
+              message={latest.paid ? settlementPaidMessage(caseData, latest.paid) : settlementMessage(caseData, latest.settlement)}
               lineTone={state === 'confirmed' ? 'secondary' : 'primary'}
             />
           )}

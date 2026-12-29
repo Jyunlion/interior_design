@@ -174,6 +174,8 @@ type shareView struct {
 
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
 
+	HeldRetention *store.HeldRetention `json:"heldRetention,omitempty"`
+
 	Installments *shareInstallments `json:"installments,omitempty"`
 	OtherDue     *shareOtherDue     `json:"otherDue,omitempty"`
 
@@ -521,6 +523,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		handover, err := a.store.CaseHandover(ctx, link.CaseID)
 		view.Handover = &handover
 		view.ProgressToken = a.store.ActiveShareToken(ctx, store.ShareProgress, link.CaseID)
+		if err == nil && handover.SignedAt != nil {
+			view.HeldRetention, err = a.store.HeldRetention(ctx, link.CaseID)
+		}
 		return view, err
 	case store.ShareSelections:
 		var selections []store.Selection

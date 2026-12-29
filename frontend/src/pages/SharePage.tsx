@@ -381,7 +381,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           {view.kind === 'acceptance' && view.acceptance && (
             <AcceptanceView token={token} acceptance={view.acceptance} progressToken={view.progressToken} onUpdated={setView} />
           )}
-          {view.kind === 'handover' && view.handover && <HandoverView token={token} handover={view.handover} progressToken={view.progressToken} onUpdated={setView} />}
+          {view.kind === 'handover' && view.handover && <HandoverView token={token} handover={view.handover} heldRetention={view.heldRetention} progressToken={view.progressToken} onUpdated={setView} />}
           {view.kind === 'meeting' && view.meeting && <MeetingView token={token} meeting={view.meeting} onUpdated={setView} />}
           {view.kind === 'design_agreement' && view.designAgreement && <DesignAgreementView token={token} agreement={view.designAgreement} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'construction_contract' && view.constructionContract && <ConstructionContractView token={token} contract={view.constructionContract} questions={view.questions} onUpdated={setView} />}
