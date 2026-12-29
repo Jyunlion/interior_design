@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
-import type { Handover, HandoverItem } from '../../api/types.ts'
+import type { Handover, HandoverItem, HeldRetention } from '../../api/types.ts'
 import { warrantyCardId } from '../../lib/afterAcceptance.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import { handoverItemLabel } from '../../lib/handover.ts'
 import ErrorText from '../ErrorText.tsx'
+import HeldRetentionLine from '../HeldRetentionLine.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import { useProgressVisit } from '../../lib/progressVisit.ts'
@@ -15,7 +16,7 @@ import { shareApi } from '../../api/share.ts'
 import { shareSignatureUrl, sharePhotoUrl } from '../../api/shareUrls.ts'
 import { errorMessage } from '../../api/request.ts'
 
-function HandoverView({ token, handover, progressToken, onUpdated }: UpdateProps & { handover: Handover; progressToken?: string }) {
+function HandoverView({ token, handover, heldRetention, progressToken, onUpdated }: UpdateProps & { handover: Handover; heldRetention?: HeldRetention; progressToken?: string }) {
   const confirm = useShareConfirm(token)
   const cameFromProgress = Boolean(useProgressVisit().token)
   const seen = useSeenContent()
@@ -92,6 +93,7 @@ function HandoverView({ token, handover, progressToken, onUpdated }: UpdateProps
             {handover.signedBy} 已於 {formatDateTime(handover.signedAt)} 簽收以上 {handover.items.length} 項
           </p>
           {handover.signed && <SignatureImage src={shareSignatureUrl(token)} name={handover.signedBy} />}
+          {heldRetention && <HeldRetentionLine held={heldRetention} left="還沒付" when="再付" />}
           <NextStep />
           {progressToken && !cameFromProgress && (
             <div className="stack no-print">

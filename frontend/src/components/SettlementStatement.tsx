@@ -75,8 +75,9 @@ function Advances({ settlement }: { settlement: Settlement }) {
 
 const overpaidNote = '多收的款項會再與您確認退還或抵扣方式'
 
-function DueRows({ settlement, refunds }: { settlement: Settlement; refunds: ClientRefund[] }) {
-  const due = <Row {...amountDue(settlement, refunds)} note={settlement.dueNow + refundedTotal(refunds) < 0 ? overpaidNote : undefined} tone="due" />
+function DueRows({ settlement, refunds, pastNote }: { settlement: Settlement; refunds: ClientRefund[]; pastNote?: string }) {
+  const overpaid = settlement.dueNow + refundedTotal(refunds) < 0 ? overpaidNote : undefined
+  const due = <Row {...amountDue(settlement, refunds)} note={pastNote || overpaid} tone={pastNote ? undefined : 'due'} />
   if (refunds.length === 0) {
     return due
   }
@@ -99,7 +100,7 @@ function balanceLabel(settlement: Settlement): string {
   return waived ? '結算工程總價 − 已收 − 折讓' : '結算工程總價 − 已收'
 }
 
-function SettlementStatement({ settlement, refunds = [] }: { settlement: Settlement; refunds?: ClientRefund[] }) {
+function SettlementStatement({ settlement, refunds = [], pastNote }: { settlement: Settlement; refunds?: ClientRefund[]; pastNote?: string }) {
   const { quote } = settlement
   const overpaid = settlement.balance < 0
   return (
@@ -143,7 +144,7 @@ function SettlementStatement({ settlement, refunds = [] }: { settlement: Settlem
             amount={-settlement.retentionHeld}
           />
         )}
-        <DueRows settlement={settlement} refunds={refunds} />
+        <DueRows settlement={settlement} refunds={refunds} pastNote={pastNote} />
       </Section>
       <DesignFees settlement={settlement} />
       <Advances settlement={settlement} />

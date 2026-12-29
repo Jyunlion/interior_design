@@ -103,6 +103,34 @@ describe('CrewsPage', () => {
     }
   })
 
+  it('draws the two weeks only for the booked, and folds the trades of a long book', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T04:00:00Z') })
+    const book = [
+      { contactId: 1, unpaid: 0, lastCase: '', visits: [{ id: 4, caseId: 7, caseName: '王宅', trade: '水電', startsOn: '2026-12-20', endsOn: '2026-12-22', confirmed: true }] },
+      { contactId: 11, unpaid: 5700, lastCase: '', visits: [{ id: 5, caseId: 8, caseName: '林宅', trade: '木作', startsOn: '2027-01-14', endsOn: '2027-01-15', confirmed: true }] },
+    ]
+    const contacts = [ming, ...Array.from({ length: 11 }, (_, i) => ({ ...chen, id: i + 11, name: `木作${i + 1}`, trades: ['木作'], phone: '0911' }))]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/crew-book') ? book : contacts))))
+    try {
+      const { container } = render(
+        <MemoryRouter>
+          <CrewsPage />
+        </MemoryRouter>,
+      )
+      await vi.waitFor(() => expect(container.querySelectorAll('.weeks-tape')).toHaveLength(1))
+      expect(within(screen.getByRole('region', { name: '最近合作' })).getByText('12/20（日）進 王宅')).toBeInTheDocument()
+      const wood = screen.getByRole('region', { name: '木作' })
+      const fold = wood.querySelector('details')!
+      expect(fold.open).toBe(false)
+      expect(fold.querySelector('summary')).toHaveTextContent('木作未付 NT$ 5,700今天 11 位都沒排')
+      const booked = within(wood).getByRole('link', { name: '木作1', hidden: true }).closest('li')!
+      expect(booked).toHaveTextContent('未付 NT$ 5,700沒排，1/14（四）進 林宅')
+      expect(within(booked).getByRole('link', { name: '撥打給木作1', hidden: true })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('creates a crew with trades split from one field', async () => {
     const posted: unknown[] = []
     vi.stubGlobal(

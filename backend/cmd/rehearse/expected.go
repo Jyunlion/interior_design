@@ -21,6 +21,8 @@ const (
 	replacedOpen  = "簽過舊版的圖面換了新版、面材表還沒選的面，算進定案總覽的沒定（docs/plans/2026-12-29-first-time-unaided.md）"
 	roomsOnly     = "空間總覽只把房間算成空間，清單帶進報價的項目照清單上的空間放（docs/plans/2026-12-29-first-time-unaided.md）"
 	ownTradesLeft = "接手前的清單只留前工種自己做的地方（docs/plans/2026-12-28-crew-take-over-check.md）"
+	round14       = "bbfdea46"
+	paidIsSigned  = "業主照簽名的結算單付款不算內容變動，不用再簽一版（docs/plans/2026-12-13-settlement-transfer-report.md）"
 	asksToo       = "業主的提問不再一律寫成「想調整」（docs/plans/2026-12-29-first-time-unaided.md）"
 )
 
@@ -48,6 +50,10 @@ var expectedChanges = []allowedChange{
 	{production: round13, route: "/api/cases/{id}/history", field: "events[].key", kind: valueChanged, reason: asksToo},
 	{production: round13, route: "/api/cases/{id}/history", field: "events[].subject", kind: valueChanged, reason: asksToo},
 	{production: round13, route: "/api/cases/{id}/history", field: "events[].what", kind: valueChanged, reason: asksToo},
+	{production: round14, route: "/api/cases/{id}/settlement", field: "latest.changed", kind: valueChanged, reason: paidIsSigned},
+	{production: round14, route: "/api/share/{settlement}", field: "settlement.changed", kind: valueChanged, reason: paidIsSigned},
+	{production: round14, route: "/api/share/{token}/closing", field: "settlement.changed", kind: valueChanged, reason: paidIsSigned},
+	{production: round14, route: "/api/cases/{id}/export", field: "settlements[].changed", kind: valueChanged, reason: paidIsSigned},
 }
 
 func allowedFor(production string) []allowedChange {
