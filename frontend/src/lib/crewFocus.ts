@@ -115,7 +115,7 @@ export function crewFocus(crew: ShareCrew, today: string): CrewFocus {
       return 'takeOver'
     }
     const unreportedToday = crew.labor && !crew.labor.days.some((day) => day.workOn === today)
-    return unreportedToday ? 'labor' : asksLeave(crew) ? 'leave' : 'finish'
+    return unreportedToday ? 'labor' : crew.labor && asksLeave(crew) ? 'leave' : 'finish'
   }
   return crewPayAckPending(crew) ? 'pay' : 'go'
 }
@@ -157,6 +157,7 @@ const usualOrder: CrewBlock[] = [
   'drawingUpdates',
   'contentUpdate',
   'takeOver',
+  'leave',
   'photos',
   'handoffs',
   'rules',

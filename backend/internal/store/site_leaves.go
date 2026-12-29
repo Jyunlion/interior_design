@@ -18,6 +18,11 @@ type SiteLeave struct {
 	Lines []string  `json:"lines"`
 }
 
+type VisitLeave struct {
+	WorkOn string `json:"workOn"`
+	SiteLeave
+}
+
 type LeaveOffer struct {
 	Lines     []string `json:"lines"`
 	LastLines []string `json:"lastLines"`
@@ -44,6 +49,20 @@ type WrapUpLeave struct {
 }
 
 const siteLeaveJSON = `CAST(json_build_object('by', v.checked_by, 'at', v.checked_at, 'last', v.was_last, 'lines', CAST(v.lines AS JSON)) AS TEXT)`
+
+const visitLeaves = `COALESCE((SELECT CAST(json_agg(json_build_object('workOn', v.work_on, 'by', v.checked_by, 'at', v.checked_at, 'last', v.was_last, 'lines', CAST(v.lines AS JSON)) ORDER BY v.work_on DESC) AS TEXT)
+	FROM site_leave_checks v WHERE v.crew_assignment_id = a.id AND NOT EXISTS (SELECT 1 FROM crew_labor_days d WHERE d.crew_assignment_id = a.id AND d.work_on = v.work_on)), '')`
+
+func decodeVisitLeaves(raw string) ([]VisitLeave, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	var leaves []VisitLeave
+	if err := json.Unmarshal([]byte(raw), &leaves); err != nil {
+		return nil, fmt.Errorf("decode visit leaves: %w", err)
+	}
+	return leaves, nil
+}
 
 func decodeSiteLeave(raw string) (*SiteLeave, error) {
 	if raw == "" {
@@ -73,8 +92,24 @@ func (a CrewAssignment) AsksLeaveOn(day string) bool {
 	if a.CalledOffAt != nil {
 		return false
 	}
-	reported := a.DayRate != nil && slices.ContainsFunc(a.LaborDays, func(labor CrewLaborDay) bool { return labor.WorkOn == day })
-	return reported || (a.DoneAt != nil && domain.ShiftDay(*a.DoneAt) == day)
+	if a.DoneAt != nil {
+		return domain.ShiftDay(*a.DoneAt) == day || a.reportedLaborOn(day)
+	}
+	if a.DayRate != nil {
+		return a.reportedLaborOn(day)
+	}
+	return a.ConfirmedAt != nil && a.StartsOn < a.EndsOn && a.OnSiteOn(day)
+}
+
+func (a CrewAssignment) reportedLaborOn(day string) bool {
+	return a.DayRate != nil && slices.ContainsFunc(a.LaborDays, func(labor CrewLaborDay) bool { return labor.WorkOn == day })
+}
+
+func (a CrewAssignment) OnSiteOn(day string) bool {
+	if a.CalledOffAt != nil || a.StartsOn > day || a.EndsOn < day || (a.DoneAt != nil && domain.ShiftDay(*a.DoneAt) < day) {
+		return false
+	}
+	return !slices.ContainsFunc(a.OffDays, func(off domain.OffDay) bool { return off.Date == day })
 }
 
 func (s *Store) CrewLeaveState(ctx context.Context, visit CrewAssignment, day string) (CrewLeaveState, error) {

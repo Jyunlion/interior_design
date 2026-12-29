@@ -108,6 +108,10 @@ func TestThePreviousCrewIsAskedToComeBackAndFix(t *testing.T) {
 	}
 	tc.anonymous().do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", carpenter, issue.PhotoIDs[0]), nil, http.StatusOK, nil)
 
+	if answer := tc.shareView(site.token).Crew.TakeOver.Answer; answer.Outcome != "" {
+		t.Errorf("answer while waiting for the fix = %+v", answer)
+	}
+
 	tc.reportFixed(carpenter)
 	summary = tc.caseSummary(site.caseID)
 	if summary.CrewFixes[0].State != store.CrewFixReported || summary.CrewDoneToConfirm != 0 {
@@ -115,6 +119,9 @@ func TestThePreviousCrewIsAskedToComeBackAndFix(t *testing.T) {
 	}
 	if seen := tc.crewIssueSeen(site.token); seen.Progress != crewIssueFixReported {
 		t.Errorf("the painter sees %q", seen.Progress)
+	}
+	if answer := tc.shareView(site.token).Crew.TakeOver.Answer; answer.Outcome != store.TakeOverFixReported || answer.FixTrade != "木作" {
+		t.Errorf("answer once reported fixed = %+v", answer)
 	}
 
 	settled := tc.actOnFix(issue.ID, "/done", nil, http.StatusOK)
@@ -126,6 +133,12 @@ func TestThePreviousCrewIsAskedToComeBackAndFix(t *testing.T) {
 	}
 	if seen := tc.crewIssueSeen(site.token); seen.Progress != crewIssueFixed || seen.FixTrade != "木作" {
 		t.Errorf("the painter sees %+v", seen)
+	}
+	if answer := tc.shareView(site.token).Crew.TakeOver.Answer; answer.Outcome != store.TakeOverFixed || answer.FixTrade != "木作" {
+		t.Errorf("answer once fixed = %+v", answer)
+	}
+	if taken := tc.scheduled(site.caseID, site.after).TakeOver; taken.Outcome != store.TakeOverFixed || taken.FixTrade != "木作" {
+		t.Errorf("on the schedule = %+v", taken)
 	}
 	if visit := tc.scheduled(site.caseID, site.before); visit.DoneConfirmedAt == nil {
 		t.Error("the carpenter's work was confirmed before and should be again")

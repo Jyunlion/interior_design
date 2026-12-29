@@ -85,6 +85,22 @@ describe('CrewTakeOver', () => {
     expect(screen.getByRole('button', { name: '做完了，回報完工' })).toHaveClass('button--primary')
   })
 
+  it('can be looked at the day before, without a way to say it is fine from home', () => {
+    show({ ...crew, startsOn: '2026-12-16' })
+    const card = screen.getByRole('region', { name: '開工前先看一眼' })
+    expect(within(card).getByText('明天')).toBeInTheDocument()
+    expect(within(card).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(card).queryByRole('button', { name: '都沒問題', hidden: true })).toBeNull()
+    expect(within(card).getByRole('button', { name: '先去看過，有問題拍照回報', hidden: true })).toBeInTheDocument()
+  })
+
+  it('no longer says there is a problem after the fix', () => {
+    show(answered({ reported: true, outcome: 'fixed', fixTrade: '木作' }))
+    const answer = document.querySelector('.crew-take-over__answer')
+    expect(answer).toHaveTextContent('回報的地方木作改好了')
+    expect(answer).not.toHaveTextContent('有問題')
+  })
+
   it('waits behind confirming the visit and is absent when there is nothing to take over', () => {
     show({ ...crew, confirmedAt: null })
     expect(screen.getByRole('button', { name: '可以進場，確認' })).toHaveClass('button--primary')

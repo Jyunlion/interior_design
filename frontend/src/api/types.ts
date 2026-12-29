@@ -1571,6 +1571,7 @@ export type CrewContactDetail = {
 
 export type CrewAssignment = CrewAssignmentInput & {
   takeOver?: CrewTakeOver
+  leaves?: VisitLeave[]
   phoneAgreements?: PhoneAgreement[]
   id: number
   caseId: number
@@ -5713,8 +5714,10 @@ export type ShareTakeOver = {
   afterTrade: string
   lines: string[]
   seen: string
-  answer?: { by: string; at: string; reported: boolean; withdrawn: boolean }
+  answer?: { by: string; at: string; reported: boolean; withdrawn: boolean; outcome?: TakeOverOutcome; fixTrade?: string }
 }
+
+export type TakeOverOutcome = 'fix_reported' | 'fixed' | 'handled'
 
 export type TakeOverInput = CrewIssueInput & { fine: boolean; seen: string }
 
@@ -5726,6 +5729,8 @@ export type CrewTakeOver = {
   fine: boolean
   issueId?: number
   withdrawn?: boolean
+  outcome?: TakeOverOutcome
+  fixTrade?: string
 }
 
 export type NeighborNoticeNoise = { trade: string; on: boolean; days: number }
@@ -5853,6 +5858,8 @@ export type YearGoal = {
   usual: { profit: number; cases: number; finished: boolean }
 }
 export type SiteLeave = { by: string; at: string; last: boolean }
+
+export type VisitLeave = SiteLeave & { workOn: string; lines: string[] }
 
 export type ShareLeave = { lines: string[]; lastLines: string[]; seen: string; alone?: boolean; answer?: SiteLeave }
 
