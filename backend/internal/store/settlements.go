@@ -232,6 +232,27 @@ func (s *Store) latestSettlementID(ctx context.Context, caseID int64) (int64, er
 	return id, nil
 }
 
+func (s *Store) SignedSettlementDue(ctx context.Context, caseID int64) (int64, error) {
+	var snapshot string
+	var confirmed bool
+	err := s.db.QueryRowContext(ctx, `SELECT snapshot, confirmed_at IS NOT NULL FROM settlements WHERE case_id = ? ORDER BY version DESC LIMIT 1`, caseID).Scan(&snapshot, &confirmed)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !confirmed) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("find signed settlement: %w", err)
+	}
+	signed, err := decodeSettlement(snapshot)
+	if err != nil {
+		return 0, err
+	}
+	current, _, err := computeSettlement(ctx, s.db, caseID)
+	if err != nil || !signed.StillHolds(current) {
+		return 0, err
+	}
+	return max(current.DueNow, 0), nil
+}
+
 func (s *Store) Settlement(ctx context.Context, caseID int64) (SettlementOverview, error) {
 	var overview SettlementOverview
 	var refunds byCase[ClientRefund]

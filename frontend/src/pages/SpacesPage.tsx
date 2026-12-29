@@ -5,6 +5,7 @@ import type { CaseSpaces } from '../api/types.ts'
 import BoardLink from '../components/board/BoardLink.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
+import DesignIcon from '../components/DesignIcon.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import SpaceList from '../components/spaces/SpaceList.tsx'
 import SpaceRoom from '../components/spaces/SpaceRoom.tsx'
@@ -47,7 +48,7 @@ function SpacesPage() {
   }
   return (
     <main className="page page--wide space-index">
-      <PageHeader title={found || !space ? '空間總覽' : space} backTo={found || !space ? `/cases/${caseId}?tab=design` : spacesPath(caseId)} actions={found && hasBoardPieces(found) && <BoardLink to={caseBoardPath(caseId)} />} />
+      <PageHeader title={found || !space ? '空間總覽' : space} icon={(found || !space) && <DesignIcon shape="spaces" />} backTo={found || !space ? `/cases/${caseId}?tab=design` : spacesPath(caseId)} actions={found && hasBoardPieces(found) && <BoardLink to={caseBoardPath(caseId)} />} />
       {found && <p className="sheet-case">{found.caseName}</p>}
       <ErrorText message={error} />
       {!found && !error && <p className="muted">載入中…</p>}

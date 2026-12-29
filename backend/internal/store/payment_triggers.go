@@ -125,7 +125,7 @@ func triggeredMilestones(ctx context.Context, q queryer, today string, filter st
 		metOn, met := domain.BillingTriggerMetOn(entry.Trigger.Kind, moments, progress, today)
 		entry.Trigger.MetOn = metOn
 		entry.Trigger.Ready = met && entry.Open
-		met = met || entry.followSettlement(parseTime(settledAt))
+		met = entry.followSettlement(parseTime(settledAt)) || met
 		if !met && entry.Open {
 			entry.Trigger.ExpectedOn = expectedBillingDay(entry, visits, progress)
 		}
@@ -148,10 +148,11 @@ func (m *triggeredMilestone) followName() {
 }
 
 func (m *triggeredMilestone) followSettlement(signedAt *time.Time) bool {
-	if signedAt == nil || m.Trigger.MetOn != "" {
+	onlyFinal := m.Trigger.Implied && m.Trigger.Kind == domain.BillingTriggerQuoteConfirmed && m.Name == finalPaymentLabel
+	if signedAt == nil || (m.Trigger.MetOn != "" && !onlyFinal) {
 		return false
 	}
-	if m.Trigger.Kind == domain.BillingTriggerNone {
+	if m.Trigger.Kind == domain.BillingTriggerNone || onlyFinal {
 		m.Trigger.Kind = domain.BillingTriggerSettled
 	}
 	m.Trigger.MetOn, m.Trigger.Ready, m.Trigger.Settled = taipeiDate(signedAt), m.Open, true

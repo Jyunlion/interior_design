@@ -21,6 +21,7 @@ import ErrorText from './ErrorText.tsx'
 import { askedNotice, changesNotice, gapNotices, needsClientReminder, reminderNotice, reviewNotice } from './listNotices.tsx'
 import LoadedPart from './LoadedPart.tsx'
 import OpenedForm from './OpenedForm.tsx'
+import DesignIcon from './DesignIcon.tsx'
 import PageHeader from './PageHeader.tsx'
 import ShareActions from './ShareActions.tsx'
 import SharedSpecsCard from './sheet/SharedSpecsCard.tsx'
@@ -182,7 +183,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
     }
   }
 
-  const header = <PageHeader title={name} backTo={props.backTo(caseId)} />
+  const header = <PageHeader title={name} icon={<DesignIcon shape={props.kind} />} backTo={props.backTo(caseId)} />
   if (!list) {
     return (
       <main className="page">
