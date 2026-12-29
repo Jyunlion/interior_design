@@ -5,7 +5,7 @@ import { permitStages } from './permitStages.ts'
 import { formatPlanDay } from './plannedDates.ts'
 import { weekdayLabels } from './workCalendar.ts'
 
-const parts: CaseFormPart[] = ['dates', 'permit', 'site', 'invoice', 'warranty']
+const parts: CaseFormPart[] = ['dates', 'permit', 'site', 'invoice', 'warranty', 'lifecycle']
 
 export function askedFormPart(hash: string): CaseFormPart | undefined {
   return parts.find((part) => hash === `#case-${part}`)
@@ -26,4 +26,8 @@ export function siteNow({ offWeekdays, workHours, siteRules }: Pick<CaseInput, '
 
 export function invoiceNow({ buyerType, buyerName }: InvoiceInfoInput): string {
   return [buyerTypeLabels[buyerType], buyerType && buyerName.trim()].filter(Boolean).join('・')
+}
+
+export function warrantyNow({ warrantyStart }: Pick<CaseInput, 'warrantyStart'>, months: string, itemCount: number): string {
+  return [`${months.trim() || '？'} 個月`, warrantyStart ? `${formatPlanDay(warrantyStart)} 起` : '驗收日起', itemCount > 0 && `另列 ${itemCount} 項`].filter(Boolean).join('・')
 }
