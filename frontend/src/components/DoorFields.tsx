@@ -69,9 +69,9 @@ function DoorFields({ value, doorways, listed = [], placeRef, onChange }: Props)
       {swings.length > 0 && (
         <Picks label="往哪邊開" options={swings} value={value.swing} picture={(swing) => <DoorSwingPicture opening={value.opening} swing={swing} />} onPick={(swing) => onChange({ ...value, swing })} />
       )}
-      <CommonText label="材質、顏色" name="常用材質" max={maxDoorText} options={commonFinishes} value={value.finish} placeholder="點下面的，或寫型號、色號" onChange={(finish) => onChange({ ...value, finish })} />
-      <CommonText label="門鎖" name="常用門鎖" max={maxDoorText} options={commonLocks} value={value.lock} placeholder="點下面的，或自己寫" onChange={(lock) => onChange({ ...value, lock })} />
-      <CommonText label="門止" name="常用門止" max={maxDoorText} options={commonStoppers} value={value.stopper} placeholder="點下面的，或自己寫" onChange={(stopper) => onChange({ ...value, stopper })} />
+      <CommonText label="材質、顏色" name="常用材質" max={maxDoorText} options={commonFinishes} value={value.finish} placeholder="例：型號、色號" onChange={(finish) => onChange({ ...value, finish })} />
+      <CommonText label="門鎖" name="常用門鎖" max={maxDoorText} options={commonLocks} value={value.lock} placeholder="例：電子鎖" onChange={(lock) => onChange({ ...value, lock })} />
+      <CommonText label="門止" name="常用門止" max={maxDoorText} options={commonStoppers} value={value.stopper} placeholder="例：隱藏式門止" onChange={(stopper) => onChange({ ...value, stopper })} />
       <TextField label="位置（選填）" inputRef={placeRef} max={maxDoorPlace} value={value.place} placeholder="例：往走道、更衣室這一樘" onChange={(place) => onChange({ ...value, place })} />
       <CountStepper label="一樣的有幾樘" count={value.quantity} unit="樘" max={maxDoorQuantity} fewer="少一樘" more="多一樘" onChange={(quantity) => onChange({ ...value, quantity })} />
       <TextField label="備註（選填）" seenBy="both" max={maxDoorNote} value={value.note} placeholder="例：門下留 1 公分、門框包到頂" onChange={(note) => onChange({ ...value, note })} />

@@ -105,7 +105,7 @@ function OpenOrderRow({ order, today, urgent, late, first, arrived, busy, open, 
       title={order.item}
       meta={[!arrived && day, order.caseName, vendor].filter(Boolean).join('・')}
       alert={arrival.warns && open ? '' : alert}
-      alertTone={late ? 'danger' : 'warning'}
+      alertTone={!first ? 'plain' : late ? 'danger' : 'warning'}
       first={first}
       badge={arrived && <span className="badge badge--confirmed">今天到貨</span>}
       note={
