@@ -16,6 +16,9 @@ var firstOpenRoundTripBudgets = map[store.ShareKind]int{
 	store.ShareCrew:          10,
 	store.ShareCrewStatement: 6,
 	store.ShareCrewSchedule:  9,
+	store.ShareMeeting:       6,
+
+	store.ShareDrawingApproval: 6,
 }
 
 func (p shareProbe) fewestFirstOpenRoundTrips(client *testClient, token string, budget int) int {

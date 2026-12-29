@@ -15,6 +15,7 @@ import { revealWhenSettled } from '../../lib/reveal.ts'
 import ActionBar from '../ActionBar.tsx'
 import EmptySketch, { type SketchRow } from '../EmptySketch.tsx'
 import ErrorText from '../ErrorText.tsx'
+import DocumentQuestions from './DocumentQuestions.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
 import MeetingBody from '../meetings/MeetingBody.tsx'
 import MeetingsWaiting from '../meetings/MeetingsWaiting.tsx'
@@ -41,6 +42,7 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
   const booking = useAskedVisit()
   const [notes, setNotes] = useState<MeetingNote[]>([])
   const [loaded, setLoaded] = useState(false)
+  const [questioned, setQuestioned] = useState<number[]>([])
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
 
@@ -92,7 +94,8 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
       ) : (
         <NextMeeting caseData={caseData} />
       )}
-      <MeetingsWaiting caseData={caseData} notes={notes} onReminded={reminded} />
+      <DocumentQuestions caseId={caseData.id} clientName={caseData.clientName} kind="meeting" onChanged={onChanged} onWaiting={(_, askedOn) => setQuestioned(askedOn)} />
+      <MeetingsWaiting caseData={caseData} notes={notes.filter(({ id }) => !questioned.includes(id))} onReminded={reminded} />
       {adding ? (
         <OpenedForm label="新增會議紀錄">
           <MeetingForm

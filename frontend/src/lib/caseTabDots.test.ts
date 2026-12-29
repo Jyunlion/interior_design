@@ -29,6 +29,7 @@ describe('case tab dots', () => {
 
   it.each<[Partial<CaseSummary>, Record<string, string>]>([
     [{ openAgreementQuestions: 2, openClientRequests: 2 }, { design: '先處理：業主對設計委託單的提問 2 項' }],
+    [{ openDrawingQuestions: 1, openMeetingQuestions: 2, openClientRequests: 3 }, { design: '先處理：業主對圖面的提問 1 項，另有 1 件' }],
     [{ proposalsAsked: [6], listsAsked: ['needs'] }, { design: '先處理：業主請你修改需求清單，另有 1 件' }],
     [{ sizesToReview: 2 }, { design: '先處理：業主改了已用在圖上的家電尺寸 2 項' }],
     [{ openQuoteQuestions: 1, openClientRequests: 1 }, { quotes: '先處理：業主對報價單的提問 1 項' }],

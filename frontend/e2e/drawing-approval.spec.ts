@@ -32,10 +32,28 @@ test('client signs a drawing version, then the old link is superseded when the d
 
   const { client, clientPage, clientFailures } = await openClient(browser)
 
+  await test.step('client asks about the drawing in the page, the designer answers there, and the link shows it', async () => {
+    await clientPage.goto(oldPath)
+    await clientPage.getByRole('button', { name: '有疑問或要改，先問設計師' }).click()
+    const form = clientPage.getByRole('form', { name: '簽名前想問的' })
+    await form.getByLabel('想問什麼').fill('背牆可以多留插座嗎？')
+    await form.getByLabel('您的姓名').fill('周先生')
+    await form.getByRole('button', { name: '送給設計師' }).click()
+    await expect(clientPage.getByText('設計師已收到，回覆會寫在這裡。')).toBeVisible()
+    await page.goto(`/cases/${caseId}?tab=design`)
+    await page.getByRole('link', { name: /圖面.*業主有 1 則提問/ }).click()
+    await expect(page.getByText(`圖面的問題：${drawingTitle}`)).toBeVisible()
+    await page.getByRole('button', { name: '回覆業主' }).click()
+    await page.getByLabel('回覆業主（會顯示在圖面連結）').fill('可以，照這版簽就好')
+    await page.getByRole('button', { name: '送出回覆' }).click()
+    await expect(page.getByText('已回覆：可以，照這版簽就好')).toBeVisible()
+  })
+
   await test.step('client opens the link, types a name and signs', async () => {
     await clientPage.goto(oldPath)
     await expect(clientPage.getByRole('heading', { name: drawingTitle })).toBeVisible()
     await expect(clientPage.getByText('第 1 版').first()).toBeVisible()
+    await expect(clientPage.getByText('設計師回覆：可以，照這版簽就好')).toBeVisible()
     await clientPage.getByLabel('您的姓名').fill('周先生')
     await clientPage.getByRole('button', { name: /放大看$/ }).click()
     await expect(clientPage.getByRole('dialog', { name: '看大圖' })).toBeVisible()

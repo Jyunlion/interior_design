@@ -382,7 +382,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
             <AcceptanceView token={token} acceptance={view.acceptance} progressToken={view.progressToken} onUpdated={setView} />
           )}
           {view.kind === 'handover' && view.handover && <HandoverView token={token} handover={view.handover} heldRetention={view.heldRetention} progressToken={view.progressToken} onUpdated={setView} />}
-          {view.kind === 'meeting' && view.meeting && <MeetingView token={token} meeting={view.meeting} onUpdated={setView} />}
+          {view.kind === 'meeting' && view.meeting && <MeetingView token={token} meeting={view.meeting} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'design_agreement' && view.designAgreement && <DesignAgreementView token={token} agreement={view.designAgreement} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'construction_contract' && view.constructionContract && <ConstructionContractView token={token} contract={view.constructionContract} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'estimate' && view.estimate && <EstimateView estimate={view.estimate} />}
@@ -393,7 +393,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           {view.kind === 'outlets' && view.outlets && <OutletsView token={token} outlets={view.outlets} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'cabinets' && view.cabinets && <CabinetsView token={token} cabinets={view.cabinets} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'document' && view.document && <DocumentView token={token} document={view.document} />}
-          {view.kind === 'drawing_approval' && view.drawingApproval && <DrawingApprovalView token={token} approval={view.drawingApproval} onUpdated={setView} />}
+          {view.kind === 'drawing_approval' && view.drawingApproval && <DrawingApprovalView token={token} approval={view.drawingApproval} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'crew' && view.crew && <CrewView token={token} crew={view.crew} address={view.case.address} defectsFirst={defectsFirst} onUpdated={setView} />}
           {view.kind === 'punch' && view.punch && <PunchView token={token} punch={view.punch} address={view.case.address} onUpdated={setView} />}
           {view.kind === 'peer' && view.peer && <PeerView token={token} peer={view.peer} />}

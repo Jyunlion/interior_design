@@ -12,6 +12,10 @@ describe('client request names', () => {
 
   it('opens the tab where the waiting question is answered', () => {
     expect(openRequestTab({ openSelectionQuestions: 1 })).toBe('selections')
+    expect(openRequestTab({ openDrawingQuestions: 1 })).toBe('documents')
+    expect(openRequestTab({ openMeetingQuestions: 1 })).toBe('meetings')
+    expect(askedDocumentTab('圖面的問題：平面圖')).toBe('documents')
+    expect(askedDocumentTab('會議紀錄的問題：第一次會議')).toBe('meetings')
     expect(openRequestTab({ openAgreementQuestions: 1, openSelectionQuestions: 1 })).toBe('design-agreement')
     expect(openRequestTab({})).toBe('changes')
   })

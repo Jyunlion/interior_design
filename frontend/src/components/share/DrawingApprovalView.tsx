@@ -1,23 +1,24 @@
 import { useState } from 'react'
-import type { DrawingApprovalView as Approval } from '../../api/types.ts'
+import type { DrawingApprovalView as Approval, ShareQuestions } from '../../api/types.ts'
 import { categoryLabel, formatFileSize } from '../../lib/documents.ts'
 import { previousApprovalText } from '../../lib/drawingUpdates.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
+import { aboutDrawing } from '../../lib/questionWords.ts'
 import { useOpenedDrawing } from '../../lib/openedDrawings.ts'
 import ErrorText from '../ErrorText.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import DrawingImage from './DrawingImage.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import NextStep from './NextStep.tsx'
-import TellDesigner from './TellDesigner.tsx'
+import AskOrTell from './AskOrTell.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { shareApi } from '../../api/share.ts'
 import { shareSignatureUrl, shareDocumentUrl } from '../../api/shareUrls.ts'
 
-type Props = UpdateProps & { approval: Approval }
+type Props = UpdateProps & { approval: Approval; questions?: ShareQuestions }
 
-function DrawingApprovalView({ token, approval, onUpdated }: Props) {
+function DrawingApprovalView({ token, approval, questions, onUpdated }: Props) {
   const { document, superseded, latestVersion } = approval
   const confirmation = document.approval
   const url = shareDocumentUrl(token)
@@ -96,30 +97,28 @@ function DrawingApprovalView({ token, approval, onUpdated }: Props) {
         </>
       ) : (
         !superseded && (
-            <>
-            <ConfirmForm
-              label="我確認這一版圖面"
-              hint="簽名後代表您同意依這一版施工。"
-              second={readFirst}
-              requireSignature
-              askFirst={
-                unseen
-                  ? (signAnyway) => (
-                      <div className="notice notice--warning stack" role="alert">
-                        <strong>「{document.title}」還沒看過</strong>
-                        {openLink('先看圖', 'primary')}
-                        {signAnyway}
-                      </div>
-                    )
-                  : undefined
-              }
-              onConfirm={(name, signature) => shareApi.confirmShare(token, name, { signature })}
-              onUpdated={onUpdated}
-            />
-            <TellDesigner about={`「${document.title}」第 ${document.version} 版`} />
-          </>
+          <ConfirmForm
+            label="我確認這一版圖面"
+            hint="簽名後代表您同意依這一版施工。"
+            second={readFirst}
+            requireSignature
+            askFirst={
+              unseen
+                ? (signAnyway) => (
+                    <div className="notice notice--warning stack" role="alert">
+                      <strong>「{document.title}」還沒看過</strong>
+                      {openLink('先看圖', 'primary')}
+                      {signAnyway}
+                    </div>
+                  )
+                : undefined
+            }
+            onConfirm={(name, signature) => shareApi.confirmShare(token, name, { signature })}
+            onUpdated={onUpdated}
+          />
         )
       )}
+      <AskOrTell token={token} questions={questions} words={aboutDrawing} open={signing} about={`「${document.title}」第 ${document.version} 版`} onUpdated={onUpdated} />
     </section>
   )
 }

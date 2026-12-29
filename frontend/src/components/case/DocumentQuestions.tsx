@@ -16,8 +16,10 @@ type Props = {
   replacedIds?: number[]
   versions?: { id: number; version: number }[]
   onChanged?: () => void
-  onWaiting?: (count: number) => void
+  onWaiting?: (count: number, askedOn: number[]) => void
 }
+
+const headings: Partial<Record<DocumentKind, string>> = { selections: '業主選之前的提問', meeting: '業主確認前的提問' }
 
 const questionsAnchor = 'document-questions'
 
@@ -35,9 +37,10 @@ function DocumentQuestions({ caseId, clientName = '', kind, documentId, replaced
     (listed) => {
       const documentIds = askedOn.split(',').map(Number)
       const asked = (Array.isArray(listed) ? listed : []).filter((request) => request.sourceKind === kind && (!askedOn || documentIds.includes(request.sourceId ?? 0)))
-      const waiting = asked.filter((request) => request.status === 'received').map((request) => request.id)
+      const open = asked.filter((request) => request.status === 'received')
+      const waiting = open.map((request) => request.id)
       setQuestions(asked)
-      onWaiting?.(waiting.length)
+      onWaiting?.(waiting.length, open.map((request) => request.sourceId ?? 0))
       setShownIds((shown) => [...new Set([...shown, ...waiting])])
     },
     (failure) => setError(errorMessage(failure)),
@@ -47,7 +50,7 @@ function DocumentQuestions({ caseId, clientName = '', kind, documentId, replaced
   if (shown.length === 0) {
     return <ErrorText message={error} />
   }
-  const heading = isListQuestion({ sourceKind: kind }) ? '業主的提問' : kind === 'selections' ? '業主選之前的提問' : '業主簽名前的提問'
+  const heading = isListQuestion({ sourceKind: kind }) ? '業主的提問' : (headings[kind] ?? '業主簽名前的提問')
   const answered = shown.every((question) => question.status !== 'received')
   return (
     <section id={questionsAnchor} className="stack" aria-label={heading}>

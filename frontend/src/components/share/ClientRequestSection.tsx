@@ -172,7 +172,7 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, quest
       {canRequest && !writing && (
         <div className="stack no-print">
           {!question && <p className="hint">有疑問、想加插座或改櫃子？設計師會回覆，需要變更時會開變更單給您確認。</p>}
-          <button type="button" className={`button ${question ? 'button--quiet' : 'button--secondary'}`} onClick={() => setWriting(true)}>
+          <button type="button" className={`button ${question && !question.onlyWayToDisagree ? 'button--quiet' : 'button--secondary'}`} onClick={() => setWriting(true)}>
             {question ? question.ask : '提問或調整'}
           </button>
         </div>

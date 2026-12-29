@@ -127,6 +127,8 @@ describe('design overview', () => {
     expect(states({ agreement: { status: 'sent' } }).agreement).toBe('waiting:等業主簽名')
     expect(states({ agreement: { status: 'sent', expired: true } }).agreement).toBe('act:已過期')
     expect(states({ agreement: { status: 'sent' } }, { openAgreementQuestions: 1 }).agreement).toBe('act:業主有 1 則提問')
+    expect(states({ nextVisit: { startsOn: '2026-12-27', startsAt: '14:00', title: '看提案' } }, { openMeetingQuestions: 2 }).meetings).toBe('act:業主有 2 則提問')
+    expect(states(final({ open: [open({ kind: 'drawing', id: 3, sent: true })] }), { openDrawingQuestions: 1 }).drawings).toBe('act:業主有 1 則提問')
     expect(states({ nextVisit: { startsOn: '2026-12-27', startsAt: '14:00', title: '看提案' }, meetings: 2 }).meetings).toBe('started:12/27 看提案')
     expect(states({ meetings: 2 }).meetings).toBe('done:2 份紀錄')
     expect(states({ steps: { total: 5, finished: 2, nextName: '平面配置', nextOn: '2026-12-23' } }).steps).toBe('act:12/23 平面配置，過了')

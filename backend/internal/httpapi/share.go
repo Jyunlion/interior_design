@@ -554,7 +554,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		view.Document = &document
 		return view, err
 	case store.ShareMeeting:
-		note, err := a.store.GetMeeting(ctx, link.TargetID)
+		var note store.MeetingNote
+		var questions []store.ClientRequest
+		err := a.store.Together(ctx, readByID(&note, link.TargetID, a.store.GetMeeting), a.questionsRead(c.ID, link, &questions))
+		view.Questions = shareQuestionsFor(c, questions, meetingOpen(note))
 		note = note.ForClient()
 		note.ShareToken = ""
 		view.Meeting = &note
@@ -637,8 +640,15 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		view.Case, studio = shareCase{Sample: view.Case.Sample}, contactOnly(studio)
 		return view, err
 	case store.ShareDrawingApproval:
-		view.DrawingApproval, err = a.buildDrawingApproval(ctx, link)
-		return view, err
+		var questions []store.ClientRequest
+		err := a.store.Together(ctx,
+			readInto(&view.DrawingApproval, func(ctx context.Context) (*shareDrawingApproval, error) { return a.buildDrawingApproval(ctx, link) }),
+			a.questionsRead(c.ID, link, &questions))
+		if err != nil {
+			return shareView{}, err
+		}
+		view.Questions = shareQuestionsFor(c, questions, drawingOpen(view.DrawingApproval.Document))
+		return view, nil
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
 	}
@@ -876,6 +886,8 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.OpenAgreementQuestions = 0
 	summary.OpenContractQuestions = 0
 	summary.OpenSelectionQuestions = 0
+	summary.OpenDrawingQuestions = 0
+	summary.OpenMeetingQuestions = 0
 	summary.OpenCrewRequests = 0
 	summary.NextCrewRequest = nil
 	summary.WeeklyReport = nil

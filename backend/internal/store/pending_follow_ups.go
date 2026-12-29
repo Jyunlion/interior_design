@@ -33,6 +33,9 @@ type pendingFollowUps struct {
 
 	WorkOrdersQuestioned []int64 `json:"workOrdersQuestioned"`
 
+	QuestionedDrawings []int64 `json:"questionedDrawings"`
+	QuestionedMeetings []int64 `json:"questionedMeetings"`
+
 	WorkAddedAfterDone *constructionWork `json:"workAddedAfterDone"`
 
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes"`
@@ -62,6 +65,10 @@ var newerAnswersLater = `((newer.status = '` + string(SelectionConfirmed) + `' A
 
 var selectionAnsweredAfter = `EXISTS (SELECT 1 FROM material_selections newer WHERE ` + samePlace("newer", "s") + ` AND ` + newerAnswersLater + `)`
 
+func openQuestionSources(kind ShareKind) string {
+	return `(SELECT json_agg(cr.source_id ORDER BY cr.id) FROM client_requests cr WHERE cr.case_id = cases.id AND cr.status = '` + string(ClientRequestReceived) + `' AND cr.source_kind = '` + string(kind) + `')`
+}
+
 var pendingFollowUpsColumn = `
 	CASE WHEN archived_at IS NULL THEN json_build_object(
 		'crewDrafts', (SELECT json_agg(o.id ORDER BY o.id) FROM change_orders o WHERE o.case_id = cases.id AND o.status = '` + string(ChangeOrderDraft) + `' AND o.parked_at IS NULL
@@ -77,6 +84,8 @@ var pendingFollowUpsColumn = `
 		'crewPricesBack', (SELECT COUNT(*) FROM crew_price_quotes p WHERE p.case_id = cases.id AND p.revision > p.seen_revision),
 		'crewPricesOpenIn', (SELECT COALESCE(MAX(q.id), 0) FROM quotes q WHERE q.case_id = cases.id),
 		'workOrdersQuestioned', (SELECT json_agg(w.crew_assignment_id ORDER BY w.objected_at, w.id) FROM crew_work_orders w WHERE w.case_id = cases.id AND w.objected_at IS NOT NULL AND w.confirmed_at IS NULL),
+		'questionedDrawings', ` + openQuestionSources(ShareDrawingApproval) + `,
+		'questionedMeetings', ` + openQuestionSources(ShareMeeting) + `,
 		'workAddedAfterDone', ` + workAddedAfterDoneColumn + `,
 		'waitingSince', ` + waitingSinceColumn + `,
 		'crewReschedules', ` + crewReschedulesColumn + `,
@@ -104,6 +113,8 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString, today string
 	summary.ChangeDrafts = pending.OtherDrafts
 	summary.CrewResultsToTell = pending.CrewResults
 	summary.WorkOrdersQuestioned = pending.WorkOrdersQuestioned
+	summary.QuestionedDrawings, summary.OpenDrawingQuestions = pending.QuestionedDrawings, len(pending.QuestionedDrawings)
+	summary.QuestionedMeetings, summary.OpenMeetingQuestions = pending.QuestionedMeetings, len(pending.QuestionedMeetings)
 	if pending.WorkAddedAfterDone != nil {
 		summary.AddedAfterDone = domain.AddedAfterDone(pending.WorkAddedAfterDone.toSchedule())
 	}

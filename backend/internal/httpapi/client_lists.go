@@ -126,9 +126,7 @@ func attachClientList[T any](ctx context.Context, a *api, view *shareView, into 
 	var list T
 	var questions []store.ClientRequest
 	err := a.store.Together(ctx, readByID(&list, c.ID, read),
-		readInto(&questions, func(ctx context.Context) ([]store.ClientRequest, error) {
-			return a.store.ListDocumentQuestions(ctx, c.ID, documentSource(link))
-		}))
+		a.questionsRead(c.ID, link, &questions))
 	*into, view.Questions = &list, shareQuestionsFor(c, questions, true)
 	return err
 }
