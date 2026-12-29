@@ -11,7 +11,7 @@ import (
 var (
 	annualMonthHeader  = []string{"月份", "收款", "已付支出", "現金毛利", "其中代墊款收回", "其中幫業主代墊", "工作室開銷", "扣掉工作室開銷後"}
 	annualMethodHeader = []string{"收款方式", "筆數", "金額"}
-	annualCaseHeader   = []string{"案件", "合約金額（含稅）", "本年收款", "本年已付支出", "本年現金毛利"}
+	annualCaseHeader   = []string{"案件", "合約金額（含稅）", "本年收款", "本年已付支出", "本年現金毛利", "支出記錄"}
 )
 
 func (a *api) exportAnnualSummary(w http.ResponseWriter, r *http.Request) {
@@ -70,7 +70,14 @@ func writeAnnualCases(writer *csv.Writer, summary store.AnnualSummary) {
 	var contracts int64
 	for _, c := range summary.Cases {
 		contracts += c.ContractTotal
-		_ = writeAnnualRow(writer, spreadsheetSafe(c.CaseName), csvMoney(c.ContractTotal), csvMoney(c.Received), csvMoney(c.Spent), csvMoney(c.Net))
+		_ = writeAnnualRow(writer, spreadsheetSafe(c.CaseName), csvMoney(c.ContractTotal), csvMoney(c.Received), csvMoney(c.Spent), csvMoney(c.Net), annualCostRecord(c))
 	}
 	_ = writeAnnualRow(writer, "合計", csvMoney(contracts), csvMoney(summary.Received), csvMoney(summary.Spent), csvMoney(summary.Net))
+}
+
+func annualCostRecord(c store.AnnualCase) string {
+	if !c.Accepted {
+		return ""
+	}
+	return costRecordLabel(c.CostsIncomplete)
 }

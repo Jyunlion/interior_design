@@ -8,7 +8,7 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-var acceptedMarginsHeader = []string{"案件", "驗收日", "合約", "預估成本", "實際支出", "報價毛利", "實際毛利", "備註"}
+var acceptedMarginsHeader = []string{"案件", "驗收日", "合約", "預估成本", "實際支出", "報價毛利", "實際毛利", "備註", "支出記錄", "還沒記的先算"}
 
 func (a *api) exportAcceptedMargins(w http.ResponseWriter, r *http.Request) {
 	month := r.URL.Query().Get("month")
@@ -29,10 +29,18 @@ func (a *api) exportAcceptedMargins(w http.ResponseWriter, r *http.Request) {
 	writer.Flush()
 }
 
+func costRecordLabel(incomplete bool) string {
+	if incomplete {
+		return "還沒記齊"
+	}
+	return "已記齊"
+}
+
 func acceptedMarginRow(c store.ReportAcceptedCase) []string {
 	money := func(amount int64) string { return strconv.FormatInt(amount, 10) }
 	estimatedCost, estimatedMargin, note := "", "", ""
 	revenue := c.ContractTotal - c.ContractTax
+	counted := max(c.ExpenseTotal, c.FinishedCost)
 	switch {
 	case c.EstimatedCost == 0 && c.MissingCostItems > 0:
 		note = "報價沒填成本"
@@ -49,7 +57,9 @@ func acceptedMarginRow(c store.ReportAcceptedCase) []string {
 		estimatedCost,
 		money(c.ExpenseTotal),
 		estimatedMargin,
-		money(revenue - c.ExpenseTotal),
+		money(revenue - counted),
 		note,
+		costRecordLabel(c.CostsIncomplete),
+		money(counted - c.ExpenseTotal),
 	}
 }

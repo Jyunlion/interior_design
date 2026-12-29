@@ -204,7 +204,7 @@ function CaseDetailPage() {
       <div ref={wholeCase} className="case-overview desk__side" hidden={contentFirst} tabIndex={-1}>
         {caseData.archivedAt && (
           <p className="notice notice--warning">
-            此案件已封存，不會出現在案件列表。<Link to={`/cases/${caseId}/edit`}>到編輯頁還原或永久刪除</Link>
+            此案件已封存，不會出現在案件列表。<Link to={`/cases/${caseId}/edit#case-lifecycle`}>到編輯頁還原或永久刪除</Link>
           </p>
         )}
         <CaseHead caseData={caseData} progressLink={progressLink} onChanged={setCaseData} />

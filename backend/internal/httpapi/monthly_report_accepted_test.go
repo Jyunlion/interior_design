@@ -46,7 +46,7 @@ func TestMonthlyReportListsCasesAcceptedThatMonthWithCosts(t *testing.T) {
 		t.Fatalf("november accepted cases = %+v, want only the case accepted in November (Taipei)", november.AcceptedCases)
 	}
 	got := november.AcceptedCases[0]
-	want := store.ReportAcceptedCase{CaseID: caseID, CaseName: "毛利測試", AcceptedOn: "2026-11-10", ContractTotal: 450000, EstimatedCost: 230000, MissingCostItems: 1, ExpenseTotal: 250000}
+	want := store.ReportAcceptedCase{CaseID: caseID, CaseName: "毛利測試", AcceptedOn: "2026-11-10", ContractTotal: 450000, EstimatedCost: 230000, MissingCostItems: 1, ExpenseTotal: 250000, FinishedCost: 280000, CostsIncomplete: true}
 	if got != want {
 		t.Errorf("accepted case = %+v, want %+v (signed change order counted, unsigned and reimbursable not)", got, want)
 	}
