@@ -63,9 +63,16 @@ describe('ProgressView', () => {
     expect(screen.queryByRole('button', { name: /看大圖/ })).toBeNull()
   })
 
+  it('keeps the news of a moved finish date under the cover, not on it', () => {
+    const { container } = show({ shiftedOn: todayInTaipei() })
+    const news = container.querySelector('.progress-hero__news')
+    expect(news?.parentElement).toHaveClass('progress-hero--plain')
+  })
+
   it('names the current design step and the next one', () => {
-    show({ designSteps: [{ name: '丈量', dueOn: '2099-01-01', done: true }, { name: '提案', dueOn: '2099-01-03', done: false }, { name: '施工圖', dueOn: '2099-01-09', done: false }] })
+    const { container } = show({ designSteps: [{ name: '丈量', dueOn: '2099-01-01', done: true }, { name: '提案', dueOn: '2099-01-03', done: false }, { name: '施工圖', dueOn: '2099-01-09', done: false }] })
     expect(screen.getByRole('banner')).toHaveTextContent('目前：提案接著：施工圖，預計 1/9')
+    expect(container.querySelector<HTMLElement>('.stage-tape .tape__fill')).toHaveStyle({ width: '0%' })
     expect(screen.queryByRole('heading', { name: '施工日誌' })).toBeNull()
   })
 

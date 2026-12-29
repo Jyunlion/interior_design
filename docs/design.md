@@ -298,7 +298,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 手寫簽名（`SignaturePad`）：白底虛線框、高 160px、`touch-action: none`，右上「清除重簽」；簽好後顯示簽名圖（`SignatureImage`），列印一起印出。
 
 **業主連結**
-- 進度頁（[progress-page-hero](plans/2026-12-24-progress-page-hero.md)、[progress-page-like-home](plans/2026-12-24-progress-page-like-home.md)）：第一眼是新家照片、標題與一句話，急件最多 2 件；驗收後換成完工頁（[signed-off-client-page](plans/2026-12-25-signed-off-client-page.md)）。沒有合適照片時用一般頁首。封面照片面板分「業主看到的／只有我看到的」，兩者互不影響。
+- 進度頁（[progress-page-hero](plans/2026-12-24-progress-page-hero.md)、[progress-page-like-home](plans/2026-12-24-progress-page-like-home.md)）：第一眼是新家照片、標題與一句話，急件最多 2 件；驗收後換成完工頁（[signed-off-client-page](plans/2026-12-25-signed-off-client-page.md)）。沒有合適照片時用工作室主色的精簡封面，底邊是完成比例的捲尺（`StageTape`，還沒開工是空的、完工是滿的，有照片時放在文字下方），工期異動寫在封面下面。封面照片面板分「業主看到的／只有我看到的」，兩者互不影響。
 - 週報（[weekly-home-report](plans/2026-12-24-weekly-home-report.md)）：設計師編輯頁與業主看到的用同一個 `WeekPhotos` 與版面，照片滿版橫滑、一句話當標題；付款、缺失與責任不進故事。
 - 報價連結（[quote-book](plans/2026-12-24-quote-book.md)）：封面（家的照片，沒有就用主色配大字案名）→ 總額與現在要做什麼 → 錢花在哪裡（小計與明細同一張表，每段一條捲尺）→ 條款、分期、簽名。超過 10 項手機先收合，不含與另計只列一次，集中在總額下方的「不含這些」（虛線框），開場一行可跳過去；版本比較每列右邊寫正負差額，加起來等於總計差額（[included-excluded](plans/2026-12-24-included-excluded.md)）。業主文件列印共用 `styles/print-document.css`、`PrintSignatures`、`usePrintFooter`。
 - 提案內容（[portfolio-like-proposal](plans/2026-12-24-portfolio-like-proposal.md)）：業主連結、草稿預覽與提案頁共用 `ProposalBoard`。照片滿版、不加卡片與圓角，配色用滿版色帶（`PaintBand`）；喜歡／不要是照片下方的線條圖示，選了才變實心加文字。看大圖用 `PhotoViewer`，手機返回鍵關閉並回到原位。
