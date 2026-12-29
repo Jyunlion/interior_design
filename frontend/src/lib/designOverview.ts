@@ -1,4 +1,4 @@
-import type { Case, CaseSummary, DesignOverview, FinalKind, OpenFinalItem } from '../api/types.ts'
+import type { Case, CaseSummary, DesignOverview, DesignStageStep, FinalKind, OpenFinalItem } from '../api/types.ts'
 import { firstMeetingPath } from './agendaPath.ts'
 import { beforeSigning } from './attention.ts'
 import type { CaseTabTarget } from './caseTabs.ts'
@@ -9,15 +9,19 @@ import { finalPath } from './listEntry.ts'
 import { spacesPath } from './spacePaths.ts'
 import { surfacesPath } from './surfaces.ts'
 import type { ListKind } from './casePlaces.ts'
-import { furnishingsPath, listPath } from './casePlaces.ts'
+import { estimatePath, furnishingsPath, listPath } from './casePlaces.ts'
+import { designStepTarget, type DesignStepTarget, nextStepText, visibleDesignStage } from './designStage.ts'
+import type { DesignShape } from './designShapes.ts'
 import { materialOrderAlertCount } from './summaryCounts.ts'
 import { selectionsToOrderCount } from './caseFocus.ts'
 
-export type RowMark = 'none' | 'started' | 'act' | 'done'
+export type RowMark = 'none' | 'started' | 'waiting' | 'act' | 'done'
 
-export type RowState = { text: string; mark: RowMark }
+export type RowState = { text: string; mark: RowMark; telling?: boolean }
 
-export type DesignRow = RowState & { key: string; title: string; opens: { to: string } | { tab: CaseTabTarget } }
+export type NextStep = { text: string; opens: DesignStepTarget }
+
+export type DesignRow = RowState & { key: DesignShape; title: string; opens: { to: string } | { tab: CaseTabTarget }; next?: NextStep }
 
 export type DesignRowGroup = { title: string; rows: DesignRow[] }
 
@@ -29,6 +33,10 @@ function act(text: string): RowState {
 
 function started(text: string): RowState {
   return { text, mark: 'started' }
+}
+
+function waiting(text: string): RowState {
+  return { text, mark: 'waiting' }
 }
 
 function done(text: string): RowState {
@@ -47,7 +55,7 @@ function sentState({ sent, edited, asked, leftOpen, undecided = 0 }: SentState, 
   if (edited) {
     return act('改過還沒傳')
   }
-  return started(sent ? `等業主${answer}` : '還沒傳給業主')
+  return sent ? waiting(`等業主${answer}`) : started('還沒傳給業主')
 }
 
 function openOf({ final }: DesignOverview, kind: FinalKind): OpenFinalItem[] {
@@ -102,7 +110,7 @@ export function agreementState({ agreement }: DesignOverview, questions: number)
   if (agreement.expired) {
     return act('已過期')
   }
-  return started(agreement.status === 'sent' ? '等業主簽名' : '還沒傳給業主')
+  return agreement.status === 'sent' ? waiting('等業主簽名') : started('還沒傳給業主')
 }
 
 export function firstMeetingState({ firstMeeting: { asked, settled, answered, done: sorted } }: DesignOverview): RowState {
@@ -120,7 +128,7 @@ export function meetingsState({ nextVisit, meetings, meetingsWaiting }: DesignOv
     return started(`${monthDay(nextVisit.startsOn)} ${nextVisit.title}`)
   }
   if (meetingsWaiting > 0) {
-    return started(`${meetingsWaiting} 份等業主確認`)
+    return waiting(`${meetingsWaiting} 份等業主確認`)
   }
   return meetings > 0 ? done(`${meetings} 份紀錄`) : { text: '還沒有紀錄', mark: 'none' }
 }
@@ -153,7 +161,7 @@ export function surfacesState(overview: DesignOverview): RowState {
   }
   const { surfaceSpaces, surfaceSpacesUnchosen: unchosen } = overview
   if (surfaceSpaces === 0) {
-    return unchosen > 0 ? { text: `${unchosen} 間還沒選`, mark: 'none' } : notStarted
+    return unchosen > 0 ? { text: `${unchosen} 間還沒選`, mark: 'none', telling: true } : notStarted
   }
   return unchosen > 0 ? started(`${unchosen} 間還沒選完`) : done(`${surfaceSpaces} 個空間都選了`)
 }
@@ -174,9 +182,9 @@ export function spacesState({ spaces }: DesignOverview): RowState {
 
 export function drawingsState(overview: DesignOverview): RowState {
   const open = openOf(overview, 'drawings')
-  const waiting = open.filter((item) => item.sent).length
-  if (waiting > 0) {
-    return started(`${waiting} 份等業主簽名`)
+  const sent = open.filter((item) => item.sent).length
+  if (sent > 0) {
+    return waiting(`${sent} 份等業主簽名`)
   }
   if (open.length > 0) {
     return started(`${open.length} 份還沒傳`)
@@ -214,7 +222,8 @@ export function selectionsState(overview: DesignOverview, summary: CaseSummary):
   }
   const open = openOf(overview, 'selections')
   if (open.length > 0) {
-    return started(`${namesIn(open)} 項沒定`)
+    const text = `${namesIn(open)} 項沒定`
+    return open.every((item) => item.sent) ? waiting(text) : started(text)
   }
   const settled = settledCount(overview, 'selections')
   if (settled > 0) {
@@ -233,18 +242,47 @@ export function finalState({ final }: DesignOverview): RowState {
 
 const notLoaded: RowState = { text: '', mark: 'none' }
 
+function rowOfStep({ key, on, unsent }: DesignStageStep): DesignShape | null {
+  switch (key) {
+    case 'meet':
+      return on && !unsent ? 'first-meeting' : 'meetings'
+    case 'measure':
+      return 'measurements'
+    case 'proposal':
+      return 'proposals'
+    case 'choices':
+      return 'final'
+    case 'estimate':
+    case 'agreement':
+    case 'needs':
+      return key
+    default:
+      return null
+  }
+}
+
+function nextStepIn(caseData: Case): { row: DesignShape; next: NextStep } | null {
+  const stage = visibleDesignStage(caseData)
+  const step = stage?.steps.find(({ key }) => key === stage.next)
+  const row = step && !stage?.dismissed && rowOfStep(step)
+  return row ? { row, next: { text: nextStepText(step, stage?.intakeAnswered), opens: designStepTarget(caseData.id, step) } } : null
+}
+
 export function designRows(caseData: Case, overview: DesignOverview | null, today: string, unsavedMeasurements: boolean): DesignRowGroup[] {
   const { id, summary } = caseData
   const read = (state: (loaded: DesignOverview) => RowState) => (overview ? state(overview) : notLoaded)
   const list = (kind: ListKind, title: string): DesignRow => ({ key: kind, title, opens: { to: listPath(kind, id) }, ...read((loaded) => listState(loaded, kind, summary)) })
   const askFirst: DesignRow[] =
     beforeSigning(caseData) && !caseData.archivedAt ? [{ key: 'first-meeting', title: '第一次見面要問的', opens: { to: firstMeetingPath(id) }, ...read(firstMeetingState) }] : []
-  return [
+  const step = nextStepIn(caseData)
+  const estimate: DesignRow[] = step?.row === 'estimate' ? [{ key: 'estimate', title: '概算', opens: { to: estimatePath(id) }, text: '', mark: 'none' }] : []
+  const groups: DesignRowGroup[] = [
     {
       title: '見面與約定',
       rows: [
         ...askFirst,
         { key: 'meetings', title: '見面與會議紀錄', opens: { tab: 'meetings' }, ...read(meetingsState) },
+        ...estimate,
         { key: 'agreement', title: '設計委託', opens: { tab: 'design-agreement' }, ...read((loaded) => agreementState(loaded, summary.openAgreementQuestions ?? 0)) },
         { key: 'steps', title: '設計時程', opens: { tab: 'design-steps' }, ...read((loaded) => stepsState(loaded, today)) },
       ],
@@ -274,4 +312,5 @@ export function designRows(caseData: Case, overview: DesignOverview | null, toda
       ],
     },
   ]
+  return step ? groups.map(({ title, rows }) => ({ title, rows: rows.map((row) => (row.key === step.row ? { ...row, next: step.next } : row)) })) : groups
 }
