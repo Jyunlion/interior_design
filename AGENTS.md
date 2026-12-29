@@ -99,7 +99,7 @@ Each project decides which language does which work, from what the project needs
 - **Mix languages when it pays.** One project may combine several: write a hot path, a data or AI step, or a helper tool in the language that does it best and connect it to the rest, whenever that improves performance or saves work. Count the glue, toolchain and CI as part of the cost. A new language in the product is a major decision; a helper tool only needs its command in the Commands table.
 - **UI default:** React + TypeScript + shadcn/ui + Tailwind CSS; use something else when the project clearly gains from it.
 - **Architecture:** folder structure, modules, database and APIs follow `docs/architecture.md` (`wf-architecture`).
-- **Design:** UI work follows the UX and visual direction in `docs/design.md` (`wf-design`) and the `frontend-design` skill. Guide users with visual hierarchy and signifiers, not explanatory text.
+- **Design:** UI work follows the UX and visual direction in `docs/design.md` (`wf-design`) and the `frontend-design` skill. A first-time user completes the main task without help: guide with visual hierarchy and signifiers, not explanatory text.
 - **Dependencies:** install packages and tools whenever they help, without asking. Confirm the exact name and source first, prefer well-maintained ones, and use a release at least 7 days old unless a newer one fixes a security issue that affects the project. Use the ecosystem's package manager, commit lockfiles, and list what you added and why.
 
 ## Engineering rules
