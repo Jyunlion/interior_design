@@ -48,6 +48,7 @@ test('the light list goes from presets to the client, to the electrician only on
     await clientPage.getByRole('button', { name: '確認清單，並送出補充 1 項' }).click()
     await expect(clientPage.getByRole('heading', { name: '燈具表（第 1 版）' })).toBeVisible()
     await crewPage.reload()
+    await crewPage.getByRole('heading', { name: '燈具', exact: true, level: 2 }).click()
     await expect(crewPage.getByRole('region', { name: '客廳', exact: true })).toContainText('燈條 320 cm')
     await expect(crewPage.getByText('業主已確認，1 項待定')).toBeVisible()
   })

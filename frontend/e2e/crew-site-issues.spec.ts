@@ -101,7 +101,7 @@ test('a hidden leak reported on site becomes a change order the client signs bef
   await test.step('client sees the photo in the change order and signs, then the crew may go on', async () => {
     const { client, clientPage, clientFailures } = await openClient(browser)
     await clientPage.goto(`/s/${progressToken}`)
-    await expect(clientPage.getByRole('region', { name: /^請先看/ }).getByRole('listitem').first()).toContainText('這一項先停工，等您回覆才能繼續做')
+    await expect(clientPage.getByRole('region', { name: '待您處理' }).getByRole('listitem').first()).toContainText('這一項先停工，等您回覆才能繼續做')
     await clientPage.goto(signPath)
     await expect(clientPage.getByText(leak).first()).toBeVisible()
     await expect(clientPage.locator(`img[src*="/photos/"]`)).toHaveCount(1)
