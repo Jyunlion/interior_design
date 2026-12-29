@@ -11,7 +11,6 @@ import { formatNearDateTime, formatShortDateTime, todayInTaipei } from '../../li
 import { bringIntoView, revealWhenSettled } from '../../lib/reveal.ts'
 import { caseTodosAnchor } from '../../lib/todos.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
-import CrewPayOffer from '../CrewPayOffer.tsx'
 import ErrorText from '../ErrorText.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -353,7 +352,11 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
             </div>
           </div>
         )}
-        {panel?.to === 'pay' && issue.payOffer && <CrewPayOffer offer={issue.payOffer} trade={issue.trade.trim()} busy={busy} onChoose={(amount) => void (issue.payOffer && tellWithPay(issue.payOffer, amount))} />}
+        {panel?.to === 'pay' && issue.payOffer && (
+          <Suspense>
+            <CrewPayOffer offer={issue.payOffer} trade={issue.trade.trim()} busy={busy} onChoose={(amount) => void (issue.payOffer && tellWithPay(issue.payOffer, amount))} />
+          </Suspense>
+        )}
         {panel?.to === 'reporter' && (
           <div className="stack" role="status">
             <ShareActions
@@ -382,6 +385,7 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
   )
 }
 
+const CrewPayOffer = lazyPage(() => import('../CrewPayOffer.tsx'))
 const PhotoViewer = lazyPage(() => import('../present/PhotoViewer.tsx'))
 
 type Props = { caseId: number; caseName: string; visitsAsOf?: string; onFixChanged?: () => void; onChanged?: () => void; onTodosAdded?: () => void }
