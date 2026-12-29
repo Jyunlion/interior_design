@@ -7,6 +7,7 @@ import ErrorText from '../ErrorText.tsx'
 import ShareActions from '../ShareActions.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { errorMessage } from '../../api/request.ts'
+import SeenBy from '../SeenBy.tsx'
 
 type Props = { onCreated: () => void; onClose?: () => void }
 
@@ -65,7 +66,10 @@ function CreateIntake({ onCreated, onClose }: Props) {
         <input className="input" value={label} maxLength={40} placeholder="例：王小姐" onChange={(e) => setLabel(e.target.value)} />
       </label>
       <label className="field">
-        <span>備註（選填，只有你看得到）</span>
+        <span>
+          備註（選填）
+          <SeenBy who="me" />
+        </span>
         <input className="input" value={note} maxLength={500} placeholder="例：朋友介紹、12/20 看屋" onChange={(e) => setNote(e.target.value)} />
       </label>
       <ErrorText message={error} />

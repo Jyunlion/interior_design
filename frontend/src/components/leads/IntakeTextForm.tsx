@@ -5,6 +5,7 @@ import { intakeTitle } from '../../lib/clientIntakes.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import ErrorText from '../ErrorText.tsx'
 import { errorMessage } from '../../api/request.ts'
+import SeenBy from '../SeenBy.tsx'
 
 type Props = { intake: ClientIntake; onSaved: () => void }
 
@@ -40,7 +41,10 @@ export function ProspectNote({ intake, onSaved }: Props) {
   return (
     <form ref={form} className="stack" onSubmit={submit} aria-label="筆記">
       <label className="field">
-        <span>筆記（只有你看得到）</span>
+        <span>
+          筆記
+          <SeenBy who="me" />
+        </span>
         <textarea className="input" rows={3} maxLength={500} value={text} placeholder="例：朋友介紹、怕吵、最後由太太決定" onChange={(event) => setText(event.target.value)} />
       </label>
       <ErrorText message={error} />

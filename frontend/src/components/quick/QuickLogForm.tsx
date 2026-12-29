@@ -12,6 +12,7 @@ import LogWords from '../sitelog/LogWords.tsx'
 import { casePageApi } from '../../api/casePage.ts'
 import { formatDay } from '../../lib/dateText.ts'
 import { crewsOnDay } from '../../lib/crewsOnDay.ts'
+import SeenBy from '../SeenBy.tsx'
 
 type Props = {
   target: { id: number; name: string }
@@ -71,7 +72,7 @@ function QuickLogForm({ target, day, today, kept, submitLabel, onSubmit }: Props
       <LogWords day={day} today={today} summary={summary} trades={crews.map((crew) => crew.trade)} photos={photos} placeholder={sameDayLog ? '可不填' : `可不填，會存成「${photoOnlySummary}」`} onChange={setSummary} />
       {(onSite.length > 0 || there.length > 0) && <LogCrews onSite={onSite} crews={there} onChange={(next) => setCorrected({ of: target.id, crews: next })} />}
       <ConcealedFold crews={crews} schedule={schedule.value ?? []} day={day} concealed={concealedWork} onConcealed={setConcealedWork} />
-      {progressLink.value && <p className="hint">業主在進度頁看得到這篇日誌</p>}
+      {progressLink.value && <p className="hint">這篇日誌<SeenBy who="client" /></p>}
       {sameDayLog && <p className="hint">{joinsLog(sameDayLog, day === today)}</p>}
       <ErrorText message={error} reveal />
       <div className="button-row button-row--split">

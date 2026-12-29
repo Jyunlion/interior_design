@@ -16,6 +16,7 @@ import Segmented, { type Choice } from '../Segmented.tsx'
 import UndoNotice from '../UndoNotice.tsx'
 import '../../styles/work-order.css'
 import { lineTitle, workOrderTitle } from '../../lib/workOrderText.ts'
+import SeenBy from '../SeenBy.tsx'
 
 const PasteIntoOrder = lazyExtra(() => import('../crewPaste/PasteIntoOrder.tsx'), PasteNotLoaded)
 
@@ -260,7 +261,10 @@ function WorkOrderForm({ initial, who, source = '', sourceRemark = '', confirmed
         </>
       )}
       <label className="field">
-        <span>備註（可不填，師傅看得到）</span>
+        <span>
+          備註（可不填）
+          <SeenBy who="crew" />
+        </span>
         <textarea className="input" rows={2} value={form.note} maxLength={500} placeholder="例：清運另計、面板業主自備" onChange={(event) => change({ note: event.target.value })} />
       </label>
       <ErrorText message={error} reveal />

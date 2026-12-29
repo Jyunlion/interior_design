@@ -52,7 +52,7 @@ test('designer sends a design proposal, the client picks an option, and that ver
     await expect(page.getByRole('button', { name: '整體風格照片 3：木地板' })).toBeVisible()
     await page.getByRole('button', { name: '整體風格配色' }).click()
     await page.getByRole('button', { name: '橡木' }).click()
-    await page.getByLabel('內部備註（業主看不到）').fill('預算抓緊一點')
+    await page.getByLabel('內部備註').fill('預算抓緊一點')
     await page.getByRole('button', { name: '＋ 方案' }).click()
     await page.getByRole('menuitem', { name: '複製成新方案' }).click()
     await page.getByLabel('方案名稱').filter({ visible: true }).fill('方案 B 深色')

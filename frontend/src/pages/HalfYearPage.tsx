@@ -34,7 +34,7 @@ function HalfYearRow({ row, months, today, asked, wish, onWish }: RowProps) {
         </Link>
         {row.note && <span className="muted">{row.note}</span>}
         {row.undated && (
-          <Link className="half-year__fill" to={`${row.to.split('?')[0]}/edit?return=${encodeURIComponent(halfYearPath())}`}>
+          <Link className="half-year__fill" to={`${row.to.split('?')[0]}/edit?return=${encodeURIComponent(halfYearPath())}#case-dates`}>
             填開工日 ›
           </Link>
         )}

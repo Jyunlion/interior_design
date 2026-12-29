@@ -1,5 +1,5 @@
 import type { YearCase, YearCaseUnsure, YearGoal } from '../api/types.ts'
-import { caseMarginPath } from './casePlaces.ts'
+import { caseMarginPath, caseFormPath } from './casePlaces.ts'
 import { fullDate, monthDay } from './dateText.ts'
 import { formatAmount } from './format.ts'
 import { finishDay, type NextCase } from './nextCase.ts'
@@ -140,7 +140,7 @@ export function yearCaseLink({ caseId, completed, unsure }: YearCase): string {
     case 'few_expenses':
       return `/cases/${caseId}?tab=expenses`
     case 'no_finish':
-      return `/cases/${caseId}/edit?return=${encodeURIComponent(yearGoalPath)}`
+      return caseFormPath(caseId, 'dates', yearGoalPath)
     case 'no_acceptance':
     case 'no_quote':
       return `/cases/${caseId}`

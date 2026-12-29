@@ -91,7 +91,7 @@ describe('ConstructionContractPage', () => {
     const missing = await screen.findByRole('list', { name: '還沒填' })
     expect(within(missing).getByText('要先填：付款分期')).toBeInTheDocument()
     expect(within(missing).getByRole('link', { name: '去填付款分期' })).toHaveAttribute('href', '/cases/1?tab=payments')
-    expect(within(missing).getByRole('link', { name: '去填預計完工日' }).getAttribute('href')).toMatch(/^\/cases\/1\/edit\?return=/)
+    expect(within(missing).getByRole('link', { name: '去填預計完工日' }).getAttribute('href')).toMatch(/^\/cases\/1\/edit\?return=.*#case-dates$/)
     expect(within(missing).getByRole('link', { name: '去填統一編號' })).toBeInTheDocument()
     fireEvent.click(within(missing).getByRole('button', { name: '去填業主通訊地址' }))
     expect(screen.getByLabelText('業主通訊地址')).toHaveFocus()

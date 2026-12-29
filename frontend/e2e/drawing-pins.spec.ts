@@ -88,7 +88,7 @@ test('designer pins outlets on the drawing, checks them after a new version, and
     await page.getByRole('button', { name: '標位置' }).click()
     await page.getByRole('button', { name: '放在畫面中間' }).click()
     await page.getByRole('button', { name: '備註', exact: true }).click()
-    await page.getByLabel('備註（只有你看得到）').fill('樑下 238')
+    await page.getByRole('textbox', { name: /^備註/ }).fill('樑下 238')
     await page.getByRole('button', { name: '標上備註' }).click()
     await expect(page.getByRole('region', { name: '2 號圖釘' })).toContainText('樑下 238')
     await page.getByRole('button', { name: '關閉' }).click()

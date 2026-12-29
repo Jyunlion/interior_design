@@ -14,6 +14,7 @@ import { paymentsApi } from '../api/payments.ts'
 import { errorMessage } from '../api/request.ts'
 import { clientRefundsAnchor } from '../lib/casePlaces.ts'
 import { refundMethods, refundMethodLabel, refundHowText } from '../lib/refundText.ts'
+import SeenBy from './SeenBy.tsx'
 
 type Props = {
   caseData: Pick<Case, 'id' | 'name' | 'clientName'>
@@ -107,7 +108,10 @@ function RefundForm({ caseId, refundable, onRecorded, onCancel }: { caseId: numb
         </label>
       )}
       <label className="field">
-        <span>備註（業主看不到）</span>
+        <span>
+          備註
+          <SeenBy who="me" />
+        </span>
         <input className="input" maxLength={maxRefundNoteLength} value={note} onChange={(e) => setNote(e.target.value)} placeholder="例：匯到業主中信帳戶" />
       </label>
       <ErrorText message={error} />

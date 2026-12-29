@@ -14,7 +14,7 @@ import { caseTodosAnchor } from './todos.ts'
 import { unsentInSummaries, unsentParts, unsentTitle } from './unsentShares.ts'
 import { waitedDays, waitedText } from './waitingSince.ts'
 import { formatDay, addDays } from './dateText.ts'
-import { listPath, itemSizesPath, needsPath, crewClaimsAnchor, billingDuePath, transferReportPath, clientRefundsPath, warrantyCheckinAnchor } from './casePlaces.ts'
+import { listPath, itemSizesPath, needsPath, crewClaimsAnchor, billingDuePath, transferReportPath, clientRefundsPath, warrantyCheckinAnchor, caseFormPath } from './casePlaces.ts'
 import { listNames } from './clientListNames.ts'
 import { dueSelectionTitle, entryText } from './selectionDecisions.ts'
 import { overpaymentLabel } from './refundText.ts'
@@ -495,7 +495,7 @@ function depositDatesAlert({ summary }: Case): CaseAlert[] {
 
 function permitAlert(caseData: Case): CaseAlert[] {
   const title = permitWarning(caseData)
-  return onlyWhen(title, () => ({ key: 'permit', title, opens: { to: `/cases/${caseData.id}/edit` }, like: 'permit', timing: '更新進度' }))
+  return onlyWhen(title, () => ({ key: 'permit', title, opens: { to: caseFormPath(caseData.id, 'permit') }, like: 'permit', timing: '更新進度' }))
 }
 
 function changeTotalAlert({ summary }: Case): CaseAlert[] {

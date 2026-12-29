@@ -16,6 +16,7 @@ import ShareActions from '../ShareActions.tsx'
 import { casePageApi } from '../../api/casePage.ts'
 import { crewsApi } from '../../api/crews.ts'
 import { ApiError, errorMessage } from '../../api/request.ts'
+import SeenBy from '../SeenBy.tsx'
 
 const maxReason = 200
 
@@ -33,7 +34,10 @@ function ShortfallReason({ value, onChange }: { value: string; onChange: (reason
   return (
     <div className="stack">
       <label className="field">
-        <span>為什麼少記（選填，師傅看得到）</span>
+        <span>
+          為什麼少記（選填）
+          <SeenBy who="crew" />
+        </span>
         <input className="input" value={value} maxLength={maxReason} onChange={(event) => onChange(event.target.value)} />
       </label>
       <div className="chip-row" role="group" aria-label="常用原因">

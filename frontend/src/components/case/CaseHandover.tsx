@@ -19,7 +19,7 @@ import {
 } from '../../lib/handover.ts'
 import { glideTo } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
-import { siteKeysAnchor } from '../../lib/casePlaces.ts'
+import { siteKeysAnchor, caseFormPath } from '../../lib/casePlaces.ts'
 import { keyTotals, notYetBack } from '../../lib/siteKeys.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import { differs, useGuardedClose, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
@@ -294,7 +294,7 @@ function CaseHandover({ caseData }: Props) {
   const keysOut = locked ? '' : notYetBack(keys.value ?? [])
 
   return (
-    <section ref={section} id={handoverAnchor} className="card stack" aria-labelledby="case-handover-title">
+    <section ref={section} id={handoverAnchor} className="card stack handover" aria-labelledby="case-handover-title">
       <h2 id="case-handover-title" className="section-title">
         交屋點交
       </h2>
@@ -386,7 +386,7 @@ function CaseHandover({ caseData }: Props) {
               </button>
             ))}
           <div className="handover-links">
-            <Link className="button button--quiet button--small" to={`/cases/${caseData.id}/edit`}>
+            <Link className="button button--quiet button--small" to={caseFormPath(caseData.id, 'warranty')}>
               保固卡設定
             </Link>
             <Link className="button button--quiet button--small" to="/studio/care-guides">

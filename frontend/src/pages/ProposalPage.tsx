@@ -33,6 +33,7 @@ import { casePageApi } from '../api/casePage.ts'
 import { designApi } from '../api/design.ts'
 import { errorMessage } from '../api/request.ts'
 import { useLinkOpens } from '../lib/useLinkOpens.ts'
+import SeenBy from '../components/SeenBy.tsx'
 
 function InPersonNotice({ proposal, onUndone }: { proposal: Proposal; onUndone: (proposal: Proposal) => void }) {
   const [busy, setBusy] = useState(false)
@@ -207,7 +208,7 @@ function ProposalPage() {
           </Link>
         )}
       </div>
-      {proposal.designerNote && <p className="hint pre-wrap">內部備註（業主看不到）：{proposal.designerNote}</p>}
+      {proposal.designerNote && <p className="hint pre-wrap">內部備註<SeenBy who="me" /> {proposal.designerNote}</p>}
       <ProposalOverview key={`overview-${proposal.id}`} proposal={proposal} family={family.value ?? noOpinions} />
       {proposal.status === 'sent' && !newerId && !inPerson && <ProposalDelete label={proposal.title} linkSent onDelete={remove} />}
       {!newerId && (

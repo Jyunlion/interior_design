@@ -3,6 +3,7 @@ import { priceUnits } from '../../lib/showroom.ts'
 import type { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import MoneyInput from '../MoneyInput.tsx'
+import SeenBy from '../SeenBy.tsx'
 
 export type TagWords = Omit<SelectionSeenInput, 'price'> & { price: string }
 
@@ -29,7 +30,10 @@ function TagFields({ value, stops, field, fixedSpec = false, onChange }: Props) 
         </label>
       )}
       <div className="field">
-        <span>標價（業主的連結看不到）</span>
+        <span>
+          標價
+          <SeenBy who="me" />
+        </span>
         <div className="showroom-price">
           <MoneyInput
             aria-label="標價（NT$）"

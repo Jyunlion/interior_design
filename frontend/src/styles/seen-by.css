@@ -2,6 +2,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  margin-block: -2px;
   margin-left: 8px;
   padding: 1px 8px 1px 6px;
   color: var(--primary-strong);

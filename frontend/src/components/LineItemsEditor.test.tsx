@@ -191,13 +191,13 @@ describe('LineItemsEditor', () => {
     expect(more).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByLabelText('品牌／型號／規格')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('備註')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('成本單價（元，只有你看得到）')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^成本單價（元）/)).not.toBeInTheDocument()
 
     fireEvent.click(more)
     expect(more).toHaveAttribute('aria-expanded', 'true')
     expect(more).toHaveAttribute('aria-controls', document.querySelector('.item-row__extras')?.id)
     fireEvent.change(screen.getByLabelText('品牌／型號／規格'), { target: { value: 'Panasonic F-1' } })
-    fireEvent.change(screen.getByLabelText('成本單價（元，只有你看得到）'), { target: { value: '1200' } })
+    fireEvent.change(screen.getByLabelText(/^成本單價（元）/), { target: { value: '1200' } })
 
     fireEvent.click(more)
     expect(more).toHaveAttribute('aria-expanded', 'false')
@@ -216,7 +216,7 @@ describe('LineItemsEditor', () => {
     expect(margin()).toBe('這項毛利（30%） NT$ 600')
 
     fireEvent.click(more)
-    fireEvent.change(screen.getByLabelText('成本單價（元，只有你看得到）'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText(/^成本單價（元）/), { target: { value: '' } })
     expect(margin()).toBeUndefined()
   })
 

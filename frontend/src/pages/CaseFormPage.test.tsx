@@ -667,6 +667,52 @@ describe('CaseFormPage', () => {
     expect(name).toHaveValue('林宅')
   })
 
+  describe('the folded parts when editing', () => {
+    const fold = (title: RegExp) => screen.getByText(title, { selector: 'summary' }).closest('details') as HTMLDetailsElement
+
+    async function edit(hash = '') {
+      const saved = { id: 3, name: '王宅', warrantyStart: '', warrantyMonths: 12, startOn: '2026-11-20', finishOn: '2026-12-25', needsPermit: true, permitStage: 'reviewing', summary: {} }
+      vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/warranty-items') ? [] : saved), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
+      render(
+        <MemoryRouter initialEntries={[`/cases/3/edit${hash}`]}>
+          <Routes>
+            <Route path="/cases/:caseId/edit" element={<CaseFormPage />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      await screen.findByDisplayValue('王宅')
+    }
+
+    it('start closed and say what they hold', async () => {
+      await edit()
+      expect(fold(/^日期/)).not.toHaveAttribute('open')
+      expect(fold(/^日期/)).toHaveTextContent('2026/11/20 開工・2026/12/25 完工')
+      expect(fold(/^許可/)).not.toHaveAttribute('open')
+      expect(fold(/^許可/)).toHaveTextContent('審查中')
+    })
+
+    it('open the one a link asks for', async () => {
+      await edit('#case-permit')
+      expect(fold(/^許可/)).toHaveAttribute('open')
+      expect(fold(/^日期/)).not.toHaveAttribute('open')
+    })
+
+    it('open the one that keeps the form from being saved', async () => {
+      await edit()
+      fireEvent.change(screen.getByLabelText(/^預計完工/), { target: { value: '2027-01-04' } })
+      fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+      expect(await screen.findByText('調整預計完工日請寫原因')).toBeInTheDocument()
+      expect(fold(/^日期/)).toHaveAttribute('open')
+      expect(fold(/^許可/)).not.toHaveAttribute('open')
+    })
+
+    it('open the one whose value the browser refuses', async () => {
+      await edit()
+      fireEvent.invalid(screen.getByLabelText(/^預計完工/))
+      expect(fold(/^日期/)).toHaveAttribute('open')
+    })
+  })
+
   it('points at the name when a case has none', async () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
     renderForm('/cases/new')

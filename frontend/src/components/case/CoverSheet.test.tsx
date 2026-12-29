@@ -64,7 +64,7 @@ describe('what the client sees', () => {
     const onSaved = vi.fn()
     render(<CoverSheet caseId={7} start="client" onClose={() => undefined} onSaved={onSaved} />)
     expect(await screen.findByRole('button', { name: '選定的方案 1：您選的「純白」', pressed: true })).toBeInTheDocument()
-    expect(screen.queryByText('只有你看得到，業主的連結不會出現。')).toBeNull()
+    expect(screen.queryByText('只有你')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '客廳 3D' }))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('✓ 已更新'))
     expect(screen.getByRole('figure', { name: '業主打開時的樣子' })).toHaveTextContent('信義住宅客廳 3D')

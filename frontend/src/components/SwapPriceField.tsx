@@ -5,6 +5,7 @@ import { maxUnit, swapTotal, type SwapPriceForm } from '../lib/selectionSwap.ts'
 import type { useFieldError } from '../lib/useFieldError.ts'
 import ErrorText from './ErrorText.tsx'
 import MoneyReading from './MoneyReading.tsx'
+import SeenBy from './SeenBy.tsx'
 
 type Field = 'amount' | 'quantity' | 'unit'
 
@@ -30,7 +31,10 @@ function SwapPriceField({ value, taxRate, signed, field, onChange }: Props) {
 
   return (
     <div className="field">
-      <span id={labelId}>和原本那款差多少（業主看得到）</span>
+      <span id={labelId}>
+        和原本那款差多少
+        <SeenBy who="client" />
+      </span>
       <div className="chip-row" role="group" aria-labelledby={labelId}>
         {priceChoices.map(({ key, label }) => (
           <button key={key} type="button" className={`chip-link${value.choice === key ? ' chip-link--active' : ''}`} aria-pressed={value.choice === key} onClick={() => change({ choice: key })}>

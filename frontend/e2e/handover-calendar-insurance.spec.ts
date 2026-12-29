@@ -91,6 +91,7 @@ test('work calendar with Saturday off warns on a crew schedule that spans it and
 
   await test.step('designer sets Saturday off, holidays workable, and the work hours', async () => {
     await page.goto(`/cases/${caseId}/edit`)
+    await page.locator('summary').filter({ hasText: '工地與可施工日' }).click()
     const calendar = page.getByRole('group', { name: '可施工日' })
     await expect(calendar.getByRole('button', { name: '週日不施工' })).toHaveAttribute('aria-pressed', 'true')
     await calendar.getByRole('button', { name: '週六不施工' }).click()

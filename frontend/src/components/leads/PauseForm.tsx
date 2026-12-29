@@ -5,6 +5,7 @@ import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import ErrorText from '../ErrorText.tsx'
 import { leadApi } from '../../api/leads.ts'
 import { errorMessage } from '../../api/request.ts'
+import SeenBy from '../SeenBy.tsx'
 
 function PauseForm({ lead, onPaused, onCancel }: { lead: Lead; onPaused: () => void; onCancel: () => void }) {
   const [reason, setReason] = useState('')
@@ -29,7 +30,10 @@ function PauseForm({ lead, onPaused, onCancel }: { lead: Lead; onPaused: () => v
   return (
     <form ref={form} className="stack" onSubmit={submit} aria-label={`暫不進行：${leadTitle(lead)}`}>
       <label className="field">
-        <span>原因（選填，只有你看得到）</span>
+        <span>
+          原因（選填）
+          <SeenBy who="me" />
+        </span>
         <input className="input" value={reason} maxLength={100} placeholder="例：預算不夠、先緩一緩" onChange={(e) => setReason(e.target.value)} />
       </label>
       {lead.kind === 'case' && <p className="hint">案件會移到「已封存案件」，隨時可以恢復。</p>}

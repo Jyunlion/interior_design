@@ -14,6 +14,7 @@ import StudioLogoField from '../StudioLogoField.tsx'
 import NextQuoteWording from './NextQuoteWording.tsx'
 import { studioApi } from '../../api/studio.ts'
 import { errorMessage } from '../../api/request.ts'
+import SeenBy from '../SeenBy.tsx'
 
 const savedNotes: Record<StudioFormPart, string> = {
   brand: '已儲存，業主打開的連結與列印的單據會顯示這些資料。',
@@ -210,7 +211,10 @@ function StudioPartForm({ studio, part, logo, after, onLogo, onSaved }: Props) {
           </label>
           <p className="hint">收支頁會列出還沒填發票號碼的收款；新案件的第一份報價預設加 5% 營業稅。</p>
           <label className="field">
-            <span>報價目標毛利率（%，只有你看得到）</span>
+            <span>
+              報價目標毛利率（%）
+              <SeenBy who="me" />
+            </span>
             <input
               className="input"
               type="number"

@@ -133,7 +133,7 @@ describe('InspirationsPage', () => {
     const save = await screen.findByRole('button', { name: '存 2 張到圖庫' })
     fireEvent.click(screen.getByRole('button', { name: '客廳' }))
     fireEvent.click(screen.getByRole('button', { name: '北歐' }))
-    fireEvent.change(screen.getByLabelText('出處（選填）'), { target: { value: '雜誌' } })
+    fireEvent.change(screen.getByLabelText(/^出處（選填）/), { target: { value: '雜誌' } })
     fireEvent.click(save)
     expect(await screen.findByText('✓ 已加 1 張，另外 1 張本來就有')).toBeInTheDocument()
     expect(sent.find(({ method, url }) => method === 'POST' && url === '/api/inspirations')?.body).toEqual({ photoIds: [41, 42], room: 'living', styles: ['nordic'], note: '', source: '雜誌' })

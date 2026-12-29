@@ -229,7 +229,7 @@ describe('CaseCrewClaims', () => {
   it('asks why only when less than asked is recorded, and sends the reason', async () => {
     const bodies = showOne({ ...pending, amount: 30503 })
     fireEvent.click(await screen.findByRole('button', { name: '記成支出' }))
-    const reason = '為什麼少記（選填，師傅看得到）'
+    const reason = /^為什麼少記（選填）/
     expect(screen.queryByLabelText(reason)).toBeNull()
     fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '25000' } })
     fireEvent.click(screen.getByRole('button', { name: '這期先付一部分' }))

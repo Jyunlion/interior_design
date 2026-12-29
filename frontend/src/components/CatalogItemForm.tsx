@@ -4,6 +4,7 @@ import { parseMoney } from '../lib/format.ts'
 import ErrorText from './ErrorText.tsx'
 import MoneyReading from './MoneyReading.tsx'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import SeenBy from './SeenBy.tsx'
 
 type Props = {
   initial?: CatalogInput
@@ -64,7 +65,10 @@ function CatalogItemForm({ initial, submitLabel, onSubmit, onCancel, onDelete, f
       </label>
       <MoneyReading text={price} explained />
       <label className="field">
-        <span>成本單價（選填，只有你看得到）</span>
+        <span>
+          成本單價（選填）
+          <SeenBy who="me" />
+        </span>
         <input className="input" inputMode="numeric" placeholder="工班或材料報價" value={cost} onChange={(e) => setCost(e.target.value)} />
       </label>
       <MoneyReading text={cost} explained />

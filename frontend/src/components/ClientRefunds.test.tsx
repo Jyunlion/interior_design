@@ -66,7 +66,7 @@ describe('ClientRefunds', () => {
     expect(screen.getByText(/＝ NT\$\s4,000/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('退款日期'), { target: { value: '2026-12-19' } })
     fireEvent.change(screen.getByLabelText('退款方式'), { target: { value: 'cash' } })
-    fireEvent.change(screen.getByLabelText('備註（業主看不到）'), { target: { value: ' 現金交給業主 ' } })
+    fireEvent.change(screen.getByLabelText(/^備註/), { target: { value: ' 現金交給業主 ' } })
     fireEvent.click(screen.getByRole('button', { name: '記錄退款' }))
 
     expect(await screen.findByText('傳 LINE 告訴業主已退款')).toBeInTheDocument()
