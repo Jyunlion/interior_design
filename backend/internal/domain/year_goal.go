@@ -38,6 +38,10 @@ type YearCase struct {
 	Profit    int64          `json:"profit"`
 	AtMost    bool           `json:"atMost"`
 	Unsure    YearCaseUnsure `json:"unsure,omitempty"`
+
+	CostsIncomplete bool `json:"costsIncomplete"`
+
+	dependable bool
 }
 
 type UsualCase struct {
@@ -54,6 +58,8 @@ type UsualCaseSource struct {
 	Earned     int64  `json:"earned"`
 	DesignFees int64  `json:"designFees"`
 	AtMost     bool   `json:"atMost"`
+
+	CostsIncomplete bool `json:"costsIncomplete"`
 }
 
 type YearCases struct {
@@ -73,7 +79,7 @@ func YearCasesOf(cases []YearCaseInput, today string) YearCases {
 	for _, input := range cases {
 		found := input.read(today)
 		sized := found.Unsure == YearCaseCounted || found.Unsure == YearCaseNoFinish
-		if sized && input.Recent {
+		if sized && input.Recent && found.dependable {
 			finished = append(finished, input.usualSource(found))
 		}
 		if sized && !found.Completed && !found.AtMost {
@@ -111,18 +117,19 @@ func (input YearCaseInput) read(today string) YearCase {
 		return found
 	}
 	profit := CaseProfitOf(input.Money)
-	found.Profit = profit.Profit
 	if found.Completed {
-		found.On = input.AcceptedOn
-		found.AtMost = profit.stillOwes()
+		lookback := CaseLookbackOf(input.Money)
+		found.On, found.Profit, found.CostsIncomplete = input.AcceptedOn, profit.Revenue-profit.FinishedCost, profit.CostsIncomplete()
+		found.dependable = lookback.recordedEnough(profit)
 		switch {
 		case input.AcceptedOn == "":
 			found.Unsure = YearCaseNoAcceptance
-		case !input.recordedEnough(profit):
+		case !found.dependable && !lookback.filledEnough(profit):
 			found.Unsure = YearCaseFewExpenses
 		}
 		return found
 	}
+	found.Profit = profit.Profit
 	found.On, found.AtMost = max(input.FinishOn, today), profit.AtMost
 	if input.Finished {
 		found.On = today
@@ -136,8 +143,8 @@ func (input YearCaseInput) read(today string) YearCase {
 	return found
 }
 
-func (input YearCaseInput) recordedEnough(profit CaseProfit) bool {
-	switch CaseLookbackOf(input.Money).Reading {
+func (l CaseLookback) recordedEnough(profit CaseProfit) bool {
+	switch l.Reading {
 	case LookbackReadable:
 		return true
 	case LookbackNothingCost:
@@ -147,16 +154,17 @@ func (input YearCaseInput) recordedEnough(profit CaseProfit) bool {
 	return false
 }
 
-func (p CaseProfit) stillOwes() bool {
-	return slices.ContainsFunc(p.Trades, func(trade TradeProfit) bool {
-		return trade.PendingClaims+trade.AgreedLeft > 0 || trade.OpenOrders > 0 || trade.MaterialsMissing
-	})
+func (l CaseLookback) filledEnough(profit CaseProfit) bool {
+	if l.QuotedCost <= 0 {
+		return profit.FinishedCost > 0 && profit.FinishedCost*100 >= profit.Revenue*leastRecordedPercent
+	}
+	return l.MissingCost == 0 && profit.FinishedCost*100 >= l.QuotedCost*spentEnoughPercent
 }
 
 func (input YearCaseInput) usualSource(found YearCase) UsualCaseSource {
 	return UsualCaseSource{
 		CaseID: input.ID, CaseName: input.Name, AcceptedOn: input.AcceptedOn, Completed: found.Completed,
-		Earned: found.Profit + input.DesignFees, DesignFees: input.DesignFees, AtMost: found.AtMost,
+		Earned: found.Profit + input.DesignFees, DesignFees: input.DesignFees, AtMost: found.AtMost, CostsIncomplete: found.CostsIncomplete,
 	}
 }
 
