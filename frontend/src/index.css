@@ -1430,12 +1430,6 @@ button.chip-link {
   margin: 0;
 }
 
-.case-lifecycle {
-  margin-top: 24px;
-  padding-top: 16px;
-  border-top: 1px solid var(--rule);
-}
-
 details > summary {
   min-height: 44px;
   display: flex;
@@ -3322,12 +3316,6 @@ html {
   margin-top: 16px;
   padding-top: 16px;
   border-top: 1px dashed var(--rule);
-}
-
-.peer-share {
-  margin-top: 24px;
-  padding-top: 16px;
-  border-top: 1px solid var(--rule);
 }
 
 .measure-link {
