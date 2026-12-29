@@ -165,7 +165,8 @@ test('prospect fills the intake link with a photo and the designer turns it into
 
   await test.step('prospect link is locked after the case is created', async () => {
     await prospectPage.reload()
-    await expect(prospectPage.getByText(/設計師已經收到並依這份需求建立案件/)).toBeVisible()
+    await expect(prospectPage.getByText('設計師已經收到，並依這份需求建立案件。')).toBeVisible()
+    await expect(prospectPage.getByRole('link', { name: '要補充或修改，用 LINE 跟設計師說' })).toBeVisible()
     await expect(prospectPage.getByRole('button', { name: '修改內容' })).toHaveCount(0)
   })
 

@@ -36,6 +36,11 @@ describe('StudioColorField', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
+  it('shows the same question button as the page the client signs on', () => {
+    render(<Field />)
+    expect(preview()).toHaveTextContent('簽名前先問設計師確認並簽名')
+  })
+
   it('previews a palette at once and goes back to the default in one tap', () => {
     render(<Field />)
     expect(screen.getByRole('button', { name: '預設' })).toHaveAttribute('aria-pressed', 'true')

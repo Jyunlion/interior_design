@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgreedDesign } from '../api/types.ts'
@@ -35,6 +35,19 @@ describe('AgreedDesignPage', () => {
       window.dispatchEvent(new Event('beforeprint'))
       expect(document.querySelectorAll('.agreed-space details[open]')).toHaveLength(2)
     })
+  })
+
+  it('enlarges the photos of a settled selection in the page and leaves a PDF as a link', async () => {
+    show({
+      spaces: [{ space: '主浴', selections: [{ item: '壁磚', spec: '米白', photoIds: [12, 13] }], cabinets: [], lights: [], doors: [], aircons: [], outlets: [] }],
+      sizes: [],
+      documents: [{ kind: 'drawings', title: '平面圖', version: 1, documentId: 7, ...signed }],
+    })
+    fireEvent.click(await screen.findByRole('button', { name: '放大：壁磚 樣品照片 2' }))
+    expect(await screen.findByRole('dialog', { name: '看大圖' })).toHaveTextContent('2／2')
+    fireEvent.click(screen.getByRole('button', { name: '關閉大圖' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '看大圖' })).toBeNull())
+    expect(screen.getByRole('link', { name: '平面圖 第 1 版' })).toHaveAttribute('href', '/api/share/tok/documents/7')
   })
 
   it('shows only what is settled by room, and lists what is still open apart with a link to act', async () => {

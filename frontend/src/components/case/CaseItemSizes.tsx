@@ -3,6 +3,7 @@ import { api } from '../../api/client.ts'
 import type { Case, ClientItem, ClientItemSpec } from '../../api/types.ts'
 import { answeredByClient, askedItems, gapsText, isSizeOnly, missingSizes, sizePresets, sizesAskMessage, specText } from '../../lib/itemSizes.ts'
 import { shareUrlAt } from '../../lib/share.ts'
+import DesignIcon from '../DesignIcon.tsx'
 import ErrorText from '../ErrorText.tsx'
 import ItemSizeFields from '../ItemSizeFields.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -52,6 +53,7 @@ function AskPicker({ asked, onAsk, onCancel }: { asked: string[]; onAsk: (names:
         <span>其他（用頓號分開）</span>
         <input className="input" value={other} maxLength={100} placeholder="例：飲水機、床（次臥）" onChange={(e) => setOther(e.target.value)} />
       </label>
+      <p className="hint">加入後，業主在進度連結填尺寸。</p>
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>
           取消
@@ -187,7 +189,8 @@ function CaseItemSizes({ caseData, items, progressToken, onProgressLink, onChang
   return (
     <section id={itemSizesAnchor} className="stack" aria-labelledby="item-sizes-heading">
       <div className="row">
-        <h2 id="item-sizes-heading" className="section-title">
+        <h2 id="item-sizes-heading" className="section-title section-title--icon">
+          <DesignIcon shape="sizes" />
           家電家具尺寸{asked.length > 0 && <span className="muted size-count"> {missing.length > 0 ? `${asked.length} 項，還缺 ${missing.length} 項` : `${asked.length} 項都有了`}</span>}
         </h2>
         {!picking && (
@@ -196,7 +199,6 @@ function CaseItemSizes({ caseData, items, progressToken, onProgressLink, onChang
           </button>
         )}
       </div>
-      {asked.length === 0 && !picking && <p className="hint">冰箱、洗衣機、床等會影響櫃子和插座的尺寸，挑好後業主在進度連結填。</p>}
       {picking && (
         <AskPicker
           asked={asked.map(({ name }) => name)}

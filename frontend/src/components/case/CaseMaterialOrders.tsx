@@ -9,6 +9,7 @@ import { ordersToSend, vendorOrderMessage, type VendorGroup } from '../../lib/se
 import { orderableSelections } from '../../lib/selections.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import AskVendorLink from '../AskVendorLink.tsx'
+import DesignIcon from '../DesignIcon.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import MaterialPicker from '../MaterialPicker.tsx'
@@ -159,6 +160,7 @@ function MaterialOrderForm({ caseId, initial, isNew = false, trades, onSave, onD
           <span>預計到貨日（選填）</span>
           <input className="input" type="date" value={input.expectedOn} min={input.orderedOn || undefined} onChange={(e) => set('expectedOn', e.target.value)} />
         </label>
+        <p className="hint">晚於進場日或逾期沒到，首頁會提醒。</p>
         <div className="button-row button-row--split">
           <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>
             取消
@@ -358,7 +360,8 @@ function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Prop
   return (
     <section ref={section} id={materialOrdersAnchor} className="material-orders stack" aria-labelledby="material-orders-heading">
       <div className="row">
-        <h2 id="material-orders-heading" className="section-title">
+        <h2 id="material-orders-heading" className="section-title section-title--icon">
+          <DesignIcon shape="orders" />
           材料下訂{open.length > 0 && <span className="muted"> {open.length} 項未到</span>}
         </h2>
         {!adding && (
@@ -367,7 +370,6 @@ function CaseMaterialOrders({ caseData, refresh = 0, onLoaded, onChanged }: Prop
           </button>
         )}
       </div>
-      {data.orders.length === 0 && !adding && <p className="hint">向廠商訂的磁磚、木皮、衛浴；晚於師傅進場或逾期未到時首頁會提醒。</p>}
       {toSend.length > 0 && <VendorSend groups={toSend} address={caseData.address} />}
       <RowEditor rows={rows} row="new">
         <MaterialOrderForm

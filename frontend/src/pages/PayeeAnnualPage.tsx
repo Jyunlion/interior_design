@@ -11,7 +11,9 @@ import ReportYearSelect from '../components/ReportYearSelect.tsx'
 import { defaultAnnualYear, isAnnualYear } from '../lib/annualSummary.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { laborReceiptsOf } from '../lib/laborReceipts.ts'
+import { tradesByPaid, tradesInShort } from '../lib/payeeTrades.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
+import { usePrinting } from '../lib/usePrinting.ts'
 import { reportsApi } from '../api/reports.ts'
 import { payeeAnnualExportUrl } from '../api/exportUrls.ts'
 import { errorMessage } from '../api/request.ts'
@@ -91,7 +93,9 @@ type PayeeItemProps = { row: PayeeAnnualRow; year: string; open: boolean; arrive
 function PayeeItem({ row, year, open, arrived, onToggle, onChanged }: PayeeItemProps) {
   const item = useRef<HTMLLIElement>(null)
   const unsigned = laborReceiptsOf(row.expenses).made.filter(({ returned }) => !returned).length
-  const details = [row.trades.join('、'), row.aliases.length > 0 && `也記作 ${row.aliases.join('、')}`].filter(Boolean).join('・')
+  const printing = usePrinting()
+  const trades = tradesByPaid(row)
+  const details = [open || printing ? trades.join('、') : tradesInShort(trades), row.aliases.length > 0 && `也記作 ${row.aliases.join('、')}`].filter(Boolean).join('・')
   useEffect(() => {
     if (arrived) {
       item.current?.scrollIntoView?.({ block: 'start' })
@@ -102,17 +106,29 @@ function PayeeItem({ row, year, open, arrived, onToggle, onChanged }: PayeeItemP
     <li ref={item} className="payee-annual">
       <button type="button" className="list__button" aria-expanded={open} onClick={onToggle}>
         <span className="group__main">
-          <span className="group__title">{row.name}</span>
-          {details && <span className="muted">{details}</span>}
-          {row.largeCount > 0 && <span className="badge">單筆超過 2 萬 ×{row.largeCount}</span>}
-          {unsigned > 0 && <span className="badge badge--attention no-print">{unsigned} 張勞報單還沒簽回</span>}
-        </span>
-        <span className="group__aside">
-          <Money amount={row.paid} />
-          <span className="muted">{row.count} 筆</span>
-          {row.advance > 0 && (
-            <span className="muted">
-              其中代墊 <Money amount={row.advance} />
+          <span className="payee-annual__line">
+            <span className="group__title">{row.name}</span>
+            <span className="payee-annual__paid">
+              <span className="muted">{row.count} 筆</span>
+              <Money amount={row.paid} />
+            </span>
+          </span>
+          <span className="payee-annual__line">
+            <span className="muted">{details}</span>
+            {row.largeCount > 0 && (
+              <span className="badge">
+                <span className="visually-hidden">單筆</span>超過 2 萬 ×{row.largeCount}
+              </span>
+            )}
+          </span>
+          {(unsigned > 0 || row.advance > 0) && (
+            <span className="payee-annual__line">
+              <span>{unsigned > 0 && <span className="badge badge--attention no-print">{unsigned} 張勞報單還沒簽回</span>}</span>
+              {row.advance > 0 && (
+                <span className="muted">
+                  其中代墊 <Money amount={row.advance} />
+                </span>
+              )}
             </span>
           )}
         </span>
@@ -154,9 +170,7 @@ function PayeeBody({ payees, onChanged }: LoadedProps) {
       <Totals payees={payees} />
       <p className="notice">僅供準備扣繳憑單參考，所得類別與扣繳請洽記帳士。</p>
       <section className="report-section" aria-label="各付款對象">
-        <h2 className="section-title">
-          各付款對象
-        </h2>
+        <h2 className="section-title">各付款對象</h2>
         <PayeeList payees={payees} onChanged={onChanged} />
         <p className="hint no-print">同一位師傅被分成兩列時，到師傅頁加上別名即可合併。</p>
       </section>

@@ -237,9 +237,9 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 **設計與選材**
 - 設計表單（丈量、需求、開關插座、燈具、室內門、冷氣、櫃體、面材，[compact-design-sheets](plans/2026-12-24-compact-design-sheets.md)）用 `components/sheet/*`：依空間分組的摘要列加數量，點列在原地展開；超過一半的列相同的規格只在上方寫一次；先寫狀態，再用一張提醒卡（`SheetNotices`）：最急的一件附動作，其他一件一行，順序只定義在 `lib/sheetNotices.ts`；新增提醒加進去，不另開黃卡。底部列左邊是「更多」，次要動作用 `SheetActionItem` 登記；告訴師傅在提醒卡上。丈量底部是「下一格／下一個空間」，跟著鍵盤上移。
 - 定案總覽、空間總覽與會議紀錄（[final-and-spaces](plans/2026-12-24-final-and-spaces.md)）：沒定的分「等業主」「換你」；空間用照片認，沒有就用平面外框、再沒有用名稱色塊，完成度用小捲尺加「定了 N／M」（`SpaceTape`）；會議依時間排，決定在前。
-- 設計總覽（`DesignOverview`）的層次：下一步（`designStage.next`，不另立規則）在自己那一組變成大列，黃邊、實底圖示加一顆主要按鈕；要設計師處理的是黃底圖示加粗體字；等業主的圖示角落有時鐘；做完的打勾、字變淡；還沒輪到的收進該組下方虛線框，只留圖示與名稱，一點就開，有數量的（「7 間還沒選」）照寫。概算平常在「報價變更」，只有它是下一步時才列在這裡。每種表的圖示在 `lib/designShapes.ts`，全站同一張表用同一個。
+- 設計總覽（`DesignOverview`）的層次：下一步（`designStage.next`，不另立規則）在自己那一組變成大列，黃邊、實底圖示加一顆主要按鈕；要設計師處理的是黃底圖示加粗體字；等業主的圖示角落有時鐘；做完的打勾、字變淡；還沒輪到的收進該組下方虛線框，只留圖示與名稱，一點就開，有數量的（「7 間還沒選」）照寫。概算平常在「報價變更」，只有它是下一步時才列在這裡。每種表的圖示在 `lib/designShapes.ts`，用 `DesignIcon` 畫，全站同一張表用同一個。
 - 空間總覽（[one-page-per-space](plans/2026-12-24-one-page-per-space.md)）：設計分頁「圖面與定案」第一列，一間一頁集中所有清單；從空間頁點出去的網址帶 `space=`（`lib/spacePaths.ts`），返回回到那一間。還沒定的事用黃點加粗字（`.space-open`），已定的不標；沒照片的空間用照比例的平面外框（`RoomOutline`），不用捲尺刻度。
-- 選材頁（[material-wall](plans/2026-12-24-material-wall.md)）：照片牆在前，每格一個狀態；沒有照片的畫成樣品卡，不用虛線框；待處理收成一行。手機上選項蓋滿畫面並可切上下一項，1024px 以上開在牆的右邊。沒有照片用文字卡或一行，不留空位；沒傳過的寫「還沒請業主選」，傳了才寫「業主還在選」。放進報價前先列出要改的行、前後金額與含稅總額（[selection-price-to-quote](plans/2026-12-26-selection-price-to-quote.md)）。
+- 選材頁（[material-wall](plans/2026-12-24-material-wall.md)）：照片牆在前，每格一個狀態；沒有照片的畫成樣品卡，不用虛線框；待處理收成一行。手機上選項蓋滿畫面並可切上下一項，1024px 以上開在牆的右邊。沒有照片用文字卡或一行，不留空位；沒傳過的寫「還沒請業主選」，傳了才寫「業主還在選」。放進報價前先列出要改的行、前後金額與含稅總額（[selection-price-to-quote](plans/2026-12-26-selection-price-to-quote.md)）。今天去挑、面材表、軟裝採購是牆上方一排三格（`SelectionTools`，圖示加名稱，面材表另寫進度）；材料下訂、家電家具尺寸、業主自備品空著時各只留一列標題與「＋」，說明寫在打開的表單裡。
 - 材料庫與「從材料庫帶入」面板（[material-library-photos](plans/2026-12-25-material-library-photos.md)）：照片格在前，沒有照片畫成樣品卡；看完回到清單，搜尋、篩選與位置不變。素材庫各頁的搜尋與新增用 `.library-find` 放同一列，篩選用一列 `.chip-strip`。
 - 材料下訂的列一律用 `MaterialOrderRow`（[late-materials-first](plans/2026-12-25-late-materials-first.md)），晚到的說法只用 `materialOrderAlert`。跨案的「還沒到場的料」（[materials-at-risk](plans/2026-12-25-materials-at-risk.md)）分「會拖到師傅」（紅）與「快來不及」（琥珀），整頁只有一件標「先處理這件」並用主要按鈕（`FirstMark`）。
 - 今天去挑（[showroom-trip](plans/2026-12-26-showroom-trip.md)）：每項右側一顆相機鈕，主按鈕是「存好，再拍一款」；候選兩欄並排、左上標 A／B／C。
@@ -367,4 +367,5 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 ## 原則
 
 - 捲尺是唯一的裝飾，也是資訊：只用來表示「量到哪裡了」（金額、進度、完成度、期間），其他地方保持安靜。
+- 業主頁的照片與圖片圖面一律在頁內用 `PhotoViewer` 放大（選材 `SharePhotos`、圖面 `DrawingImage`），按返回回到原位；PDF 才開新分頁。
 - 業主頁像一份文件：清楚的標題、金額與要他做的一件事。設計提案例外，像作品集：第一眼是照片。

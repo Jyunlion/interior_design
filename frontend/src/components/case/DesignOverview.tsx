@@ -2,8 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { Case, DesignOverview as Overview, DesignStage, DesignStageStep, Measurement } from '../../api/types.ts'
 import type { CaseTabTarget } from '../../lib/caseTabs.ts'
-import { designRows, type DesignRow, type DesignRowGroup, type NextStep, type RowMark } from '../../lib/designOverview.ts'
-import { designShapes } from '../../lib/designShapes.ts'
+import { designRows, type DesignRow, type DesignRowGroup, type NextStep } from '../../lib/designOverview.ts'
 import { designStageStepNames, openQuoteId, visibleDesignStage } from '../../lib/designStage.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { loadLocalMeasurements } from '../../lib/localDrafts.ts'
@@ -11,6 +10,7 @@ import { matchesSaved } from '../../lib/measurements.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ActionBar from '../ActionBar.tsx'
+import DesignIcon from '../DesignIcon.tsx'
 import ErrorText from '../ErrorText.tsx'
 import '../../styles/design-overview.css'
 import { casePageApi } from '../../api/casePage.ts'
@@ -33,30 +33,12 @@ function Open({ opens, className, onShowTab, children }: OpenProps) {
   )
 }
 
-const badges: Partial<Record<RowMark, string>> = { done: 'm4 8.4 2.8 2.8L12 5.4', waiting: 'M8 4.4V8l2.4 1.6' }
-
-function RowIcon({ row: { key, mark } }: { row: DesignRow }) {
-  const badge = badges[mark]
-  return (
-    <span className="design-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24">
-        <path d={designShapes[key]} />
-      </svg>
-      {badge && (
-        <svg className="design-icon__badge" viewBox="0 0 16 16">
-          <path d={badge} />
-        </svg>
-      )}
-    </span>
-  )
-}
-
 function OverviewRow({ row, onShowTab }: { row: DesignRow; onShowTab: Props['onShowTab'] }) {
-  const { opens, title, text, mark, next } = row
+  const { key, opens, title, text, mark, next } = row
   return (
     <li className={next && 'design-next'}>
       <Open opens={opens} className={`design-row design-row--${mark}`} onShowTab={onShowTab}>
-        <RowIcon row={row} />
+        <DesignIcon shape={key} badge={mark === 'done' || mark === 'waiting' ? mark : undefined} />
         <span className="design-row__title">{title}</span>
         <span className="design-row__state">{text}</span>
         <span className="chevron" aria-hidden="true">
@@ -73,11 +55,11 @@ function OverviewRow({ row, onShowTab }: { row: DesignRow; onShowTab: Props['onS
 }
 
 function LaterRow({ row, onShowTab }: { row: DesignRow; onShowTab: Props['onShowTab'] }) {
-  const { opens, title, text, telling } = row
+  const { key, opens, title, text, telling } = row
   return (
     <li>
       <Open opens={opens} className="design-later__item" onShowTab={onShowTab}>
-        <RowIcon row={row} />
+        <DesignIcon shape={key} />
         <span>{title}</span>{' '}
         <span className={telling ? 'design-later__state' : 'visually-hidden'}>{text}</span>
       </Open>

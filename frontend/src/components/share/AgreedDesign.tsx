@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import type { AgreedDesign as Agreed, AgreedDocument, AgreedSelection, AgreedSpace } from '../../api/types.ts'
+import type { AgreedDesign as Agreed, AgreedDocument, AgreedSelection, AgreedSpace, CaseDocument } from '../../api/types.ts'
 import { type OpenPart, settledDesign, spaceSummary } from '../../lib/agreedDesign.ts'
 import { leftOpenText } from '../../lib/leftOpen.ts'
 import { formatDate } from '../../lib/format.ts'
 import { useSectionHash } from '../../lib/useSectionHash.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
 import DocumentLink from './DocumentLink.tsx'
+import DrawingLink from './DrawingLink.tsx'
 import DoorLineText from './DoorLineText.tsx'
 import AirconLineText from './AirconLineText.tsx'
 import LightLineText from './LightLineText.tsx'
@@ -14,9 +15,8 @@ import OutletLineText from './OutletLineText.tsx'
 import { cabinetTexts } from '../../lib/plainTerms.ts'
 import PlainTerms from './PlainTerms.tsx'
 import ShareFold from './ShareFold.tsx'
+import SharePhotos from './SharePhotos.tsx'
 import '../../styles/final-design.css'
-import { shareProgressDocumentUrl, sharePhotoUrl } from '../../api/shareUrls.ts'
-import { thumbUrl } from '../../api/fileUrls.ts'
 
 function Lines<T>({ title, lines, children }: { title?: string; lines: T[]; children: (line: T) => ReactNode }) {
   if (lines.length === 0) {
@@ -49,15 +49,7 @@ function SelectionLine({ token, selection }: { token: string; selection: AgreedS
       {selection.changing && <span>您正在考慮換款，選好之前照這個。</span>}
       {selection.surfaces && <span className="muted">用在：{selection.surfaces.join('、')}</span>}
       {selection.note && <span className="muted pre-wrap">{selection.note}</span>}
-      {selection.photoIds.length > 0 && (
-        <div className="photo-grid">
-          {selection.photoIds.map((id) => (
-            <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
-              <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${selection.item} 樣品照片`} />
-            </a>
-          ))}
-        </div>
-      )}
+      <SharePhotos token={token} ids={selection.photoIds} title={selection.item} spec={selection.spec} />
     </>
   )
 }
@@ -124,14 +116,12 @@ function agreedWord({ kind }: AgreedDocument): string {
   return kind === 'drawings' || kind === 'change_orders' ? '簽名' : '確認'
 }
 
-function DocumentLine({ token, document }: { token: string; document: AgreedDocument }) {
+function DocumentLine({ token, document, contentType }: { token: string; document: AgreedDocument; contentType?: string }) {
   const title = documentTitle(document)
   return (
     <>
       {document.documentId ? (
-        <a className="group__title document-link" href={shareProgressDocumentUrl(token, document.documentId)} target="_blank" rel="noreferrer">
-          {title}
-        </a>
+        <DrawingLink token={token} documentId={document.documentId} contentType={contentType} title={title} />
       ) : (
         <span className="group__title">{title}</span>
       )}
@@ -202,7 +192,7 @@ function OpenParts({ token, open }: { token: string; open: OpenPart[] }) {
   )
 }
 
-function AgreedDesign({ token, agreed: found, progress }: { token: string; agreed: Agreed; progress: Parameters<typeof settledDesign>[1] }) {
+function AgreedDesign({ token, agreed: found, progress }: { token: string; agreed: Agreed; progress: Parameters<typeof settledDesign>[1] & { documents?: CaseDocument[] } }) {
   const { agreed, open } = settledDesign(found, progress)
   const { spaces, sizes, documents } = agreed
   useSectionHash(true)
@@ -238,7 +228,7 @@ function AgreedDesign({ token, agreed: found, progress }: { token: string; agree
           )}
           {documents.length > 0 && (
             <ShareFold id="agreed-documents" title="確認過的文件" meta={`${documents.length} 份`} className="agreed-space">
-              <Lines lines={documents}>{(document) => <DocumentLine token={token} document={document} />}</Lines>
+              <Lines lines={documents}>{(document) => <DocumentLine token={token} document={document} contentType={progress.documents?.find(({ id }) => id === document.documentId)?.contentType} />}</Lines>
             </ShareFold>
           )}
         </section>

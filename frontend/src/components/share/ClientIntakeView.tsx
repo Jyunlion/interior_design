@@ -10,6 +10,7 @@ import ErrorText from '../ErrorText.tsx'
 import IntakePhotos from '../IntakePhotos.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import IntakeLifestyleFields from './IntakeLifestyleFields.tsx'
+import TellDesigner from './TellDesigner.tsx'
 import { errorMessage } from '../../api/request.ts'
 
 const maxPhotos = 10
@@ -134,7 +135,8 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
   if (intake.locked) {
     return (
       <div className="stack">
-        <p className="notice">設計師已經收到並依這份需求建立案件，要補充或修改請直接在 LINE 告訴設計師。</p>
+        <p className="notice notice--done">設計師已經收到，並依這份需求建立案件。</p>
+        <TellDesigner about="之前填的需求調查" asks="想補充或修改" label="要補充或修改，用 LINE 跟設計師說" />
         <SubmittedAnswers token={token} intake={intake} />
       </div>
     )

@@ -4129,6 +4129,25 @@ button.before-after-pick__slot {
   text-decoration: none;
 }
 
+.drawing-image {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  text-align: left;
+  cursor: zoom-in;
+}
+
+.drawing-image.document-link {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.drawing-image.document-preview-link {
+  width: 100%;
+}
+
 .document-preview-link__zoom {
   padding: 10px 16px;
   color: var(--primary);

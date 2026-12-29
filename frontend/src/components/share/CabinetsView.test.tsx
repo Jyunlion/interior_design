@@ -105,7 +105,8 @@ describe('CabinetsView', () => {
 
   it('says so when the designer sent the list again without changing it', () => {
     render(<Harness cabinets={{ lines: [shoes], awaiting: true, seen: 'v2', confirmed: null, ask: ask({ message: '太寬', answered: true }) }} />)
-    expect(screen.getByRole('region', { name: '設計師的修改' })).toHaveTextContent('設計師看過了，這份內容沒有改。還有疑問，請直接在 LINE 問設計師。')
+    expect(screen.getByRole('region', { name: '設計師的修改' })).toHaveTextContent('設計師看過了，這份內容沒有改。')
+    expect(decodeURIComponent(screen.getByRole('link', { name: '還有疑問，用 LINE 問設計師' }).getAttribute('href') ?? '')).toContain('，想請問：')
   })
 
   it('says what the designer changed since the last confirmation', () => {
