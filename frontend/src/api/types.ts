@@ -1771,6 +1771,7 @@ export type ReceivablesOverview = {
   deposits?: DepositDue[]
   unbilledCases?: UnbilledCase[]
   payoutsLeft?: number
+  pendingClaims?: PendingCrewClaim[]
 }
 
 export type UnbilledCase = { caseId: number; caseName: string; amount: number }

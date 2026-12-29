@@ -172,7 +172,8 @@ type ReceivablesOverview struct {
 	DepositsOutstanding int64        `json:"depositsOutstanding"`
 	Deposits            []DepositDue `json:"deposits"`
 
-	PayoutsLeft int `json:"payoutsLeft,omitempty"`
+	PayoutsLeft   int                `json:"payoutsLeft,omitempty"`
+	PendingClaims []PendingCrewClaim `json:"pendingClaims,omitempty"`
 }
 
 func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, error) {
@@ -211,6 +212,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 		readInto(&uninvoiced, s.uninvoicedPayments),
 		readInto(&book, s.crewPayeeBook),
 		readInto(&overview.PayoutsLeft, s.countPayoutsLeft),
+		readInto(&overview.PendingClaims, s.pendingCrewClaims),
 		readInto(&overview.RecentlyPaid, func(ctx context.Context) ([]Payable, error) {
 			return s.listRecentlyPaid(ctx, now, nil)
 		}),
@@ -226,6 +228,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	markSameDay(overview.Payables, reachedSameDay(uninvoiced, book, s.today()))
 	namePersons(overview.Payables, book)
 	namePersons(overview.RecentlyPaid, book)
+	nameClaimants(overview.PendingClaims, book)
 	overview.UnbilledCases = unbilledCases(active, billed)
 	overview.Margins = caseMargins(active, profits)
 	overview.summarize()

@@ -150,6 +150,11 @@ func TestTwoCrewsSharingANameAreNeverPutTogether(t *testing.T) {
 	if len(board.Payees) != 1 || board.PendingClaims[0].Person != board.PendingClaims[1].Person || board.PendingClaims[0].PersonName != "Ken" {
 		t.Fatalf("one crew with an alias = %+v", board)
 	}
+	var money store.ReceivablesOverview
+	tc.do(http.MethodGet, "/api/receivables", nil, http.StatusOK, &money)
+	if len(money.PendingClaims) != 2 || money.PendingClaims[1].Amount != 2000 || money.PendingClaims[1].PersonName != "Ken" {
+		t.Fatalf("claims waiting on the money page = %+v", money.PendingClaims)
+	}
 	tc.newContact(store.CrewContactInput{Name: "KEN", Aliases: []string{"阿 肯"}})
 	third := tc.unpaidExpense(wang, "Ken", 5000, "")
 	board = tc.payoutBoard()

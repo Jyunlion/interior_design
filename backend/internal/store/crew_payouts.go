@@ -121,15 +121,15 @@ func (s *Store) PayoutBoard(ctx context.Context) (PayoutBoard, error) {
 	for _, payout := range board.Payouts {
 		markSameDay(payout.Items, sameDay)
 	}
-	board.nameClaimants(book)
+	nameClaimants(board.PendingClaims, book)
 	board.addPayees(payables, book, accounts)
 	board.settlePayouts(book, accounts, s.Now())
 	return board, nil
 }
 
-func (board *PayoutBoard) nameClaimants(book domain.PayeeBook) {
-	for i := range board.PendingClaims {
-		claim := &board.PendingClaims[i]
+func nameClaimants(claims []PendingCrewClaim, book domain.PayeeBook) {
+	for i := range claims {
+		claim := &claims[i]
 		name, contactID := personOf(book, claim.Payee)
 		claim.PersonName, claim.Person = name, book.PersonKeyAt(claim.Payee, domain.WorkPlace{CaseID: claim.CaseID, Trade: claim.Trade})
 		if contactID == 0 && claim.phone != "" {
