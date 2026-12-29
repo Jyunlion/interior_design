@@ -44,7 +44,7 @@ describe('design overview', () => {
   it('lists the design work in the order it happens, each row leading to its screen', () => {
     const groups = designRows(caseOf(), null, today, false)
     expect(groups.map(({ title, rows }) => [title, ...rows.map((row) => row.title)])).toEqual([
-      ['見面與約定', '第一次見面要問的', '會議紀錄', '設計委託', '設計時程'],
+      ['見面與約定', '第一次見面要問的', '見面與會議紀錄', '設計委託', '設計時程'],
       ['需求與提案', '需求清單', '丈量尺寸', '設計提案'],
       ['圖面與定案', '空間總覽', '圖面', '選材', '面材表', '軟裝採購', '開關插座表', '燈具表', '室內門表', '冷氣配置表', '櫃體表', '定案總覽'],
     ])

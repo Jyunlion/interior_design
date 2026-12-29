@@ -601,7 +601,7 @@ function ChangeOrderPage() {
           </>
         )}
         {order && awaitingClient && (
-          <SendDocumentLink token={order.shareToken} message={message} needs={messageNeeds} link={findOpen('change_order', order.id)} />
+          <SendDocumentLink token={order.shareToken} message={message} needs={messageNeeds} link={findOpen('change_order', order.id)} onShared={() => setNotice('')} />
         )}
       </ActionBar>
     </main>

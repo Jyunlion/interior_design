@@ -943,7 +943,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           </>
         )}
         {awaitingClient && !quote.designCreditOutdated && (
-          <SendDocumentLink token={quote.shareToken} message={message} needs={messageNeeds} link={findOpen('quote', quote.id)} />
+          <SendDocumentLink token={quote.shareToken} message={message} needs={messageNeeds} link={findOpen('quote', quote.id)} onShared={() => setNotice('')} />
         )}
       </ActionBar>
     </main>

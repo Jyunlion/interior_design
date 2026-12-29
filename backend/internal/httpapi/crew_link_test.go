@@ -72,8 +72,7 @@ func TestCrewLinkShowsArrivalAndDrawingsAndTakesConfirmation(t *testing.T) {
 		t.Fatalf("date change should clear confirmation: %+v", assignment)
 	}
 
-	var opens []store.LinkOpen
-	opens = tc.openedLinks(fmt.Sprintf("/api/cases/%d/link-opens", c.ID))
+	opens := tc.openedLinks(fmt.Sprintf("/api/cases/%d/link-opens", c.ID))
 	if len(opens) != 1 || opens[0].Kind != store.ShareCrew || opens[0].TargetID != assignment.ID {
 		t.Fatalf("opens: %+v", opens)
 	}
