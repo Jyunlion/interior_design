@@ -111,6 +111,10 @@ func TestUsualCaseNeedsTwoCasesToGoBy(t *testing.T) {
 	if usual := YearCasesOf([]YearCaseInput{one, openYearCase(2, "", 200000, 130000)}, "2026-06-15").Usual; usual != (UsualCase{Profit: 60000, Cases: 2}) {
 		t.Errorf("with a signed case it is %+v, want the middle of 50000 and 70000", usual)
 	}
+	from := YearCasesOf([]YearCaseInput{one, openYearCase(2, "", 200000, 130000)}, "2026-06-15").UsualFrom
+	if len(from) != 2 || from[0].CaseID != 2 || from[0].Earned != 70000 || from[0].Completed || from[1].CaseID != 1 || from[1].Earned != 50000 || from[1].DesignFees != 10000 || from[1].AcceptedOn != "2026-02-01" {
+		t.Errorf("the usual case is worked out from %+v, want both cases, the best first", from)
+	}
 }
 
 func TestANewCaseIsPlacedByItsUsualLength(t *testing.T) {
