@@ -320,7 +320,7 @@ describe('PaymentsTab milestone editor', () => {
           fees = [{ ...fee, status: 'requested', requestedAt: '2026-12-01T00:00:00Z', shareToken: 'tok' }]
           return Promise.resolve(jsonResponse(fees[0]))
         }
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: fees, advances: [], unbilledAdvances: [] }))
@@ -362,7 +362,7 @@ describe('PaymentsTab milestone editor', () => {
           fees = [{ ...fees[0], receiptNo: 'AB-12345678' }]
           return Promise.resolve(jsonResponse(fees[0]))
         }
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: fees, advances: [], unbilledAdvances: [] }))
@@ -395,7 +395,7 @@ describe('PaymentsTab milestone editor', () => {
           bodies.push(JSON.parse(String(init.body)))
           return Promise.resolve(jsonResponse({ ...fee, status: 'paid', paidAt: '2026-12-02T00:00:00Z', paidAmount: 3000, shareToken: 'rcpt' }))
         }
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: [fee], advances: [], unbilledAdvances: [] }))
@@ -435,7 +435,7 @@ describe('PaymentsTab milestone editor', () => {
         if (method === 'POST' && url.endsWith('/receipt-link')) {
           return Promise.resolve(jsonResponse({ ...paid, shareToken: 'rcpt' }))
         }
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse({ milestones: [paid], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }))
@@ -466,7 +466,7 @@ describe('PaymentsTab milestone editor', () => {
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         calls.push(`${init?.method ?? 'GET'} ${url}`)
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse({ milestones: [paid], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }))
@@ -494,7 +494,7 @@ describe('PaymentsTab milestone editor', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse(opens))
         }
         return Promise.resolve(jsonResponse({ milestones: [paid, unopened], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }))
@@ -524,7 +524,7 @@ describe('PaymentsTab milestone editor', () => {
           milestone = { ...retention, retentionMonths: 6, retentionDueOn: '' }
           return Promise.resolve(jsonResponse(milestone))
         }
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse({ milestones: [milestone], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }))
@@ -563,7 +563,7 @@ describe('PaymentsTab milestone editor', () => {
           milestone = { ...milestone, status: 'requested', requestedAt: '2026-12-04T00:00:00Z', shareToken: 'tok', trigger: { ...milestone.trigger!, ready: false } }
           return Promise.resolve(jsonResponse(milestone))
         }
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse({ milestones: [milestone], suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: ['水電', '木作'] }))
@@ -633,7 +633,7 @@ describe('PaymentsTab milestone editor', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) =>
-        Promise.resolve(jsonResponse(String(input).endsWith('/link-opens') ? [] : { milestones: [milestone], suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: ['木作'] })),
+        Promise.resolve(jsonResponse(String(input).endsWith('/link-states') ? [] : { milestones: [milestone], suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: ['木作'] })),
       ),
     )
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
@@ -654,7 +654,7 @@ describe('PaymentsTab milestone editor', () => {
       vi.stubGlobal(
         'fetch',
         vi.fn((input: RequestInfo | URL) =>
-          Promise.resolve(jsonResponse(String(input).endsWith('/link-opens') ? [] : { milestones: [current], suggested: [], designFees: [], advances: [], unbilledAdvances: [] })),
+          Promise.resolve(jsonResponse(String(input).endsWith('/link-states') ? [] : { milestones: [current], suggested: [], designFees: [], advances: [], unbilledAdvances: [] })),
         ),
       )
       const { unmount } = render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
@@ -672,7 +672,7 @@ describe('PaymentsTab milestone editor', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-        if (String(input).endsWith('/link-opens')) {
+        if (String(input).endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([]))
         }
         if (init?.method === 'POST' && String(input).endsWith('/advances')) {
@@ -721,7 +721,7 @@ describe('PaymentsTab payment requests', () => {
         const url = String(input)
         const method = init?.method ?? 'GET'
         calls.push(`${method} ${url}`)
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([]))
         }
         if (method !== 'GET') {
@@ -1617,7 +1617,7 @@ describe('PaymentsTab studio profile reminder', () => {
         if (url.endsWith('/studio')) {
           return Promise.resolve(jsonResponse(studio))
         }
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([]))
         }
         if (init?.method === 'POST') {
@@ -1692,7 +1692,7 @@ describe('PaymentsTab before the quote is confirmed', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
-        if (url.endsWith('/link-opens') || url.endsWith('/quotes')) {
+        if (url.endsWith('/link-states') || url.endsWith('/quotes')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse({ milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: [], ...body }))

@@ -53,7 +53,7 @@ function renderPage(overview: SettlementOverview, onIssue: () => SettlementRecor
       if (url.endsWith('/settlement')) {
         return Promise.resolve(jsonResponse(overview))
       }
-      if (url.endsWith('/link-opens')) {
+      if (url.endsWith('/link-states')) {
         return Promise.resolve(jsonResponse([]))
       }
       return Promise.resolve(jsonResponse(caseData))
@@ -112,7 +112,7 @@ describe('SettlementPage', () => {
         if (url.endsWith('/settlement')) {
           return Promise.resolve(jsonResponse({ ready: true, current: settlement, latest: waiting }))
         }
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse(caseData))

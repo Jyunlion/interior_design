@@ -14,7 +14,7 @@ export function useLinkOpens(caseId: number): FindOpen {
       return
     }
     casePageApi
-      .listLinkOpens(caseId)
+      .listLinkStates(caseId)
       .then(setLinks)
       .catch(() => undefined)
   }, [caseId, recorded])

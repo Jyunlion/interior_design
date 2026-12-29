@@ -62,7 +62,7 @@ function stubServer(estimates: Estimate[], budget = 600000) {
     if (path === '/api/studio') {
       return { name: '林設計', phone: '02-1234', contactName: '', lineId: '' }
     }
-    return path.endsWith('/link-opens') ? [] : { id: 7, name: '林宅', clientName: '林小姐' }
+    return path.endsWith('/link-states') ? [] : { id: 7, name: '林宅', clientName: '林小姐' }
   }
   vi.stubGlobal(
     'fetch',

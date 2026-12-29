@@ -108,6 +108,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"PUT /api/cases/{id}/handbook":                     listInput(a.store.ChooseHandbook),
 		"POST /api/cases/{id}/handbook/issue":              listInput(a.store.IssueHandbook),
 		"GET /api/cases/{id}/link-opens":                   a.listLinkOpens,
+		"GET /api/cases/{id}/link-states":                  a.listLinkStates,
 		"DELETE /api/cases/{id}":                           a.deleteCase,
 		"GET /api/cases/{id}/export":                       a.exportCase,
 		"GET /api/cases/{id}/finish-changes":               a.listFinishChanges,

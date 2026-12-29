@@ -13,7 +13,15 @@ type allowedChange struct {
 	reason     string
 }
 
-var expectedChanges = []allowedChange{}
+const (
+	round13     = "73bb501a"
+	staysSigned = "已簽名的報價在新版送出後照樣有效，設計階段不退回等確認（docs/plans/2026-12-29-first-time-unaided.md）"
+)
+
+var expectedChanges = []allowedChange{
+	{production: round13, route: "/api/cases/{id}", field: "stage.design", reason: staysSigned},
+	{production: round13, route: "/api/share/{progress}", field: "progress.stage.design", reason: staysSigned},
+}
 
 func allowedFor(production string) []allowedChange {
 	current := []allowedChange{}

@@ -15,11 +15,11 @@ import { prefetch } from '../api/request.ts'
 function designRequests(caseId: number, view: DesignView): void {
   if (view === 'proposals') {
     casePageApi.listProposals(caseId)
-    casePageApi.listLinkOpens(caseId)
+    casePageApi.listLinkStates(caseId)
   } else if (view === 'design-agreement') {
     api.listDesignAgreements(caseId)
     casePageApi.listClientRequests(caseId)
-    casePageApi.listLinkOpens(caseId)
+    casePageApi.listLinkStates(caseId)
   } else if (view === 'design-steps') {
     casePageApi.getDesignSchedule(caseId)
   } else if (view === 'meetings') {
@@ -41,7 +41,7 @@ function designRequests(caseId: number, view: DesignView): void {
     casePageApi.listDrawingViews(caseId)
     casePageApi.drawingSet(caseId)
     plansApi.spots(caseId)
-    casePageApi.listLinkOpens(caseId)
+    casePageApi.listLinkStates(caseId)
   } else {
     casePageApi.designOverview(caseId)
   }
@@ -53,11 +53,11 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
   } else if (tab === 'quotes' && quoteView === 'changes') {
     casePageApi.listChangeOrders(caseId)
     casePageApi.listClientRequests(caseId)
-    casePageApi.listLinkOpens(caseId)
+    casePageApi.listLinkStates(caseId)
   } else if (tab === 'quotes') {
     api.listQuotes(caseId)
     casePageApi.listClientRequests(caseId)
-    casePageApi.listLinkOpens(caseId)
+    casePageApi.listLinkStates(caseId)
     casePageApi.listEstimates(caseId)
     laterItemsApi.list(caseId)
   } else if (tab === 'payments' && moneyView === 'expenses') {
@@ -71,13 +71,13 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
   } else if (tab === 'payments') {
     casePageApi.listPayments(caseId)
     api.listQuotes(caseId)
-    casePageApi.listLinkOpens(caseId)
+    casePageApi.listLinkStates(caseId)
     api.getStudio()
   } else if (tab === 'site' && siteView === 'schedule') {
     casePageApi.listCaseSchedule(caseId)
     casePageApi.listCrewIssues(caseId)
     casePageApi.listCaseAppointments(caseId)
-    casePageApi.listLinkOpens(caseId)
+    casePageApi.listLinkStates(caseId)
     casePageApi.listCrews()
     casePageApi.listCrewContacts()
     casePageApi.listCrewNameDismissals()
@@ -132,7 +132,7 @@ export function prefetchQuoteCase(caseId: number): void {
     casePageApi.getCase(caseId)
     casePageApi.listClientRequests(caseId)
     casePageApi.listMeasurements(caseId)
-    casePageApi.listLinkOpens(caseId)
+    casePageApi.listLinkStates(caseId)
     casePageApi.listEstimates(caseId)
     casePageApi.listOutlets(caseId)
     casePageApi.listCabinets(caseId)

@@ -27,7 +27,7 @@ const nothingDependsOnThese: readonly string[] = [
   'components/case/useConcealedPhotos.ts: concealedPhotos',
   'components/share/DesignDateChanges.tsx: getShare',
   'components/useListCrews.ts: listCaseSchedule',
-  'useLinkOpens.ts: listLinkOpens',
+  'useLinkOpens.ts: listLinkStates',
   'pages/CaseFormPage.tsx: holidayCoverage',
   'pages/CaseFormPage.tsx: listMeasurements',
   'pages/CaseListPage.tsx: listCases',

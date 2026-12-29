@@ -28,7 +28,7 @@ function openQuote(exclusions: string[], leftOut: LeftOutItem[] = []) {
       }
       const answer = url.endsWith('/studio') ? studio
         : url.endsWith('/payments') ? { milestones }
-          : url.endsWith('/link-opens') ? []
+          : url.endsWith('/link-states') ? []
             : url.includes('/quotes/') ? { ...quote, exclusions: body.exclusions ?? exclusions, leftOut: body.leftOut ?? leftOut }
               : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
       return Promise.resolve(new Response(JSON.stringify(answer), { headers: { 'Content-Type': 'application/json' } }))

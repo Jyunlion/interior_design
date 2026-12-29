@@ -22,7 +22,7 @@ describe('QuotesTab', () => {
     const opens = [{ kind: 'quote', targetId: 4, firstOpenedAt: '2026-12-10T06:05:00Z', lastOpenedAt: '2026-12-10T06:05:00Z', openCount: 1 }]
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/link-opens') ? opens : quotes))),
+      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/link-states') ? opens : quotes))),
     )
     render(
       <MemoryRouter>
@@ -143,7 +143,7 @@ describe('QuotesTab', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       calls.push(`${init?.method ?? 'GET'} ${url}`)
-      return Promise.resolve(jsonResponse(url.endsWith('/valid-until') ? { ...quote, expired: false, validUntil: '2999-01-31' } : url.endsWith('/reminded') ? { ...quote, expired: false, lastRemindedAt: new Date().toISOString(), remindCount: 1 } : url.endsWith('/quotes') ? [quote, ...older] : url.endsWith('/link-opens') ? [link] : []))
+      return Promise.resolve(jsonResponse(url.endsWith('/valid-until') ? { ...quote, expired: false, validUntil: '2999-01-31' } : url.endsWith('/reminded') ? { ...quote, expired: false, lastRemindedAt: new Date().toISOString(), remindCount: 1 } : url.endsWith('/quotes') ? [quote, ...older] : url.endsWith('/link-states') ? [link] : []))
     }))
     return calls
   }
