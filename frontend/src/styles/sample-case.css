@@ -1,5 +1,5 @@
 .sample-case {
-  padding: 4px 6px 10px 14px;
+  padding: 0 6px 6px 14px;
   border: 1px dashed var(--muted);
   border-radius: var(--radius-group);
 }
@@ -28,10 +28,10 @@
 .sample-case__stop {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   align-items: center;
   width: 100%;
-  padding: 4px 0;
+  padding: 0;
   border: 0;
   border-radius: var(--radius-control);
   background: none;
@@ -46,8 +46,8 @@
 .sample-case__stop::before {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background: var(--primary-soft);
   color: var(--primary);

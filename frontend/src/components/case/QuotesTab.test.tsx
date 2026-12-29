@@ -56,13 +56,13 @@ describe('QuotesTab', () => {
     expect(step).toHaveAttribute('href', to)
     expect(step).toHaveClass('button--primary')
     expect(document.querySelectorAll('.button--primary')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: '建立新版本報價（複製已確認版）' })).toHaveClass('button--secondary')
+    expect(screen.getByRole('button', { name: '照這份做第 2 版' })).toHaveClass('button--secondary')
   })
 
   it('leaves only the quiet new version button once billed and scheduled', async () => {
     stubCase(['confirmed'], { milestones: [requested] }, [{ id: 3 }])
     render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
-    expect(await screen.findByRole('button', { name: '建立新版本報價（複製已確認版）' })).toHaveClass('button--secondary')
+    expect(await screen.findByRole('button', { name: '照這份做第 2 版' })).toHaveClass('button--secondary')
     expect(document.querySelector('.button--primary')).toBeNull()
   })
 
@@ -79,7 +79,7 @@ describe('QuotesTab', () => {
     expect(await screen.findByRole('button', { name: /^工程合約書/ })).toBeInTheDocument()
     unmount()
     render(<MemoryRouter><QuotesTab caseData={{ ...caseData, acceptedAt: '2026-12-01T00:00:00Z' }} /></MemoryRouter>)
-    await screen.findByRole('button', { name: '建立新版本報價（複製已確認版）' })
+    await screen.findByRole('button', { name: '照這份做第 2 版' })
     expect(screen.queryByRole('button', { name: /工程合約書/ })).toBeNull()
   })
 
@@ -183,7 +183,23 @@ describe('QuotesTab', () => {
   it('folds older versions and says which one is signed', async () => {
     stubSent(sentQuote, [{ ...sentQuote, id: 4, version: 1, status: 'confirmed', expired: false, total: 48000, confirmedBy: '林小姐', confirmedAt: '2020-01-01T03:00:00Z' }])
     render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
-    expect(await screen.findByText(/^第 1 版已簽(?!名)/)).toHaveTextContent('NT$ 48,000')
-    expect(screen.getByRole('heading', { name: '之前 1 版' }).closest('details')).not.toHaveAttribute('open')
+    expect(await screen.findByText('第 1 版已簽')).toBeInTheDocument()
+    const fold = screen.getByRole('heading', { name: '之前 1 版' }).closest('details')
+    expect(fold).not.toHaveAttribute('open')
+    expect(fold).toHaveTextContent('NT$ 48,000')
+  })
+
+  it('says the signed amount once, in the line that explains the contract', async () => {
+    const summary = { confirmedQuoteTotal: 1586110, approvedChangeTotal: 36000, pendingChangeTotal: 0, contractTotal: 1622110 }
+    stubCase(['confirmed'], {})
+    const { unmount } = render(<MemoryRouter><QuotesTab caseData={{ ...caseData, coverPhotoId: 3, summary } as Case} /></MemoryRouter>)
+    const card = (await screen.findByRole('link', { name: '第 1 版報價' })).closest('article')
+    expect(screen.getByRole('region', { name: '目前合約' })).toHaveTextContent(/1,622,110.*原報價 NT\$ 1,586,110.*已簽變更 \+NT\$ 36,000/)
+    expect(card).not.toHaveTextContent('1,586,110')
+    expect(card?.querySelector('img')).toBeNull()
+    unmount()
+    render(<MemoryRouter><QuotesTab caseData={{ ...caseData, summary: { ...summary, approvedChangeTotal: 0, contractTotal: 1586110 } } as Case} /></MemoryRouter>)
+    expect((await screen.findByRole('link', { name: '第 1 版報價' })).closest('article')).toHaveTextContent('NT$ 1,586,110')
+    expect(screen.queryByRole('region', { name: '目前合約' })).toBeNull()
   })
 })
