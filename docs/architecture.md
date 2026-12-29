@@ -206,7 +206,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **快速新增**：`POST /api/cases/{id}/quick-records` 帶每份草稿的鑰匙，`quick_records` 與新增同一個交易；冪等：同一把鑰匙再送只回先前那一筆。新的種類加進 `store/quick_records.go` 與 `lib/quickContent.ts`，不要另開會自動重送的端點。同角度照片（`spotPhoto`）也走這裡。可帶 `photoItem: {itemId, photoId}` 存進隱蔽工程項目，項目不在這案回 400。
 - **離線**：`frontend/src/offline/` 的 Service Worker 由 `offlineShell.ts` 在 build 時產生 `/sw.js`，只給登入後的設計師頁用；只有 `offline/rules.ts` 列出的讀取端點會存在裝置上，新端點要離線可看才加入，加之前確認沒有成本。`sessions.password_mark` 讓改密碼後舊登入失效。關閉時 `/sw.js` 帶 `X-Offline-App: off`，頁面看到就重複註冊清除程式直到清完；kill switch 見 [deploy.md](deploy.md)。
 - **照片尺寸**：網址加 `?size=thumb`（長邊 480）或 `?size=screen`（長邊 1280），延遲產生（lazy）並存在原檔旁；刪照片一律經過 `withThumbs`，三個檔一起刪。`PhotoUploader` 一次傳一張，順序照選取（`lib/pickOrder.ts`）。`servePhoto` 用 `Photo.Version(size)` 當 ETag，快取一天，過期後沒變就回 304；改縮圖尺寸或品質時會跟著變。
-- **首次載入分檔**：`frontend/codeSplitting.ts` 依 import 關係分成 `core`、`routes`、`shared`、`share`、`anywhere`、`designer`、`home`、`case`，`share_preload.go` 依網址預載；改檔名或頁面路徑時兩邊一起改（有測試）。首頁與案件頁要保持延遲載入，靜態 import 會讓它們回到入口檔。
+- **首次載入分檔**：`frontend/codeSplitting.ts` 依 import 關係分成 `core`、`routes`、`shared`（分享頁與首頁都用）、`shared-later`（分享頁與案件頁用、首頁不用）、`share`、`anywhere`、`designer`、`home`、`case`，`share_preload.go` 依網址預載；改檔名或頁面路徑時兩邊一起改（有測試）。首頁與案件頁要保持延遲載入，靜態 import 會讓它們回到入口檔。
   - 設計師的頁面與路由加在 `src/DesignerApp.tsx`（自成一檔，首頁與案件頁畫完才下載），外框在 `src/DesignerShell.tsx`（`routes` 檔）；都不加在 `App.tsx`，否則業主與師傅也會下載。
   - 延遲載入的元件一律用 `lazyPage` 或 `deskPart`，測試會先載入它們（`src/test/lazyModules.ts`）；巢狀 `<Routes>` 必須有 `path="*"`（`nestedRoutes.test.tsx` 檢查）。
   - 登入後的背景工作（預載其他畫面、離線設定、補送「＋」記錄）一律經 `whenPageReady`（`src/lib/pageWork.ts`），等眼前畫面的程式與資料到齊才開始，最多等 10 秒。

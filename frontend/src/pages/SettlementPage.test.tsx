@@ -164,4 +164,14 @@ describe('SettlementPage', () => {
       vi.useRealTimers()
     }
   })
+
+  it('says the client paid and never offers another version for it', async () => {
+    const paid = { payments: [], total: 500000, due: 0 }
+    renderPage({ ready: true, current: { ...settlement, payments: [], paidTotal: 500000, balance: 0, dueNow: 0 }, latest: { ...confirmed, changed: false, paid } }, () => confirmed)
+    expect(await screen.findByText('業主已付清')).toHaveTextContent('業主已付清NT$ 500,000')
+    expect(screen.queryByRole('button', { name: /產生/ })).not.toBeInTheDocument()
+    const text = decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
+    expect(text).toContain('「信義區住宅」已收到 NT$ 500,000，尾款已付清，謝謝您')
+    expect(text).not.toContain('簽名確認')
+  })
 })

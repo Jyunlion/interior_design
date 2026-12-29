@@ -123,11 +123,11 @@ func (s *Store) markSettlementChanges(ctx context.Context, scope caseScope, reco
 		return err
 	}
 	for i := range records {
-		same, err := sameSettlement(snapshots[i], current[records[i].CaseID].settlement)
+		stands, err := stillStands(snapshots[i], records[i].ConfirmedAt != nil, current[records[i].CaseID].settlement)
 		if err != nil {
 			return err
 		}
-		records[i].Changed = !same
+		records[i].Changed = !stands
 		records[i].ShareToken = tokens[records[i].ID]
 	}
 	return nil

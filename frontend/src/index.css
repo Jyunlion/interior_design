@@ -2225,6 +2225,25 @@ details:where([open]) > summary::after {
   }
 }
 
+.held-retention {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  font-weight: 700;
+}
+
+.held-retention small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
 .payment-notice__preview {
   margin: 0;
   padding: 10px 12px;

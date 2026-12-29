@@ -1136,6 +1136,7 @@ export type ShareView = {
   contract?: { quoteTotal: number; otherApprovedChange: number }
   settlement?: SettlementRecord
   settlementTransfer?: SettlementTransfer
+  heldRetention?: HeldRetention
   punch?: SharePunch
   drawingApproval?: DrawingApprovalView
 }
@@ -2135,6 +2136,19 @@ export type Settlement = {
   advanceBalance?: number
 }
 
+export type SettlementReceived = { name: string; amount: number; paidOn: string; receiptNo?: string }
+
+export type SettlementPaid = {
+  payments: SettlementReceived[]
+  total: number
+  due: number
+  retentionHeld?: number
+  designDue?: number
+  advanceDue?: number
+}
+
+export type HeldRetention = { amount: number; months: number; dueOn?: string }
+
 export type SettlementRecord = {
   id: number
   caseId: number
@@ -2151,6 +2165,7 @@ export type SettlementRecord = {
   remindCount?: number
   refunds?: ClientRefund[]
   refundedTotal?: number
+  paid?: SettlementPaid
 }
 
 export type SettlementOverview = {
@@ -3363,6 +3378,7 @@ export type CaseHandover = Handover & {
   openedAt: string | null
   lastRemindedAt: string | null
   remindCount: number
+  heldRetention?: HeldRetention
 }
 
 

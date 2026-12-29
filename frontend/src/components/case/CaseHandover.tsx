@@ -26,6 +26,7 @@ import { differs, useGuardedClose, useGuardedSend, useUnsavedEdit } from '../../
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
+import HeldRetentionLine from '../HeldRetentionLine.tsx'
 import OpenedForm from '../OpenedForm.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
@@ -306,6 +307,7 @@ function CaseHandover({ caseData }: Props) {
             {data.signedBy} 已於 {formatNearDateTime(data.signedAt)} 簽收 {data.items.length} 項，清單已鎖定。
           </p>
           {data.signed && <SignatureImage src={signatureUrl('handover', caseData.id)} name={data.signedBy} />}
+          {data.heldRetention && <HeldRetentionLine held={data.heldRetention} left="還沒收" when="可以請款" />}
         </>
       )}
       {!locked && data.token && data.items.length > 0 && (

@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router'
-import type { ShareClosing, ShareView } from '../api/types.ts'
+import type { ShareClosing, ShareMoneyLine, ShareView } from '../api/types.ts'
 import Money from '../components/Money.tsx'
 import SettlementStatement from '../components/SettlementStatement.tsx'
 import PrintButton from '../components/share/PrintButton.tsx'
@@ -9,6 +9,7 @@ import ShareLoading from '../components/share/ShareLoading.tsx'
 import ShareTopBar from '../components/share/ShareTopBar.tsx'
 import { slashDate } from '../lib/dateText.ts'
 import { formatDate } from '../lib/format.ts'
+import { signedDueNote } from '../lib/settlementPaid.ts'
 import { longestWarranty } from '../lib/warranty.ts'
 import { useProgressExtra } from '../lib/useProgressExtra.ts'
 import { useStudioLook } from '../lib/useStudioLook.ts'
@@ -99,6 +100,11 @@ function Handover({ handover }: { handover: NonNullable<ShareClosing['handover']
   )
 }
 
+function retentionDays(lines: ShareMoneyLine[]): string {
+  const days = lines.flatMap((line) => (line.retention && !line.retentionDue && line.retentionDueOn ? [line.retentionDueOn] : []))
+  return [...new Set(days)].map((day) => `${slashDate(day)} 起`).join('、')
+}
+
 function Payments({ progress }: { progress: Progress }) {
   const money = progress.money
   const sections = [
@@ -121,6 +127,17 @@ function Payments({ progress }: { progress: Progress }) {
             <Money amount={money.paidTotal} />
           </dd>
         </div>
+        {money.retentionHeld > 0 && (
+          <div className="statement__row">
+            <dt>
+              保留款，日後再付
+              <small>{retentionDays(money.construction.lines)}</small>
+            </dt>
+            <dd>
+              <Money amount={money.retentionHeld} />
+            </dd>
+          </div>
+        )}
         <div className="statement__row statement__row--due">
           <dt>尚未付合計</dt>
           <dd>
@@ -210,7 +227,7 @@ function ClosingPackPage() {
           <p className="muted">
             第 {closing.settlement.version} 版・{closing.settlement.confirmedBy} 於 {formatDate(closing.settlement.confirmedAt)} 確認
           </p>
-          <SettlementStatement settlement={closing.settlement.settlement} refunds={closing.settlement.refunds} />
+          <SettlementStatement settlement={closing.settlement.settlement} refunds={closing.settlement.refunds} pastNote={signedDueNote(closing.settlement)} />
         </section>
       )}
       {view.studio && <StudioFooter studio={view.studio} />}
