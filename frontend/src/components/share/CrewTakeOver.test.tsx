@@ -46,9 +46,16 @@ describe('CrewTakeOver', () => {
     expect(within(card).getByText('木作')).toBeInTheDocument()
     expect(document.querySelectorAll('.button--primary')).toHaveLength(1)
     expect(screen.getByRole('button', { name: '做完了，回報完工' })).toBeEnabled()
-    fireEvent.click(screen.getByRole('button', { name: '都沒問題' }))
+    fireEvent.click(screen.getByRole('button', { name: '我到了，都沒問題' }))
     await waitFor(() => expect(onUpdated).toHaveBeenCalled())
+    expect(onUpdated.mock.calls[0][0].crew.takeOver.answer.reported).toBe(false)
+    expect(await screen.findByText('✓ 已告訴設計師你到了，都沒問題')).toBeInTheDocument()
     expect(sent).toEqual([{ url: '/api/share/t/take-over', body: { name: '阿彩', description: '', waiting: false, photoIds: [], fine: true, seen: 'abc123' } }])
+  })
+
+  it('still asks for the arrival when the crew only came to look the day before', () => {
+    show(answered({ at: '2026-12-14T08:00:00Z', reported: true }))
+    expect(screen.getByRole('button', { name: '我到了' })).toHaveClass('button--primary')
   })
 
   it('reports a problem with words through the same link', async () => {
@@ -66,7 +73,7 @@ describe('CrewTakeOver', () => {
   it('gives the main action back to the work once answered, and a wrong tap can still be corrected', () => {
     show({ ...answered(), endsOn: '2026-12-15' })
     expect(document.querySelector('.crew-take-over__answer')).toHaveTextContent('✓ 08:10 阿彩看過木作做好的地方，都沒問題')
-    expect(screen.queryByRole('button', { name: '都沒問題' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '我到了，都沒問題' })).toBeNull()
     expect(screen.getByRole('button', { name: '做完了，回報完工' })).toHaveClass('button--primary')
     fireEvent.click(screen.getByRole('button', { name: '按錯了，有問題' }))
     expect(screen.getByRole('form', { name: '回報現場問題' })).toBeInTheDocument()
@@ -90,7 +97,7 @@ describe('CrewTakeOver', () => {
     const card = screen.getByRole('region', { name: '開工前先看一眼' })
     expect(within(card).getByText('明天')).toBeInTheDocument()
     expect(within(card).getAllByRole('listitem')).toHaveLength(3)
-    expect(within(card).queryByRole('button', { name: '都沒問題', hidden: true })).toBeNull()
+    expect(within(card).queryByRole('button', { name: '我到了，都沒問題', hidden: true })).toBeNull()
     expect(within(card).getByRole('button', { name: '先去看過，有問題拍照回報', hidden: true })).toBeInTheDocument()
   })
 
@@ -104,7 +111,7 @@ describe('CrewTakeOver', () => {
   it('waits behind confirming the visit and is absent when there is nothing to take over', () => {
     show({ ...crew, confirmedAt: null })
     expect(screen.getByRole('button', { name: '可以進場，確認' })).toHaveClass('button--primary')
-    expect(screen.getByRole('button', { name: '都沒問題' })).toHaveClass('button--secondary')
+    expect(screen.getByRole('button', { name: '我到了，都沒問題' })).toHaveClass('button--secondary')
   })
 
   it('shows nothing without a previous trade', () => {

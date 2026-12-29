@@ -1,7 +1,7 @@
 import type { Appointment, Case, CrewAssignment } from '../api/types.ts'
 import { caseVisitsPath } from './agendaPath.ts'
 import { siteVisitPath } from './siteVisitPath.ts'
-import { formatDay, addDays } from './dateText.ts'
+import { addDays, formatDay, taipeiDay } from './dateText.ts'
 import { timeInTaipei } from './format.ts'
 import { doneOnDay, scheduledCrewsOnDay } from './crewsOnDay.ts'
 import { schedulePath, materialOrderCasePath } from './casePlaces.ts'
@@ -48,7 +48,7 @@ function visitRow(visit: Appointment): AgendaRow {
 
 function crewNow({ arrivedAt, takeOver, startsOn, confirmedAt, confirmedByPhone }: CrewAssignment, today: string): string {
   const cameAt = arrivedAt ?? takeOver?.at
-  if (cameAt && startsOn === today) {
+  if (cameAt && startsOn === today && taipeiDay(cameAt) === today) {
     return `${timeInTaipei(cameAt)} 到工地`
   }
   return confirmedAt === null ? '' : confirmedByPhone ? '電話確認' : '師傅已確認'

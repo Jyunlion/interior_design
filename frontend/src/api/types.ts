@@ -472,7 +472,10 @@ export type ChangeOrder = {
   remindCount?: number
   billing?: ChangeOrderBilling
   parked?: boolean
+  crewAsked?: CrewCost
 }
+
+export type CrewCost = { trade: string; amount: number; unit: string; quantityMilli: number }
 
 export type ChangeOrderInput = {
   title: string

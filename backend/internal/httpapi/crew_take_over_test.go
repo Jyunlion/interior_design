@@ -102,6 +102,9 @@ func TestTheNextCrewSaysTheSiteIsFine(t *testing.T) {
 		t.Fatalf("answer = %+v", taken.Answer)
 	}
 	first := taken.Answer.At
+	if arrived := tc.shareView(site.token).Crew.ArrivedAt; arrived == nil || !arrived.Equal(first) {
+		t.Errorf("saying the site is fine recorded the arrival at %v, want %v", arrived, first)
+	}
 	*tc.clock = tc.clock.Add(time.Hour)
 	if again := tc.takeOver(site.token, site.fine(), http.StatusOK); !again.Answer.At.Equal(first) {
 		t.Errorf("a second tap moved the time to %v", again.Answer.At)

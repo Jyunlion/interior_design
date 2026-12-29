@@ -1,5 +1,6 @@
 import type { ShareCrew } from '../api/types.ts'
 import { claimableOnceDone } from './claimStages.ts'
+import { taipeiDay } from './dateText.ts'
 import { openReturnedClaims } from './crewClaims.ts'
 import { crewReviewState } from './crewDoneReview.ts'
 import { crewPayAckPending } from './crewPay.ts'
@@ -59,7 +60,8 @@ export function hasStarted(crew: Pick<ShareCrew, 'confirmedAt' | 'doneAt' | 'sta
 }
 
 export function asksArrival({ startsOn, arrivedAt, labor, takeOver }: Pick<ShareCrew, 'startsOn' | 'arrivedAt' | 'labor' | 'takeOver'>, today: string): boolean {
-  return startsOn === today && !arrivedAt && !labor && !takeOver
+  const lookedAhead = takeOver?.answer !== undefined && taipeiDay(takeOver.answer.at) !== today
+  return startsOn === today && !arrivedAt && !labor && (!takeOver || lookedAhead)
 }
 
 export function pastLastDay(crew: Pick<ShareCrew, 'doneAt' | 'endsOn'>, today: string): boolean {

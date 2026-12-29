@@ -67,6 +67,23 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.getAllByText('NT$ 92,000').length).toBeGreaterThan(0)
   })
 
+  it('fills the cost with what the crew named and leaves the price for the designer', async () => {
+    const asked = { ...saved, title: '水管爛掉，要兩工', crewAsked: { trade: '水電', amount: 3500, unit: '工', quantityMilli: 2000 } }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => respond(String(input).endsWith('/change-orders/9') ? asked : String(input).endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '' } : [])))
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/成本填了師傅報的 NT\$\s3,500／工/)).toHaveTextContent('只有你')
+    fireEvent.click(screen.getByRole('button', { name: /水管爛掉，要兩工/ }))
+    expect(screen.getByText(/^成本 NT\$\s3,500$/)).toBeInTheDocument()
+    expect(screen.getByLabelText('單價（元）')).toHaveValue('')
+    expect(screen.getByLabelText('數量')).toHaveValue('2')
+  })
+
   it('restores an unsaved new change order after leaving the page', () => {
     vi.stubGlobal('fetch', vi.fn(() => respond({ id: 7, name: '王宅', clientName: '' })))
     const first = renderNew()

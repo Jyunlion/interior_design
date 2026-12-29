@@ -36,9 +36,9 @@ import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { changeOrderNeedsReminder } from '../lib/clientReminders.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
-import { formatDateTime, formatShortDateTime, todayInTaipei } from '../lib/format.ts'
+import { formatDateTime, formatShortDateTime, todayInTaipei, unbrokenMoney } from '../lib/format.ts'
 import { selectionPath, selectionsFromChangeOrder } from '../lib/selections.ts'
-import { blankItem, draftAmount, isUntouchedBlank, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+import { blankItem, crewCostItem, draftAmount, isUntouchedBlank, lumpSumUnit, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
@@ -148,7 +148,7 @@ function ChangeOrderPage() {
       .getChangeOrder(orderId)
       .then((loaded) => {
         const { title, reason, photoIds, replyDays } = loaded
-        const drafts = toDraftItems(loaded.items)
+        const drafts = loaded.crewAsked ? [crewCostItem(loaded.crewAsked, title)] : toDraftItems(loaded.items)
         const extraDays = loaded.extraDays > 0 ? String(loaded.extraDays) : ''
         setOrder(loaded)
         setCaseId(loaded.caseId)
@@ -505,6 +505,12 @@ function ChangeOrderPage() {
           </label>
           {takenBackToEdit && <TakenBackNotice resendLabel="送給業主簽認" />}
           <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} caseId={caseId} startWithLater={addsLater} allowDeduction spaces={spaces} needSpaces={needSpaces} deskNote={deskNote} />
+          {order?.crewAsked && (
+            <p className="hint">
+              成本填了師傅報的 {unbrokenMoney(order.crewAsked.amount)}
+              {order.crewAsked.unit !== lumpSumUnit && `／${order.crewAsked.unit}`} <SeenBy who="me" />
+            </p>
+          )}
           {draftBillingText && <p className="notice">{draftBillingText}</p>}
           {afterSign && (
             <p className={`budget-after ${afterSign.state === 'within' ? 'muted' : afterSign.state === 'over' ? 'text-danger' : 'text-warning'}`} data-state={afterSign.state}>

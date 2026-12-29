@@ -15,7 +15,16 @@
 }
 
 .crew-share .share-fold {
-  padding: 0 12px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.crew-share .share-fold > .notice {
+  margin: 12px 12px 0;
+}
+
+.crew-share .share-fold__body {
+  padding: 0 12px 12px;
 }
 
 .crew-share > .share-fold:has(+ .share-fold) {
@@ -34,11 +43,12 @@
   align-items: center;
   gap: 12px;
   min-height: 60px;
-  padding-block: 8px;
+  padding: 8px 40px 8px 12px;
 }
 
 .crew-share .share-fold__summary::after {
   top: calc(50% - 0.7em);
+  right: 12px;
 }
 
 .share-fold__text {
