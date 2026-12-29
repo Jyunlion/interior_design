@@ -36,6 +36,12 @@ describe('replies that just came in', () => {
     expect(fresh([reply('crew_claim', '請款'), reply('client_request', '今天問的', '2026-12-19T20:00:00Z')])).toEqual(['今天問的', '請款'])
   })
 
+  it('puts a signature before everything else', () => {
+    const signed = reply('quote_confirmed', '第 2 版報價', '2026-12-20T00:30:00Z')
+    const asked = reply('client_request', '想調整')
+    expect(freshReplies({ waiting: [asked, signed], since: '2026-12-19T02:00:00Z', cases: [], atTop: [], snoozed: [] })).toEqual([signed, asked])
+  })
+
   it('puts what the client chose right after the questions, above any number of claims and transfers', () => {
     const claims = Array.from({ length: 30 }, (_, index) => reply('crew_claim', `請款 ${index}`, `2026-12-20T02:${String(index).padStart(2, '0')}:00Z`, index))
     const transfers = Array.from({ length: 10 }, (_, index) => reply('transfer_reported', `匯款 ${index}`, '2026-12-20T03:00:00Z', index))

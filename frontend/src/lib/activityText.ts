@@ -4,7 +4,7 @@ import { crewRequestsAnchor } from './crewRequests.ts'
 import { standInPath } from './standInPath.ts'
 import { caseTodosAnchor } from './todos.ts'
 import type { ListKind } from './casePlaces.ts'
-import { listPath, itemSizesPath, crewClaimsAnchor, crewIssuesPath } from './casePlaces.ts'
+import { listPath, itemSizesPath, crewClaimsAnchor, crewIssuesPath, schedulePath } from './casePlaces.ts'
 import { askedDocumentTab } from './clientRequestNames.ts'
 
 const verbs: Record<ActivityKind, string> = {
@@ -153,6 +153,9 @@ export function activityPath(activity: Activity): string {
   }
   if (activity.kind === 'item_sizes_filled') {
     return itemSizesPath(activity.caseId)
+  }
+  if (activity.kind === 'crew_reschedule' && activity.assignmentId) {
+    return schedulePath(activity.caseId, activity.assignmentId)
   }
   if (activity.kind === 'crew_issue') {
     return crewIssuesPath(activity.caseId)

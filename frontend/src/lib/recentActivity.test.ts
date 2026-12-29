@@ -46,8 +46,8 @@ describe('replies still listed above', () => {
   })
 
   it('counts each case on its own and never hides what home does not list', () => {
-    const others = [reply('crew_claim', '別案', 8, { caseId: 4 }), reply('quote_confirmed', '第 1 版報價', 7), reply('crew_claim', '這案', 6)]
-    expect(titles(others, { pendingCrewClaims: 5 })).toEqual(['別案', '第 1 版報價'])
+    const others = [reply('crew_claim', '別案', 8, { caseId: 4 }), reply('meeting_confirmed', '第 1 次會議', 7), reply('crew_claim', '這案', 6)]
+    expect(titles(others, { pendingCrewClaims: 5 })).toEqual(['別案', '第 1 次會議'])
   })
 
   it('lists what the client chose among the fresh replies for a day, then among the recent ones', () => {
@@ -55,6 +55,12 @@ describe('replies still listed above', () => {
     const { waiting, others } = splitListed({ activities: answers, since }, caseWaiting({}), [])
     expect(waiting.map(({ title }) => title)).toEqual(['選材 3 項', '客廳 地磚'])
     expect(others.map(({ title }) => title)).toEqual(['昨天的'])
+  })
+
+  it('puts a signature among the fresh replies for a day', () => {
+    const signed = [reply('quote_confirmed', '第 2 版報價', 9), reply('design_agreement_signed', '設計委託', 3)]
+    const { waiting, others } = splitListed({ activities: signed, since }, caseWaiting({}), [])
+    expect([waiting, others].map((list) => list.map(({ title }) => title))).toEqual([['第 2 版報價'], ['設計委託']])
   })
 
   it('still waits for new options that a crew entering soon needs, which home lists with that crew', () => {

@@ -98,7 +98,7 @@ function TodayAgenda({ cases, visits }: { cases: Case[]; visits: Loaded<Appointm
       {offCases && <p className="muted">今天不能施工：{offCases}</p>}
       {failed.length === 0 && !loading && (free || next) && (
         <p className="today-agenda__next">
-          <span className="muted">{free ? '今天沒有排行程' : '今天沒有約人'}</span>
+          {free && <span className="muted">今天沒有排行程</span>}
           {next && <Link to={visitPath(next)}>下一個約 {nextVisitText(next, today)} ›</Link>}
         </p>
       )}
