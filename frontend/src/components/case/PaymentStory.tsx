@@ -9,6 +9,7 @@ import '../../styles/case-money.css'
 import { installmentAnchor } from '../../lib/casePlaces.ts'
 import { netReceived, refundedNote } from '../../lib/refundText.ts'
 import { installmentLabel } from '../../lib/installments.ts'
+import { roughTime } from '../../lib/moneyLineState.ts'
 
 const narrowestNumbered = 5
 
@@ -26,7 +27,8 @@ function PaymentStory({ caseData, payments, confirmed, ready, next, today }: Pro
   const received = byContract ? netReceived(caseData.summary) : designFees.reduce((sum, { paidAmount }) => sum + paidAmount, 0)
   const owed = owedNow([...designFees, ...milestones, ...advances], today)
   const upcoming = ready.length > 0 ? ready : next ? [next] : []
-  const upcomingNote = ready.length > 0 || !next ? '' : whenBillableText(next, outlook?.estimates[next.id], today)
+  const estimated = next && outlook?.estimates[next.id]
+  const upcomingNote = ready.length > 0 || !next ? '' : estimated ? roughTime(estimated, today) : whenBillableText(next, undefined, today)
 
   return (
     <section className="payment-story" aria-label="收款進度">
@@ -92,7 +94,7 @@ function Now({ title, swatch, stages, amount, note, late = 0, today = '', none }
       {label}
       <Money className="payment-story__amount" amount={amount} />
       <span className={late > 0 ? 'text-danger' : 'muted'}>{late > 0 ? `逾期 ${late} 天` : stages.length > 1 ? `${stages.length} 期` : installmentLabel(target)}</span>
-      {note && <span className="muted">{note}</span>}
+      {note && <span className="payment-story__when muted">{note}</span>}
     </Link>
   )
 }
