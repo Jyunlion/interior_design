@@ -125,7 +125,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 ### 響應式與無障礙
 
 - 手機以 390×844 為基準，360×640 也要能操作，不橫向捲動；分享頁可列印。1024px 以上是書桌版面：左側導覽（`SideNav`，176px），一般頁面維持 640px，`page--wide` 為 1200px，兩欄用 `desk`＋`desk__side`／`desk__main`；固定在畫面上的列要留 `--rail-width`，側欄在右邊再加 `desk--right`（[desk-layout](plans/2026-12-24-desk-layout.md)、[desk-money-library](plans/2026-12-24-desk-money-library.md)）。
-- 報表的月份、年度與申報期別一律用 `PeriodStepper`（‹ 2026 年 12 月 ▾ ›）：左右各走一期、到頭停用，點中間跳到更遠的一期；選項由 `lib/reportPeriods.ts` 產生（最近五年；營業稅十二期），不用瀏覽器的月份欄。
+- 報表的月份、年度與申報期別一律用 `PeriodStepper`（‹ 2026 年 12 月 ▾ ›）：左右各走一期、到頭停用，點中間跳到更遠的一期；選項由 `lib/reportPeriods.ts` 產生（最近五年；營業稅十二期），不用瀏覽器的月份欄；可以不選月份的清單把「全部月份」放在最新一期後面。
 - 窄於 600px 的報表明細用 `styles/report-phone.css` 把表格改成一筆兩行，長清單用 `LongList` 先列 10 筆、列印全部印出（`lib/usePrinting.ts`）。
 - 768～1023px（直放平板）用手機的標記與底部導覽：頁寬 `--page-width` 最多 832px，面板是置中對話框；分享頁滿版區塊寫 `calc(-1 * var(--bleed))`，不要寫死 -16px。轉向時由 `lib/keepPlace.ts` 留在原位（[upright-tablet](plans/2026-12-24-upright-tablet.md)）。
 - 所有觸控目標 ≥ 44px，小按鈕（`.button--small`）、chip（`.chip-link`）與分段切換（`.segmented__option`）也一樣；師傅頁主要按鈕 56px（`.button--large`）。
@@ -264,7 +264,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 
 **金流**
 - 業主請款（[case-money-tab](plans/2026-12-24-case-money-tab.md)）：最上面 `PaymentStory` 一條捲尺畫出整份合約各期；每期一列（`InstallmentFoldHead`：期號、名稱、金額、一個狀態），只展開現在要處理的（`stageToOpen`），底部按鈕已有的動作列裡不重複，少用的放「更多」；連到某一期用 `installmentPath`（`#payment-<id>`），會打開並捲到那一期。
-- 收支頁（[who-owes-me](plans/2026-12-24-who-owes-me.md)）：最上面兩張卡「已請款未收」「還沒付師傅」切換兩邊並記住選擇，師傅請款還沒核對的寫「另有 NT$ X 待核對」；在列上處理，記完由下方深色列提供復原。合計一律連到明細；收到減付出不叫「淨收」或「賺」。
+- 收支頁（[who-owes-me](plans/2026-12-24-who-owes-me.md)）：最上面兩張卡「已請款未收」「還沒付師傅」切換兩邊並記住選擇，大字先寫現在該處理的錢（標題旁紅色「逾期」「該付了」），「總共」「待核對」是下面兩列小字，都沒到期時大字才是總數；帳務工具（`lib/moneyTools.ts`）分「平常用／看賺多少／報稅」三組，現在該做的（年底結帳、營業稅申報期）放最上面、左側黃邊；在列上處理，記完由下方深色列提供復原。合計一律連到明細；收到減付出不叫「淨收」或「賺」。
 - 結算單簽名後（[settlement-transfer-report](plans/2026-12-13-settlement-transfer-report.md)）：業主頁最上面先說現在的狀態（綠底「已付清」、黃底「尾款還剩」），簽名的內容不改寫，付清後收合；簽名當時的應付金額不再用大字。
 - 數字卡（`.figures`）：兩欄並排，金額 18px、可在「NT$」後換行，360 寬下七位數也不被切掉；整列卡（`.figure--wide`）金額 22px。
 - 現金流（[cash-flow-picture](plans/2026-12-25-cash-flow-picture.md)、[cash-flow-same-basis](plans/2026-12-25-cash-flow-same-basis.md)）：先一句答案再一張圖；黃色只標收款日，含估計一律虛線；沒填帳上現金時不寫「不夠」；沒算進 60 天的每一筆都列出金額與原因。會受案件紀錄影響的收支頁面用 `useMoneyLoad` 載入。

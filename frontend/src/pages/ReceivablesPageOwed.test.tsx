@@ -48,8 +48,8 @@ describe('ReceivablesPage, who owes me', () => {
     open()
     const collect = await screen.findByRole('region', { name: '該收的錢' })
     expect(within(collect).getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['逾期', '還沒到期', '可以請款'])
-    expect(switchTo(/已請款未收/)).toHaveTextContent('NT$ 450,000逾期 NT$ 400,000')
-    expect(switchTo(/還沒付師傅/)).toHaveTextContent('NT$ 30,000')
+    expect(switchTo(/已請款未收/)).toHaveTextContent('已請款未收 逾期NT$ 400,000總共 NT$ 450,000')
+    expect(switchTo(/還沒付師傅/)).toHaveTextContent('還沒付師傅 NT$ 30,000還沒到付款日')
   })
 
   it('records the whole amount in place, follows with the totals, and takes it back', async () => {
