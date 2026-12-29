@@ -1,4 +1,5 @@
 import type { Appointment, Case, CrewAssignment } from '../api/types.ts'
+import { caseVisitsPath } from './agendaPath.ts'
 import { siteVisitPath } from './siteVisitPath.ts'
 import { formatDay, addDays } from './dateText.ts'
 import { doneOnDay, scheduledCrewsOnDay } from './crewsOnDay.ts'
@@ -21,7 +22,7 @@ export type AgendaRow = {
 const joined = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join('・')
 
 export function visitPath({ id, caseId, intakeId, moving }: Pick<Appointment, 'id' | 'caseId' | 'intakeId' | 'moving'>): string {
-  return intakeId ? `/intakes?open=${intakeId}` : `/cases/${caseId}?tab=schedule${moving ? `&visit=${id}` : ''}`
+  return intakeId ? `/intakes?open=${intakeId}` : `${caseVisitsPath(caseId)}${moving ? `&visit=${id}` : ''}`
 }
 
 export function newTimeText({ startsOn, intakeId, caseName }: Appointment): string {

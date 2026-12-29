@@ -21,6 +21,7 @@ import { overpaymentLabel } from './refundText.ts'
 import type { TaskGroup } from './taskOrder.ts'
 import type { TodayFocus } from './caseFocus.ts'
 import { remindCount, drawingRemindCount, focusPath, focusCounts, focusLabels, focusReason } from './caseFocus.ts'
+import { visitsTab } from './caseTabs.ts'
 
 type AlertSource = (caseData: Case, today: string) => CaseAlert[]
 
@@ -131,7 +132,7 @@ function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
     ...onlyWhen(summary.appointmentRequests, () => ({
       key: 'appointmentRequests',
       title: `業主想改到場時間 ${summary.appointmentRequests} 個`,
-      opens: { tab: 'schedule' },
+      opens: { tab: visitsTab },
       like: 'clientReplies',
       timing: '等你回覆',
     })),

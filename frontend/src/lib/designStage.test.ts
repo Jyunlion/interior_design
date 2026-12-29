@@ -11,6 +11,8 @@ describe('design stage', () => {
     expect(nextStepText(step('meet'))).toBe('約見面')
     expect(nextStepText(step('meet', { on: '2026-12-28' }))).toBe('12/28 見面，看要問的問題')
     expect(nextStepText(step('meet', { on: '2026-12-28' }), true)).toBe('12/28 見面，看還要問的問題')
+    expect(nextStepText(step('meet', { on: '2026-12-28', unsent: true }))).toBe('把見面時間傳給業主')
+    expect(designStepTarget(7, step('meet', { on: '2026-12-28', unsent: true }))).toEqual({ to: '/cases/7?tab=visits' })
     expect(nextStepText(step('measure', { on: '2026-12-29' }))).toBe('12/29 丈量')
   })
 
@@ -25,7 +27,7 @@ describe('design stage', () => {
       step('needs'), step('proposal'), step('proposal', { targetId: 6 }), step('choices'), step('quote'), step('quote', { targetId: 8 }), step('sign'),
     ].map((each) => Object.values(designStepTarget(7, each))[0])
     expect(targets).toEqual([
-      '/cases/7?tab=schedule&visit=meet', '/cases/7/first-meeting', 'meetings', '/cases/7/estimate', 'design-agreement', '/design-agreements/5', '/cases/7/measurements',
+      '/cases/7?tab=visits&visit=meet', '/cases/7/first-meeting', 'meetings', '/cases/7/estimate', 'design-agreement', '/design-agreements/5', '/cases/7/measurements',
       '/cases/7/needs', 'proposals', '/proposals/6', '/cases/7/final', 'quotes', expect.stringContaining('/quotes/8'), 'quotes',
     ])
   })

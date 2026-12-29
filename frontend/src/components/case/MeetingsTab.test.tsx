@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, MeetingNote } from '../../api/types.ts'
 import MeetingsTab from './MeetingsTab.tsx'
 
-const caseData = { id: 7, name: '王宅', clientName: '王先生' } as Case
+const caseData = { id: 7, name: '王宅', clientName: '王先生', address: '台北市信義路 1 號', summary: { confirmedQuoteTotal: 500000 } } as Case
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -92,6 +92,20 @@ describe('MeetingsTab', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('books and shows visits here before the quote is signed', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/appointments') ? { appointments: [], progressToken: '' } : []))))
+    render(
+      <MemoryRouter initialEntries={['/cases/7?tab=visits&visit=meet']}>
+        <MeetingsTab caseData={{ ...caseData, summary: { confirmedQuoteTotal: 0 } } as Case} />
+      </MemoryRouter>,
+    )
+    const visits = await screen.findByRole('region', { name: '業主到場' })
+    expect(within(visits).getByRole('button', { name: '見面' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('region', { name: '下次見面' })).toBeNull()
+    expect(screen.getByRole('link', { name: '準備這次要談的' })).toBeVisible()
+    await waitFor(() => expect(screen.getByText('還沒有會議紀錄')).toBeVisible())
   })
 
   it('starts with the next meeting and reminds of several notes in one message', async () => {

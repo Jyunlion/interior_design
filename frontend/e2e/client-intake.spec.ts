@@ -119,11 +119,10 @@ test('prospect fills the intake link with a photo and the designer turns it into
   })
 
   await test.step('the agreed meeting stays agreed in the case', async () => {
-    await page.goto(`/cases/${caseId}?tab=schedule`)
+    await page.goto(`/cases/${caseId}?tab=visits`)
     const visits = page.getByRole('region', { name: '業主到場' })
     await expect(visits.getByText('初次見面')).toBeVisible()
     await expect(visits.getByText('已約好', { exact: true })).toBeVisible()
-    await expect(visits.getByRole('button', { name: '產生進度連結再提醒' })).toHaveCount(0)
   })
 
   await test.step('the case leads to what is still to ask, and the topics have what the questionnaire left open already picked', async () => {

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { Appointment, Case } from '../../api/types.ts'
-import { agendaPath, bookMeetingPath } from '../../lib/agendaPath.ts'
+import { agendaPath, bookMeetingPath, caseVisitsPath } from '../../lib/agendaPath.ts'
 import { appointmentWhen } from '../../lib/appointments.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
@@ -32,7 +32,7 @@ function NextMeeting({ caseData }: { caseData: Case }) {
   return (
     <section className="next-meeting" aria-label="下次見面">
       {next && (
-        <Link className="next-meeting__visit" to={`/cases/${caseData.id}?tab=schedule`}>
+        <Link className="next-meeting__visit" to={caseVisitsPath(caseData.id)}>
           <span className="next-meeting__when">{[day, appointmentWhen(next)].filter(Boolean).join(' ')}</span>
           <span className="next-meeting__what">{[next.title, next.place].filter(Boolean).join('・')}</span>
         </Link>

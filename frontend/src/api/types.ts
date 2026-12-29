@@ -4312,7 +4312,7 @@ export type DesignStageStepKey = 'meet' | 'estimate' | 'agreement' | 'measure' |
 
 export type DesignStageStepState = 'todo' | 'draft' | 'unsent' | 'asked' | 'waiting' | 'done' | 'passed' | 'skipped'
 
-export type DesignStageStep = { key: DesignStageStepKey; state: DesignStageStepState; on?: string; targetId?: number; skippable?: boolean }
+export type DesignStageStep = { key: DesignStageStepKey; state: DesignStageStepState; on?: string; unsent?: boolean; targetId?: number; skippable?: boolean }
 
 export type DesignStage = { steps: DesignStageStep[]; next?: DesignStageStepKey; intakeAnswered?: boolean; clientTurn?: boolean; building?: boolean; dismissed?: boolean }
 

@@ -14,6 +14,7 @@ import { photoOnlySummary } from './quickLog.ts'
 import { crewPrefillLines } from './schedule.ts'
 import { stillUncovered, visitGroups } from './siteVisit.ts'
 import type { Ticks } from './siteVisitTicks.ts'
+import { caseVisitsPath } from './agendaPath.ts'
 
 export type HalfDoneVisit = { caseId: number; visit: SiteVisit; ticks: Ticks }
 
@@ -280,7 +281,7 @@ export function tomorrowPlan(visits: AppointmentReminder[], schedule: CrewAssign
       time: startsAt,
       what: intakeId ? `見${caseName || '新客'}` : `${caseName}・${title}`,
       place: place || caseAddress,
-      to: intakeId ? `/intakes?open=${intakeId}` : `/cases/${caseId}?tab=schedule`,
+      to: intakeId ? `/intakes?open=${intakeId}` : caseVisitsPath(caseId),
     })),
     ...crews.map((crew) => ({
       key: `crew-${crew.id}`,

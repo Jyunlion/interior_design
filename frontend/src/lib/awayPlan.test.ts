@@ -36,7 +36,7 @@ describe('誰要先知道那幾天不在', () => {
     expect(rest).toEqual([])
     expect(client).toMatchObject({ person: 'case:1', name: '王宅 業主' })
     expect(client.lines.map(({ text, to }) => [text, to])).toEqual([
-      ['1/8（五） 10:00 丈量', '/cases/1?tab=schedule'],
+      ['1/8（五） 10:00 丈量', '/cases/1?tab=visits'],
       ['大約 1/7（四）可以請款：木作進場 NT$ 250,000', '/cases/1?tab=payments#payment-21'],
     ])
     expect(client.message).toBe(

@@ -56,7 +56,7 @@ describe('ClientAppointments', () => {
 
   it('opens with the first meeting already chosen when the next step sends her here', async () => {
     stubApi([], '')
-    render(<ClientAppointments caseData={caseData} bookMeeting />)
+    render(<ClientAppointments caseData={caseData} asked="meet" />)
     expect(await screen.findByRole('button', { name: '見面' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('textbox', { name: '要業主到場做什麼' })).toHaveValue('見面')
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
@@ -259,7 +259,7 @@ describe('ClientAppointments', () => {
   it('opens the visit that needs a new time when the home page sends her here', async () => {
     const visit = { id: 4, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(todayInTaipei(), 5), startsAt: '10:00', title: '丈量', place: '', note: '', agreed: false, reply: null, moving: true }
     stubApi([visit], 'tok')
-    render(<ClientAppointments caseData={caseData} moveVisit={4} />)
+    render(<ClientAppointments caseData={caseData} asked={String(4)} />)
     expect(await screen.findByRole('textbox', { name: '要業主到場做什麼' })).toHaveValue('丈量')
   })
 })

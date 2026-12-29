@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { ShiftedAppointment, ShiftedDelivery } from '../../api/types.ts'
 import { appointmentName, deliveryName, deliveryNowText, tradeNowText } from '../../lib/crewShift.ts'
 import { materialOrdersAnchor } from '../../lib/casePlaces.ts'
+import { caseVisitsPath } from '../../lib/agendaPath.ts'
 
 type Props = { appointments: ShiftedAppointment[]; deliveries: ShiftedDelivery[]; caseId?: number }
 
@@ -15,7 +16,7 @@ function ShiftMisfits({ appointments, deliveries, caseId }: Props) {
       <h3>要另外改時間</h3>
       <ul className="group shift-misfits">
         {appointments.map((appointment) => (
-          <Misfit key={`appointment-${appointment.id}`} to={caseId && `/cases/${caseId}?tab=schedule`} name={appointmentName(appointment)}>
+          <Misfit key={`appointment-${appointment.id}`} to={caseId && caseVisitsPath(caseId)} name={appointmentName(appointment)}>
             {tradeNowText(appointment.now)}
           </Misfit>
         ))}

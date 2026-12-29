@@ -186,7 +186,7 @@ function CaseDetailPage() {
   const shownAlerts = tab === 'payments' ? alerts.filter((alert) => alert.key !== 'transfers') : alerts
   const today = todayInTaipei()
   const urgent = urgentKinds(caseData, today)
-  const dots = caseDots(alerts, urgent, today)
+  const dots = caseDots(alerts, urgent, today, landingTab(caseData))
   const spaceSheet = spaceBackPath(searchParams, caseId)
   const backTo = fromAgenda ? agendaRecordPath(caseId) : spaceSheet ? spaceSheet : caseData.archivedAt ? '/?archived=true' : '/'
   const todosAdded = () => setTodosVersion((version) => version + 1)

@@ -25,6 +25,7 @@ type stageStep struct {
 	Key       store.DesignStageStep `json:"key"`
 	State     stageStepState        `json:"state"`
 	On        string                `json:"on,omitempty"`
+	Unsent    bool                  `json:"unsent,omitempty"`
 	TargetID  int64                 `json:"targetId,omitempty"`
 	Skippable bool                  `json:"skippable,omitempty"`
 
@@ -85,6 +86,7 @@ func designStageOf(facts store.DesignStageFacts, sources clientTodoSources, due 
 	for _, step := range stageStepOrder {
 		found := stageStepFrom(step.key, facts, sources)
 		found.Key = step.key
+		found.Unsent = found.Unsent && found.On > tomorrow
 		if found.reached() || (quoteSent && step.key == store.StageQuote) {
 			reached = step.phase
 		}
@@ -139,6 +141,7 @@ func (step stageStep) asksNewProposal() bool {
 
 func (stage designStage) nextStep(due []store.DueDesignStep, tomorrow string) store.DesignStageStep {
 	for _, comesFirst := range []func(stageStep) bool{
+		func(step stageStep) bool { return step.Unsent },
 		func(step stageStep) bool { return step.On != "" && step.On <= tomorrow },
 		stageStep.asksNewProposal,
 		func(step stageStep) bool { return step.State == stepDraft },
@@ -159,6 +162,11 @@ func (stage designStage) nextStep(due []store.DueDesignStep, tomorrow string) st
 	return ""
 }
 
+func (stage designStage) meetsBeforeEstimate() bool {
+	meet := stage.step(store.StageMeet)
+	return meet.State == stepTodo && meet.On != "" && stage.Next == store.StageEstimate && stage.step(store.StageEstimate).State == stepTodo
+}
+
 func (stage designStage) leadsOnTo(step stageStep) bool {
 	if stage.Building {
 		return step.Key == store.StageQuote && step.openForDesigner()
@@ -177,7 +185,9 @@ func (stage designStage) step(key store.DesignStageStep) stageStep {
 func stageStepFrom(key store.DesignStageStep, facts store.DesignStageFacts, sources clientTodoSources) stageStep {
 	switch key {
 	case store.StageMeet:
-		return bookedStep(facts.Visited, facts.NextVisitOn)
+		meet := bookedStep(facts.Visited, facts.NextVisitOn)
+		meet.Unsent = facts.VisitUnsent
+		return meet
 	case store.StageMeasure:
 		return bookedStep(facts.Measured, facts.NextMeasureOn)
 	case store.StageEstimate:
