@@ -444,7 +444,7 @@ func putBackBeforeStandIn(visitID int64) []statement {
 		return statement{`INSERT INTO ` + table + ` SELECT * FROM jsonb_populate_recordset(CAST(NULL AS ` + table + `), ` + before + ` -> '` + key + `') ON CONFLICT DO NOTHING`, []any{visitID}}
 	}
 	return []statement{
-		{`UPDATE crew_assignments a SET crew_name = b.crew_name, crew_phone = b.crew_phone, starts_on = b.starts_on, ends_on = b.ends_on, agreed_pay = b.agreed_pay, day_rate = b.day_rate,
+		{`UPDATE crew_assignments a SET crew_name = b.crew_name, crew_phone = b.crew_phone, starts_on = b.starts_on, ends_on = b.ends_on, agreed_pay = b.agreed_pay, agreed_pay_set_at = b.agreed_pay_set_at, day_rate = b.day_rate,
 		   confirmed_at = b.confirmed_at, confirmed_by = b.confirmed_by, known_starts_on = b.known_starts_on, known_ends_on = b.known_ends_on, known_confirmed = b.known_confirmed,
 		   dates_changed_at = b.dates_changed_at, dates_seen_at = b.dates_seen_at, pay_acked_at = b.pay_acked_at, pay_acked_by = b.pay_acked_by, pay_acked_amount = b.pay_acked_amount, pay_acked_per_day = b.pay_acked_per_day,
 		   reschedule_requested_at = b.reschedule_requested_at, reschedule_by = b.reschedule_by, reschedule_starts_on = b.reschedule_starts_on, reschedule_ends_on = b.reschedule_ends_on,

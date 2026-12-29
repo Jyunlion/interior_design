@@ -213,6 +213,6 @@ function answer(issue: CrewIssue): string {
   return issue.status === 'dismissed' ? '我看過了，不用另外處理。' : '我來安排處理，好了再跟您說。'
 }
 
-export function crewIssueMessage(issue: CrewIssue): string {
-  return toCrew(issue.crewName || issue.reporter, `您回報的「${issueLabel(issue.description)}」：${answer(issue)}\n連結裡也看得到：`)
+export function crewIssueMessage(issue: CrewIssue, newPay = ''): string {
+  return toCrew(issue.crewName || issue.reporter, `您回報的「${issueLabel(issue.description)}」：${[answer(issue), newPay].filter(Boolean).join('\n')}\n連結裡也看得到：`)
 }

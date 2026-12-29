@@ -859,13 +859,17 @@ describe('ChangeOrderPage follow-ups', () => {
     changeOrderId: 9, changeOrderNumber: 1, changeOrderStatus: 'approved', resultUntold: true, createdAt: '2026-12-10T02:00:00Z', handledAt: null, lineSentAt: null, photoIds: [],
   }
 
-  function openOrder(order: object, summary: object) {
+  function openOrder(order: object, summary: object, crewIssue: object = issue) {
     const posts: string[] = []
     let settled = false
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
+        if (init?.method === 'PUT') {
+          posts.push(`${url} ${String(init.body)}`)
+          return respond({ id: 5 })
+        }
         if (init?.method === 'POST') {
           posts.push(url)
           settled = settled || !url.endsWith('/link')
@@ -875,7 +879,7 @@ describe('ChangeOrderPage follow-ups', () => {
           return respond({ ...saved, ...order })
         }
         if (url.endsWith('/crew-issues')) {
-          return respond([issue])
+          return respond([crewIssue])
         }
         return respond(/client-requests|measurements|link-states|selections/.test(url) ? [] : { id: 7, name: '王宅', clientName: '', summary: settled ? {} : summary })
       }),
@@ -900,6 +904,28 @@ describe('ChangeOrderPage follow-ups', () => {
     fireEvent.click(line)
     await waitFor(() => expect(screen.queryByRole('region', { name: '告訴師傅業主的決定' })).toBeNull())
     expect(posts.filter((path) => !path.startsWith('/api/share-links/'))).toEqual(['/api/schedule/5/link', '/api/crew-issues/4/line-sent'])
+  })
+
+  const approved = { status: 'approved', decidedBy: '王先生', decidedAt: '2026-12-11T02:00:00Z' }
+  const offer = { ...issue, payOffer: { agreedPay: 88000, added: 3000 } }
+
+  it('offers the new agreed pay and sends it with the decision', async () => {
+    const posts = openOrder(approved, { crewResultsToTell: [9] }, offer)
+    const notice = await screen.findByRole('region', { name: '告訴師傅業主的決定' })
+    expect(notice).toHaveTextContent('原本 NT$ 88,000，照變更單的成本加 NT$ 3,000')
+    expect(posts).toEqual([])
+    fireEvent.click(within(notice).getByRole('button', { name: '改工錢並告訴師傅' }))
+    const line = await within(notice).findByRole('link', { name: '傳到 LINE' })
+    expect(posts).toEqual(['/api/schedule/5/agreed-pay {"agreedPay":91000}', '/api/schedule/5/link'])
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('工錢加 NT$ 3,000，議定工錢改為 NT$ 91,000，請在連結裡確認。')
+  })
+
+  it('tells only the decision when the pay stays as it is', async () => {
+    const posts = openOrder(approved, { crewResultsToTell: [9] }, offer)
+    fireEvent.click(await screen.findByRole('button', { name: '先不改工錢' }))
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(posts).toEqual(['/api/schedule/5/link'])
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).not.toContain('工錢')
   })
 
   it('goes away when the designer says the crew needs no message', async () => {

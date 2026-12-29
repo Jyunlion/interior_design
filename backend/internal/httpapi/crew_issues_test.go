@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -53,6 +54,19 @@ func (env crewIssueEnv) act(id int64, action string, body any, wantStatus int) s
 	}
 	env.do(http.MethodPost, path, body, wantStatus, &issue)
 	return issue
+}
+
+func (env crewIssueEnv) issue(id int64) store.CrewIssue {
+	env.t.Helper()
+	var issues []store.CrewIssue
+	env.do(http.MethodGet, "/api/cases/1/crew-issues", nil, http.StatusOK, &issues)
+	for _, issue := range issues {
+		if issue.ID == id {
+			return issue
+		}
+	}
+	env.t.Fatalf("crew issue %d is not listed", id)
+	return store.CrewIssue{}
 }
 
 func (env crewIssueEnv) summary() store.CaseSummary {
@@ -350,27 +364,43 @@ func TestApprovedExtraWorkSaysWhetherTheCrewPayIsAgreed(t *testing.T) {
 			t.Fatalf("%s: extra pay = %q, want %q", stage, got, want)
 		}
 	}
+	expectOffer := func(stage string, want *store.CrewIssuePayOffer) {
+		env.t.Helper()
+		if got := env.issue(issue.ID).PayOffer; !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s: pay offer = %+v, want %+v", stage, got, want)
+		}
+	}
 	setPay(map[string]any{"agreedPay": 20000})
 	agree(20000)
 	converted := env.act(issue.ID, "change-order", nil, http.StatusOK)
+	extra := item("水電", "專用迴路", "式", 1500, 98765)
+	extra["unitCost"] = 4001
+	other := item("油漆", "補漆", "式", 1000, 5000)
+	other["unitCost"] = 3000
 	path := fmt.Sprintf("/api/change-orders/%d", *converted.ChangeOrderID)
-	env.do(http.MethodPut, path, map[string]any{"title": "專迴", "reason": "負載不足", "photoIds": []int64{}, "items": []map[string]any{item("水電", "專用迴路", "式", 1000, 98765)}}, http.StatusOK, nil)
+	env.do(http.MethodPut, path, map[string]any{"title": "專迴", "reason": "負載不足", "photoIds": []int64{}, "items": []map[string]any{extra, other}}, http.StatusOK, nil)
 	var order store.ChangeOrder
 	env.do(http.MethodPost, path+"/send", nil, http.StatusOK, &order)
+	expectOffer("waiting for the client", nil)
 	expect("waiting for the client", "")
 	*env.clock = env.clock.Add(time.Minute)
 	signature, _ := signaturePNG(t)
 	env.crew.do(http.MethodPost, "/api/share/"+order.ShareToken+"/confirm", map[string]string{"name": "林小姐", "signature": signature}, http.StatusOK, nil)
 	expect("pay agreed before the extra work was approved", store.CrewIssuePayOpen)
+	expectOffer("the extra work costs 6,002 for this trade", &store.CrewIssuePayOffer{AgreedPay: 20000, Added: 6002})
+	*env.clock = env.clock.Add(time.Minute)
+	setPay(map[string]any{"agreedPay": 20000})
+	expectOffer("saving the same pay settles nothing", &store.CrewIssuePayOffer{AgreedPay: 20000, Added: 6002})
 	setPay(map[string]any{"agreedPay": 26000})
-	expect("new pay not accepted by the crew yet", store.CrewIssuePayOpen)
+	expectOffer("pay already changed", nil)
+	expect("new pay waits for the crew's own confirmation", "")
 	agree(26000)
 	expect("new pay accepted", store.CrewIssuePayAgreed)
 	setPay(map[string]any{"agreedPay": nil})
 	expect("pay cleared", store.CrewIssuePayOpen)
 	setPay(map[string]any{"dayRate": 2800})
 	expect("paid by the day", store.CrewIssuePayByDay)
-	if _, body := env.crew.fetch("/api/share/" + env.token); strings.Contains(string(body), "98765") || strings.Contains(string(body), "ecidedAt") {
+	if _, body := env.crew.fetch("/api/share/" + env.token); strings.Contains(string(body), "98765") || strings.Contains(string(body), "payOffer") || strings.Contains(string(body), "ecidedAt") {
 		t.Fatalf("crew link shows the client price: %s", body)
 	}
 }

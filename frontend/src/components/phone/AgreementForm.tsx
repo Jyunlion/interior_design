@@ -12,7 +12,7 @@ import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import PhoneConfirm from './PhoneConfirm.tsx'
 import '../../styles/phone-agreements.css'
 import { errorMessage } from '../../api/request.ts'
-import { schedulePath } from '../../lib/casePlaces.ts'
+import { schedulePath, type VisitEdit } from '../../lib/casePlaces.ts'
 
 type Props = { place: PhoneAgreementPlace; onSaved?: (agreement: PlacedPhoneAgreement) => void; onClose: () => void }
 
@@ -117,9 +117,9 @@ function Fields({ draft, onSaved }: { draft: PhoneAgreementDraft; onSaved: (agre
   )
 }
 
-const notChanged: Partial<Record<PhoneAgreementKind, { note: string; action: string }>> = {
-  date: { note: '排程的日期還沒改', action: '去改日期' },
-  price: { note: '議定工錢還沒改', action: '去改工錢' },
+const notChanged: Partial<Record<PhoneAgreementKind, { note: string; action: string; edit: VisitEdit }>> = {
+  date: { note: '排程的日期還沒改', action: '去改日期', edit: 'date' },
+  price: { note: '議定工錢還沒改', action: '去改工錢', edit: 'pay' },
 }
 
 function Recorded({ agreement, onClose }: { agreement: PlacedPhoneAgreement; onClose: () => void }) {
@@ -136,7 +136,7 @@ function Recorded({ agreement, onClose }: { agreement: PlacedPhoneAgreement; onC
       {next && (
         <p className="phone-form__next">
           <span>{next.note}</span>
-          <Link to={schedulePath(visit.caseId, visit.id)} onClick={onClose}>
+          <Link to={schedulePath(visit.caseId, visit.id)} state={{ edit: next.edit }} onClick={onClose}>
             {next.action} ›
           </Link>
         </p>
