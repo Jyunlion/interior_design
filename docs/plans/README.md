@@ -452,3 +452,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [check-before-sending](2026-12-28-check-before-sending.md) | 送出報價前對一次：表上沒進報價的、沒定的、要先墊的列在同一處 | #715 |
 | [days-off-everywhere](2026-12-28-days-off-everywhere.md) | 告訴過要改時間就不再催；看板看得到不在；新功能都搜尋得到 | #716 |
 | [first-words-become-needs](2026-12-28-first-words-become-needs.md) | 新增案件寫的內容一鍵變成需求初稿；一定要／不要照選的顯示；換誰處理同一個判斷 | #717 |
+| [screens-that-guide](2026-12-29-screens-that-guide.md) | 用畫面引導：空白畫面示意、表單先問哪一間、開向與櫃型用圖選、誰看得到標記、結帳報表手機版面 | #729～#734 |
