@@ -84,7 +84,10 @@ describe('ScheduleTab', () => {
     expect(screen.getAllByText(/還沒請師傅確認進場/)).toHaveLength(1)
     expect(screen.getAllByText(/還沒在連結同意工錢/)).toHaveLength(1)
     expect(screen.queryByText('還沒記意外險到期日')).toBeNull()
-    expect(screen.getByText('3 位未提供意外險：阿水電、阿泥作、阿木作')).toBeInTheDocument()
+    const names = screen.getByText('阿水電、阿泥作、阿木作')
+    expect(names).not.toBeVisible()
+    fireEvent.click(screen.getByText('3 位未提供意外險'))
+    expect(names).toBeVisible()
     expect(screen.getAllByRole('button', { name: /電話確認了$/ })).toHaveLength(3)
   })
 
