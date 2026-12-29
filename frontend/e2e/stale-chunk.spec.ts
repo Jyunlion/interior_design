@@ -57,7 +57,7 @@ for (const chunk of ['SharePage', 'QuoteView']) {
 }
 
 for (const { chunk, tab, opensDirectly, content } of [
-  { chunk: 'PunchPanel', tab: '驗收', opensDirectly: false, content: '#case-handover-title' },
+  { chunk: 'PunchPanel', tab: '驗收', opensDirectly: false, content: '.acceptance-steps' },
   { chunk: 'PaymentsTab', tab: '帳務', opensDirectly: true, content: '.case-tab-panel h2' },
 ]) {
   test(`a ${chunk} chunk gone after a deploy reloads once and lands on the ${opensDirectly ? 'linked' : 'tapped'} tab`, async ({ page }) => {

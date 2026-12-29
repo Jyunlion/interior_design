@@ -38,9 +38,11 @@ import { punchApi } from '../../api/punch.ts'
 import { signatureUrl, photoUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
 import '../../styles/handover-steps.css'
+import '../../styles/acceptance-steps.css'
+import ActionBar from '../ActionBar.tsx'
 import { recordLinkSent } from '../../lib/sentLinks.ts'
 
-type Props = { caseData: Case }
+type Props = { caseData: Case; shown?: boolean; leads?: boolean; onLoaded?: (handover: CaseHandoverData) => void }
 
 type FormProps = {
   caseId: number
@@ -199,7 +201,7 @@ function currentHandoverStep({ signedAt, sharedAt, items }: CaseHandoverData): n
 
 function HandoverSteps({ current }: { current: number }) {
   return (
-    <ol className="handover-steps" aria-label="點交三步驟">
+    <ol className="handover-steps handover-steps--inner" aria-label="點交三步驟">
       {handoverSteps.map((step, index) => (
         <li key={step} className={index < current ? 'handover-steps__step handover-steps__step--done' : 'handover-steps__step'} aria-current={index === current ? 'step' : undefined}>
           <span className="handover-steps__mark" aria-hidden="true">
@@ -213,7 +215,7 @@ function HandoverSteps({ current }: { current: number }) {
   )
 }
 
-function CaseHandover({ caseData }: Props) {
+function CaseHandover({ caseData, shown = true, leads = true, onLoaded }: Props) {
   const [data, setData] = useState<CaseHandoverData | null>(null)
   const [error, setError] = useState('')
   const [adding, setAdding] = useState('')
@@ -234,6 +236,12 @@ function CaseHandover({ caseData }: Props) {
     },
     (failure) => setError(errorMessage(failure)),
   )
+
+  useEffect(() => {
+    if (data) {
+      onLoaded?.(data)
+    }
+  }, [data, onLoaded])
 
   useEffect(() => {
     if (targeted && loaded) {
@@ -297,7 +305,7 @@ function CaseHandover({ caseData }: Props) {
 
   return (
     <section ref={section} id={handoverAnchor} className="card stack handover" aria-labelledby="case-handover-title">
-      <h2 id="case-handover-title" className="section-title">
+      <h2 id="case-handover-title" className="visually-hidden">
         交屋點交
       </h2>
       <HandoverSteps current={currentHandoverStep(data)} />
@@ -394,9 +402,13 @@ function CaseHandover({ caseData }: Props) {
                 onShared={() => void run(() => recordLinkSent(data.token))}
               />
             ) : (
-              <button type="button" className="button button--secondary" onClick={() => createLink()}>
-                點交連結給業主
-              </button>
+              shown && (
+                <ActionBar>
+                  <button type="button" className={`button acceptance-steps__send ${leads && !writing ? 'button--primary' : 'button--secondary'}`} onClick={() => createLink()}>
+                    點交連結給業主
+                  </button>
+                </ActionBar>
+              )
             ))}
           <div className="handover-links">
             <Link className="button button--quiet button--small" to={caseFormPath(caseData.id, 'warranty')}>

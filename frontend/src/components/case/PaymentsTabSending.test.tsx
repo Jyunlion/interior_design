@@ -50,7 +50,32 @@ function render(tab: ReactElement) {
 const greenSends = () => [...document.querySelectorAll('a.button--line')].map((link) => (link.getAttribute('aria-label') ?? link.textContent ?? '').replaceAll('\u00a0', ' '))
 const openStage = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name.replaceAll(/[\\()+]/g, '\\$&')}`), expanded: false }))
 const link = (name: RegExp) => screen.getByRole('link', { name })
-const again = /^再傳一次：工程款（木作完工）\sNT\$\s475,833$/
+const neverSent = /^傳到 LINE：工程款（木作完工）\sNT\$\s475,833$/
+
+const solid = () => [...document.querySelectorAll('.button--primary, .button--line')].map((button) => (button.getAttribute('aria-label') ?? button.textContent ?? '').replaceAll('\u00a0', ' '))
+
+describe('one main action for the opened installment', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) }))
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const report = { id: 7, amount: 475833, transferredOn: '2026-12-22', accountLast5: '', note: '', reportedBy: '王小姐', reportedAt: now }
+  const seen = [{ kind: 'payment', targetId: 2, firstOpenedAt: now, lastOpenedAt: now, openCount: 1 }] as LinkState[]
+
+  it.each<[string, Partial<Payments>, string[]]>([
+    ['recording the money while the client has the link', { milestones: [woodwork()] }, ['記錄收款']],
+    ['sending while the link has not gone out', { milestones: [woodwork(requested(now))] }, ['傳到 LINE：工程款（木作完工） NT$ 475,833']],
+    ['checking the transfer the client reported', { milestones: [woodwork({ transferReports: [report] })] }, ['確認收款']],
+    ['the bottom request when another period is due', { milestones: [woodwork()], designFees: [designFee()] }, ['請款：設計費 NT$ 50,000']],
+  ])('leads to %s', async (_action, payments, expected) => {
+    stubPayments(payments, { opens: expected[0] === '記錄收款' ? seen : [] })
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    await waitFor(() => expect(solid()).toEqual(expected))
+  })
+})
 
 describe('one send button after a payment request', () => {
   const revealed: string[] = []
@@ -79,7 +104,7 @@ describe('one send button after a payment request', () => {
     await waitFor(() => expect(greenSends()).toEqual(['傳到 LINE：設計費 NT$ 50,000']))
     await waitFor(() => expect(revealed.at(-1)).toBe('設計費'))
     await openStage('工程款（木作完工）')
-    expect(link(again)).toHaveClass('button--secondary')
+    expect(link(neverSent)).toHaveClass('button--secondary')
     expect(screen.queryAllByRole('link', { name: /設計費\sNT\$\s50,000$/ })).toHaveLength(1)
   })
 
@@ -93,7 +118,7 @@ describe('one send button after a payment request', () => {
     fireEvent.click(await screen.findByRole('button', { name: ask }))
     await waitFor(() => expect(greenSends()).toEqual([sends]))
     await waitFor(() => expect(revealed.at(-1)).toBe(title))
-    expect(link(again)).toBeInTheDocument()
+    expect(link(neverSent)).toBeInTheDocument()
   })
 
   it('offers one combined message for several periods and none of them on its own', async () => {
@@ -104,7 +129,7 @@ describe('one send button after a payment request', () => {
     expect(await screen.findByText(/^已請款 2 期，共 NT\$ 170,000/)).toBeInTheDocument()
     expect(screen.getByText('設計費、油漆完工')).toBeInTheDocument()
     await openStage('油漆完工')
-    await waitFor(() => expect(link(/^再傳一次：油漆完工/)).toBeInTheDocument())
+    await waitFor(() => expect(link(/^傳到 LINE：油漆完工/)).toBeInTheDocument())
     expect(greenSends()).toEqual(['傳到 LINE：2 期請款'])
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
     expect(greenSends()).toEqual([])
@@ -155,6 +180,6 @@ describe('one send button after a payment request', () => {
     fireEvent.click(screen.getAllByRole('button', { name: '記錄收款' })[1])
     fireEvent.click(screen.getByRole('button', { name: '確認收款' }))
     await waitFor(() => expect(greenSends()).toEqual(['傳收據到 LINE：工程款（木作完工） NT$ 475,833']))
-    expect(link(/^再傳一次：設計費/)).toBeInTheDocument()
+    expect(link(/^傳到 LINE：設計費/)).toBeInTheDocument()
   })
 })
