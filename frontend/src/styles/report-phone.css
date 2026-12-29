@@ -132,3 +132,17 @@
     grid-area: 1 / 3;
   }
 }
+
+.report-table--months tr > :first-child {
+  white-space: nowrap;
+}
+
+@media screen and (max-width: 379px) {
+  .report-table--months {
+    font-size: 0.8125rem;
+  }
+
+  .report-table--months tr > :is(td, th) {
+    padding-inline: 2px;
+  }
+}

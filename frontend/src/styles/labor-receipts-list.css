@@ -2,6 +2,29 @@
   scroll-margin-top: calc(var(--header-height) + 8px);
 }
 
+.payee-annual .group__main {
+  flex: 1;
+}
+
+.payee-annual .group__main > .badge {
+  align-self: flex-start;
+}
+
+.payee-annual > .list__button::after {
+  content: "▾" / "";
+  color: var(--primary);
+}
+
+.payee-annual > .list__button[aria-expanded="true"]::after {
+  content: "▴" / "";
+}
+
+@media print {
+  .payee-annual > .list__button::after {
+    display: none;
+  }
+}
+
 .labor-list {
   display: flex;
   flex-direction: column;
