@@ -235,3 +235,30 @@ func TestCaseSummaryTellsWhenAWeeklyReportIsDue(t *testing.T) {
 	tc.anonymous().do(http.MethodGet, fmt.Sprintf("/api/cases/%d/weekly-reports", caseID), nil, http.StatusUnauthorized, nil)
 	tc.do(http.MethodDelete, fmt.Sprintf("/api/cases/%d", caseID), nil, http.StatusNoContent, nil)
 }
+
+func TestWeeklyReportOffersTheCrewsFinishedPhotosApart(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	visit := tc.assign(caseID, store.CrewAssignmentInput{Trade: "泥作", CrewName: "阿土", StartsOn: "2026-11-20", EndsOn: "2026-12-10"})
+	var link struct{ Token string }
+	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/link", visit), nil, http.StatusOK, &link)
+	crew := tc.anonymous()
+	work, handoff := uploadedPhotoID(crew, "/api/share/"+link.Token+"/crew-photos"), uploadedPhotoID(crew, "/api/share/"+link.Token+"/crew-photos")
+	if view := tc.weekly(caseID); len(view.CrewPhotos) != 0 {
+		t.Fatalf("photos the crew has not handed in are offered: %+v", view.CrewPhotos)
+	}
+	crew.do(http.MethodPost, "/api/share/"+link.Token+"/done", map[string]any{"name": "阿土", "photoIds": []int64{work}, "handoffNote": "先別踩", "handoffPhotoIds": []int64{handoff}}, http.StatusOK, nil)
+	view := tc.weekly(caseID)
+	if len(view.Photos) != 0 || len(view.CrewPhotos) != 1 || view.CrewPhotos[0].PhotoID != work || view.CrewPhotos[0].Spot != "泥作" || view.CrewPhotos[0].TakenOn != view.To {
+		t.Fatalf("offered photos = %+v, from the crew = %+v", view.Photos, view.CrewPhotos)
+	}
+	tc.sendWeekly(caseID, store.WeeklyReportInput{Photos: weeklyPhotos(handoff), Words: "第一週"}, http.StatusBadRequest)
+	sent := tc.sendWeekly(caseID, store.WeeklyReportInput{Photos: weeklyPhotos(work), Words: "第一週"}, http.StatusOK)
+	if shown := tc.clientWeekly(sent.Token); len(shown) != 1 || len(shown[0].Photos) != 1 || shown[0].Photos[0].PhotoID != work {
+		t.Fatalf("client sees %+v", shown)
+	}
+	tc.anonymous().do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", sent.Token, work), nil, http.StatusOK, nil)
+	tc.anonymous().do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", sent.Token, handoff), nil, http.StatusNotFound, nil)
+}
