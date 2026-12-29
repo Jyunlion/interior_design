@@ -750,13 +750,19 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 	var deleted map[int64][]store.DeletedPayment
 	var c store.Case
 	var planned store.PlannedQuote
+	var finalPayment int64
 	err := a.store.Together(r.Context(),
 		func(ctx context.Context) (err error) {
 			if all, err = readMilestones(ctx, caseID); err != nil {
 				return err
 			}
 			if slices.ContainsFunc(all.DesignFees, func(fee store.PaymentMilestone) bool { return fee.AgreementID != 0 }) {
-				response.ExtraRevision, err = a.store.NextExtraRevision(ctx, caseID)
+				if response.ExtraRevision, err = a.store.NextExtraRevision(ctx, caseID); err != nil {
+					return err
+				}
+			}
+			if len(all.Payments) == 0 {
+				finalPayment, err = a.store.SignedSettlementDue(ctx, caseID)
 			}
 			return err
 		},
@@ -771,8 +777,9 @@ func (a *api) respondPayments(w http.ResponseWriter, r *http.Request, caseID int
 		return
 	}
 	response.SplitBase = planned.SplitBase()
+	response.SplitBase.FinalPayment = finalPayment
 	response.Reconciliation = planned.Reconcile(all.Payments)
-	response.Suggested = store.SuggestedPayments(response.SplitBase.Total)
+	response.Suggested = response.SplitBase.Suggested()
 	response.Milestones = store.WithDeletedPayments(triggers.AttachTo(all.Payments), deleted)
 	response.Outlook = c.PaymentOutlook(response.Milestones, a.store.Now().In(taipei).Format(time.DateOnly))
 	response.DesignFees = store.WithDeletedPayments(triggers.AttachTo(all.DesignFees), deleted)
