@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import type { ShareEstimate } from '../../api/types.ts'
 import { formatDate } from '../../lib/format.ts'
 import EstimateSheet from '../EstimateSheet.tsx'
+import TellDesigner from './TellDesigner.tsx'
 
 function EstimateView({ estimate }: { estimate: ShareEstimate }) {
   const { version, sentAt, latestVersion, latestToken, quoteSent } = estimate
@@ -22,7 +23,8 @@ function EstimateView({ estimate }: { estimate: ShareEstimate }) {
       )}
       {quoteSent && <p className="notice">設計師已經傳了正式報價單，金額請以報價單為準。</p>}
       <EstimateSheet estimate={estimate} />
-      <p className="muted">不用簽名。有想調整的地方，直接在 LINE 告訴設計師。</p>
+      <p className="muted">不用簽名。</p>
+      <TellDesigner about={`裝修概算第 ${version} 版`} label="有想調整的，用 LINE 跟設計師說" />
     </section>
   )
 }
