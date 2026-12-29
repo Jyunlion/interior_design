@@ -14,6 +14,8 @@ const sameRoom = /^(?:也|還|再|又)/
 const anotherWish = /^(?:很多|多|大|要|還要|有|想|一個|一間)/
 
 const aboutHome = /[\d一二兩三四五六]大[\d一二兩三四五六]小|養.{0,4}[貓狗]|同住|[常天].{0,2}(?:下廚|煮|開伙)|在家(?:工作|上班)/
+const aboutHouse = /[\d一二兩三四五六七八九十]\s*坪|屋齡|老屋|老公寓|老房子|中古屋|新成屋|預售屋|毛胚|透天|電梯大樓|大樓|華廈|公寓|套房|樓中樓|[\d一二兩三四五]\s*房|格局|採光|西曬|挑高/
+const wantsChange = /想|要|希望|改|換|變|隔|打通|打掉|加|增|多|做|拆|留|避|擋|遮|更|一點|最好|喜歡/
 const forHerself = /預算(?!再|夠)|\d\s*萬|\d{4}|電話|介紹|來電|見面|報價|約.{0,6}(?:看|見)/
 
 function wishesOf(clause: string): string[] {
@@ -35,7 +37,7 @@ function clausesOf(sentence: string): string[] {
 }
 
 function guessedPriority(text: string): NeedPriority {
-  if (aboutHome.test(text)) {
+  if (aboutHome.test(text) || (aboutHouse.test(text) && !wantsChange.test(text) && usualPriority(text) === 'want')) {
     return 'fact'
   }
   if (/有預算|預算夠/.test(text)) {
