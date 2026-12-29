@@ -1,17 +1,19 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { YearCase, YearGoal } from '../../api/types.ts'
+import { caseMarginPath } from '../../lib/casePlaces.ts'
 import { foldRows } from '../../lib/foldRows.ts'
 import { studioCostsPath } from '../../lib/studioCosts.ts'
-import { isAtMost, unsureText, wanText, yearCaseLink, yearCaseNote } from '../../lib/yearGoal.ts'
+import { isAtMost, isMiddle, unsureText, usualCaseNote, usualCaseTitle, wanText, yearCaseLink, yearCaseNote } from '../../lib/yearGoal.ts'
 import Money from '../Money.tsx'
+import MoneyFold from '../MoneyFold.tsx'
 import MoreRows from '../MoreRows.tsx'
 
 const casesShown = 5
 
-function CaseRows({ cases, today }: { cases: YearCase[]; today: string }) {
+function CaseRows({ cases, today, shown = casesShown }: { cases: YearCase[]; today: string; shown?: number }) {
   const [open, setOpen] = useState(false)
-  const { first, hidden } = foldRows(cases, casesShown)
+  const { first, hidden } = foldRows(cases, shown)
   return (
     <>
       {(open ? cases : first).map((found) => (
@@ -82,9 +84,37 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 
 export function UnsureCases({ year }: { year: YearGoal }) {
   return year.unsure.length === 0 ? null : (
-    <Section title={`還看不準，沒算進去（${year.unsure.length} 案）`} note="補好就會算進來。">
-      <CaseRows cases={year.unsure} today={year.today} />
-    </Section>
+    <MoneyFold title="還看不準，沒算進去" count={year.unsure.length} unit="案" hint="補好就會算進來。">
+      <ul className="group">
+        <CaseRows cases={year.unsure} today={year.today} shown={year.unsure.length} />
+      </ul>
+    </MoneyFold>
+  )
+}
+
+function UsualCase({ year: { usual, usualFrom = [], today } }: { year: YearGoal }) {
+  return usualFrom.length === 0 ? null : (
+    <MoneyFold title={usualCaseTitle(usual)} count={usualFrom.length} unit="案">
+      <ul className="group">
+        {usualFrom.map((source, index) => (
+          <li key={source.caseId}>
+            <Link className="group__link" to={caseMarginPath(source.caseId, source.completed)}>
+              <span className="group__main">
+                <span className="group__title">{source.caseName}</span>
+                <span className="muted">{usualCaseNote(source, today)}</span>
+              </span>
+              <span className="group__aside">
+                {isMiddle(index, usualFrom.length) && <span className="badge badge--sent">取中間</span>}
+                <span className="money">{`${source.atMost ? '最多' : '約'} ${wanText(source.earned)}`}</span>
+              </span>
+              <span className="chevron" aria-hidden="true">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </MoneyFold>
   )
 }
 
@@ -128,6 +158,7 @@ function YearLedger({ year }: { year: YearGoal }) {
           <CaseRows cases={nextYear} today={today} />
         </Section>
       )}
+      <UsualCase year={year} />
     </>
   )
 }

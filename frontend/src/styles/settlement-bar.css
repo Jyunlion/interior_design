@@ -1,0 +1,25 @@
+.settlement-lock {
+  max-width: var(--content-width);
+  margin: 0 auto 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.page--with-bar:has(.settlement-lock) {
+  padding-bottom: calc(var(--bar-height) + 56px + env(safe-area-inset-bottom));
+}
+
+.settlement-due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.settlement-due .money {
+  color: var(--primary);
+  font-size: 1.5rem;
+}

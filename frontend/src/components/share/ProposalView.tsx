@@ -187,7 +187,7 @@ function ProposalView({ token, proposal, family: shared, masthead, children, onU
       )}
       {(proposal.confirmedAt || proposal.askedAt) && <NextStep />}
       {answering && proposal.since && <ProposalSinceNote since={proposal.since} />}
-      {answering && <FamilyPanel token={token} family={family} what="設計師幫我們做了設計提案" why="點一下，您標的喜歡和不要家人就看得到；" howTo={options.length > 1 ? '在方案和照片按「喜歡」，' : '在照片按「喜歡」或「不要」，'} onBecome={become} />}
+      {answering && <FamilyPanel token={token} family={family} what="設計師幫我們做了設計提案" onBecome={become} />}
       {answering && options.length > 1 && (
         <>
           <p>共 {options.length} 個方案，看完後在最下面回覆。</p>

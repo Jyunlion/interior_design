@@ -1,4 +1,5 @@
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { bringIntoView, scrollBehavior } from '../lib/reveal.ts'
 import { useUnsavedEdit } from '../lib/unsavedEdits.ts'
 import { spaceMissing } from '../lib/useListSpace.ts'
 import ErrorText from './ErrorText.tsx'
@@ -24,16 +25,22 @@ type Props<T extends Spec> = {
 }
 
 function SpecComposer<T extends Spec>({ name, formName, thing, kindMissing, taken, spaces, space: opened, listed, blank, moved, isListed, addedText, fields, onAdd }: Props<T>) {
-  const [space, setSpace] = useState(opened ?? null)
-  const [typed, setTyped] = useState<{ draft: T; touched: boolean }>(() => ({ draft: blank(opened ?? '', undefined, listed), touched: false }))
-  const { draft, touched } = typed
+  const [typed, setTyped] = useState<{ space: string | null; draft: T; touched: boolean }>(() => ({ space: opened ?? null, draft: blank(opened ?? '', undefined, listed), touched: false }))
+  const { space, draft, touched } = typed
   const [added, setAdded] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const form = useRef<HTMLFormElement>(null)
+  const card = useRef<HTMLElement>(null)
 
-  function change(value: T, byHand: boolean) {
-    setTyped({ draft: value, touched: byHand })
+  useEffect(() => {
+    if (added && card.current) {
+      bringIntoView(card.current, 'start', scrollBehavior())
+    }
+  }, [added])
+
+  function change(value: T, byHand: boolean, inSpace = space) {
+    setTyped({ space: inSpace, draft: value, touched: byHand })
     setError('')
     setAdded('')
   }
@@ -56,7 +63,7 @@ function SpecComposer<T extends Spec>({ name, formName, thing, kindMissing, take
     const saved = await onAdd([line])
     if (saved) {
       setAdded(`已加入：${addedText(line)}`)
-      setTyped((current) => (current === typed ? { draft: blank(space, line.kind, [...listed, line]), touched: false } : current))
+      setTyped((current) => (current === typed ? { space: opened ?? null, draft: blank(opened ?? '', undefined, [...listed, line]), touched: false } : current))
     }
     setBusy(false)
     return saved
@@ -65,33 +72,34 @@ function SpecComposer<T extends Spec>({ name, formName, thing, kindMissing, take
   useUnsavedEdit({ dirty: touched, what: `要加的${draft.kind.trim() || thing}`, save: add, element: form })
 
   return (
-    <section className="card stack" aria-label={name}>
+    <section ref={card} className="card stack spec-composer" aria-label={name}>
+      <p role="status" className="list-added">
+        {added}
+      </p>
       <SpacePicker
         value={space}
         spaces={spaces}
         onChange={(chosen) => {
-          setSpace(chosen)
-          change(moved({ ...draft, space: space ?? '' }, chosen), touched)
+          change(moved({ ...draft, space: space ?? '' }, chosen), touched, chosen)
         }}
       />
-      <form
-        ref={form}
-        className="stack"
-        aria-label={formName}
-        onSubmit={(event) => {
-          event.preventDefault()
-          void add()
-        }}
-      >
-        {fields({ ...draft, space: space ?? '' }, (value) => change(value, true))}
-        <ErrorText message={error} />
-        <button type="submit" className="button button--secondary" disabled={busy}>
-          加入清單
-        </button>
-      </form>
-      <p role="status" className="list-added">
-        {added}
-      </p>
+      {space !== null && (
+        <form
+          ref={form}
+          className="stack"
+          aria-label={formName}
+          onSubmit={(event) => {
+            event.preventDefault()
+            void add()
+          }}
+        >
+          {fields({ ...draft, space }, (value) => change(value, true))}
+          <ErrorText message={error} />
+          <button type="submit" className="button button--primary" disabled={busy}>
+            加入清單
+          </button>
+        </form>
+      )}
     </section>
   )
 }

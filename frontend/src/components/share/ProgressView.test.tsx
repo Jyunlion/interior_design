@@ -69,11 +69,13 @@ describe('ProgressView', () => {
     expect(screen.queryByRole('heading', { name: '施工日誌' })).toBeNull()
   })
 
-  it('says what to pay now once: in the amount due, or among the urgent ones when its day has come', () => {
+  it('says what to pay now once: in the list of what to do, or in the amount due when it is not all listed', () => {
     const urgent = [1, 2].map((id) => ({ kind: 'task' as const, id, title: `待辦 ${id}`, dueOn: '2020-01-01', overdue: true }))
     const payment = { kind: 'payment' as const, title: '工程款（木作）', amount: 90000, dueOn: '2099-01-05', overdue: false, token: 'p1' }
     const { unmount } = show({ todos: [...urgent, payment, { ...payment, kind: 'needs', token: 'n1', dueOn: '' }] }, [bill('木作', 90000, 'p1')])
-    expect(screen.getByRole('link', { name: /這次要付\s*NT\$ 90,000/ })).toHaveAttribute('href', '/s/p1')
+    expect(screen.getByRole('heading', { name: '有 4 件想請您處理' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /工程款（木作）/ }).find((link) => link.getAttribute('href') === '/s/p1')!.closest('details')).toBeNull()
+    expect(screen.queryByRole('link', { name: /這次要付/ })).toBeNull()
     unmount()
     const listed = show({ todos: [{ ...payment, dueOn: '2020-01-05', overdue: true }] }, [bill('木作', 90000, 'p1')])
     expect(screen.queryByRole('link', { name: /這次要付/ })).toBeNull()
@@ -107,6 +109,12 @@ describe('ProgressView', () => {
       expect(open.getAllByRole('listitem')).toHaveLength(2)
       expect(open.queryByRole('group')).toBeNull()
       expect(screen.getByRole('link', { name: /這次要付\s*NT\$ 90,000/ })).toHaveAttribute('href', '/s/p1')
+    })
+
+    it('leaves the site log out when nothing was ever logged', () => {
+      show({ ...finished, siteLogs: [] })
+      expect(screen.queryByText('尚無日誌。')).toBeNull()
+      expect(screen.queryByRole('heading', { name: '施工日誌' })).toBeNull()
     })
 
     it('says nothing is asked when only the feedback is left', () => {

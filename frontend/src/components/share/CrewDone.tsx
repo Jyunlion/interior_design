@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { ShareCrew, ShareCrewPhotoItem, ShareView } from '../../api/types.ts'
+import type { ShareCrew } from '../../api/types.ts'
 import { crewChecklist } from '../../lib/crewWork.ts'
 import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
 import { placedName } from '../../lib/itemSpaces.ts'
@@ -9,7 +9,11 @@ import PhotoUploader from '../PhotoUploader.tsx'
 import UnfinishedWork from '../UnfinishedWork.tsx'
 import CrewLeftover from './CrewLeftover.tsx'
 import CrewMissingPhotos from './CrewMissingPhotos.tsx'
-import { crewPhotoListId, openFold } from '../../lib/openFold.ts'
+import { openFold } from '../../lib/openFold.ts'
+import { missingPhotoItems } from '../../lib/photoLists.ts'
+import { PhotoItemRow } from './CrewPhotoList.tsx'
+import type { Updated } from './updateProps.ts'
+import type { CrewPhotoItems } from './useCrewPhotoItems.ts'
 import ShareFold from './ShareFold.tsx'
 import { OwnHandoff } from './CrewHandoffs.tsx'
 import OwnPhotoGrid from './OwnPhotoGrid.tsx'
@@ -24,14 +28,11 @@ const maxHandoffPhotos = 3
 
 export type FinishTone = 'main' | 'second' | 'quiet'
 
-const toneClasses: Record<FinishTone, string> = { main: 'button--primary button--large', second: 'button--secondary', quiet: 'button--quiet' }
+type Props = { token: string; crew: ShareCrew; onUpdated: Updated; onClose?: () => void; onFinished?: () => void; photos?: CrewPhotoItems }
 
-type Props = { token: string; crew: ShareCrew; onUpdated: (view: ShareView) => void; tone?: FinishTone; onFinished?: () => void; missingPhotos?: ShareCrewPhotoItem[]; photosUploading?: boolean }
+const photoSlotsId = 'crew-done-photos'
 
-const noItems: ShareCrewPhotoItem[] = []
-
-function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingPhotos = noItems, photosUploading = false }: Props) {
-  const [open, setOpen] = useState(false)
+function CrewDone({ token, crew, onUpdated, onClose, onFinished, photos }: Props) {
   const [photoIds, setPhotoIds] = useState<number[]>(crew.photoIds)
   const [note, setNote] = useState('')
   const signer = useSignerField()
@@ -71,20 +72,10 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
     )
   }
 
-  if (!open) {
-    return (
-      <button
-        type="button"
-        className={`button button--block no-print ${toneClasses[tone]}`}
-        onClick={() => setOpen(true)}
-      >
-        {tone === 'quiet' ? '已經做完了？回報完工' : '做完了，回報完工'}
-      </button>
-    )
-  }
-
   const caution = doneWarning(crew, todayInTaipei())
+  const missingPhotos = photos ? missingPhotoItems(photos.items) : []
   const photosMissing = missingPhotos.length > 0
+  const doneCount = checklist.length - unfinished.size
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -103,7 +94,7 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
   function stepBack() {
     setAsking(false)
     if (photosMissing) {
-      openFold(crewPhotoListId)
+      openFold(photoSlotsId)
     }
   }
 
@@ -121,6 +112,7 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
         }),)
       signer.remember(name)
       setAsking(false)
+      onClose?.()
       if (unfinished.size === 0) {
         onFinished?.()
       }
@@ -134,6 +126,18 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
   return (
     <form className="stack card no-print" onSubmit={handleSubmit} aria-label="完工回報">
       <h2>完工回報</h2>
+      {photos && photos.items.length > 0 && (
+        <section id={photoSlotsId} className="crew-done-slots" aria-labelledby="crew-done-photos-title">
+          <h3 id="crew-done-photos-title">
+            封起來前要拍 <span className={photosMissing ? 'text-danger' : 'muted'}>{photosMissing ? `還差 ${missingPhotos.length} 項` : '都拍好了'}</span>
+          </h3>
+          <ul className="crew-photo-items">
+            {photos.items.map((item) => (
+              <PhotoItemRow key={item.id} token={token} item={item} photos={photos} />
+            ))}
+          </ul>
+        </section>
+      )}
       <PhotoUploader
         onPendingChange={setPhotosPending}
         upload={(file) => crewShareApi.uploadCrewPhoto(token, file)}
@@ -141,7 +145,7 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
         photoIds={photoIds}
         onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
         full={photoIds.length >= maxPhotos}
-        addLabel={`拍照或選照片（最多 ${maxPhotos} 張）`}
+        addLabel={photos && photos.items.length > 0 ? `其他完工照片（最多 ${maxPhotos} 張）` : `拍照或選照片（最多 ${maxPhotos} 張）`}
         alt="完工照片"
       />
       {checklist.length > 0 && (
@@ -150,12 +154,15 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
           <p className="hint">沒做完的請取消勾選。</p>
           <ul className="group">
             {checklist.map((item) => (
-              <li key={item.key} className="group__item">
+              <li key={item.key} className={`group__item${unfinished.has(item.key) ? ' crew-checklist__open' : ''}`}>
                 <label className="checkbox">
                   <input type="checkbox" checked={!unfinished.has(item.key)} onChange={(event) => toggle(item.key, event.target.checked)} />
                   <span>
                     {placedName(item)}
                     {item.changeOrderNumber > 0 && <span className="muted">（變更單 #{item.changeOrderNumber}）</span>}
+                  </span>
+                  <span className="crew-checklist__state" aria-hidden="true">
+                    {unfinished.has(item.key) ? '還沒做完' : '做完'}
                   </span>
                 </label>
               </li>
@@ -191,6 +198,11 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
         />
       </fieldset>
       <SignerNameField field={signer} />
+      {checklist.length > 0 && (
+        <p className="crew-checklist__sum">
+          會回報：<strong>{unfinished.size === 0 ? `${checklist.length} 項都做完` : `${doneCount} 項做完，${unfinished.size} 項還沒做完`}</strong>
+        </p>
+      )}
       <ErrorText message={error} />
       {asking ? (
         <div className="notice notice--warning stack" role="alertdialog" aria-label="確認回報完工">
@@ -207,10 +219,10 @@ function CrewDone({ token, crew, onUpdated, tone = 'quiet', onFinished, missingP
         </div>
       ) : (
         <div className="button-row button-row--split">
-          <button type="button" className="button button--secondary" onClick={() => setOpen(false)}>
+          <button type="button" className="button button--secondary" onClick={onClose}>
             取消
           </button>
-          <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0 || handoffPending > 0 || photosUploading}>
+          <button type="submit" className="button button--primary button--large" disabled={busy || photosPending > 0 || handoffPending > 0 || photos?.uploading}>
             送出完工回報
           </button>
         </div>

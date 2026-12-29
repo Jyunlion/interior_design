@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareCrewIssue, ShareView } from '../../api/types.ts'
-import CrewIssues, { CrewIssueEntry } from './CrewIssues.tsx'
+import CrewIssues, { IssueForm } from './CrewIssues.tsx'
 import CrewSignerProvider from './CrewSignerProvider.tsx'
 
 const crew: ShareCrew = {
@@ -49,11 +49,11 @@ function stubFetch() {
   return calls
 }
 
-function renderIssues(issues: ShareCrewIssue[], onUpdated = vi.fn()) {
+function renderIssues(issues: ShareCrewIssue[], onUpdated = vi.fn(), onClose = vi.fn()) {
   const withIssues = { ...crew, issues }
   render(
     <CrewSignerProvider token="abc" crew={withIssues}>
-      {!withIssues.doneAt && <CrewIssueEntry token="abc" onUpdated={onUpdated} />}
+      <IssueForm token="abc" onUpdated={onUpdated} onClose={onClose} />
       <CrewIssues token="abc" crew={withIssues} onUpdated={onUpdated} />
     </CrewSignerProvider>,
   )
@@ -66,24 +66,31 @@ describe('CrewIssues', () => {
   it('sends what happened with the waiting choice', async () => {
     const calls = stubFetch()
     const onUpdated = renderIssues([])
-    fireEvent.click(screen.getByRole('button', { name: '回報現場問題' }))
     fireEvent.change(screen.getByLabelText('發生什麼事'), { target: { value: ' 水管位置跟圖不同 ' } })
     fireEvent.click(screen.getByLabelText('先停下來等你回覆'))
     fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
-    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(view))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(view, '✓ 已告訴設計師，回覆會寫在「現場問題」'))
     expect(calls).toEqual([{ url: '/api/share/abc/crew-issues', body: { name: '阿明', description: '水管位置跟圖不同', waiting: true, photoIds: [] } }])
-    expect(await screen.findByRole('button', { name: '回報現場問題' })).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('已送給設計師')
   })
 
   it('asks for what happened before sending', () => {
     const calls = stubFetch()
     renderIssues([])
-    fireEvent.click(screen.getByRole('button', { name: '回報現場問題' }))
     fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
-    expect(screen.getByText('請寫發生什麼事')).toBeInTheDocument()
+    expect(screen.getByText('請點一種情況、拍照，或寫發生什麼事')).toBeInTheDocument()
     expect(screen.getByLabelText('發生什麼事')).toHaveAttribute('aria-invalid', 'true')
     expect(calls).toEqual([])
+  })
+
+  it('starts from a tapped situation and keeps the words typed after it', async () => {
+    const calls = stubFetch()
+    renderIssues([])
+    fireEvent.click(screen.getByRole('button', { name: '漏水' }))
+    fireEvent.change(screen.getByLabelText('發生什麼事'), { target: { value: '漏水：浴室天花' } })
+    fireEvent.click(screen.getByRole('button', { name: '尺寸不合' }))
+    expect(screen.getByLabelText('發生什麼事')).toHaveValue('尺寸不合：浴室天花')
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
+    await vi.waitFor(() => expect(calls[0].body).toMatchObject({ description: '尺寸不合：浴室天花' }))
   })
 
   it('withdraws an unhandled report after asking', async () => {
@@ -98,11 +105,10 @@ describe('CrewIssues', () => {
     expect(calls[0].url).toBe('/api/share/abc/crew-issues/1/withdraw')
   })
 
-  it('shows the reply and lets the crew add another report but not withdraw', () => {
+  it('shows the reply and no longer lets the crew withdraw', () => {
     renderIssues([{ ...waiting, progress: 'replied', reply: '往左移 10 公分' }])
     expect(screen.getByText('設計師回覆：往左移 10 公分')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '撤回' })).toBeNull()
-    expect(screen.getByRole('button', { name: '回報現場問題' })).toBeInTheDocument()
   })
 
   it('says whether the pay for approved extra work is agreed', () => {

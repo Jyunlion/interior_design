@@ -9,6 +9,6 @@ export const crewWeekApi = {
   untold: (input: CrewDatesUntoldInput) => request<void>('POST', '/crew-dates-told/undo', crewDatesUntoldInput(input)),
 }
 
-export function rememberDatesTold(...visits: CrewDatesTold[]): void {
-  crewWeekApi.told(visits).catch(() => undefined)
+export function rememberDatesTold(...visits: CrewDatesTold[]): Promise<unknown> {
+  return crewWeekApi.told(visits).catch(() => undefined)
 }

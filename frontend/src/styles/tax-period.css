@@ -1,0 +1,61 @@
+.tax-due {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 0;
+}
+
+.tax-due__answer {
+  flex: 1 0 100%;
+}
+
+.tax-due dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.tax-due dd {
+  margin: 0;
+}
+
+.tax-due__answer dt {
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.tax-due__answer dd {
+  color: var(--primary);
+  font-size: 2.125rem;
+  line-height: 1.2;
+}
+
+.tax-due__less {
+  position: relative;
+}
+
+.tax-due__less::before {
+  content: '−';
+  position: absolute;
+  bottom: 0;
+  left: -18px;
+  color: var(--muted);
+}
+
+.tax-uninvoiced {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.tax-uninvoiced > p {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+@media (max-width: 389px) {
+  .tax-due ~ .report-summary dd {
+    font-size: 1rem;
+  }
+}

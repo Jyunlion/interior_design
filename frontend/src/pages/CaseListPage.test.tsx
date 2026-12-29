@@ -166,6 +166,24 @@ describe('CaseListPage today tasks', () => {
     expect(cards[1]).toHaveTextContent('其他 1 種提醒')
   })
 
+  it('keeps the first backup and the invitation for new clients below the cases while working', async () => {
+    stubApi([makeCase(1, '林宅', 0)], {}, { '/api/backup-status': { lastExportAt: null, lastAutoBackupAt: null, due: true }, '/api/leads': [] })
+    renderPage()
+    const backup = await screen.findByRole('link', { name: '下載備份' })
+    const invite = await screen.findByRole('link', { name: /^傳需求調查給新客/ })
+    const list = screen.getByRole('region', { name: '案件清單' })
+    expect(list.compareDocumentPosition(backup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(list.compareDocumentPosition(invite) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('warns above the cases when automatic backups stop succeeding', async () => {
+    stubApi([makeCase(1, '林宅', 0)], {}, { '/api/backup-status': { lastExportAt: null, lastAutoBackupAt: '2026-12-08T23:00:00Z', due: false, autoBackupHealth: 'stale', autoBackupDaysWithoutSuccess: 3, lastAutoBackupFailure: null } })
+    renderPage()
+    const warning = await screen.findByText('自動備份已經 3 天沒有成功，請檢查排程或先手動下載備份')
+    expect(warning.compareDocumentPosition(screen.getByRole('region', { name: '案件清單' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('link', { name: '看備份' })).toHaveAttribute('href', '/studio/backup')
+  })
+
   it('reminds about overpayments owed, including archived cases', async () => {
     const owed = { ...makeCase(1, '林宅', 0), summary: { ...makeCase(1, '林宅', 0).summary, contractTotal: 2655000, paidTotal: 2764998, refundedTotal: 0, overpaymentDue: 109998 } }
     stubApi([owed], {}, { '/api/overpayments': { total: 109998, items: [{ caseId: 5, caseName: '陳宅', amount: 109998, archived: true }] } })

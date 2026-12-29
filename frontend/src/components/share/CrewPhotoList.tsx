@@ -23,7 +23,7 @@ function itemState(item: ShareCrewPhotoItem): string {
 
 type RowProps = { token: string; item: ShareCrewPhotoItem; photos: CrewPhotoItems }
 
-function PhotoItemRow({ token, item, photos }: RowProps) {
+export function PhotoItemRow({ token, item, photos }: RowProps) {
   const [deleting, setDeleting] = useState<number | null>(null)
   const { setPending } = photos
   const itemId = item.id

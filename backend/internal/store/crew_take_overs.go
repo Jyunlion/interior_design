@@ -19,7 +19,18 @@ type CrewTakeOver struct {
 	Fine       bool      `json:"fine"`
 	IssueID    *int64    `json:"issueId,omitempty"`
 	Withdrawn  bool      `json:"withdrawn,omitempty"`
+
+	Outcome  TakeOverOutcome `json:"outcome,omitempty"`
+	FixTrade string          `json:"fixTrade,omitempty"`
 }
+
+type TakeOverOutcome string
+
+const (
+	TakeOverFixReported TakeOverOutcome = "fix_reported"
+	TakeOverFixed       TakeOverOutcome = "fixed"
+	TakeOverHandled     TakeOverOutcome = "handled"
+)
 
 type TakeOverOffer struct {
 	AfterTrade string   `json:"afterTrade"`
@@ -34,7 +45,9 @@ type TakeOverInput struct {
 }
 
 const visitTakeOver = `COALESCE((SELECT CAST(json_build_object('afterTrade', k.after_trade, 'lines', CAST(k.lines AS JSON), 'by', k.taken_by, 'at', k.taken_at, 'fine', k.fine,
-	'issueId', k.crew_issue_id, 'withdrawn', COALESCE(ki.status = '` + string(CrewIssueWithdrawn) + `', FALSE)) AS TEXT)
+	'issueId', k.crew_issue_id, 'withdrawn', COALESCE(ki.status = '` + string(CrewIssueWithdrawn) + `', FALSE), 'fixTrade', COALESCE(ki.fix_trade, ''),
+	'outcome', CASE WHEN ki.status IS DISTINCT FROM '` + string(CrewIssueHandled) + `' THEN '' WHEN ki.fix_asked_at IS NULL THEN '` + string(TakeOverHandled) + `'
+		WHEN ki.fix_done_at IS NOT NULL THEN '` + string(TakeOverFixed) + `' WHEN ki.fix_reported_at IS NOT NULL THEN '` + string(TakeOverFixReported) + `' ELSE '' END) AS TEXT)
 	FROM crew_take_overs k LEFT JOIN crew_issues ki ON ki.id = k.crew_issue_id WHERE k.crew_assignment_id = a.id), '')`
 
 func NewTakeOverOffer(afterTrade string, lines []string) *TakeOverOffer {
@@ -72,6 +85,9 @@ func (s *Store) TakeOverSite(ctx context.Context, visit CrewAssignment, offer *T
 	}
 	if offer == nil {
 		return fmt.Errorf("%w: there is nothing to take over on this visit", ErrWrongState)
+	}
+	if input.Fine && visit.StartsOn > s.taipeiToday() {
+		return fmt.Errorf("%w: a site is only fine to take over once the crew is there", ErrWrongState)
 	}
 	if strings.TrimSpace(input.Seen) != offer.Seen {
 		return fmt.Errorf("%w: the take-over checks changed since the page was opened", ErrContentChanged)

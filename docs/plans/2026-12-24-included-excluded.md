@@ -46,7 +46,6 @@
 
 - `quotes.exclusions` 存 JSON 字串陣列，預設 `[]`；備份與匯出不用另外處理。`PUT /api/quotes/{id}` 的 `exclusions` 不帶就不變。
 - 以前用過的不含跟著 `GET /api/quotes/{id}/usual-items` 回傳，沒有多一次查詢。
-- 逐行比較在 `domain/quote_text_diff.go`；衝突判斷在前端 `lib/exclusionConflicts.ts`，新增材料類別改那張表。
 - 傳出前的檢查順序：需求 → 不含衝突 → 試算寫的不含 → 概算差距 → 付款分期。
 
 ## 重大決策（已照建議處理）

@@ -4,7 +4,7 @@ import { crewRequestsAnchor } from './crewRequests.ts'
 import { standInPath } from './standInPath.ts'
 import { caseTodosAnchor } from './todos.ts'
 import type { ListKind } from './casePlaces.ts'
-import { listPath, itemSizesPath, crewClaimsAnchor, crewIssuesPath } from './casePlaces.ts'
+import { listPath, itemSizesPath, crewClaimsAnchor, crewIssuesPath, schedulePath } from './casePlaces.ts'
 import { askedDocumentTab } from './clientRequestNames.ts'
 
 const verbs: Record<ActivityKind, string> = {
@@ -35,6 +35,7 @@ const verbs: Record<ActivityKind, string> = {
   crew_pay_ack: '同意',
   crew_labor_day: '回報',
   handover_signed: '簽收了',
+  settlement_signed: '確認了',
   crew_insurance: '填了',
   crew_rework_done: '回報',
   proposal_replied: '回覆了提案',
@@ -81,14 +82,15 @@ const tabs: Record<ActivityKind, string> = {
   punch_fix_reported: 'punch',
   crew_request: '',
   crew_issue: 'schedule',
-  appointment_ok: 'schedule',
-  appointment_reschedule: 'schedule',
+  appointment_ok: 'visits',
+  appointment_reschedule: 'visits',
   crew_claim: '',
   intake_submitted: '',
   client_todo_done: '',
   crew_pay_ack: 'schedule',
   crew_labor_day: 'schedule',
   handover_signed: 'punch',
+  settlement_signed: '',
   crew_insurance: '',
   crew_rework_done: 'schedule',
   proposal_replied: 'proposals',
@@ -154,8 +156,14 @@ export function activityPath(activity: Activity): string {
   if (activity.kind === 'item_sizes_filled') {
     return itemSizesPath(activity.caseId)
   }
+  if (activity.kind === 'crew_reschedule' && activity.assignmentId) {
+    return schedulePath(activity.caseId, activity.assignmentId)
+  }
   if (activity.kind === 'crew_issue') {
     return crewIssuesPath(activity.caseId)
+  }
+  if (activity.kind === 'settlement_signed') {
+    return `/cases/${activity.caseId}/settlement`
   }
   const section = caseSectionOf[activity.kind]
   if (section) {

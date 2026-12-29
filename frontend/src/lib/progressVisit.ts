@@ -1,6 +1,8 @@
 import { createContext, type RefObject, useContext, useEffect, useState } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import { clientTodosTitleId } from './clientTodoList.ts'
+import { openFoldAndFocus } from './openFold.ts'
+import { revealWhenSettled } from './reveal.ts'
 
 export type ProgressVisit = { token: string; here: boolean; asking: boolean }
 
@@ -24,6 +26,16 @@ export function putOffIn(progress: string): ReadonlySet<string> {
 
 export function putOff(progress: string, key: string): void {
   putOffByVisit.set(progress, new Set([...putOffIn(progress), key]))
+}
+
+let headedFor = ''
+
+export function headFor(place: string): void {
+  headedFor = place
+}
+
+export function isHeadedFor(place: string): boolean {
+  return headedFor === place
 }
 
 export function openedKey(place: DocumentPlace, token: string): string {
@@ -77,10 +89,19 @@ export function useReturnedFrom(): void {
   const [arrival] = useState(useLocation())
   const navigate = useNavigate()
   const opened = stateText(arrival.state, 'opened')
+  const [place] = useState(() => headedFor)
   useEffect(() => {
+    if (place) {
+      headFor('')
+      void navigate(arrival, { replace: true, state: null })
+      openFoldAndFocus(place)
+      const landing = document.getElementById(place)
+      return landing ? revealWhenSettled(landing) : undefined
+    }
     if (opened) {
       void navigate(arrival, { replace: true, state: null })
       showOpened(opened)
     }
-  }, [arrival, opened, navigate])
+    return undefined
+  }, [arrival, opened, place, navigate])
 }

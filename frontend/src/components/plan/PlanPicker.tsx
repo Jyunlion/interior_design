@@ -6,6 +6,7 @@ import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import PunchForm from '../case/PunchForm.tsx'
 import PlanMark from './PlanMark.tsx'
 import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import SeenBy from '../SeenBy.tsx'
 
 type Props = {
   caseId: number
@@ -49,7 +50,10 @@ export function NoteForm({ initial = '', busy, label, onSave }: { initial?: stri
       }}
     >
       <label className="field">
-        <span>備註（只有你看得到）</span>
+        <span>
+          備註
+          <SeenBy who="me" />
+        </span>
         <input className="input" maxLength={100} placeholder="例：樑下 238，冷氣管走這裡" value={note} onChange={(event) => setNote(event.target.value)} />
       </label>
       <button type="submit" className="button button--primary" disabled={busy || !text || text === initial}>

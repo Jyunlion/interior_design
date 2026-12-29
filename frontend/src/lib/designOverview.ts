@@ -3,7 +3,7 @@ import { firstMeetingPath } from './agendaPath.ts'
 import { beforeSigning } from './attention.ts'
 import type { CaseTabTarget } from './caseTabs.ts'
 import { monthDay } from './dateText.ts'
-import { finalHeadline, gapKind } from './finalDesign.ts'
+import { finalHeadline, gapKind, hasUnstarted } from './finalDesign.ts'
 import { leftOpenText } from './leftOpen.ts'
 import { finalPath } from './listEntry.ts'
 import { spacesPath } from './spacePaths.ts'
@@ -146,7 +146,12 @@ export function measurementState({ measuredSpaces }: DesignOverview, unsaved: bo
   return measuredSpaces > 0 ? done(`${measuredSpaces} 個空間`) : { text: '還沒量', mark: 'none' }
 }
 
-export function surfacesState({ surfaceSpaces, surfaceSpacesUnchosen: unchosen }: DesignOverview): RowState {
+export function surfacesState(overview: DesignOverview): RowState {
+  const [open] = openOf(overview, 'surfaces')
+  if (open) {
+    return started(leftOpenText(open.undecided ?? 0))
+  }
+  const { surfaceSpaces, surfaceSpacesUnchosen: unchosen } = overview
   if (surfaceSpaces === 0) {
     return unchosen > 0 ? { text: `${unchosen} 間還沒選`, mark: 'none' } : notStarted
   }
@@ -220,7 +225,7 @@ export function selectionsState(overview: DesignOverview, summary: CaseSummary):
 
 export function finalState({ final }: DesignOverview): RowState {
   const text = finalHeadline(final)
-  if (final.open.length > 0) {
+  if (final.open.length > 0 || (final.settled.length > 0 && hasUnstarted(final))) {
     return started(text)
   }
   return final.settled.length > 0 ? done(text) : { text: '還沒有內容', mark: 'none' }
@@ -239,7 +244,7 @@ export function designRows(caseData: Case, overview: DesignOverview | null, toda
       title: '見面與約定',
       rows: [
         ...askFirst,
-        { key: 'meetings', title: '會議紀錄', opens: { tab: 'meetings' }, ...read(meetingsState) },
+        { key: 'meetings', title: '見面與會議紀錄', opens: { tab: 'meetings' }, ...read(meetingsState) },
         { key: 'agreement', title: '設計委託', opens: { tab: 'design-agreement' }, ...read((loaded) => agreementState(loaded, summary.openAgreementQuestions ?? 0)) },
         { key: 'steps', title: '設計時程', opens: { tab: 'design-steps' }, ...read((loaded) => stepsState(loaded, today)) },
       ],

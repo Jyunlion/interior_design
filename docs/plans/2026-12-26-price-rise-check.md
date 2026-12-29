@@ -28,7 +28,6 @@
 ## 設計
 - `POST /api/catalog/price-check`（調價前的單價與成本 → 受影響的報價）、`POST /api/catalog/price-check/quotes`（更新或復原）；`price-adjust` 多一個 `keepPrice`。
 - 比對與毛利在 `domain/price_rise.go`，讀寫在 `store/price_check.go`；存報價的共用部分抽成 `writeQuoteItems`。
-- 前端：`pages/PriceCheckPage.tsx`、`components/priceCheck/`、`lib/priceCheck.ts`、`lib/pendingPrices.ts`。毛利尺：捲尺黃是剩下的毛利，警示斜紋是少掉的，直線是目標。
 
 ## 風險
 - 沒更新的舊草稿之後送出，不會把舊單價存回項目庫（[舊草稿不把舊價寫回項目庫](2026-12-28-old-drafts-keep-new-prices.md)）。

@@ -1,24 +1,31 @@
 import { useId, useState } from 'react'
 import type { AgendaLine } from '../api/types.ts'
 import { todayInTaipei } from '../lib/format.ts'
-import { type AgendaGroup, agendaGroups, isWritten, lineDetail } from '../lib/meetingAgenda.ts'
+import { type AgendaGroup, agendaGroups, isWritten, lineDetail, pickReason } from '../lib/meetingAgenda.ts'
 
 const longestOpenGroup = 5
 
 type PickProps = { busy: boolean; onPick: (lines: AgendaLine[], picked: boolean) => void }
 
 function PickRow({ line, busy, onPick }: PickProps & { line: AgendaLine }) {
-  const detail = line.leaving ? '這次不談，整理成會議紀錄後就不再列出' : lineDetail(line, todayInTaipei())
+  const { reason, rest } = line.picked ? pickReason(line, todayInTaipei()) : { reason: '', rest: line.leaving ? '這次不談，整理成會議紀錄後就不再列出' : lineDetail(line, todayInTaipei()) }
   return (
     <li>
       <button type="button" className="agenda-pick" aria-pressed={line.picked} disabled={busy || isWritten(line)} onClick={() => onPick([line], !line.picked)}>
+        <span className="agenda-pick__box" aria-hidden="true">
+          {line.picked && '✓'}
+        </span>
         <span className="agenda-pick__text">
           <span className="agenda-pick__title">{line.title}</span>
-          {detail && <span className="muted">{detail}</span>}
+          {(reason || rest) && (
+            <span className="muted">
+              {reason && <strong className="agenda-pick__reason">{reason}</strong>}
+              {reason && rest && '・'}
+              {rest}
+            </span>
+          )}
         </span>
-        <span className="agenda-pick__state" aria-hidden="true">
-          {isWritten(line) ? '✓ 已記' : line.picked ? '✓ 要談' : '＋ 加入'}
-        </span>
+        {isWritten(line) && <span className="agenda-pick__state">已記</span>}
       </button>
     </li>
   )
@@ -75,7 +82,6 @@ function AgendaPicker({ lines, busy, onPick }: PickProps & { lines: AgendaLine[]
   }
   return (
     <>
-      <p className="hint">點一下加入或拿掉。業主問的、問卷要追問的、上次說下次再談的、見面後 7 天內要決定的，已經先選好。</p>
       {agendaGroups(lines).map((group) => (
         <PickGroup key={group.key} group={group} busy={busy} onPick={onPick} />
       ))}

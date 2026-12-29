@@ -163,6 +163,22 @@ describe('ReceivablesPage', () => {
     localStorage.clear()
   })
 
+  it('shows a crew claim waiting for review next to what is owed to crews', async () => {
+    const claim = { id: 5, caseId: 1, caseName: '王宅', crewAssignmentId: 3, trade: '水電', payee: '阿明', amount: 91000, person: 'p', personName: '阿明' }
+    vi.stubGlobal('fetch', vi.fn(() => respond({ ...overview, payables: [], pendingClaims: [claim] })))
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const pay = await screen.findByRole('link', { name: /還沒付師傅/ })
+    expect(pay).toHaveTextContent('另有 NT$ 91,000 待核對')
+    fireEvent.click(pay)
+    expect(await screen.findByRole('link', { name: /阿明.*NT\$\s91,000去核對/ })).toHaveAttribute('href', '/cases/1?tab=expenses#crew-claims')
+    expect(screen.queryByText('沒有還沒付師傅的錢。')).toBeNull()
+    localStorage.clear()
+  })
+
   it('shows the actual margin after acceptance and says what the expected margin still misses', async () => {
     const margins: ReceivablesOverview = {
       ...overview,

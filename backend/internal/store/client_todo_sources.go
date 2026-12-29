@@ -49,7 +49,7 @@ func (s *Store) ClientTodoSourcesForCases(ctx context.Context, cases []Case) (ma
 		return sources, nil
 	}
 	loaders := []func(context.Context, []int64, map[int64]*ClientTodoSources) error{
-		s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens, s.batchSettlements, s.batchClientTasks, s.batchDrawingApprovals, s.batchClientItems,
+		s.batchSettlements, s.batchQuotes, s.batchChangeOrders, s.batchMilestones, s.batchSelections, s.batchMeetings, s.batchPunchItems, s.batchCaseShareTokens, s.batchClientTasks, s.batchDrawingApprovals, s.batchClientItems,
 	}
 	steps := make([]func(context.Context) error, len(loaders))
 	for i, load := range loaders {

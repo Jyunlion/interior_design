@@ -144,6 +144,13 @@ it('adds a whole group with one tap and sends only what is picked', async () => 
   expect(text).not.toContain('插座')
 })
 
+it('says on the row why it is already picked', async () => {
+  show({ lines: [{ ...outlets, dueOn: '2027-01-05' }, { ...own, deferred: true, lastNote: '等報價' }] })
+  expect(await screen.findByText('1/5（二）前要決定')).toHaveClass('agenda-pick__reason')
+  expect(screen.getByText('上次說下次再談：等報價')).toHaveClass('agenda-pick__reason')
+  expect(screen.queryByText(/點一下加入或拿掉/)).not.toBeInTheDocument()
+})
+
 it('puts a pick back when it could not be saved', async () => {
   show({ lines: [{ ...outlets, picked: false }] }, { saveStatus: 500 })
   const row = await screen.findByRole('button', { name: /^開關插座表/ })

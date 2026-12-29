@@ -4,12 +4,12 @@ import SignatureImage from '../components/SignatureImage.tsx'
 import type { CatalogItem, ChangeOrder, ChangeOrderInput, Measurement, Selection, SelectionTakeBack } from '../api/types.ts'
 import ChangeOrderRecoveryNotice from '../components/ChangeOrderRecoveryNotice.tsx'
 import ActionBar from '../components/ActionBar.tsx'
+import AmountInClientWords from '../components/AmountInClientWords.tsx'
 import ChangeOrderReminder from '../components/ChangeOrderReminder.tsx'
 import CrewResultNotice from '../components/CrewResultNotice.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
-import LineShareLink from '../components/LineShareLink.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
@@ -19,6 +19,7 @@ import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
+import SeenBy from '../components/SeenBy.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
 import StatusBadge from '../components/StatusBadge.tsx'
@@ -27,16 +28,16 @@ import TakenBackNotice from '../components/TakenBackNotice.tsx'
 import WithdrawSent from '../components/WithdrawSent.tsx'
 import { caseTabBack } from '../lib/agendaPath.ts'
 import { afterSignGap, afterSignText } from '../lib/budgetGap.ts'
+import { revealField } from '../lib/reveal.ts'
 import { recoverChangeOrder } from '../lib/changeOrderRecovery.ts'
 import { changeOrderBillingText } from '../lib/changeOrderBilling.ts'
+import { amountIn, withoutAmounts } from '../lib/clientWords.ts'
 import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { changeOrderNeedsReminder } from '../lib/clientReminders.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
 import { formatDateTime, formatShortDateTime, todayInTaipei } from '../lib/format.ts'
-import { openedLabel } from '../lib/linkOpens.ts'
 import { selectionPath, selectionsFromChangeOrder } from '../lib/selections.ts'
-import { messageWithLink } from '../lib/share.ts'
 import { blankItem, draftAmount, isUntouchedBlank, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
@@ -63,6 +64,7 @@ import { ApiError, errorMessage } from '../api/request.ts'
 import { formatDay } from '../lib/dateText.ts'
 import { selectionTitle } from '../lib/selectionDecisions.ts'
 import { useLinkOpens } from '../lib/useLinkOpens.ts'
+import SendDocumentLink from '../components/SendDocumentLink.tsx'
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
@@ -112,12 +114,14 @@ function ChangeOrderPage() {
   const [notice, setNotice] = useState('')
   const [removing, setRemoving] = useState(false)
   const [takenBackToEdit, setTakenBackToEdit] = useState(false)
+  const [amountAllowed, setAmountAllowed] = useState('')
   const [refused, setRefused] = useState<{ deleted: boolean; selections: Selection[] } | null>(null)
   const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
   const createdHere = useRef<number | null>(null)
   const saving = useSingleRun()
   const [sending, setSending] = useState(false)
   const editor = useRef<LineItemsEditorHandle>(null)
+  const amountNotice = useRef<HTMLDivElement>(null)
   const wide = useWideScreen()
   const [deskNote, setDeskNote] = useState<HTMLElement | null>(null)
   const unitGuard = useDefaultUnitGuard()
@@ -127,6 +131,8 @@ function ChangeOrderPage() {
   const pickedSelections = order ? selectionsFromChangeOrder(selections, order.id) : []
   const taxRate = caseData?.summary?.taxRate ?? order?.taxRate ?? 0
   const recovery = refused && order ? recoverChangeOrder({ drafts, reason }, order, refused.selections) : null
+  const amountTold = editable ? amountIn(title) || amountIn(reason) : ''
+  const amountToCheck = amountTold === amountAllowed ? '' : amountTold
   const noLines = editable && drafts.every(isUntouchedBlank)
   const emptyDraft = noLines && order !== null && order.items.length === 0
   const draftSubtotal = drafts.reduce((sum, d) => sum + draftAmount(d), 0)
@@ -348,8 +354,23 @@ function ChangeOrderPage() {
     sendNow()
   }
 
+  function sendToClient() {
+    if (amountToCheck) {
+      revealField(amountNotice.current)
+      return
+    }
+    if (buildInput()) {
+      studioGate.guard(guardUnits)
+    }
+  }
+
+  function dropAmount() {
+    setTitle(withoutAmounts(title))
+    setReason(withoutAmounts(reason))
+  }
+
   function applyUnit(key: string, match: CatalogItem) {
-    setDrafts(drafts.map((item) => (item.key === key ? applyCatalogMatch(item, match, 0) : item)))
+    setDrafts(drafts.map((item) => (item.key === key ? applyCatalogMatch(item, match, { areaPing: 0, spaces: [] }) : item)))
   }
 
   function settleCrewResult() {
@@ -437,7 +458,7 @@ function ChangeOrderPage() {
       <PageHeader title={order ? `變更單 #${order.number}` : '新增變更單'} backTo={backTo} />
       <div className="held-while-sending" inert={sending}>
       {order && awaitingClient && (
-        <SentShareCard token={order.shareToken} message={message} needs={messageNeeds} opened={openedLabel(findOpen('change_order', order.id))} sentFromBar />
+        <SentShareCard token={order.shareToken} message={message} needs={messageNeeds} link={findOpen('change_order', order.id)} sentFromBar />
       )}
       {order && !awaitingClient && (
         <p className="row">
@@ -493,9 +514,12 @@ function ChangeOrderPage() {
           <div className="quote-desk">
             <div className="quote-desk__column">
               <label className="field">
-                <span>原因說明</span>
+                <span className="row">
+                  原因說明 <SeenBy who="client" />
+                </span>
                 <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
               </label>
+              {amountToCheck && <AmountInClientWords noticeRef={amountNotice} words={amountToCheck} onDrop={dropAmount} onKeep={() => setAmountAllowed(amountToCheck)} />}
               <label className="field">
                 <span>工期增加（天，選填）</span>
                 <input className="input" inputMode="numeric" placeholder="0" value={extraDays} onChange={(e) => setExtraDays(e.target.value)} />
@@ -596,16 +620,14 @@ function ChangeOrderPage() {
               儲存
             </button>
             <button type="button" className="button button--primary" disabled={noLines || photosPending > 0 || handling || saving.busy} aria-busy={handling} aria-describedby={noLines ? 'no-lines' : undefined}
-              onClick={() => buildInput() && studioGate.guard(guardUnits)}
+              onClick={sendToClient}
             >
               {handling ? '處理中…' : '送給業主簽認'}
             </button>
           </>
         )}
         {order && awaitingClient && (
-          <LineShareLink className="button button--line" message={messageWithLink(message, order.shareToken)} needs={messageNeeds}>
-            傳到 LINE
-          </LineShareLink>
+          <SendDocumentLink token={order.shareToken} message={message} needs={messageNeeds} link={findOpen('change_order', order.id)} onShared={() => setNotice('')} />
         )}
       </ActionBar>
     </main>

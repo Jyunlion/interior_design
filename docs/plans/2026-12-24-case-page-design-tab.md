@@ -62,7 +62,6 @@
 
 ## 技術
 - 後端：`GET /api/cases/{id}/design-overview` 一次讀完各行狀態（沿用定案總覽的平行讀取）；`GET`、`PUT /api/cases/{id}/cover`；案件列表多 `coverPhotoId`，在同一個查詢裡算，不多一次請求。上傳的封面照會放進匯出 zip 的「封面」資料夾。
-- 前端：`lib/{caseTabs,designOverview,caseStatus,caseTabDots}.ts`、`components/CaseCover.tsx`、`components/case/{CaseHead,CaseStatus,CoverSheet,DesignOverview,DesignViewHead,SiteShortcuts,ViewBar}.tsx`。總覽、封面面板、會議、委託、提案改成延遲載入，案件頁首次載入少約 6 kB。
 - 縮圖固定寬高並 `loading="lazy"`，首頁不會跳動。
 
 ## 風險

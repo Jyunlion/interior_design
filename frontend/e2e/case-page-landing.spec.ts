@@ -136,10 +136,10 @@ test('a crew on home opens its own card, saving stays on it and says so, and a n
   await test.step('saving a new date keeps the edited card in view with a confirmation', async () => {
     await card.getByRole('button', { name: /^更多/ }).click()
     await page.getByRole('menuitem', { name: '改期、編輯' }).click()
-    const form = page.locator('form').filter({ has: page.getByRole('button', { name: '儲存', exact: true }) })
+    const form = page.locator('form').filter({ has: page.getByLabel('完成日（選填）') })
     await form.getByLabel('進場日').fill(taipeiDaysFromToday(15))
     await form.getByLabel('完成日（選填）').fill(taipeiDaysFromToday(16))
-    await form.getByRole('button', { name: '儲存', exact: true }).click()
+    await form.getByRole('button', { name: '只改這一組', exact: true }).click()
     await expect(card.getByRole('status').filter({ hasText: '已儲存' })).toBeVisible()
     await atRest(page)
     await expect(card.getByRole('status').filter({ hasText: '已儲存' })).toBeInViewport()

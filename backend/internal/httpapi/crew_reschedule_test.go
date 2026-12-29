@@ -43,7 +43,7 @@ func TestCrewRequestsRescheduleAndDesignerAcceptsIt(t *testing.T) {
 
 	var activity []store.Activity
 	tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activity)
-	if len(activity) != 1 || activity[0].Kind != store.ActivityCrewReschedule || activity[0].Title != "水電改到 12/18～12/21" || activity[0].By != "阿明" || activity[0].Detail != "前一場延誤" {
+	if len(activity) != 1 || activity[0].Kind != store.ActivityCrewReschedule || activity[0].Title != "水電改到 12/18～12/21" || activity[0].By != "阿明" || activity[0].Detail != "前一場延誤" || activity[0].AssignmentID == 0 {
 		t.Fatalf("activity: %+v", activity)
 	}
 

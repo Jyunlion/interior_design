@@ -112,6 +112,22 @@
   flex: none;
 }
 
+.surface-line__head > .seen-by {
+  flex: none;
+}
+
+.surface-hidden {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 16px 6px;
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
 .surface-line__size,
 .surface-sum {
   font-variant-numeric: tabular-nums;

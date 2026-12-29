@@ -91,7 +91,7 @@ test('5% business tax flows from quote through milestones and change order into 
     const first = page.getByRole('listitem').filter({ hasText: '簽約' })
     await expect(first.getByText('30%：NT$ 25,200＋追加 NT$ 12,600')).toBeVisible()
     await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 37,800' }).click()
-    const requested = first.filter({ hasText: '已請款' })
+    const requested = first.filter({ hasText: /(還沒|已)傳給業主/ })
     await skipStudioGateIfShown(page, requested)
     const href = await requested.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
     expect(href).toMatch(/\/s\/[\w-]+$/)

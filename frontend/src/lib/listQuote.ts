@@ -1,17 +1,17 @@
 import type { Aircon, Cabinet, CatalogItem, Door, Light, Outlet, SurfaceSchedule } from '../api/types.ts'
 import { normalizedName } from './catalogSuggestions.ts'
-import { foldText } from './clientList.ts'
+import { foldText, wholeHome } from './clientList.ts'
 import type { ChangeOrderDraft } from './drafts.ts'
 import { formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
 import { insertInSiteOrder, blankItem, fromCatalog, type DraftItem, type ListQuoteSource } from './items.ts'
 
-export type ListCount = { kind: string; unit: string; count: number; spaces: { space: string; count: number; wastePercent?: number }[]; trade?: string }
+export type ListCount = { kind: string; unit: string; count: number; spaces: { space: string; room?: string; count: number; wastePercent?: number }[]; trade?: string }
 
 export type ListRows = { aircons?: Aircon[]; doors?: Door[]; lights?: Light[]; outlets?: Outlet[]; cabinets?: Cabinet[]; surfaces?: SurfaceSchedule }
 
 export type ListedForQuote = { counts: ListCount[]; note: string; rows?: ListRows }
 
-export type QuoteChange = { key: string; kind: string; unit: string; before: number; now: number; quoted: string; next: string; detail: string; detailOnly: boolean }
+export type QuoteChange = { key: string; kind: string; unit: string; before: number; now: number; quoted: string; next: string; detail: string; room: string; detailOnly: boolean }
 
 export type QuoteSetting = { picked?: boolean; quantity?: string; price?: string; optionId?: number; reuse?: boolean }
 
@@ -57,8 +57,17 @@ function sourceOf(list: QuoteList, item: DraftItem) {
   return item[list.field]
 }
 
-function withSource(list: QuoteList, item: DraftItem, source: ListQuoteSource): DraftItem {
-  return { ...item, [list.field]: source }
+export function soleRoom({ spaces }: Pick<ListCount, 'spaces'>): string {
+  const [first, ...others] = new Set(spaces.map(({ space, room = space }) => room.trim()))
+  return !first || others.length > 0 || [wholeHome, '全屋'].includes(first) ? '' : first
+}
+
+function placedByList({ space = '' }: DraftItem, detail = ''): boolean {
+  return space !== '' && detail !== '' && detail.split('、').every((part) => part.startsWith(space))
+}
+
+function withSource(list: QuoteList, item: DraftItem, source: ListQuoteSource, room: string): DraftItem {
+  return { ...item, ...(placedByList(item, sourceOf(list, item)?.detail) ? { space: room } : {}), [list.field]: source }
 }
 
 function listedIn(detail: string): number {
@@ -91,7 +100,7 @@ export function changesSince(list: QuoteList, items: DraftItem[], counts: ListCo
     const detail = counted ? list.detailText(counted) : ''
     const next = now === 0 ? '0' : nextQuantity(list, kind, before, item.quantity, now)
     const settled = before === now || parseQuantity(item.quantity) === parseQuantity(next)
-    const change = { key: item.key, kind, unit: item.unit.trim() || list.unitOf(kind), before, now, quoted: item.quantity.trim(), detail }
+    const change = { key: item.key, kind, unit: item.unit.trim() || list.unitOf(kind), before, now, quoted: item.quantity.trim(), detail, room: counted ? soleRoom(counted) : '' }
     if (settled) {
       return counted && hasOldDetail(list, source, detail) ? [{ ...change, next: item.quantity, detailOnly: true }] : []
     }
@@ -105,14 +114,14 @@ export function applyChanges(list: QuoteList, items: DraftItem[], changes: Quote
     if (!change) {
       return [item]
     }
-    return change.now === 0 ? [] : [withSource(list, { ...item, quantity: change.next }, { kind: change.kind, count: change.now, detail: change.detail })]
+    return change.now === 0 ? [] : [withSource(list, { ...item, quantity: change.next }, { kind: change.kind, count: change.now, detail: change.detail }, change.room)]
   })
 }
 
 export function keepQuoted(list: QuoteList, items: DraftItem[], changes: QuoteChange[]): DraftItem[] {
   return items.map((item) => {
     const change = changes.find(({ key }) => key === item.key)
-    return change && !change.detailOnly ? withSource(list, item, { ...sourceOf(list, item), kind: change.kind, count: change.now }) : item
+    return change && !change.detailOnly ? withSource(list, item, { ...sourceOf(list, item), kind: change.kind, count: change.now }, item.space ?? '') : item
   })
 }
 
@@ -174,6 +183,10 @@ export function planUnit({ option, count, reuse, target }: QuotePlan): string {
   return reuse && target ? target.unit : (option?.unit ?? count.unit)
 }
 
+export function planUnpriced({ reuse, target, price }: QuotePlan): boolean {
+  return !(reuse && target ? target.unitPrice : price).trim()
+}
+
 export function planProblem({ count, quantity, price, reuse }: QuotePlan): string {
   const parsed = parseQuantity(quantity)
   if (parsed === null || parsed <= 0) {
@@ -190,14 +203,14 @@ function listedSource(list: QuoteList, count: ListCount): ListQuoteSource {
 function plannedLine(list: QuoteList, { count, option, quantity, price }: QuotePlan): DraftItem {
   const trade = list.tradeOf(count)
   const base = option ? fromCatalog(option) : { ...blankItem(trade), name: count.kind, unit: count.unit }
-  return withSource(list, { ...base, trade: base.trade.trim() || trade, quantity: formatQuantity(parseQuantity(quantity) ?? 0), unitPrice: price.trim() }, listedSource(list, count))
+  return withSource(list, { ...base, trade: base.trade.trim() || trade, quantity: formatQuantity(parseQuantity(quantity) ?? 0), unitPrice: price.trim(), ...(soleRoom(count) ? { space: soleRoom(count) } : {}) }, listedSource(list, count), '')
 }
 
 export function applyPlans(list: QuoteList, items: DraftItem[], plans: QuotePlan[]): DraftItem[] {
   const updates = new Map(plans.flatMap((plan) => (plan.reuse && plan.target ? [[plan.target.key, plan] as const] : [])))
   const updated = items.map((item) => {
     const plan = updates.get(item.key)
-    return plan ? withSource(list, { ...item, quantity: formatQuantity(parseQuantity(plan.quantity) ?? 0) }, listedSource(list, plan.count)) : item
+    return plan ? withSource(list, { ...item, quantity: formatQuantity(parseQuantity(plan.quantity) ?? 0) }, listedSource(list, plan.count), soleRoom(plan.count)) : item
   })
   return insertInSiteOrder(
     updated,

@@ -191,7 +191,6 @@ function OpenParts({ token, open }: { token: string; open: OpenPart[] }) {
   }
   return (
     <ShareFold id="agreed-open-title" title="還沒定案的" meta={`${open.length} 件`} className="agreed-open" defaultOpen={open.length <= shownOpenParts}>
-      <p className="hint">這幾件還會變，定了才會移到「已經定案的」。</p>
       <ul className="group">
         {open.map((part) => (
           <li key={part.key}>
@@ -217,7 +216,7 @@ function AgreedDesign({ token, agreed: found, progress }: { token: string; agree
       ) : (
         <section className="agreed-settled" aria-labelledby="agreed-settled-title">
           <h2 id="agreed-settled-title">已經定案的</h2>
-          <p className="hint">這裡都是您確認過{spaces.some(({ selections }) => selections.some(({ inPerson }) => inPerson)) && '或見面時選'}的，點一個空間看內容；金額以報價單和變更單為準。</p>
+          <p className="hint">這裡都是您確認過{spaces.some(({ selections }) => selections.some(({ inPerson }) => inPerson)) && '或見面時選'}的，金額以報價單和變更單為準。</p>
           <PlainTerms texts={[...cabinets.flatMap(cabinetTexts), ...materials]} />
           {spaces.map((space, index) => (
             <SpaceSection key={space.space} id={`agreed-space-${index}`} token={token} space={space} open={spaces.length === 1} />

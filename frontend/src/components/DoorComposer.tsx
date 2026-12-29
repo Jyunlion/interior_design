@@ -20,7 +20,7 @@ function DoorComposer({ doors, doorways, spaces, space, onAdd }: Props) {
       moved={(draft, chosen) => movedTo(draft, chosen, doorways, doors)}
       isListed={(door) => doorListed(doors, door)}
       addedText={(door) => `${doorTitle(door)} ${door.quantity} 樘`}
-      fields={(draft, onChange) => <DoorFields key={doors.length} value={draft} doorways={doorways} listed={doors} onChange={onChange} />}
+      fields={(draft, onChange) => <DoorFields folded key={doors.length} value={draft} doorways={doorways} listed={doors} onChange={onChange} />}
       onAdd={onAdd}
     />
   )

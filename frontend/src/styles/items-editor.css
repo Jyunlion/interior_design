@@ -251,3 +251,7 @@
 .item-row__units > .measure-pick:has(.hint) {
   flex: 1 0 100%;
 }
+
+.input--unfilled {
+  background: var(--tape-soft);
+}

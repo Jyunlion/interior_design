@@ -1,0 +1,30 @@
+.schedule-sketch {
+  display: grid;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+.schedule-sketch__visit {
+  display: grid;
+  grid-template-columns: auto 1fr max-content;
+  align-items: center;
+  gap: 12px;
+}
+
+.schedule-sketch__visit .empty-sketch__end {
+  min-width: 6em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.schedule-sketch__track {
+  display: grid;
+  grid-template-columns: repeat(17, 1fr);
+}
+
+.schedule-sketch__bar {
+  height: 14px;
+  background: var(--tape);
+  border-radius: 4px;
+  opacity: 0.7;
+}

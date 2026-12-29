@@ -32,7 +32,6 @@
 
 ## 設計
 - 資料表 `defect_reports`（`case_id, client_key` 唯一）與 `photos.defect_report_id`；都是新增，前一版程式照常執行。收進缺失時照片改掛到 `punch_items`，回報留著 `punch_item_id`。
-- API：`GET /api/cases/{id}/defect-reports`、`POST /api/cases/{id}/defect-reports/accept`（可多筆，全部成功或全部不動）、`POST /api/defect-reports/{id}/decline|reopen`、`POST /api/share/{token}/defect-reports`、`POST /api/share/{token}/defect-reports/{id}/withdraw`。
 - 分享端照片沿用 `POST /api/share/{token}/photos`：去除拍攝資訊、限流、只能附在自己這份回報；沒附上的照舊定期清掉。
 - 匯出、還原、刪除、封存、範例案件排除都比照報修。
 

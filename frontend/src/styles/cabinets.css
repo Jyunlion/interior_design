@@ -21,6 +21,10 @@
   gap: 8px;
 }
 
+.spec-composer {
+  scroll-margin-top: calc(var(--header-height) + 12px);
+}
+
 .cabinet-more > summary {
   display: flex;
   align-items: center;

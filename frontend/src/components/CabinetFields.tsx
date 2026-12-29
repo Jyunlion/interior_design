@@ -3,6 +3,7 @@ import type { CabinetInput } from '../api/types.ts'
 import { fitsText, holdsByName, holdsOptions } from '../lib/cabinetHolds.ts'
 import { cabinetDetails, cabinetForms, cabinetKinds, cabinetSizeRules, commonHardware, formByHeight, maxCabinetName, maxCabinetNote, maxCabinetText } from '../lib/cabinets.ts'
 import SizeQuestions from './SizeQuestions.tsx'
+import { CabinetFormPicture } from './SpecPictures.tsx'
 import { Chip, Picks, TextField } from './SpecPickers.tsx'
 import { useCmFields } from './useCmFields.ts'
 
@@ -58,9 +59,9 @@ function CabinetFields({ value, nameRef, onChange }: Props) {
         <input type="checkbox" checked={value.toCeiling} onChange={(event) => resize({ toCeiling: event.target.checked, heightCm: null })} />
         做到天花板（到頂）
       </label>
-      <Picks label="櫃型（高矮價錢不同，報價分開算）" options={cabinetForms} value={value.form} onPick={(form) => onChange({ ...value, form })} />
+      <Picks label="櫃型" options={cabinetForms} value={value.form} picture={(form) => <CabinetFormPicture form={form} />} onPick={(form) => onChange({ ...value, form })} />
       <p id={holdsId} className="cabinet-label">
-        主要放什麼（選填，估放得下多少）
+        主要放什麼（選填）
       </p>
       <div className="cabinet-picks text-picks" role="group" aria-labelledby={holdsId}>
         {holdsOptions.map(({ key, label }) => (
@@ -86,7 +87,7 @@ function CabinetFields({ value, nameRef, onChange }: Props) {
           <TextField label="內部收什麼、怎麼分" max={maxCabinetText} value={value.interior} placeholder="例：吊桿、抽屜、棉被層" onChange={(interior) => onChange({ ...value, interior })} />
         </div>
       </details>
-      <TextField label="備註（選填，業主和師傅都看得到）" value={value.note} max={maxCabinetNote} placeholder="例：避開總開關、留插座孔" onChange={(note) => onChange({ ...value, note })} />
+      <TextField label="備註（選填）" seenBy="both" value={value.note} max={maxCabinetNote} placeholder="例：避開總開關、留插座孔" onChange={(note) => onChange({ ...value, note })} />
     </>
   )
 }

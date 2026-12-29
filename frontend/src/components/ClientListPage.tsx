@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { api } from '../api/client.ts'
-import type { Case, CaseClientTodo, LinkOpen, ListAsk, ListConfirmation } from '../api/types.ts'
+import type { Case, CaseClientTodo, LinkState, ListAsk, ListConfirmation } from '../api/types.ts'
 import { askedLines, editedSinceSent, groupBySpace, waitsForChange, type ListWording, sendLabel, type SharedListState } from '../lib/clientList.ts'
 import { openListMessage } from '../lib/openListMessage.ts'
 import type { OpenRow } from '../lib/openRows.ts'
@@ -32,11 +32,11 @@ import SpaceSection from './sheet/SpaceSection.tsx'
 import type { ListCrews } from './useListCrews.ts'
 import '../styles/needs.css'
 import { casePageApi } from '../api/casePage.ts'
-import { casesApi } from '../api/cases.ts'
 import { errorMessage } from '../api/request.ts'
 import type { MessageCase } from '../lib/myWords.ts'
 import type { ListKind } from '../lib/casePlaces.ts'
 import { useLinkOpens } from '../lib/useLinkOpens.ts'
+import { recordLinkSent } from '../lib/sentLinks.ts'
 
 const drawnKinds: Partial<Record<ListKind, 'outlet' | 'cabinet'>> = { outlets: 'outlet', cabinets: 'cabinet' }
 
@@ -53,7 +53,6 @@ type Props<S, I, L> = {
   name: string
   backTo: (caseId: number) => string
   calls: ListCalls<S>
-  empty: string
   itemsOf: (list: S) => I[]
   summary: (items: I[]) => string
   gaps: (items: I[]) => SheetGap[]
@@ -169,7 +168,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
   const showNewVersion = useGuardedSend((token: string) => run(() => recordSent(token)))
 
   async function recordSent(token: string) {
-    await casesApi.recordShareLinkSent(token)
+    await recordLinkSent(token)
     return calls.list(caseId)
   }
 
@@ -225,7 +224,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
         {any && !sends && <SheetActionItem label={sendLabel(list, decided)} order={1} onSelect={() => share()} />}
         <SheetBar name={name}>
           {(any || !adding) && (
-            <button type="button" className={`button ${sends ? 'button--secondary' : 'button--primary'}`} onClick={() => (adding ? stopAdding() : setAdding('tap'))}>
+            <button type="button" className={`button ${sends || adding ? 'button--secondary' : 'button--primary'}`} onClick={() => (adding ? stopAdding() : setAdding('tap'))}>
               {adding ? '完成' : `＋ ${props.addLabel}`}
             </button>
           )}
@@ -245,7 +244,7 @@ type BodyProps<S, I, L> = Props<S, I, L> & {
   list: S
   messageCase: MessageCase
   waiting: CaseClientTodo | null
-  opened?: LinkOpen
+  opened?: LinkState
   sharing: boolean
   adding: 'start' | 'tap' | null
   composerArea: RefObject<HTMLDivElement | null>
@@ -297,10 +296,7 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
     <>
       <div className="desk__side">
         {items.length === 0 && !edited ? (
-          <>
-            <p className="empty">{props.empty}</p>
-            {stack}
-          </>
+          stack
         ) : (
           <ClientListStatus list={list} decided={decided} summary={props.summary(items)} opened={props.opened}>
             {stack}

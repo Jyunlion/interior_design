@@ -28,6 +28,8 @@ import { useWallGrouping } from '../../lib/useWallGrouping.ts'
 import { useWideScreen } from '../../lib/useWideScreen.ts'
 import ActionBar from '../ActionBar.tsx'
 import BoardLink from '../board/BoardLink.tsx'
+import EmptySketch from '../EmptySketch.tsx'
+import SketchTiles, { type SketchTile } from '../SketchTiles.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import PlanSpots from '../plan/PlanSpots.tsx'
@@ -47,9 +49,9 @@ import '../../styles/selections.css'
 import '../../styles/material-wall.css'
 import '../../styles/selection-swap.css'
 import { casePageApi } from '../../api/casePage.ts'
-import { casesApi } from '../../api/cases.ts'
 import { selectionsApi } from '../../api/selections.ts'
 import { errorMessage } from '../../api/request.ts'
+import { recordLinkSent } from '../../lib/sentLinks.ts'
 
 type Props = {
   caseData: Case
@@ -66,6 +68,11 @@ type OpenedState = { opened?: boolean; addOption?: number }
 
 const noTrades: string[] = []
 const noOrders: MaterialOrder[] = []
+
+const sampleTiles: SketchTile[] = [
+  { fill: 'conic-gradient(from 90deg at 2px 2px, #a5aaa8 25%, #8d9391 0) 0 0 / 30px 30px', name: '霧面灰磚', detail: '30×30 cm', chosen: true },
+  { fill: 'conic-gradient(from 90deg at 2px 2px, #d6d8d4 25%, #f7f7f3 0) 0 0 / 40px 20px', name: '亮面白磚', detail: '20×40 cm' },
+]
 
 function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderPanel, ordering = false, onOrder = () => undefined, children }: Props) {
   const caseId = caseData.id
@@ -158,7 +165,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
   const { unsignedQuote } = caseData
   const signed = quoteSigned(caseData.summary)
   const atPrices = hash === `#${selectionPricesAnchor}`
-  const reminders = selectionReminders({ selections, orders, toOrder: toOrder?.toOrder ?? [], waiting, missing, summary: caseData.summary }, today)
+  const reminders = selectionReminders({ selections, orders, toOrder: toOrder?.toOrder ?? [], waiting, missing, summary: caseData.summary, beforeSigning: !signed }, today)
   const nextStep = selectionNextStep(reminders, orders, today)
   const main = linkToken || ordering ? null : nextStep
   const toRemind = reminders.find((reminder) => reminder.kind === 'waiting')?.todo
@@ -292,14 +299,14 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               reveal
               token={linkToken}
               title="選材確認連結"
-              message={selectionsMessage(caseData)}
-              onShared={() => void run(() => casesApi.recordShareLinkSent(linkToken))}
+              message={selectionsMessage(caseData, waitingGroups.map(({ options: [{ location, item, decision }] }) => ({ location, item, by: decision?.by ?? '' })))}
+              onShared={() => void run(() => recordLinkSent(linkToken))}
               onClose={() => setLinkToken('')}
               extra={<UndatedSelections groups={undated} onSet={(day) => run(() => Promise.all(undated.map((group) => selectionsApi.setSelectionDecideBy(group.options[0].id, day))))} />}
             />
           )}
           {orderPanel}
-          {phase === 'ready' && selections.length === 0 && adding === null && <p className="empty">還沒有選材紀錄。同一位置、同一項目新增兩筆以上，業主會從中挑一個。</p>}
+          {phase === 'ready' && selections.length === 0 && adding === null && <EmptySketch title="還沒有選材"><SketchTiles title="主浴 壁磚，業主二選一" tiles={sampleTiles} /></EmptySketch>}
           {phase === 'ready' && !caseData.archivedAt && (
             <Link className="group__link measure-link" to={showroomPath(caseId)}>
               <span className="group__main">
@@ -326,6 +333,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
                   opened={tile === place}
                   withSpace={by === 'trade'}
                   saved={savedTile === tile.id ? (saved?.text ?? '') : ''}
+                  onAddOption={() => addOptionTo(tile.current[0])}
                   onOpen={() => !paneOpen && keepPlace(tile.id)}
                   onPhotoAdded={() => {
                     setSaved({ id: tile.current[0].id, text: '照片已加上' })

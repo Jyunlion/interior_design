@@ -4,6 +4,7 @@ import { formatPlanDay } from '../../lib/plannedDates.ts'
 import ClientStatusBadge from './ClientStatusBadge.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import NextStep from './NextStep.tsx'
+import TellDesigner from './TellDesigner.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { shareApi } from '../../api/share.ts'
 
@@ -22,12 +23,15 @@ function MeetingView({ token, meeting, onUpdated }: UpdateProps & { meeting: Mee
         <p className="pre-wrap">{meeting.body}</p>
       </div>
       {meeting.status === 'sent' && (
-        <ConfirmForm
-          label="我確認以上內容"
-          hint="確認後這份紀錄就不能再修改；內容有誤請直接 LINE 告訴設計師。"
-          onConfirm={(name) => shareApi.confirmShare(token, name)}
-          onUpdated={onUpdated}
-        />
+          <>
+          <ConfirmForm
+            label="我確認以上內容"
+            hint="確認後這份紀錄就不能再修改。"
+            onConfirm={(name) => shareApi.confirmShare(token, name)}
+            onUpdated={onUpdated}
+          />
+          <TellDesigner about={`會議紀錄「${meeting.title}」`} />
+        </>
       )}
       {meeting.status === 'confirmed' && (
         <>

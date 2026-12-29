@@ -18,4 +18,3 @@
 
 ## 技術設計
 - 後端：`caseWithSummary` 改回傳 `caseDetail{CaseWithSummary, stage}`，讀該案排程後呼叫 `progressStage`（`progress_stage.go`）；只有單一案件的回應（取得、新增、修改、封存）多一次查詢，案件列表不算。
-- 前端：`Case.stage?`；`lib/progressStage.ts` 新增 `stageSummaryLine`；`CaseDetailPage` 顯示 `.case-head__stage`；`ScheduleTab` 新增 `onChanged`。

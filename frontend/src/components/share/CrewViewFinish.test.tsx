@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ShareCrew, ShareView } from '../../api/types.ts'
@@ -52,6 +52,25 @@ describe('CrewView finish and claim', () => {
     fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
     fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
     expect(await screen.findByText('要一起請款嗎？還可請 NT$ 45,000')).toBeInTheDocument()
+  })
+
+  it('starts the first day with 我到了 and keeps 回報完工 for the last day', async () => {
+    const arriving = { ...base, startsOn: '2026-12-15' }
+    stubDone({ ...arriving, arrivedAt: '2026-12-15T00:12:00Z' })
+    const onUpdated = vi.fn()
+    const page = (crew: ShareCrew) => <CrewView token="abc" crew={crew} address="" onUpdated={onUpdated} />
+    const mainNames = () => [...document.querySelectorAll('.crew-share .button--primary')].map((button) => button.textContent)
+    const { rerender } = render(page(arriving))
+    expect(mainNames()).toEqual(['我到了'])
+    expect(screen.getByRole('button', { name: '做完了，回報完工' })).toHaveClass('button--quiet')
+    fireEvent.click(screen.getByRole('button', { name: '我到了' }))
+    expect(await screen.findByText('✓ 已告訴設計師你到了')).toBeInTheDocument()
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/share/abc/arrived')
+    rerender(page({ ...arriving, arrivedAt: '2026-12-15T00:12:00Z' }))
+    expect(screen.getByText('08:12 到工地')).toBeInTheDocument()
+    expect(mainNames()).toEqual([])
+    rerender(page({ ...arriving, endsOn: '2026-12-15', arrivedAt: '2026-12-15T00:12:00Z' }))
+    expect(mainNames()).toEqual(['做完了，回報完工'])
   })
 
   it('moves to the result after reporting done, and not when the page opens', async () => {
@@ -114,9 +133,9 @@ describe('CrewView finish and claim', () => {
     try {
       stubDone({ ...base, doneAt: '2026-12-13T08:00:00Z', doneBy: '阿明' })
       render(<Harness />)
-      const early = screen.getByRole('button', { name: '已經做完了？回報完工' })
-      expect(early).toHaveClass('button--quiet')
-      const report = screen.getByRole('button', { name: '回報現場問題' })
+      const early = screen.getByRole('button', { name: '回報完工' })
+      expect(early).toHaveClass('button--secondary')
+      const report = screen.getByRole('button', { name: '回報問題' })
       expect(report.closest('details')).toBeNull()
       expect(report.compareDocumentPosition(early) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       fireEvent.click(early)
@@ -193,6 +212,34 @@ describe('CrewView finish and claim', () => {
     const drawings = screen.getByRole('region', { name: '你要看的施工圖' })
     expect(drawings.closest('details')).toBeNull()
     expect(screen.getByRole('region', { name: '工地須知' }).compareDocumentPosition(drawings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('says the designer was told beside the buttons after a site problem, also when the work is done', async () => {
+    const finished: ShareCrew = { ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明' }
+    stubDone(finished)
+    render(<CrewView token="abc" crew={finished} address="" onUpdated={vi.fn()} />)
+    const bar = screen.getByRole('group', { name: '現場回報' })
+    expect(within(bar).queryByRole('button', { name: /回報完工/ })).toBeNull()
+    fireEvent.click(within(bar).getByRole('button', { name: '回報問題' }))
+    fireEvent.click(screen.getByRole('button', { name: '漏水' }))
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
+    expect(await screen.findByText(/已告訴設計師，回覆會寫在/)).toHaveAttribute('role', 'status')
+    expect(screen.queryByRole('form', { name: '回報現場問題' })).toBeNull()
+  })
+
+  it('opens the claim form from the bar', () => {
+    render(<CrewView token="abc" crew={base} address="" onUpdated={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: '請款' }))
+    expect(screen.getByRole('form', { name: '回報請款' }).closest('details')).toHaveAttribute('open')
+  })
+
+  it('names the items that are not finished right above the send button', () => {
+    const item = { name: '插座', space: '', unit: '處', quantityMilli: 1000, changeOrderNumber: 0, changeOrderTitle: '', changeOrderReason: '', approvedOn: '', brandModel: '', note: '' }
+    render(<CrewView token="abc" crew={{ ...base, work: { hasConfirmedQuote: true, items: [{ ...item, key: 'a' }, { ...item, key: 'b', name: '配管' }] } }} address="" onUpdated={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
+    expect(screen.getByText('2 項都做完')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: '配管' }))
+    expect(screen.getByText('1 項做完，1 項還沒做完')).toBeInTheDocument()
   })
 
   it('hides claims when no pay was agreed and nothing was claimed', () => {

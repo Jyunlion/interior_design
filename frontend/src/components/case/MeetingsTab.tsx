@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { api } from '../../api/client.ts'
 import type { Case, MeetingInput, MeetingNote } from '../../api/types.ts'
@@ -7,11 +7,15 @@ import { remindedOnText } from '../../lib/clientReminders.ts'
 import { todoReminderMessage } from '../../lib/clientTodoReminders.ts'
 import { meetingTodo } from '../../lib/combinedReminder.ts'
 import { formatNearDate, formatNearDateTime, todayInTaipei } from '../../lib/format.ts'
-import { meetingAnchor } from '../../lib/agendaPath.ts'
+import { agendaPath, meetingAnchor } from '../../lib/agendaPath.ts'
 import { meetingMessage } from '../../lib/meetings.ts'
+import { beforeSigning } from '../../lib/attention.ts'
+import { useAskedVisit } from '../../lib/useAskedVisit.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import ActionBar from '../ActionBar.tsx'
+import EmptySketch, { type SketchRow } from '../EmptySketch.tsx'
 import ErrorText from '../ErrorText.tsx'
+import ClientAppointments from './ClientAppointments.tsx'
 import MeetingBody from '../meetings/MeetingBody.tsx'
 import MeetingsWaiting from '../meetings/MeetingsWaiting.tsx'
 import NextMeeting from '../meetings/NextMeeting.tsx'
@@ -27,8 +31,14 @@ import { casePageApi } from '../../api/casePage.ts'
 import { designApi } from '../../api/design.ts'
 import { errorMessage } from '../../api/request.ts'
 
+const sampleRows: SketchRow[] = [
+  { name: '3/8 平面討論', detail: '廚房改開放式，主臥衣櫃做到頂', end: '業主已確認' },
+  { name: '3/15 選磁磚', detail: '主浴用霧面灰，客浴維持白色', end: '等業主確認' },
+]
+
 function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const { hash } = useLocation()
+  const booking = useAskedVisit()
   const [notes, setNotes] = useState<MeetingNote[]>([])
   const [loaded, setLoaded] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -72,7 +82,16 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
   return (
     <section className="stack">
       <ErrorText message={error} />
-      <NextMeeting caseData={caseData} />
+      {beforeSigning(caseData) ? (
+        <>
+          <ClientAppointments key={booking.arrival} caseData={caseData} asked={booking.visit} onChanged={onChanged} />
+          <Link className="button button--secondary" to={agendaPath(caseData.id)}>
+            準備這次要談的
+          </Link>
+        </>
+      ) : (
+        <NextMeeting caseData={caseData} />
+      )}
       <MeetingsWaiting caseData={caseData} notes={notes} onReminded={reminded} />
       {adding ? (
         <OpenedForm label="新增會議紀錄">
@@ -97,7 +116,7 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
         </ActionBar>
       )}
       {loaded && notes.length === 0 && !adding && (
-        <p className="empty">現場或電話討論後，把決定的事寫下來傳給業主確認，之後有爭議時就有書面依據。</p>
+        <EmptySketch title="還沒有會議紀錄" rows={sampleRows} />
       )}
       {notes.length > 0 && (
         <ul className="meeting-line">

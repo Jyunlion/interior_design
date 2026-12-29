@@ -30,7 +30,6 @@
 
 - `cases.is_sample` 加上只允許一筆的唯一索引。舊版伺服器會把範例當成一般案件，不會壞。
 - `internal/samplecase` 是內容；`store.CreateSampleCase` 提供共用同一筆交易、時間可以調整的 `Store`。照片在交易進行時上傳，失敗就刪掉。
-- `POST /api/sample-case` 建立或取得、`GET /api/sample-case/links` 取得兩個連結、`DELETE /api/sample-case` 刪除。案件與分享內容多一個 `sample`。
 - 前端 `SampleCaseButton`、`SampleCaseStrip` 都延後載入；要列出真的案件用 `listRealCases`。
 - 順便變快：報價與變更單的項目一次寫入，不再一項一個查詢；讀一筆排程的三種照片合成一個查詢。
 

@@ -8,6 +8,31 @@ export const maxCrewIssuePhotos = 5
 export const maxCrewIssueText = 500
 export const maxCrewIssueReply = 300
 
+export const siteIssueSituations = ['漏水', '尺寸不合', '材料不對', '位置跟圖不同', '現場不能施工']
+export const takeOverSituations = ['沒做完', '裂開', '撞到', '漏水', '不平']
+export const seePhotos = '看照片'
+
+const situationSeparator = '：'
+
+function withoutSituation(text: string, situations: string[]): string {
+  const typed = text.trimStart()
+  const picked = pickedSituation(typed, situations)
+  return picked ? typed.slice(picked.length).replace(situationSeparator, '') : typed
+}
+
+export function pickedSituation(text: string, situations: string[]): string {
+  const typed = text.trimStart()
+  return situations.find((situation) => typed === situation || typed.startsWith(situation + situationSeparator)) ?? ''
+}
+
+export function applySituation(text: string, situation: string, situations: string[]): string {
+  const details = withoutSituation(text, situations)
+  if (pickedSituation(text, situations) === situation) {
+    return details
+  }
+  return details ? `${situation}${situationSeparator}${details}` : situation
+}
+
 const labelRunes = 20
 
 export type CrewIssueLabel = { text: string; badge: string }
@@ -188,6 +213,6 @@ function answer(issue: CrewIssue): string {
   return issue.status === 'dismissed' ? '我看過了，不用另外處理。' : '我來安排處理，好了再跟您說。'
 }
 
-export function crewIssueMessage(issue: CrewIssue): string {
-  return toCrew(issue.crewName || issue.reporter, `您回報的「${issueLabel(issue.description)}」：${answer(issue)}\n連結裡也看得到：`)
+export function crewIssueMessage(issue: CrewIssue, newPay = ''): string {
+  return toCrew(issue.crewName || issue.reporter, `您回報的「${issueLabel(issue.description)}」：${[answer(issue), newPay].filter(Boolean).join('\n')}\n連結裡也看得到：`)
 }

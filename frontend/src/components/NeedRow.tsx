@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { LandingThing, Need, NeedInput, NeedStatusInput } from '../api/types.ts'
-import { needKinds, needStatuses, needStatusLabel, needTitle, maxNeedText, plannedLabel, skippedLabel } from '../lib/needs.ts'
+import { needKinds, needStatuses, needStatusLabel, needTitle, maxNeedText, planAction, plannedLabel, skippedLabel } from '../lib/needs.ts'
 import { landingSummaries } from '../lib/needLandings.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { differs, useUnsavedEdit } from '../lib/unsavedEdits.ts'
@@ -10,6 +10,7 @@ import NeedFields from './NeedFields.tsx'
 import NeedLandings, { type LandingCalls } from './NeedLandings.tsx'
 import NeedPriorityBadge from './NeedPriorityBadge.tsx'
 import SheetRow from './sheet/SheetRow.tsx'
+import SeenBy from './SeenBy.tsx'
 
 type Props = {
   need: Need
@@ -120,7 +121,7 @@ function NeedPanel({ need, spaces, things, landing, confirmed, onStatus, onSave,
                 disabled={busy}
                 onClick={() => (key === 'skipped' ? setMode('skip') : void run(() => onStatus({ status: key, reason: '' })))}
               >
-                {needStatusLabel(need, key)}
+                {key === 'planned' ? planAction(need) : needStatusLabel(need, key)}
               </button>
             )
           })}
@@ -130,7 +131,9 @@ function NeedPanel({ need, spaces, things, landing, confirmed, onStatus, onSave,
       {mode === 'skip' ? (
         <>
           <label className="field">
-            <span>{skippedLabel(need)}的原因（業主看得到）</span>
+            <span>{skippedLabel(need)}的原因
+              <SeenBy who="client" />
+            </span>
             <input
               className="input"
               maxLength={maxNeedText}

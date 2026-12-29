@@ -19,7 +19,7 @@
 ## 設計方向
 - 依 `docs/design.md` 使用體驗：沿用 `fieldset`、`field`、`segmented` 分段按鈕、`ShareFold` 收合、`button--small` 的複製按鈕與複製後「已複製」狀態（同 `BankAccount`），不新增顏色。
 - 案件表單：「發票資訊」fieldset 放在備註之後；先用分段按鈕（`segmented`，44px 觸控）選「不填／個人／公司」，業主端只有「個人／公司」，選公司才出現抬頭與統編、選個人才出現姓名與載具；統編輸入 `inputMode="numeric"`、`maxLength=8`。來源是業主時在 legend 旁顯示「業主填寫」徽章，設計師改過儲存後變成設計師。
-- 業主請款頁：在回報匯款下面一個 `ShareFold`「發票資訊」，沒填過預設展開並提示「要開發票給誰？填一次，之後每期都用這份」；填過顯示摘要（例：公司・木與光股份有限公司・統編 22099131）並收合，展開可修改。送出後顯示「已收到發票資訊」。
+- 業主請款頁：在回報匯款下面一個 `ShareFold`「發票資訊」，沒填過時標題右側寫「還沒填，要開發票請填」，不自動展開；填過顯示摘要（例：公司・木與光股份有限公司・統編 22099131）並收合，展開可修改。送出後顯示「已收到發票資訊」。
 - 複製按鈕：「還沒開發票」每列發票號碼欄下方、案件收款紀錄每列「修改」旁；案件沒填發票資訊時仍可複製（買受人寫業主姓名、標「（未填發票資訊）」）。複製失敗顯示「無法自動複製」提示。
 
 ## 假設與決策
@@ -41,17 +41,6 @@
   稅額：5,000
   ```
   個人：`買受人：王小明`、有載具時 `載具：/ABC1234`，其餘同上；業主填寫的資料不另加註。
-
-## 技術設計
-- schema（附加在 `schema.sql` 尾端）：`cases.invoice_buyer_type`、`invoice_buyer_name`、`invoice_tax_id`、`invoice_carrier`、`invoice_source`（皆 `TEXT NOT NULL DEFAULT ''`）、`invoice_updated_at TEXT`。
-- `domain.ValidBusinessID(string) bool`、`domain.ValidMobileBarcode(string) bool`。
-- store：`InvoiceInfoInput{buyerType, buyerName, taxId, carrier}`、`InvoiceInfo{…, source, updatedAt}`；`Case.InvoiceInfo *InvoiceInfo`（沒填為 `null`）；`SetCaseInvoiceInfo(ctx, caseID, input, source)`；`UninvoicedPayment.InvoiceInfo`。
-- API：
-  - `PUT /api/cases/{id}/invoice-info`（設計師）body `InvoiceInfoInput`，`buyerType` 空字串表示清除，回傳 `Case`。
-  - `PUT /api/share/{token}/invoice-info`（業主，`limitShareWrite`）只接受 `payment` 類連結且工作室開票，`buyerType` 必填，回傳分享頁內容。
-  - `GET /api/share/{token}`（`payment` 類、工作室開票時）多 `invoiceInfo: { buyerType, buyerName, taxId, carrier } | null`、`invoiceInfoEnabled: true`。
-  - `GET /api/uninvoiced-payments` 每筆多 `invoiceInfo`、`clientName`。
-- 前端：`lib/invoiceInfo.ts`（驗證、正規化、摘要、複製文字、拆稅）、`components/InvoiceInfoFields.tsx`（表單欄位，案件表單與業主頁共用）、`components/CopyInvoiceDetails.tsx`、`components/share/ShareInvoiceInfo.tsx`、`CaseFormPage`、`UninvoicedPayments`、`case/PaymentsTab`、業主請款頁；`inputs.ts` 新增 `invoiceInfoInput`，`frontend_contract_test.go` 加 `InvoiceInfoInput`。
 
 ## 風險
 - 業主可覆寫設計師填的資料；以「業主填寫」標示提醒設計師開票前看一眼。

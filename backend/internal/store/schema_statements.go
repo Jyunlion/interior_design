@@ -13,6 +13,7 @@ type schemaColumn struct {
 type schemaCatalog struct {
 	relations  map[string]bool
 	hasDefault map[schemaColumn]bool
+	defaultsTo map[schemaColumn]string
 }
 
 var (
@@ -20,6 +21,7 @@ var (
 	createIndexStatement  = regexp.MustCompile(`^CREATE (?:UNIQUE )?INDEX IF NOT EXISTS (\w+) ON \w+`)
 	addColumnStatement    = regexp.MustCompile(`^ALTER TABLE (\w+) ADD COLUMN IF NOT EXISTS (\w+) `)
 	dropDefaultStatement  = regexp.MustCompile(`^ALTER TABLE (\w+) ALTER COLUMN (\w+) DROP DEFAULT$`)
+	setDefaultStatement   = regexp.MustCompile(`^ALTER TABLE (\w+) ALTER COLUMN (\w+) SET DEFAULT (TRUE|FALSE)$`)
 	dropColumnStatement   = regexp.MustCompile(`^ALTER TABLE (\w+) DROP COLUMN IF EXISTS (\w+)$`)
 	dropTableStatement    = regexp.MustCompile(`^DROP TABLE IF EXISTS (\w+)$`)
 	severalActions        = regexp.MustCompile(`,\s*(?:ADD|ALTER|DROP|RENAME|VALIDATE)\s`)
@@ -57,20 +59,22 @@ func dataStatements(statements []string) []string {
 }
 
 func readSchemaCatalog(ctx context.Context, q queryer) (schemaCatalog, error) {
-	catalog := schemaCatalog{relations: map[string]bool{}, hasDefault: map[schemaColumn]bool{}}
+	catalog := schemaCatalog{relations: map[string]bool{}, hasDefault: map[schemaColumn]bool{}, defaultsTo: map[schemaColumn]string{}}
 	err := eachRow(ctx, q, "schema catalog",
-		`SELECT c.relname, COALESCE(a.attname, ''), COALESCE(a.atthasdef, false)
+		`SELECT c.relname, COALESCE(a.attname, ''), COALESCE(a.atthasdef, false),
+		   COALESCE((SELECT pg_get_expr(d.adbin, d.adrelid) FROM pg_attrdef d WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum), '')
 		 FROM pg_class c LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND c.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped
 		 WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN ('r', 'i')`, nil,
 		func(row rowScanner) error {
-			var relation, column string
+			var relation, column, defaultsTo string
 			var hasDefault bool
-			if err := row.Scan(&relation, &column, &hasDefault); err != nil {
+			if err := row.Scan(&relation, &column, &hasDefault, &defaultsTo); err != nil {
 				return err
 			}
 			catalog.relations[relation] = true
 			if column != "" {
 				catalog.hasDefault[schemaColumn{relation, column}] = hasDefault
+				catalog.defaultsTo[schemaColumn{relation, column}] = defaultsTo
 			}
 			return nil
 		})
@@ -127,6 +131,9 @@ func (c schemaCatalog) alreadyDone(statement string) (string, bool) {
 	if found := dropDefaultStatement.FindStringSubmatch(statement); found != nil {
 		hasDefault, exists := c.hasDefault[schemaColumn{found[1], found[2]}]
 		return found[1], exists && !hasDefault
+	}
+	if found := setDefaultStatement.FindStringSubmatch(statement); found != nil {
+		return found[1], c.defaultsTo[schemaColumn{found[1], found[2]}] == strings.ToLower(found[3])
 	}
 	if found := dropColumnStatement.FindStringSubmatch(statement); found != nil {
 		_, exists := c.hasDefault[schemaColumn{found[1], found[2]}]

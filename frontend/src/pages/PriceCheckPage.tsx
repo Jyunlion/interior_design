@@ -5,6 +5,7 @@ import { quotesApi } from '../api/quotes.ts'
 import { errorMessage } from '../api/request.ts'
 import type { CatalogPriceChange, RepriceQuote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -271,6 +272,11 @@ function Check({ check, reload }: { check: PriceCheck; reload: () => void }) {
   )
 }
 
+const samplePrices: SketchRow[] = [
+  { name: '信義區林小姐', detail: '木作天花板 3,200 → 3,500', end: '草稿' },
+  { name: '中山區王先生', detail: '木作天花板 3,200 → 3,500', end: '等業主簽' },
+]
+
 function PriceCheckPage() {
   const [items] = useState(pendingPrices)
   const { value: check, phase, error, reload } = useLoaded(items.length > 0 ? 'price-check' : null, () => priceCheckApi.check({ items }))
@@ -278,11 +284,16 @@ function PriceCheckPage() {
     <main className="page page--with-bar page--wide desk price-check">
       <PageHeader title="調價後的報價" backTo="/catalog" />
       {items.length === 0 && (
-        <div className="empty stack desk__main">
-          <p>在項目庫改了單價或成本，這裡會列出還是舊價錢的報價。</p>
-          <Link className="button button--secondary" to="/catalog">
-            去報價項目庫
-          </Link>
+        <div className="desk__main">
+          <EmptySketch
+            title="在項目庫改價後，列出還是舊價錢的報價"
+            rows={samplePrices}
+            action={
+              <Link className="button button--primary" to="/catalog">
+                去項目庫改價
+              </Link>
+            }
+          />
         </div>
       )}
       {items.length > 0 && phase === 'loading' && <p className="muted">載入中…</p>}

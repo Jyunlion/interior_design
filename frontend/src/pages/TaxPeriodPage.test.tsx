@@ -99,9 +99,18 @@ describe('TaxPeriodPage', () => {
     expect(estimate.getByText('NT$ 3,762')).toBeInTheDocument()
 
     const uninvoiced = within(screen.getByRole('region', { name: '這一期還沒開發票' }))
-    expect(uninvoiced.getByText(/1 筆，共/)).toBeInTheDocument()
+    expect(uninvoiced.getByText(/還有 1 筆沒開發票，共/)).toBeInTheDocument()
     expect(uninvoiced.getByRole('link', { name: '去填發票號碼' })).toHaveAttribute('href', '/money#uninvoiced')
     expect(screen.queryByRole('region', { name: '銷貨退回及折讓' })).not.toBeInTheDocument()
+  })
+
+  it('puts the estimated tax before every other number and folds the formulas', async () => {
+    stub(() => report)
+    renderPage('/money/tax?period=2026-09')
+    await screen.findByRole('heading', { name: '2026 年 9–10 月 營業稅期別' })
+    expect(document.querySelector('.report .money')).toHaveTextContent('NT$ 3,762')
+    expect(screen.getByText('稅額怎麼算的').closest('details')).toHaveTextContent('未稅 = 含稅 ÷ 1.05')
+    expect(screen.getByText('稅額怎麼算的').closest('details')).not.toHaveAttribute('open')
   })
 
   it('subtracts refunds from output sales and reminds to issue allowance slips', async () => {

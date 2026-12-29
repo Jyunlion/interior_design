@@ -18,10 +18,6 @@
 - 案件匯出與全部備份包含押金；還原測試涵蓋新表；刪除案件一併刪除。
 - 業主、師傅連結一律看不到押金；其他設計師的唯讀連結也移除押金。
 
-## API
-- `GET/POST /api/cases/{id}/deposits`、`PUT/DELETE /api/deposits/{id}`
-- `POST /api/deposits/{id}/refund`（`refundedOn`, `refundedAmount`）、`DELETE /api/deposits/{id}/refund`
-
 ## 畫面
 - 案件「帳務」分頁新增第三個切換「押金」：新增表單、清單（未退在上、已退在下）、標記已退。
 

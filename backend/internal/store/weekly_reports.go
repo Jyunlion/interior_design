@@ -76,13 +76,14 @@ type WeeklyPhotoChoice struct {
 }
 
 type WeeklyReports struct {
-	From   string              `json:"from"`
-	To     string              `json:"to"`
-	WeekNo int                 `json:"weekNo,omitempty"`
-	Off    bool                `json:"off,omitempty"`
-	Photos []WeeklyPhotoChoice `json:"photos"`
-	Draft  *WeeklyReport       `json:"draft"`
-	Sent   []WeeklyReport      `json:"sent"`
+	From       string              `json:"from"`
+	To         string              `json:"to"`
+	WeekNo     int                 `json:"weekNo,omitempty"`
+	Off        bool                `json:"off,omitempty"`
+	Photos     []WeeklyPhotoChoice `json:"photos"`
+	CrewPhotos []WeeklyPhotoChoice `json:"crewPhotos,omitempty"`
+	Draft      *WeeklyReport       `json:"draft"`
+	Sent       []WeeklyReport      `json:"sent"`
 }
 
 type WeeklyReportState struct {
@@ -95,7 +96,11 @@ const showableWeeklyPhoto = viewablePhoto + ` AND ` + scenePhotoFilter + ` AND N
 	AND p.punch_item_id IS NULL AND p.punch_fix_item_id IS NULL AND p.change_order_id IS NULL AND p.crew_photo_item_id IS NULL
 	AND p.crew_rework_assignment_id IS NULL AND p.repair_request_id IS NULL
 	AND (p.site_log_id IS NOT NULL OR p.photo_spot_id IS NOT NULL)
-	AND NOT EXISTS (SELECT 1 FROM site_logs l WHERE l.id = p.site_log_id AND (l.concealed_work = 1 OR l.from_intake OR l.stop_reason <> ''))`
+	AND NOT EXISTS (SELECT 1 FROM site_logs l WHERE l.id = p.site_log_id AND (l.concealed_work = 1 OR l.from_intake OR l.only_me OR l.stop_reason <> ''))`
+
+const finishedCrewPhoto = viewablePhoto + ` AND ` + scenePhotoFilter + ` AND NOT p.client_upload AND p.site_log_id IS NULL AND p.photo_spot_id IS NULL
+	AND p.crew_photo_item_id IS NULL AND p.crew_rework_assignment_id IS NULL AND p.crew_handoff_assignment_id IS NULL AND p.punch_fix_item_id IS NULL
+	AND EXISTS (SELECT 1 FROM crew_assignments done WHERE done.id = p.crew_assignment_id AND done.done_at IS NOT NULL)`
 
 const weeklyPhotoTakenOn = `COALESCE(p.spot_taken_on, (SELECT l.log_date FROM site_logs l WHERE l.id = p.site_log_id), '')`
 
@@ -105,7 +110,8 @@ const weeklyReportJSON = `json_build_object('id', w.id, 'weekNo', w.week_no, 'fr
 			'beforeTakenOn', CASE WHEN b.id IS NULL THEN '' ELSE rp.before_taken_on END) ORDER BY rp.position)
 		FROM weekly_report_photos rp JOIN photos p ON p.id = rp.photo_id
 		LEFT JOIN photos b ON b.id = rp.before_photo_id AND (b.site_log_id IS NOT NULL OR b.photo_spot_id IS NOT NULL)
-		WHERE rp.report_id = w.id AND (rp.uploaded OR p.site_log_id IS NOT NULL OR p.photo_spot_id IS NOT NULL)), '[]'))`
+			AND NOT EXISTS (SELECT 1 FROM site_logs own WHERE own.id = b.site_log_id AND own.only_me)
+		WHERE rp.report_id = w.id AND ` + outsideOwnLogs + ` AND (rp.uploaded OR p.site_log_id IS NOT NULL OR p.photo_spot_id IS NOT NULL)), '[]'))`
 
 const sentWeeklyReportsJSON = `(SELECT COALESCE(json_agg(` + weeklyReportJSON + ` ORDER BY w.sent_at DESC, w.id DESC), '[]') FROM weekly_reports w WHERE w.sent_at IS NOT NULL AND w.case_id = `
 
@@ -199,6 +205,10 @@ func (s *Store) CaseWeeklyReports(ctx context.Context, caseID int64) (WeeklyRepo
 		func(ctx context.Context) (err error) {
 			view.Photos, err = s.weeklyPhotoChoices(ctx, caseID)
 			return err
+		},
+		func(ctx context.Context) (err error) {
+			view.CrewPhotos, err = s.finishedCrewPhotos(ctx, caseID)
+			return err
 		})
 	if err != nil {
 		return view, err
@@ -228,6 +238,24 @@ func (s *Store) weeklyPhotoChoices(ctx context.Context, caseID int64) ([]WeeklyP
 			if err := row.Scan(&choice.PhotoID, &choice.TakenOn, &choice.Spot, &choice.BeforePhotoID, &choice.BeforeTakenOn, &choice.Saved); err != nil {
 				return err
 			}
+			choices = append(choices, choice)
+			return nil
+		})
+	return choices, err
+}
+
+func (s *Store) finishedCrewPhotos(ctx context.Context, caseID int64) ([]WeeklyPhotoChoice, error) {
+	var choices []WeeklyPhotoChoice
+	err := eachRow(ctx, s.db, "crew photos for the weekly report",
+		`SELECT p.id, p.created_at, a.trade FROM photos p JOIN crew_assignments a ON a.id = p.crew_assignment_id
+		 WHERE p.case_id = ? AND `+finishedCrewPhoto+` ORDER BY p.created_at DESC, p.id LIMIT ?`, []any{caseID, maxWeeklyPhotoChoices},
+		func(row rowScanner) error {
+			var choice WeeklyPhotoChoice
+			var createdAt string
+			if err := row.Scan(&choice.PhotoID, &createdAt, &choice.Spot); err != nil {
+				return err
+			}
+			choice.TakenOn = mustParseTime(createdAt).In(domain.Taipei).Format(time.DateOnly)
 			choices = append(choices, choice)
 			return nil
 		})
@@ -335,7 +363,7 @@ func weeklyPhotoRow(ctx context.Context, tx *Tx, caseID, reportID int64, positio
 	var uploaded bool
 	err := tx.QueryRowContext(ctx,
 		`SELECT `+weeklyPhotoTakenOn+`, p.created_at, p.site_log_id IS NULL AND p.photo_spot_id IS NULL FROM photos p
-		 WHERE p.id = ? AND p.case_id = ? AND ((`+showableWeeklyPhoto+`) OR (`+notDefectOrChange+` AND `+uploadedByDesignerOnly+` AND NOT `+inProposal+`))`,
+		 WHERE p.id = ? AND p.case_id = ? AND ((`+showableWeeklyPhoto+`) OR (`+finishedCrewPhoto+`) OR (`+notDefectOrChange+` AND `+uploadedByDesignerOnly+` AND NOT `+inProposal+`))`,
 		photo.PhotoID, caseID).Scan(&takenOn, &createdAt, &uploaded)
 	if errors.Is(err, sql.ErrNoRows) {
 		return statement{}, fmt.Errorf("%w: this photo cannot be in the weekly report", ErrInvalid)

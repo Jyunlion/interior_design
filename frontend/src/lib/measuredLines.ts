@@ -103,6 +103,10 @@ export function measuredQuantity({ name, unit }: Pick<DraftItem, 'name' | 'unit'
   return withoutHeight.length === 0 && tenths > 0 ? tenths * 100 : null
 }
 
+export function isFlatWork(name: string): boolean {
+  return ['floor', 'ceiling'].includes(guessBasis(name, 'ping') ?? '')
+}
+
 export type WorkGroup = { label: string; works: MeasuredWork[] }
 
 export function groupWorks(works: MeasuredWork[]): WorkGroup[] {

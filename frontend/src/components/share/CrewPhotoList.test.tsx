@@ -134,7 +134,7 @@ describe('CrewPhotoList', () => {
     expect(calls).toEqual([])
     fireEvent.click(within(ask).getByRole('button', { name: '先去拍' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
-    expect(screen.getByText('還差 2 項').closest('details')).toHaveAttribute('open')
+    expect(within(screen.getByRole('form', { name: '完工回報' })).getByText('還差 2 項')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
     fireEvent.click(screen.getByRole('button', { name: '已經封起來了' }))
     fireEvent.click(screen.getByRole('button', { name: '確定回報' }))

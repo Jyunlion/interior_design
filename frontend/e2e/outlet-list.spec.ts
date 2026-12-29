@@ -133,7 +133,7 @@ test('the outlet list goes from presets to the client to the electrician, and la
     await page.getByRole('button', { name: /^LINE 告訴/ }).click()
     await expectLinkText(page.getByRole('link', { name: '傳到 LINE' }), '改成USB 插座，高度未定改成 60 cm')
     await crewPage.reload()
-    const update = crewPage.getByRole('region', { name: '設計師改了內容，和你上次看的不同' })
+    const update = crewPage.getByRole('region', { name: '設計師改了內容' })
     await expect(update).toContainText('高度 110 cm 改成 95 cm')
     await expect(update).toContainText('新增「廚房：USB 插座（中島充電） ×1」')
     await expect(crewPage.getByText('要接電動床')).toHaveCount(0)

@@ -133,8 +133,11 @@ function designerNote(gap: ReadinessGap, todo: CaseClientTodo | undefined, block
     case 'doors_review':
     case 'aircons_review':
       return `業主補充或寫了備註，${gap.count ?? 0} 項還沒看過`
-    case 'change_order':
     case 'drawing':
+      return gap.edited ? '業主簽的是舊版，這版還沒傳給業主簽' : unsentText(gap, '簽')
+    case 'surfaces':
+      return leftOpenText(gap.undecided ?? 0)
+    case 'change_order':
       return unsentText(gap, '簽')
     case 'proposal':
       return unsentText(gap, '')

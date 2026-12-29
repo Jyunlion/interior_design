@@ -27,12 +27,8 @@
 
 ## 技術設計
 - 資料表（`schema.sql` 末尾冪等）：`stop_notices(id, title, starts_on, ends_on, message, created_at, updated_at)`、`stop_notice_cases(stop_notice_id → stop_notices ON DELETE CASCADE, case_id → cases, PRIMARY KEY 兩欄)` 與 `case_id` 索引。刪除案件時一併刪除對應列。
-- `domain.WorkCalendar.WithOffDates(days)`：加入不重複的日期並排序（加法，不改既有函式）。
-- `store`：`stop_notices.go`（CRUD、驗證、`ShareStopNotices(caseID, today)`、`CrewScheduleStopNotices(token, today)`、`listCaseStopNotices` 給單案下載）；`caseColumns`／`caseCalendar` 多讀一個子查詢欄位（該案所有公告的區間與標題），`Case.Calendar()` 合併。
-- API（設計師）：`GET /api/stop-notices` → `StopNotice[]`（含 `cases[{caseId, name, clientName, crews[{assignmentId, trade, crewName, startsOn, endsOn}]}]`）；`POST /api/stop-notices`、`PUT /api/stop-notices/{id}`（`StopNoticeInput{title, startsOn, endsOn, message, caseIds}`）；`DELETE /api/stop-notices/{id}` → 204。
 - 分享：`shareView.stopNotices`（進度連結與師傅進場連結）、`crewScheduleView.stopNotices`（含 `caseNames`）：`[{title, startsOn, endsOn, message}]`，只回今天 ≤ 結束日且開始日 ≤ 今天＋14 天的。
 - 單案下載：`CaseRecords.stopNotices`（只有標題、日期、內容）。
-- 前端：`lib/stopNotices.ts`（草稿、驗證、狀態、業主／師傅訊息、轉傳文字）、`pages/StopNoticesPage.tsx`、`components/share/StopNoticeBanners.tsx`；`inputs.ts` 加 `stopNoticeInput`。
 
 ## 實作差異
 - 業主進度連結查詢預算 39 → 40（多一次查公告）。
@@ -49,7 +45,6 @@
 - 沿用既有規則：候選分期來自「可以請款」同一個查詢（`triggeredMilestones`，未封存、未請款、未付款、非保留款），「現在可請」就是既有的 `Trigger.Ready`；請款按鈕呼叫既有 `POST /api/payments/{id}/request`，LINE 文字用既有 `paymentMessage`，並經工作室資料提醒（`useStudioGate('payment')`）。
 - 預估（`domain.BillingTriggerForecastOn`）：只有工種觸發的分期能依排程預估——「工種進場」在公告開始日前已排進場、「工種完工」在公告開始日前排程全部結束（`MAX(ends_on)`）。驗收、業主確認報價與沒設請款時機的分期沒有預估，只列現在可請的。預估的分期只給「到帳務請款」連結，不在這裡直接請款，避免條件還沒到就誤請。
 - 技術：`StopNotice.billing[{milestoneId, caseId, name, ordinal, amount, readyNow, readyOn, triggerKind, trade}]`，依公告的案件順序與期數排序；「第 N 期」是工程款依排序的序號（與業主分期表相同）。`milestoneTriggerQuery` 多讀 `last_end` 與期數兩欄。列表只多一次查詢（有即將開始的公告才查），筆數不影響查詢數（`TestStopNoticeListQueryCountStaysFlat`，上限 6）。
-- 前端：`components/PreBreakBilling.tsx`；`lib/stopNotices.ts` 加 `preBreakBillingLine`、`preBreakBillingTotal`、`preBreakReadyText`，`clientStopNoticeMessage` 多一個選填的分期參數。
 - 收支頁提醒與一次請多期由 #343 補上（[combined-payment-request](2026-12-19-combined-payment-request.md)）。
 
 ## 後續：首頁提醒與已傳／未傳（#338）

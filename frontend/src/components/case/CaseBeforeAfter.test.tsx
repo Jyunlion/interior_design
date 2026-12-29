@@ -61,7 +61,7 @@ describe('CaseBeforeAfter', () => {
     const requests = stubApi([])
     render(<CaseBeforeAfter caseData={caseData} />)
     const section = await screen.findByRole('region', { name: /前後對照/ })
-    fireEvent.click(within(section).getByRole('button', { name: '＋ 新增一組' }))
+    fireEvent.click(within(section).getByRole('button', { name: /施工前.*完工後.*＋ 新增一組/ }))
     fireEvent.click(within(section).getByRole('button', { name: '浴室' }))
     expect(within(section).getByRole('button', { name: '儲存' })).toBeDisabled()
 

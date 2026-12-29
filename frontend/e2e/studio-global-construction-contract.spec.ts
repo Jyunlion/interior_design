@@ -34,7 +34,7 @@ test('the signed quote becomes a contract the client reads during the review per
       await expect(missing.getByRole('listitem')).toHaveCount(4)
       await missing.getByRole('link', { name: /^去填預計開工日/ }).click()
       await page.getByLabel('預計開工', { exact: true }).fill('2027-01-04')
-      await page.getByLabel('預計完工', { exact: true }).fill('2027-04-05')
+      await page.getByLabel(/^預計完工/).fill('2027-04-05')
       await page.getByRole('button', { name: '儲存' }).click()
       await expect(page.getByRole('heading', { name: '工程合約書（第 1 版）' })).toBeVisible()
       await expect(page.getByRole('region', { name: '合約重點' })).toContainText('2027/4/5')

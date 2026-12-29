@@ -64,8 +64,8 @@ describe('CrewTakeOver', () => {
   })
 
   it('gives the main action back to the work once answered, and a wrong tap can still be corrected', () => {
-    show(answered())
-    expect(screen.getByRole('status')).toHaveTextContent('✓ 08:10 阿彩看過木作做好的地方，都沒問題')
+    show({ ...answered(), endsOn: '2026-12-15' })
+    expect(document.querySelector('.crew-take-over__answer')).toHaveTextContent('✓ 08:10 阿彩看過木作做好的地方，都沒問題')
     expect(screen.queryByRole('button', { name: '都沒問題' })).toBeNull()
     expect(screen.getByRole('button', { name: '做完了，回報完工' })).toHaveClass('button--primary')
     fireEvent.click(screen.getByRole('button', { name: '按錯了，有問題' }))
@@ -74,15 +74,31 @@ describe('CrewTakeOver', () => {
 
   it('says where the reply to a report shows up', () => {
     show(answered({ reported: true }))
-    expect(screen.getByRole('status')).toHaveTextContent('有問題，已告訴設計師，回覆會出現在 「現場問題」')
+    expect(document.querySelector('.crew-take-over__answer')).toHaveTextContent('有問題，已告訴設計師，回覆會出現在 「現場問題」')
     expect(screen.queryByRole('button', { name: '按錯了，有問題' })).toBeNull()
   })
 
   it('folds from the second day so the work comes first', () => {
-    show({ ...crew, startsOn: '2026-12-14' })
+    show({ ...crew, startsOn: '2026-12-14', endsOn: '2026-12-15' })
     expect(screen.getByText('還沒回覆')).toBeInTheDocument()
     expect(document.querySelector('.crew-take-over details')).not.toHaveAttribute('open')
     expect(screen.getByRole('button', { name: '做完了，回報完工' })).toHaveClass('button--primary')
+  })
+
+  it('can be looked at the day before, without a way to say it is fine from home', () => {
+    show({ ...crew, startsOn: '2026-12-16' })
+    const card = screen.getByRole('region', { name: '開工前先看一眼' })
+    expect(within(card).getByText('明天')).toBeInTheDocument()
+    expect(within(card).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(card).queryByRole('button', { name: '都沒問題', hidden: true })).toBeNull()
+    expect(within(card).getByRole('button', { name: '先去看過，有問題拍照回報', hidden: true })).toBeInTheDocument()
+  })
+
+  it('no longer says there is a problem after the fix', () => {
+    show(answered({ reported: true, outcome: 'fixed', fixTrade: '木作' }))
+    const answer = document.querySelector('.crew-take-over__answer')
+    expect(answer).toHaveTextContent('回報的地方木作改好了')
+    expect(answer).not.toHaveTextContent('有問題')
   })
 
   it('waits behind confirming the visit and is absent when there is nothing to take over', () => {

@@ -165,7 +165,7 @@ func (s *Store) quickSiteLog(input SiteLogInput) (quickInsert, error) {
 			return QuickRecord{}, fmt.Errorf("lock case for its log of the day: %w", err)
 		}
 		existing, err := scanSiteLog(tx.QueryRowContext(ctx,
-			`SELECT `+siteLogColumns+` FROM site_logs WHERE case_id = ? AND log_date = ? AND NOT from_intake ORDER BY id DESC LIMIT 1`, caseID, note.LogDate))
+			`SELECT `+siteLogColumns+` FROM site_logs WHERE case_id = ? AND log_date = ? AND NOT from_intake AND only_me = ? ORDER BY id DESC LIMIT 1`, caseID, note.LogDate, note.hiddenFromClient()))
 		if errors.Is(err, sql.ErrNoRows) {
 			id, err := s.insertSiteLog(ctx, tx, caseID, note)
 			return QuickRecord{ID: id}, err

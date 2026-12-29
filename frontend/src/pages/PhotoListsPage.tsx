@@ -17,7 +17,8 @@ function PhotoListsPage() {
   return (
     <TradeTemplates
       title="封起來前要拍的照片"
-      hint="排工班時依工種帶入，師傅在連結裡一項一項拍。沒列在這裡的工種不會要求拍照。"
+      seenBy="crew"
+      when="排工班時帶入；沒列的工種不用拍"
       emptyText="目前沒有任何工種，排工班時不會帶入要拍的項目。"
       savedText="已儲存，之後排工班會用新的清單；排好的工班不會變。"
       deletedEffect={(trade) => `之後排「${trade}」不會要求師傅拍照；排好的工班不會變。`}

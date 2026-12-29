@@ -29,6 +29,7 @@ function stubApi(initial: Appointment[], initialToken: string, away: AwayPeriod[
       }
       if (method === 'POST' && url.endsWith('/appointments')) {
         const created = { ...body, id: 9, caseId: 3, caseName: '王宅', createdAt: '' }
+        token = 'tok123'
         appointments = [...appointments, created]
         return Promise.resolve(jsonResponse(created, 201))
       }
@@ -36,9 +37,13 @@ function stubApi(initial: Appointment[], initialToken: string, away: AwayPeriod[
         appointments = appointments.map((a) => (a.reply ? { ...a, startsOn: a.reply.startsOn, reply: null } : a))
         return Promise.resolve(jsonResponse(appointments[0]))
       }
-      if (method === 'POST' && url.endsWith('/progress-link')) {
-        token = 'tok123'
-        return Promise.resolve(jsonResponse({ token }))
+      if (url.endsWith('/sent')) {
+        appointments = appointments.map((a) => ({ ...a, sentAt: method === 'POST' ? '2026-12-10T06:05:00Z' : undefined }))
+        return Promise.resolve(jsonResponse(appointments[0]))
+      }
+      if (method === 'PUT') {
+        appointments = appointments.map((a) => ({ ...a, ...body }))
+        return Promise.resolve(jsonResponse(appointments[0]))
       }
       return Promise.resolve(jsonResponse({ appointments, progressToken: token }))
     }),
@@ -51,15 +56,19 @@ describe('ClientAppointments', () => {
 
   it('opens with the first meeting already chosen when the next step sends her here', async () => {
     stubApi([], '')
-    render(<ClientAppointments caseData={caseData} bookMeeting />)
+    render(<ClientAppointments caseData={caseData} asked="meet" />)
     expect(await screen.findByRole('button', { name: '見面' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('textbox', { name: '要業主到場做什麼' })).toHaveValue('見面')
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     fireEvent.click(screen.getByRole('button', { name: '＋ 新增' }))
     expect(screen.getByRole('textbox', { name: '要業主到場做什麼' })).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    fireEvent.click(screen.getByRole('button', { name: '＋ 選材' }))
+    expect(screen.getByRole('textbox', { name: '要業主到場做什麼' })).toHaveValue('選材')
+    expect(screen.queryByRole('group', { name: '約業主到場' })).not.toBeInTheDocument()
   })
 
-  it('adds an appointment with a quick-pick title and creates the progress link before the LINE reminder', async () => {
+  it('adds an appointment with a quick-pick title and asks for the time by LINE in one tap', async () => {
     const today = todayInTaipei()
     const past = { id: 1, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, -3), startsAt: '', title: '丈量', place: '', note: '', agreed: false, reply: null }
     const requests = stubApi([past], '')
@@ -82,18 +91,35 @@ describe('ClientAppointments', () => {
     expect(onChanged).toHaveBeenCalledTimes(1)
     expect(requests.find((r) => r.method === 'POST')?.body).toEqual({ startsOn: addDays(today, 1), startsAt: '14:00', title: '選材', place: '冠軍建材', note: '', agreed: false })
 
-    fireEvent.click(within(section).getByRole('button', { name: '產生進度連結再提醒' }))
-    const line = await within(section).findByRole('link', { name: '傳 LINE 提醒' })
+    const line = await within(section).findByRole('link', { name: '傳 LINE 約時間' })
     const text = decodeURIComponent(line.getAttribute('href')?.split('text=')[1] ?? '')
-    expect(text).toContain('王小姐您好，提醒您「王宅」有一個需要您親自到場的行程：')
+    expect(text).toContain('王小姐您好，想跟您約「王宅」選材的時間：')
     expect(text).toContain('事項：選材')
     expect(text).toContain('地點：冠軍建材')
     expect(text).toContain('/s/tok123')
     expect(text).toContain('請在連結裡按「可以到」或「想改時間」')
-    expect(within(section).getByText('業主還沒回覆')).toBeTruthy()
+    expect(within(section).getByText('還沒傳給業主')).toBeTruthy()
 
     fireEvent.click(within(section).getByRole('button', { name: '顯示已過的行程（1）' }))
-    expect(within(section).getAllByText('業主還沒回覆')).toHaveLength(1)
+    expect(within(section).getAllByText('還沒傳給業主')).toHaveLength(1)
+  })
+
+  it('says when the time was sent, takes it back, and asks where to meet when only the district is known', async () => {
+    const today = todayInTaipei()
+    const visit = { id: 9, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, 3), startsAt: '', title: '見面', place: '', note: '', agreed: false, reply: null }
+    const requests = stubApi([visit], 'tok')
+    render(<ClientAppointments caseData={{ ...caseData, address: '板橋' }} />)
+    fireEvent.click(await screen.findByRole('link', { name: '傳 LINE 約時間' }))
+    expect(await screen.findByText('已傳 12/10 14:05，還沒回覆')).toBeVisible()
+    expect(screen.getByRole('link', { name: '傳 LINE 提醒' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '其實還沒傳' }))
+    expect(await screen.findByText('還沒傳給業主')).toBeVisible()
+
+    fireEvent.change(screen.getByLabelText('見面約在哪裡'), { target: { value: '文化路星巴克' } })
+    fireEvent.click(screen.getByRole('button', { name: '存' }))
+    expect(await screen.findByText('地點：文化路星巴克')).toBeVisible()
+    expect(screen.queryByLabelText('見面約在哪裡')).toBeNull()
+    expect(requests.find(({ method }) => method === 'PUT')?.body).toMatchObject({ place: '文化路星巴克', startsOn: visit.startsOn })
   })
 
   it('shows a visit saved on a day that has passed', async () => {
@@ -103,7 +129,7 @@ describe('ClientAppointments', () => {
     const section = await screen.findByRole('region', { name: '業主到場' })
     fireEvent.click(within(section).getByRole('button', { name: '＋ 新增' }))
     fireEvent.click(within(section).getByRole('button', { name: '選材' }))
-    fireEvent.change(within(section).getByLabelText('日期'), { target: { value: yesterday } })
+    fireEvent.change(within(section).getByLabelText(/^日期/), { target: { value: yesterday } })
     fireEvent.click(within(section).getByRole('button', { name: '加入行程' }))
     expect(await within(section).findByRole('button', { name: '隱藏已過的行程' })).toBeTruthy()
     expect(within(section).getByText('選材')).toBeTruthy()
@@ -111,7 +137,7 @@ describe('ClientAppointments', () => {
 
   it('約的那天自己不在就提醒，業主想改到那天也提醒，都不擋', async () => {
     const today = todayInTaipei()
-    const away = [{ id: 1, startsOn: addDays(today, 6), endsOn: addDays(today, 8), note: '回診' }]
+    const away = [{ id: 1, startsOn: addDays(today, 1), endsOn: addDays(today, 8), note: '回診' }]
     const range = formatDayRange(away[0].startsOn, away[0].endsOn)
     const asked = { id: 5, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(today, 2), startsAt: '', title: '驗收', place: '', note: '', agreed: false, reply: { status: 'reschedule' as const, by: '王小姐', at: '', startsOn: addDays(today, 8), startsAt: '', message: '' } }
     const requests = stubApi([asked], 'tok', away)
@@ -123,11 +149,11 @@ describe('ClientAppointments', () => {
     fireEvent.click(screen.getByRole('button', { name: '選材' }))
     await settleEffects()
     expect(screen.getAllByText(`${range}你不在。`)).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: '下週' }))
+    fireEvent.click(screen.getByRole('button', { name: '明天' }))
     expect(screen.getAllByText(`${range}你不在。`)).toHaveLength(2)
     expect(screen.queryByText(/回診/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '加入行程' }))
-    await waitFor(() => expect(requests.find(({ method }) => method === 'POST')?.body).toMatchObject({ startsOn: addDays(today, 7) }))
+    await waitFor(() => expect(requests.find(({ method }) => method === 'POST')?.body).toMatchObject({ startsOn: addDays(today, 1) }))
   })
 
   it('keeps a visit just added when the first list answers after the reload', async () => {
@@ -169,11 +195,9 @@ describe('ClientAppointments', () => {
     expect(await within(section).findByText('已約好')).toBeTruthy()
     expect(requests.find((r) => r.method === 'POST')?.body).toMatchObject({ startsOn: addDays(today, 1), agreed: true })
     expect(within(section).queryByText('業主還沒回覆')).toBeNull()
-    expect(within(section).queryByRole('button', { name: '產生進度連結再提醒' })).toBeNull()
     const text = decodeURIComponent(within(section).getByRole('link', { name: '傳 LINE 提醒' }).getAttribute('href') ?? '')
     expect(text).toContain('事項：選材')
     expect(text).not.toContain('可以到')
-    expect(text).not.toContain('/s/')
   })
 
   it('asks for a reply again when an agreed appointment moves, unless the designer ticks it again', async () => {
@@ -216,7 +240,7 @@ describe('ClientAppointments', () => {
 
     fireEvent.click(within(section).getByRole('button', { name: '改成這個時間' }))
     await vi.waitFor(() => expect(within(section).queryByText(/已請求改到/)).toBeNull())
-    expect(within(section).getByText('業主還沒回覆')).toBeTruthy()
+    expect(within(section).getByText('還沒傳給業主')).toBeTruthy()
     expect(requests.some((r) => r.method === 'POST' && r.url.endsWith('/appointments/2/reschedule/accept'))).toBe(true)
   })
 
@@ -235,7 +259,7 @@ describe('ClientAppointments', () => {
   it('opens the visit that needs a new time when the home page sends her here', async () => {
     const visit = { id: 4, caseId: 3, caseName: '王宅', createdAt: '', startsOn: addDays(todayInTaipei(), 5), startsAt: '10:00', title: '丈量', place: '', note: '', agreed: false, reply: null, moving: true }
     stubApi([visit], 'tok')
-    render(<ClientAppointments caseData={caseData} moveVisit={4} />)
+    render(<ClientAppointments caseData={caseData} asked={String(4)} />)
     expect(await screen.findByRole('textbox', { name: '要業主到場做什麼' })).toHaveValue('丈量')
   })
 })

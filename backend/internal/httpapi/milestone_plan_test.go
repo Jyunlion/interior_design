@@ -43,7 +43,7 @@ func TestSplitBaseUsesLatestQuoteBeforeConfirmation(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/quotes/%d/send", quote.ID), nil, http.StatusOK, &quote)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+quote.ShareToken+"/confirm", map[string]string{"name": "業主"}, http.StatusOK, nil)
 	tc.approvedChangeOrder(caseID, "吊櫃", 1000, 52000)
-	if got := tc.paymentsOf(caseID).SplitBase; got != (store.MilestoneSplitBase{Total: 415000, Basis: store.SplitBasisContract}) {
+	if got := tc.paymentsOf(caseID).SplitBase; got != (store.MilestoneSplitBase{Total: 415000, Basis: store.SplitBasisContract, SignedVersion: 1}) {
 		t.Fatalf("confirmed split base = %+v", got)
 	}
 }

@@ -8,6 +8,7 @@ import VendorShelf from '../components/borrowed/VendorShelf.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import MoreRows from '../components/MoreRows.tsx'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { borrowedPagePath, borrowedPath } from '../lib/borrowedPath.ts'
 import { groupBorrowed, returnState, sampleLabel } from '../lib/borrowedSamples.ts'
@@ -48,6 +49,11 @@ function ReturnedFold({ samples, busy, onUndo }: { samples: BorrowedSample[]; bu
     </details>
   )
 }
+
+const sampleRows: SketchRow[] = [
+  { name: '霧面灰磁磚板', detail: '磁磚行', end: '3/20 前還' },
+  { name: '胡桃木皮', detail: '木皮行', end: '3/25 前還' },
+]
 
 function BorrowedSamplesPage() {
   const list = useLoaded('borrowed-samples', borrowedApi.list)
@@ -141,7 +147,7 @@ function BorrowedSamplesPage() {
         </p>
       )}
       <ErrorText message={error} reveal />
-      {list.value && shelves.length === 0 && <p className="empty">手上沒有借來的樣品。跟廠商借磁磚板、木皮或布樣時拍一張，快到期會提醒你還給誰。</p>}
+      {list.value && shelves.length === 0 && <EmptySketch title="手上沒有借來的樣品" rows={sampleRows} />}
       <div className="sample-shelves">
         {shelves.map((group) => (
           <VendorShelf key={group.vendor} group={group} today={today} busy={busy} onReturn={(chosen, returned) => void setReturned(chosen, returned)} onExtend={(chosen, day) => change(() => borrowedApi.extend(chosen.map(({ id }) => id), day))} />

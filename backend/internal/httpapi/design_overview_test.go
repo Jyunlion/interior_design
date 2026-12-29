@@ -75,8 +75,14 @@ func TestDesignOverviewCountsTheSpacesTheListShows(t *testing.T) {
 	var added store.ChangeOrder
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", caseID), order, http.StatusCreated, &added)
 	listed := tc.spaces(caseID)
-	if got := count(); got != len(listed.Spaces) || got < 8 {
-		t.Fatalf("overview says %d spaces, the list shows %d: %v", got, len(listed.Spaces), spaceNames(listed))
+	rooms := 0
+	for _, space := range listed.Spaces {
+		if space.Kind == store.SpaceRoom {
+			rooms++
+		}
+	}
+	if got := count(); got != rooms || got < 7 {
+		t.Fatalf("overview says %d spaces, the list shows %d rooms: %v", got, rooms, spaceNames(listed))
 	}
 }
 

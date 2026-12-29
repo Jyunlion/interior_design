@@ -36,7 +36,7 @@ func TestCaseAppointmentsCRUDAndValidation(t *testing.T) {
 
 	var listed caseAppointments
 	tc.do(http.MethodGet, path, nil, http.StatusOK, &listed)
-	if len(listed.Appointments) != 2 || listed.Appointments[0].ID != measure.ID || listed.ProgressToken != "" {
+	if len(listed.Appointments) != 2 || listed.Appointments[0].ID != measure.ID || listed.ProgressToken == "" {
 		t.Fatalf("listed = %+v", listed)
 	}
 	var link shareLinkResponse

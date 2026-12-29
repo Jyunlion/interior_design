@@ -39,6 +39,7 @@ const (
 	ActivityCrewPayAck          ActivityKind = "crew_pay_ack"
 	ActivityCrewLaborDay        ActivityKind = "crew_labor_day"
 	ActivityHandoverSigned      ActivityKind = "handover_signed"
+	ActivitySettlementSigned    ActivityKind = "settlement_signed"
 	ActivityCrewInsurance       ActivityKind = "crew_insurance"
 	ActivityCrewReworkDone      ActivityKind = "crew_rework_done"
 	ActivityProposalReplied     ActivityKind = "proposal_replied"
@@ -89,7 +90,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityQuoteConfirmed: true, ActivityChangeOrderApproved: true, ActivityChangeOrderRejected: true,
 	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivitySelectionsRejected: true, ActivitySelectionsKept: true, ActivityRepairReported: true, ActivityDefectReported: true,
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
-	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
+	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true, ActivitySettlementSigned: true,
 	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivityContractSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
 	ActivityCabinetsConfirmed: true, ActivityLightsConfirmed: true, ActivityDoorsConfirmed: true, ActivityAirconsConfirmed: true, ActivityProposalChangeAsked: true, ActivitySelectionOpinions: true, ActivityProposalOpinions: true,
 }
@@ -163,7 +164,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM `+siteVisits+` a JOIN cases c ON c.id = a.case_id
 		   WHERE a.reschedule_requested_at > ? AND a.done_at IS NULL AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.source_kind = 'quote' THEN '報價單的問題' WHEN cr.source_kind = 'design_agreement' THEN '設計委託單的問題' WHEN cr.source_kind = 'construction_contract' THEN '工程合約書的問題' WHEN cr.source_kind = 'selections' THEN '選材的問題：' || cr.location WHEN `+listNameOf("cr.source_kind")+` IS NOT NULL THEN `+listNameOf("cr.source_kind")+` || '的問題' WHEN cr.location = '' THEN '想調整' ELSE '想調整：' || cr.location END,
+		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.source_kind = 'quote' THEN '報價單的問題' WHEN cr.source_kind = 'design_agreement' THEN '設計委託單的問題' WHEN cr.source_kind = 'construction_contract' THEN '工程合約書的問題' WHEN cr.source_kind = 'selections' THEN '選材的問題：' || cr.location WHEN `+listNameOf("cr.source_kind")+` IS NOT NULL THEN `+listNameOf("cr.source_kind")+` || '的問題' WHEN cr.location = '' THEN '提問或調整' ELSE '提問或調整：' || cr.location END,
 		          cr.requester, cr.created_at, cr.description, cr.id
 		   FROM client_requests cr JOIN cases c ON c.id = cr.case_id
 		   WHERE cr.created_at > ? AND c.archived_at IS NULL
@@ -239,6 +240,10 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   SELECT CAST(? AS TEXT), c.id, c.name, '交屋清單', c.handover_signed_by, c.handover_signed_at, '', 0
 		   FROM cases c
 		   WHERE c.handover_signed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '結算單 第 ' || st.version || ' 版', st.confirmed_by, st.confirmed_at, '', 0
+		   FROM settlements st JOIN cases c ON c.id = st.case_id
+		   WHERE st.confirmed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
 		   SELECT CAST(? AS TEXT), CAST(0 AS BIGINT), '師傅意外險',
 		          CASE WHEN k.insurance_expires_on = '' THEN '意外險（沒填到期日）'
@@ -350,6 +355,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityCrewPayAck, since,
 		ActivityCrewLaborDay, since,
 		ActivityHandoverSigned, since,
+		ActivitySettlementSigned, since,
 		ActivityCrewInsurance, since, CrewInsuranceByCrew,
 		ActivityProposalReplied, since,
 		ActivityProposalChangeAsked, since,
@@ -384,7 +390,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 			activity.CrewContactID = activity.SourceID
 		case ActivityIntakeSubmitted:
 			activity.IntakeID = activity.SourceID
-		case ActivityVisitAnswered:
+		case ActivityVisitAnswered, ActivityCrewReschedule:
 			activity.AssignmentID = activity.SourceID
 		}
 		activities = append(activities, activity)

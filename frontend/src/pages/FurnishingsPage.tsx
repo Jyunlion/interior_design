@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { casesApi } from '../api/cases.ts'
 import { furnishingsApi } from '../api/furnishings.ts'
 import { moveInApi } from '../api/moveIn.ts'
 import { errorMessage } from '../api/request.ts'
@@ -13,6 +12,7 @@ import FurnishingRow from '../components/furnishings/FurnishingRow.tsx'
 import PlacementCard from '../components/furnishings/PlacementCard.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import MissingCasePage from '../components/MissingCasePage.tsx'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import UndoNotice from '../components/UndoNotice.tsx'
@@ -24,6 +24,7 @@ import { useLoaded } from '../lib/useLoaded.ts'
 import { useRowEditors } from '../lib/useRowEditors.ts'
 import { useWhenRecorded } from '../lib/recorded.ts'
 import '../styles/furnishings.css'
+import { recordLinkSent } from '../lib/sentLinks.ts'
 
 type Undoable = { label: string; done: string; undo: () => Promise<unknown> }
 
@@ -153,7 +154,7 @@ function CaseFurnishingList({ caseId }: { caseId: number }) {
           token={token}
           title="選材確認連結"
           message={askClientMessage(list, todayInTaipei())}
-          onShared={() => void run(() => casesApi.recordShareLinkSent(token))}
+          onShared={() => void run(() => recordLinkSent(token))}
           onClose={() => setToken('')}
         />
       )}
@@ -171,7 +172,7 @@ function CaseFurnishingList({ caseId }: { caseId: number }) {
           }}
         />
       )}
-      {listed.length === 0 && !adding && <p className="empty">一間一間列出要買的家具、燈飾、窗簾和地毯，再找款式給業主選。</p>}
+      {listed.length === 0 && !adding && <EmptySketch title="還沒有要買的" rows={sampleRows} />}
       {adding && (
         <AddFurnishings
           list={list}
@@ -224,6 +225,12 @@ function CaseFurnishingList({ caseId }: { caseId: number }) {
     </main>
   )
 }
+
+const sampleRows: SketchRow[] = [
+  { name: '客廳 三人沙發', detail: '業主自己買・預算 4 萬', end: '3/20 到貨' },
+  { name: '餐廳 吊燈', detail: '2 款讓業主選', end: '等業主選' },
+  { name: '主臥 窗簾', detail: '你買', end: '已到貨' },
+]
 
 function FurnishingsPage() {
   const { caseId } = useParams()

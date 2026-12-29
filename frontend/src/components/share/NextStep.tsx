@@ -13,8 +13,8 @@ type Left = { state: 'loading' | 'unknown' | 'closed' } | { state: 'known'; step
 
 const skipLabel = '先跳過，看下一件'
 
-function StepText({ step }: { step: Step }) {
-  const { title, detail, token } = step
+function StepText({ step, progress }: { step: Step; progress: string }) {
+  const { title, detail, token, place } = step
   return (
     <>
       {token ? (
@@ -22,9 +22,9 @@ function StepText({ step }: { step: Step }) {
           下一件：{title}
         </DocumentLink>
       ) : (
-        <strong>下一件：{title}</strong>
+        <BackToProgress token={progress} place={place} className="button button--primary button--block" label={`下一件：${title}`} />
       )}
-      <p>{token ? detail : `${detail}。在進度頁回覆。`}</p>
+      <p>{detail}</p>
     </>
   )
 }
@@ -64,24 +64,21 @@ function NextStepCard({ progress }: { progress: string }) {
   return (
     <section className="next-step stack no-print" aria-label="下一件事">
       {left.state === 'loading' && <p className="muted">正在看下一件…</p>}
-      {step && <StepText step={step} />}
+      {step && <StepText step={step} progress={progress} />}
       {left.state === 'known' && !step && <p>{nothingNextText(steps.length)}</p>}
       {step && later.length > 0 && (
         <button type="button" className="button button--quiet button--block" onClick={() => skip(step.key)}>
           {skipLabel}
         </button>
       )}
-      <BackToProgress token={progress} className={`button button--block ${step?.token ? 'button--secondary' : 'button--primary'}`} />
+      <BackToProgress token={progress} className={`button button--block ${step ? 'button--secondary' : 'button--primary'}`} />
     </section>
   )
 }
 
 function NextStep() {
   const { token, here } = useProgressVisit()
-  if (token) {
-    return here ? null : <NextStepCard progress={token} />
-  }
-  return <p className="muted no-print">還有其他事要回覆的話，請打開設計師傳給您的進度連結。</p>
+  return token && !here ? <NextStepCard progress={token} /> : null
 }
 
 export function SkipForNow() {

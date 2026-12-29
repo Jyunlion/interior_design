@@ -171,6 +171,7 @@ const (
 	canaryPhoneTalk     leakCanary = "what the designer and crew A agreed on the phone"
 	canaryPlanNote      leakCanary = "designer note pinned on a drawing"
 	canaryDimension     leakCanary = "dimension the designer drew on a photo"
+	canaryOwnLog        leakCanary = "site log the designer keeps to herself"
 )
 
 var commonDeniedKeys = []string{
@@ -372,7 +373,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 			canaryDrawingSeenA: "DRAWINGSEENACANARY", canaryDrawingSeenB: "DRAWINGSEENBCANARY",
 			canaryStandardA: "STANDARDACANARY", canaryStandardB: "STANDARDBCANARY", canaryStandardList: "STANDARDLISTCANARY",
 			canaryPriceNote: "PRICENOTECANARY", canaryCrewAQuoted: "CREWAQUOTEDCANARY", canaryCrewBQuoted: "CREWBQUOTEDCANARY", canaryCrewBPrice: "8675309",
-			canaryWorkOrderA: "WORKORDERACANARY", canaryClaimReasonA: "CLAIMREASONACANARY", canaryWorkOrderB: "WORKORDERBCANARY", canaryQuestionedB: "QUESTIONEDBCANARY", canaryPlanNote: "PLANNOTECANARY", canaryDimension: "DIMENSIONCANARY",
+			canaryWorkOrderA: "WORKORDERACANARY", canaryClaimReasonA: "CLAIMREASONACANARY", canaryWorkOrderB: "WORKORDERBCANARY", canaryQuestionedB: "QUESTIONEDBCANARY", canaryPlanNote: "PLANNOTECANARY", canaryDimension: "DIMENSIONCANARY", canaryOwnLog: "OWNLOGCANARY",
 		},
 		links:  map[store.ShareKind]string{},
 		tokens: map[string]store.ShareKind{},
@@ -445,6 +446,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 
 	sitePhoto := tc.uploadPhoto(caseID)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "拆除完成", PhotoIDs: []int64{sitePhoto.ID}}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-02", Summary: value(canaryOwnLog), OnlyMe: new(true)}, http.StatusCreated, nil)
 	tc.measurePhoto(caseID, "sweep", store.PhotoDimensionsInput{PhotoID: sitePhoto.ID, Lines: []store.DimensionLine{dimension("a", value(canaryDimension), 180)}}, http.StatusOK)
 	seed.weeklyPhoto = tc.uploadPhoto(caseID).ID
 	tc.sendWeekly(caseID, store.WeeklyReportInput{Words: value(canaryWeekly), Done: value(canaryWeekly), Photos: weeklyPhotos(seed.weeklyPhoto)}, http.StatusOK)

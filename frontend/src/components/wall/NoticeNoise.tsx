@@ -1,5 +1,6 @@
 import type { NeighborNoticeNoise, NoisyTrade } from '../../api/types.ts'
 import { dayChoices } from '../../lib/neighborNotice.ts'
+import SeenBy from '../SeenBy.tsx'
 
 type Props = { noise: NoisyTrade[]; onChange: (choice: NeighborNoticeNoise) => void }
 
@@ -28,8 +29,10 @@ function NoiseRow({ noisy, onChange }: { noisy: NoisyTrade; onChange: Props['onC
 function NoticeNoise({ noise, onChange }: Props) {
   return (
     <section className="wall-options__part">
-      <h2>哪些工種會吵</h2>
-      <p className="hint">先勾了拆除、打鑿、切割類的，水電算前 3 天打牆。業主的進度連結也照這裡寫「這幾天比較吵」。</p>
+      <h2>
+        哪些工種會吵
+        <SeenBy who="client" />
+      </h2>
       <ul className="wall-ticks">
         {noise.map((noisy) => (
           <NoiseRow key={noisy.key} noisy={noisy} onChange={onChange} />

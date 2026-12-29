@@ -1,3 +1,4 @@
+import { markLinkSent } from '../lib/sentLinks.ts'
 import { useState } from 'react'
 import type { PaymentMilestone } from '../api/types.ts'
 import { combinedPaymentMessage, combinedRequestLabel } from '../lib/payments.ts'
@@ -67,6 +68,7 @@ export function CombinedPaymentForm({ caseName, clientName, items, onRequested, 
           extra={<p className="muted">{requested.map(installmentLabel).join('、')}</p>}
           lineLabel={`傳到 LINE：${requested.length} 期請款`}
           lineTone={lineTone}
+          onShared={() => requested.forEach(({ shareToken }) => markLinkSent(shareToken))}
         />
         {onDone && (
           <button type="button" className="button button--quiet button--small" onClick={onDone}>

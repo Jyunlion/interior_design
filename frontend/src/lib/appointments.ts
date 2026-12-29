@@ -1,6 +1,7 @@
-import type { AppointmentInput, AppointmentReply, Case } from '../api/types.ts'
+import type { Appointment, AppointmentInput, AppointmentReply, Case } from '../api/types.ts'
 import { toClient, toCaseClient } from './myWords.ts'
 import { formatDay, addDays } from './dateText.ts'
+import { sentAtText } from './linkOpens.ts'
 import type { When } from './appointmentDays.ts'
 
 export const appointmentTitles = ['見面', '丈量', '選材', '水電確認', '木作確認', '驗收', '點交', '家電進場']
@@ -9,11 +10,27 @@ export function appointmentWhen(appointment: When): string {
   return appointment.startsAt ? `${formatDay(appointment.startsOn)} ${appointment.startsAt}` : formatDay(appointment.startsOn)
 }
 
-export type ReplyState = { label: string; tone: 'ok' | 'reschedule' | 'none' }
+export type ReplyState = { label: string; tone: 'ok' | 'reschedule' | 'none' | 'waiting' }
+
+type Asked = Partial<Pick<Appointment, 'sentAt' | 'sendUnknown' | 'seenAt'>>
 
 export const movingText = '已告訴對方要改時間'
 
-export function appointmentReplyState({ reply, agreed, moving }: { reply: Pick<AppointmentReply, 'status'> | null; agreed: boolean; moving?: boolean }): ReplyState {
+function askedState({ sentAt, sendUnknown, seenAt }: Asked): ReplyState {
+  if (seenAt) {
+    return { label: '業主看過，還沒回覆', tone: 'waiting' }
+  }
+  if (sentAt) {
+    return { label: `${sentAtText(sentAt)}，還沒回覆`, tone: 'waiting' }
+  }
+  return { label: sendUnknown ? '業主還沒回覆' : '還沒傳給業主', tone: 'none' }
+}
+
+export function isFirstAsk({ reply, agreed, sentAt, sendUnknown }: Asked & { reply?: unknown; agreed: boolean }): boolean {
+  return !reply && !agreed && !sentAt && !sendUnknown
+}
+
+export function appointmentReplyState({ reply, agreed, moving, ...asked }: Asked & { reply: Pick<AppointmentReply, 'status'> | null; agreed: boolean; moving?: boolean }): ReplyState {
   if (moving && reply?.status !== 'reschedule') {
     return { label: movingText, tone: 'none' }
   }
@@ -21,32 +38,34 @@ export function appointmentReplyState({ reply, agreed, moving }: { reply: Pick<A
     return { label: '已約好', tone: 'ok' }
   }
   if (!reply) {
-    return { label: '業主還沒回覆', tone: 'none' }
+    return askedState(asked)
   }
   return reply.status === 'ok' ? { label: '業主可以到', tone: 'ok' } : { label: '業主想改時間', tone: 'reschedule' }
 }
 
 export function appointmentMessage(
   caseData: Pick<Case, 'name' | 'clientName' | 'address'>,
-  appointment: AppointmentInput & { id?: number; reply?: AppointmentReply | null },
+  appointment: AppointmentInput & Asked & { id?: number; reply?: AppointmentReply | null },
   link: string,
 ): string {
   const place = appointment.place || caseData.address.trim()
-  const asksForReply = link !== '' && !appointment.reply && !appointment.agreed
+  const unanswered = !appointment.reply && !appointment.agreed
+  const asksForReply = link !== '' && unanswered
   const landing = asksForReply && appointment.id ? `${link}#client-todo-appointment-${appointment.id}` : link
   const lines = [
-    `提醒您「${caseData.name}」有一個需要您親自到場的行程：`,
+    isFirstAsk(appointment) ? `想跟您約「${caseData.name}」${appointment.title}的時間：` : `提醒您「${caseData.name}」有一個需要您親自到場的行程：`,
     `日期：${appointmentWhen(appointment)}`,
     `事項：${appointment.title}`,
     place && `地點：${place}`,
     appointment.note && `備註：${appointment.note}`,
     link && `所有到場行程與施工進度都在這裡：\n${landing}`,
     asksForReply && '方便的話請在連結裡按「可以到」或「想改時間」回覆我，謝謝！',
+    unanswered && !link && '這個時間可以的話回我一聲，不方便我們再改，謝謝！',
   ]
   return toCaseClient(caseData, lines.filter(Boolean).join('\n'))
 }
 
-type ReplyTime = Pick<AppointmentReply, 'startsOn' | 'startsAt'>
+export type ReplyTime = Pick<AppointmentReply, 'startsOn' | 'startsAt'>
 
 export const maxReplyMessageLength = 100
 
@@ -87,4 +106,12 @@ export function appointmentReplyMessage(
     return toClient(reply.by.trim(), `「${caseData.name}」的${appointment.title}已改到 ${appointmentWhen(rescheduledTime(appointment, reply))}，到時見！`)
   }
   return toClient(reply.by.trim(), `收到您想把「${caseData.name}」的${appointment.title}改到 ${appointmentWhen(reply)}，我確認後再跟您說。`)
+}
+
+const districtOnlyLength = 7
+const exactPlace = /[路街道巷弄號段村里\d]/
+
+export function lacksExactPlace(address: string): boolean {
+  const text = address.replace(/\s/g, '')
+  return text.length <= districtOnlyLength && !exactPlace.test(text)
 }

@@ -40,8 +40,6 @@
 ## 技術設計
 
 - `store/selection_fingerprints.go` 算指紋；`store/selection_answers.go` 比對；`store/selection_take_backs.go` 判斷與執行收回。
-- `material_selections` 加 `answer_id`（同一次回覆的各選項同號）、`taken_back_at`；新表 `selection_take_backs`。
-- 前端 `lib/selectionChanges.ts` 比對前後內容，`share/TakeBackAnswer.tsx`、`case/TakenBackAnswers.tsx` 是收回與紀錄。
 
 | 方法 | 路徑 | 說明 |
 |------|------|------|

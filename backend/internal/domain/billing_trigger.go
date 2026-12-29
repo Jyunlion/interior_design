@@ -12,6 +12,7 @@ const (
 
 	BillingTriggerQuoteConfirmed  BillingTriggerKind = "quote_confirmed"
 	BillingTriggerAgreementSigned BillingTriggerKind = "agreement_signed"
+	BillingTriggerSettled         BillingTriggerKind = "settled"
 )
 
 func (k BillingTriggerKind) Valid() bool {

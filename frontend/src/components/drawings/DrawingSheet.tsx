@@ -122,7 +122,6 @@ function DrawingSheet({ caseData, sheets, at, drawings: { groups, crews, crewVie
     subject: latest.title,
     bare: true,
     actions: [
-      { label: '上傳新版本', onSelect: () => change({ panel: 'upload', done: '' }) },
       { label: '傳檔案連結', onSelect: () => void openLink() },
       ...((approval.stage === 'waiting' || approval.stage === 'late') && approval.token ? [{ label: '再傳確認連結', onSelect: () => change({ panel: 'resend' }) }] : []),
       { label: trades.length > 0 ? '改工種' : '標工種', onSelect: () => change({ panel: 'trades' }) },
@@ -302,9 +301,16 @@ function DrawingSheet({ caseData, sheets, at, drawings: { groups, crews, crewVie
               </>
             )}
           </p>
-          <a className="button button--quiet button--small" href={documentFileUrl(shown.id)} target="_blank" rel="noreferrer">
-            開原檔
-          </a>
+          <div className="sheet-facts__actions">
+            {!editing && (
+              <button type="button" className="button button--secondary button--small" onClick={() => change({ panel: 'upload', done: '' })}>
+                上傳新版本
+              </button>
+            )}
+            <a className="button button--quiet button--small" href={documentFileUrl(shown.id)} target="_blank" rel="noreferrer">
+              開原檔
+            </a>
+          </div>
         </div>
       </div>
       {!editing && (
@@ -322,7 +328,7 @@ function DrawingSheet({ caseData, sheets, at, drawings: { groups, crews, crewVie
             </LineShareLink>
           )}
           {next === 'crew' && crewToTell && (
-            <button type="button" className="button button--line" aria-label={`LINE 傳給師傅：${crewToTell.name}`} onClick={() => change({ askedCrew: crewToTell.assignmentId })}>
+            <button type="button" className="button button--primary" aria-label={`LINE 傳給師傅：${crewToTell.name}`} onClick={() => change({ askedCrew: crewToTell.assignmentId })}>
               LINE 傳給師傅
             </button>
           )}

@@ -13,7 +13,7 @@ import { homeReadiness, readinessCaseList, readinessDetail, readinessPath } from
 import { dueSelectionTitle, dueSelectionTiming } from './selectionDecisions.ts'
 import { unseenChangesText, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
 import { formatDay, formatDayRange } from './dateText.ts'
-import { materialOrdersPagePath, billingDuePath, clientRefundsPath } from './casePlaces.ts'
+import { materialOrdersPagePath, billingDuePath, clientRefundsPath, caseFormPath } from './casePlaces.ts'
 import { noticeStatus, unconfirmedResumeCrews, unsentCases } from './stopNoticeStatus.ts'
 import { materialOrderAlertCount } from './summaryCounts.ts'
 import type { TaskGroup } from './taskOrder.ts'
@@ -184,7 +184,7 @@ function permitTasks(cases: Case[]): TodayTask[] {
     return []
   }
   const [only] = waiting
-  return [waiting.length === 1 ? { key: 'permit', label: permitDue(only), detail: only.name, to: `/cases/${only.id}/edit` } : { key: 'permit', label: `裝修許可要辦 ${waiting.length} 案`, detail: caseNames(waiting) }]
+  return [waiting.length === 1 ? { key: 'permit', label: permitDue(only), detail: only.name, to: caseFormPath(only.id, 'permit') } : { key: 'permit', label: `裝修許可要辦 ${waiting.length} 案`, detail: caseNames(waiting) }]
 }
 
 function reasonTask(key: 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'crewFixes' | 'overduePayments' | 'clientLate' | 'crewRequests' | 'changeTotal' | 'profitDrop', cases: Case[], unit: string, today: string): TodayTask[] {

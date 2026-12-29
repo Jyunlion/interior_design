@@ -15,7 +15,7 @@ describe('CrewOutlets', () => {
     rerender(<CrewOutlets outlets={{ ...list, confirmedAt: null, lines: [{ ...line, checking: true }] }} changed />)
     expect(screen.getByText('業主還沒確認，數量和高度可能會改，先不要開槽配線')).toBeTruthy()
     expect(screen.getByText('業主有補充，等設計師確認後再做這一項')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: '開關插座' }).closest('details')).toHaveAttribute('open')
+    expect(screen.getByText('有改動・1 項・廚房')).toBeInTheDocument()
   })
 
   it('says in the title how many lines are still open after the client confirmed', () => {

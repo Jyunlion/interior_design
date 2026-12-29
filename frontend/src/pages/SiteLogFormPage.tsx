@@ -9,6 +9,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import ConcealedFold from '../components/sitelog/ConcealedFold.tsx'
 import DayFold from '../components/sitelog/DayFold.tsx'
+import LogAudience from '../components/sitelog/LogAudience.tsx'
 import LogCrews from '../components/sitelog/LogCrews.tsx'
 import LogPhotos from '../components/sitelog/LogPhotos.tsx'
 import LogWords from '../components/sitelog/LogWords.tsx'
@@ -22,7 +23,8 @@ import { joinsLog, logOfDay, photoOnlySummary, writtenCaptions } from '../lib/qu
 import { mayWorkLater } from '../lib/quickSend.ts'
 import { randomKey } from '../lib/randomKey.ts'
 import { laborReportsOn } from '../lib/stopDays.ts'
-import { addCrewReport, appendLines, crewLabel, crewPrefillLines, crewReportsOn, crewsAlreadyThere, concealedPhotoIds, concealedPhotosLine } from '../lib/schedule.ts'
+import { addCrewReport } from '../lib/crewReportLine.ts'
+import { appendLines, crewLabel, crewPrefillLines, crewReportsOn, crewsAlreadyThere, concealedPhotoIds, concealedPhotosLine } from '../lib/schedule.ts'
 import { siteLogAnchor } from '../lib/siteLogs.ts'
 import { readVisitLog } from '../lib/siteVisit.ts'
 import { offReason } from '../lib/workCalendar.ts'
@@ -52,6 +54,7 @@ function SiteLogFormPage() {
   const [logDate, setLogDate] = useState(draft?.logDate ?? restored?.logDate ?? todayInTaipei())
   const [summary, setSummary] = useState(() => appendLines(draft?.summary ?? restored?.summary ?? '', fromVisit?.lines ?? []))
   const [concealedWork, setConcealedWork] = useState(restored?.concealedWork ?? false)
+  const [onlyMe, setOnlyMe] = useState(restored?.onlyMe ?? false)
   const [photoIds, setPhotoIds] = useState<number[]>(restored?.photoIds ?? [])
   const [stopReason, setStopReason] = useState<StopReason | ''>(restored?.stopReason ?? '')
   const [stopped, setStopped] = useState(Boolean(restored?.stopReason))
@@ -65,13 +68,12 @@ function SiteLogFormPage() {
   const [uploaderRound, setUploaderRound] = useState(0)
   const scheduleInfo = useLoaded(`schedule:${caseId}`, () => casePageApi.listCaseSchedule(caseId))
   const caseInfo = useLoaded(`case:${caseId}`, () => casePageApi.getCase(caseId))
-  const progressLink = useLoaded(`progress-link:${caseId}`, async () => (await casePageApi.listCaseAppointments(caseId)).progressToken)
   const written = useLoaded(keepsLocalDraft ? `site-logs:${caseId}` : null, () => casePageApi.listSiteLogs(caseId))
   const concealedShots = useLoaded(`concealed-photos:${caseId}`, () => casePageApi.concealedPhotos(caseId))
   const schedule = scheduleInfo.value ?? []
   const [loading, setLoading] = useState(logId !== null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const typed = [logDate, summary, concealedWork, photoIds, stopped, stopReason, crews, writtenCaptions(captions, photoIds)]
+  const typed = [logDate, summary, concealedWork, photoIds, stopped, stopReason, crews, writtenCaptions(captions, photoIds), onlyMe]
   const [opened, setOpened] = useState(typed)
   const backTo = `/cases/${caseId}?tab=logs`
   const photoScope = keepsLocalDraft ? `siteLog:${caseId}` : undefined
@@ -92,12 +94,13 @@ function SiteLogFormPage() {
         const words = log.summary === photoOnlySummary && log.photoIds.length > 0 ? '' : log.summary
         setSummary(words)
         setConcealedWork(log.concealedWork)
+        setOnlyMe(log.onlyMe ?? false)
         setPhotoIds(log.photoIds)
         setStopReason(log.stopReason ?? '')
         setStopped(Boolean(log.stopReason))
         setCrews(log.crews ?? null)
         setCaptions(log.captions ?? {})
-        setOpened([log.logDate, words, log.concealedWork, log.photoIds, Boolean(log.stopReason), log.stopReason ?? '', log.crews ?? null, writtenCaptions(log.captions ?? {}, log.photoIds)])
+        setOpened([log.logDate, words, log.concealedWork, log.photoIds, Boolean(log.stopReason), log.stopReason ?? '', log.crews ?? null, writtenCaptions(log.captions ?? {}, log.photoIds), log.onlyMe ?? false])
         setLoading(false)
       })
       .catch((failure) => setError(errorMessage(failure)))
@@ -111,9 +114,9 @@ function SiteLogFormPage() {
 
   useEffect(() => {
     if (keepsLocalDraft) {
-      saveLocalSiteLog(caseId, { logDate, summary, concealedWork, photoIds, stopReason: stopped ? stopReason : '', ...(crews && { crews }), captions })
+      saveLocalSiteLog(caseId, { logDate, summary, concealedWork, onlyMe, photoIds, stopReason: stopped ? stopReason : '', ...(crews && { crews }), captions })
     }
-  }, [keepsLocalDraft, caseId, logDate, summary, concealedWork, photoIds, stopped, stopReason, crews, captions])
+  }, [keepsLocalDraft, caseId, logDate, summary, concealedWork, onlyMe, photoIds, stopped, stopReason, crews, captions])
 
   function discardRestored() {
     clearLocalSiteLog(caseId)
@@ -121,6 +124,7 @@ function SiteLogFormPage() {
     setLogDate(todayInTaipei())
     setSummary('')
     setConcealedWork(false)
+    setOnlyMe(false)
     setPhotoIds([])
     setStopped(false)
     setStopReason('')
@@ -135,7 +139,7 @@ function SiteLogFormPage() {
   const reports = crewReportsOn(schedule, logDate)
   const onSite = crewPrefillLines(schedule, logDate)
   const there = crews ?? (logId === null && !stopped ? crewsAlreadyThere(schedule, logDate, today) : [])
-  const sameDayLog = logOfDay(written.value ?? [], logDate)
+  const sameDayLog = logOfDay(written.value ?? [], logDate, onlyMe)
   const dayOffReason = offReason(caseInfo.value?.workCalendar, logDate)
   const laborReports = stopped ? laborReportsOn(schedule, logDate) : []
 
@@ -201,6 +205,7 @@ function SiteLogFormPage() {
       logDate,
       summary: summary.trim(),
       concealedWork,
+      onlyMe,
       photoIds,
       stopReason: stopped ? stopReason : '',
       ...(recorded && { crews: recorded }),
@@ -316,6 +321,7 @@ function SiteLogFormPage() {
                 stopReason={stopReason}
                 laborReports={laborReports}
                 missing={error === missingReason || error === missingDay}
+                clientReads={!onlyMe}
                 onDay={changeDay}
                 onStopped={(next) => {
                   setStopped(next)
@@ -327,13 +333,13 @@ function SiteLogFormPage() {
                 }}
               />
             </div>
+            <LogAudience onlyMe={onlyMe} onChange={setOnlyMe} />
             {sameDayLog && <p className="hint">{joinsLog(sameDayLog, logDate === today)}</p>}
-            {progressLink.value && <p className="hint">業主在進度頁看得到這篇日誌</p>}
             <ErrorText message={error} reveal />
             {logId !== null &&
               (confirmingDelete ? (
                 <div className="stack">
-                  <p className="hint">刪除後業主進度連結也看不到這篇和它的照片。</p>
+                  <p className="hint">{onlyMe ? '刪除後這篇和它的照片都看不到了。' : '刪除後業主進度連結也看不到這篇和它的照片。'}</p>
                   <div className="button-row button-row--split">
                     <button type="button" className="button button--secondary" onClick={() => setConfirmingDelete(false)}>
                       取消

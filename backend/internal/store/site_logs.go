@@ -28,6 +28,7 @@ type SiteLogInput struct {
 	ConcealedWork bool    `json:"concealedWork"`
 	PhotoIDs      []int64 `json:"photoIds"`
 	StopReason    string  `json:"stopReason"`
+	OnlyMe        *bool   `json:"onlyMe,omitempty"`
 
 	Crews    []string         `json:"crews,omitempty"`
 	Captions map[int64]string `json:"captions,omitempty"`
@@ -44,10 +45,15 @@ type SiteLog struct {
 	PhotoIDs      []int64   `json:"photoIds"`
 	StopReason    string    `json:"stopReason"`
 	FromIntake    bool      `json:"fromIntake,omitempty"`
+	OnlyMe        bool      `json:"onlyMe,omitempty"`
 	CreatedAt     time.Time `json:"createdAt"`
 
 	Crews    []string         `json:"crews,omitzero"`
 	Captions map[int64]string `json:"captions,omitempty"`
+}
+
+func (input SiteLogInput) hiddenFromClient() bool {
+	return input.OnlyMe != nil && *input.OnlyMe
 }
 
 func (input SiteLogInput) normalized() (SiteLogInput, error) {
@@ -154,10 +160,10 @@ func (s *Store) insertSiteLog(ctx context.Context, tx *Tx, caseID int64, input S
 	var id int64
 	attached := []int64{}
 	err = eachRow(ctx, tx, "new site log",
-		`WITH log AS (INSERT INTO site_logs (case_id, log_date, summary, concealed_work, stop_reason, from_intake, crews, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id),
+		`WITH log AS (INSERT INTO site_logs (case_id, log_date, summary, concealed_work, stop_reason, from_intake, only_me, crews, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id),
 		 attached AS (UPDATE photos SET site_log_id = log.id, log_position = given.position FROM log, `+givenLogPhotos+` RETURNING photos.id)
 		 SELECT id, TRUE FROM log UNION ALL SELECT id, FALSE FROM attached`,
-		[]any{caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), input.StopReason, input.fromIntake, crews, now, 1, input.PhotoIDs, caseID},
+		[]any{caseID, input.LogDate, input.Summary, boolToInt(input.ConcealedWork), input.StopReason, input.fromIntake, input.hiddenFromClient(), crews, now, 1, input.PhotoIDs, caseID},
 		func(row rowScanner) error {
 			var rowID int64
 			var isLog bool
@@ -201,13 +207,13 @@ func captionLogPhotos(tx *Tx, input SiteLogInput) {
 	}
 }
 
-const siteLogColumns = `id, case_id, log_date, summary, concealed_work, stop_reason, from_intake, created_at, crews, ` + logCaptionsByPhoto
+const siteLogColumns = `id, case_id, log_date, summary, concealed_work, stop_reason, from_intake, only_me, created_at, crews, ` + logCaptionsByPhoto
 
 func scanSiteLog(row interface{ Scan(...any) error }, extra ...any) (SiteLog, error) {
 	var log SiteLog
 	var concealed int
 	var createdAt, crews, captions string
-	if err := row.Scan(append([]any{&log.ID, &log.CaseID, &log.LogDate, &log.Summary, &concealed, &log.StopReason, &log.FromIntake, &createdAt, &crews, &captions}, extra...)...); err != nil {
+	if err := row.Scan(append([]any{&log.ID, &log.CaseID, &log.LogDate, &log.Summary, &concealed, &log.StopReason, &log.FromIntake, &log.OnlyMe, &createdAt, &crews, &captions}, extra...)...); err != nil {
 		return SiteLog{}, err
 	}
 	if crews != "" {
@@ -243,7 +249,7 @@ func (s *Store) ListSiteLogs(ctx context.Context, caseID int64) ([]SiteLog, erro
 
 func (s *Store) ListProgressSiteLogs(ctx context.Context, caseID int64) ([]SiteLog, error) {
 	logs, err := s.ListSiteLogs(ctx, caseID)
-	shown := slices.DeleteFunc(logs, func(log SiteLog) bool { return log.FromIntake })
+	shown := slices.DeleteFunc(logs, func(log SiteLog) bool { return log.FromIntake || log.OnlyMe })
 	for i := range shown {
 		shown[i].Crews = nil
 	}
@@ -288,8 +294,8 @@ func (s *Store) UpdateSiteLog(ctx context.Context, id int64, input SiteLogInput)
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE site_logs SET log_date = ?, summary = ?, concealed_work = ?, stop_reason = ? WHERE id = ?`,
-			input.LogDate, input.Summary, boolToInt(input.ConcealedWork), input.StopReason, id); err != nil {
+			`UPDATE site_logs SET log_date = ?, summary = ?, concealed_work = ?, stop_reason = ?, only_me = COALESCE(CAST(? AS BOOLEAN), only_me) WHERE id = ?`,
+			input.LogDate, input.Summary, boolToInt(input.ConcealedWork), input.StopReason, input.OnlyMe, id); err != nil {
 			return fmt.Errorf("update site log: %w", err)
 		}
 		if input.Crews != nil {

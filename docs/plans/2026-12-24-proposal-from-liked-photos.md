@@ -43,7 +43,6 @@
 ## 技術設計
 
 - 排版的計算在 `lib/proposalLayout.ts`（搬動、換方案、封面、依空間放入），配色在 `lib/photoColors.ts`，業主的反應與風格在 `lib/clientTaste.ts`。畫面在 `components/proposal/*`、`styles/proposal-layout.css`。
-- `GET /api/cases/{id}/first-meeting` 多 `stylesFromPhotos`（看照片的時間不早於風格答案的修改時間）。
 - `ProposalItemInput` 多 `cover`（可省略），一份提案只留第一個；案件自動封面優先用它。
 
 ## 風險

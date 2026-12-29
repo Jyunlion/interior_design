@@ -42,7 +42,7 @@ test('the finish schedule goes from measurements and selections to the quote, an
     await surface('客廳', '牆面').click()
     const wall = page.getByRole('form', { name: '客廳牆面' })
     await wall.getByRole('button', { name: '自己寫' }).click()
-    await wall.getByLabel('材料或色號（師傅連結看不到）').fill(paint)
+    await wall.getByLabel('材料或色號只有你').fill(paint)
     await wall.getByRole('button', { name: /分出一塊/ }).click()
     await wall.getByLabel('哪一塊').fill('主牆')
     const part = wall.getByRole('group', { name: '主牆', exact: true })

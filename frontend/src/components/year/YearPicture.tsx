@@ -4,10 +4,26 @@ import { aboutAmount, isAtMost, missingTo, pictureText, wanText, yearPicture } f
 
 const wide = (percent: number): CSSProperties => ({ width: `${percent}%` })
 
-function YearPicture({ year }: { year: YearGoal }) {
+function EmptyTape() {
+  return (
+    <figure className="year-tape">
+      <div role="img" aria-label="還沒設目標">
+        <span className="year-tape__goal">目標 ？</span>
+        <span className="year-tape__track">
+          <span className="year-tape__gap" style={wide(100)}>
+            <span style={wide(100)} />
+          </span>
+          <span className="year-tape__line" style={{ left: '100%' }} />
+        </span>
+      </div>
+    </figure>
+  )
+}
+
+function YearPicture({ year, inviting = false }: { year: YearGoal; inviting?: boolean }) {
   const picture = yearPicture(year)
   if (!picture) {
-    return null
+    return year.goal === 0 && inviting ? <EmptyTape /> : null
   }
   const { solid, ahead, toPay, gap, boxes, goalAt } = picture
   const more = aboutAmount(year.byYearEnd) - aboutAmount(year.earned)

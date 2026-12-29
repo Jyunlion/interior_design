@@ -2,6 +2,7 @@ import { type Ref, useId, useState } from 'react'
 import type { OutletInput } from '../api/types.ts'
 import { commonHeights, heightText, maxOutletKind, maxOutletNote, maxOutletPurpose, maxOutletQuantity, outletHeightRule, outletKinds, usualHeight } from '../lib/outlets.ts'
 import CountStepper from './CountStepper.tsx'
+import SeenBy from './SeenBy.tsx'
 import SizeQuestions from './SizeQuestions.tsx'
 import { useCmFields } from './useCmFields.ts'
 
@@ -81,7 +82,10 @@ function OutletFields({ value, purposeRef, onChange }: Props) {
         <input ref={purposeRef} className="input" maxLength={maxOutletPurpose} value={value.purpose} placeholder="例：床頭、電鍋、洗衣機" enterKeyHint="done" onChange={(e) => onChange({ ...value, purpose: e.target.value })} />
       </label>
       <label className="field">
-        <span>備註（選填，業主和水電都看得到）</span>
+        <span>
+          備註（選填）
+          <SeenBy who="both" />
+        </span>
         <input className="input" maxLength={maxOutletNote} value={value.note} placeholder="例：面板用黑色、避開櫃體側板" enterKeyHint="done" onChange={(e) => onChange({ ...value, note: e.target.value })} />
       </label>
     </>

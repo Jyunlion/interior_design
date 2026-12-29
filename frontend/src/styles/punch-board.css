@@ -105,6 +105,11 @@
   font-size: 0.875rem;
 }
 
+.punch-tile__about::after {
+  content: " ▾" / "";
+  color: var(--primary);
+}
+
 .punch-tile__state {
   position: absolute;
   top: 0;

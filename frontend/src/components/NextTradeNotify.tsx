@@ -93,7 +93,7 @@ function NextTradeNotify({ caseId, caseName, notice, quiet = false, onChanged }:
   return (
     <div className="next-trade">
       <ErrorText message={error} />
-      <button type="button" className={`button ${quiet ? 'button--secondary' : 'button--line'} button--small`} disabled={busy} onClick={() => (missing.length > 0 ? setAsking(true) : void createLink())}>
+      <button type="button" className={`button ${quiet ? 'button--secondary' : 'button--primary'} button--small`} disabled={busy} onClick={() => (missing.length > 0 ? setAsking(true) : void createLink())}>
         通知下一個工種：{notice.trade}
       </button>
     </div>

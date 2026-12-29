@@ -68,6 +68,10 @@ export function nothingLeftToClaim(crew: { pay?: ShareCrewPay | null; labor?: Sh
   return Boolean(crew.pay || crew.labor) && crewClaimable(crew) === 0
 }
 
+export function offersClaim(crew: { pay?: ShareCrewPay | null; labor?: ShareCrewLabor | null; claims?: unknown[] }): boolean {
+  return Boolean(crew.pay || crew.labor || crew.claims?.length) && !nothingLeftToClaim(crew)
+}
+
 export function defaultClaimDescription(crew: { trade: string; pay?: ShareCrewPay | null; labor?: ShareCrewLabor | null }): string {
   if (nothingLeftToClaim(crew)) {
     return ''

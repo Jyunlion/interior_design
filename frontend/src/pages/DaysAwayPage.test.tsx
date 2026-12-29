@@ -64,7 +64,7 @@ describe('DaysAwayPage', () => {
 
   it('只選一天就能新增', async () => {
     const requests = stubApi([])
-    expect(await screen.findByText('接下來沒有不在的日子。')).toBeVisible()
+    expect(await screen.findByText('接下來沒有不在的日子')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '新增不在的日子' }))
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByText('請選開始不在的日期')).toBeVisible()
@@ -84,7 +84,7 @@ describe('DaysAwayPage', () => {
     fireEvent.click(screen.getByRole('button', { name: `刪除 ${range}` }))
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '確定刪除' }))
     await waitFor(() => expect(requests.some(({ method }) => method === 'DELETE')).toBe(true))
-    expect(await screen.findByText('接下來沒有不在的日子。')).toBeVisible()
+    expect(await screen.findByText('接下來沒有不在的日子')).toBeVisible()
   })
 
   it('那幾天沒事時直接說', async () => {
@@ -95,7 +95,7 @@ describe('DaysAwayPage', () => {
   it('告訴業主後，那個約就寫約新時間', async () => {
     stubApi([trip], { ...plan, sent: [] })
     fireEvent.click(await screen.findByRole('link', { name: '用 LINE 告訴王宅 業主' }))
-    expect(await screen.findByRole('link', { name: /約新時間/ })).toHaveAttribute('href', '/cases/1?tab=schedule&visit=3')
+    expect(await screen.findByRole('link', { name: /約新時間/ })).toHaveAttribute('href', '/cases/1?tab=visits&visit=3')
   })
 
   it('施工中沒有約的業主收起來，不算還沒告訴的人', async () => {

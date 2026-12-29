@@ -18,7 +18,7 @@ function planDay(isoDate: string): string {
 }
 
 async function setFinishDate(page: Parameters<typeof logIn>[0], caseId: number, finishOn: string, reason?: string) {
-  await page.goto(`/cases/${caseId}/edit`)
+  await page.goto(`/cases/${caseId}/edit#case-dates`)
   await expect(page.getByRole('heading', { name: '編輯案件' })).toBeVisible()
   await page.getByLabel('預計完工').fill(finishOn)
   if (reason) {

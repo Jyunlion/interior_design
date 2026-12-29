@@ -17,13 +17,15 @@ describe('final design overview', () => {
     expect(finalHeadline(design({ open: [outlets, curtains], settled: [quote] }))).toBe('還有 2 件沒定')
     expect(finalHeadline(design({ settled: [quote] }))).toBe('都定案了')
     expect(finalHeadline(design({ settled: [quote], unsigned: [{ id: 1, title: '平面圖 第 1 版' }] }))).toBe('請業主確認的都定了')
+    expect(finalHeadline(design({ settled: [quote], absent: ['change_orders'] }))).toBe('都定案了')
+    expect(finalHeadline(design({ settled: [quote], absent: ['outlets'] }))).toBe('已開始的都定了')
     expect(finalHeadline(design({}))).toBe('還沒有要定案的內容')
   })
 
   it('groups consecutive items by the crew that needs them', () => {
     expect(groupByCrew([outlets, { kind: 'quote', id: 5, crew: electrician }, curtains]).map(({ items }) => items.length)).toEqual([2, 1])
     expect(neededText({ ...electrician, startsOn: '2026-12-22' }, today)).toBe('水電 12/22（二）已進場')
-    expect(neededText(null, today)).toBe('還沒排到要用的工班')
+    expect(neededText(null, today)).toBe('工班進場日還沒排')
   })
 
   it.each([

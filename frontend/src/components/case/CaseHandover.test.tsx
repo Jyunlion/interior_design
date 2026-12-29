@@ -45,6 +45,8 @@ function renderCard() {
   )
 }
 
+const currentStep = (card: HTMLElement) => within(card).getByRole('list', { name: '點交三步驟' }).querySelector('[aria-current="step"]')?.textContent
+
 describe('CaseHandover', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -55,7 +57,9 @@ describe('CaseHandover', () => {
     const requests = stubApi(empty)
     renderCard()
     const card = await screen.findByRole('region', { name: '交屋點交' })
-    expect(within(card).getByRole('link', { name: '保固卡設定' })).toHaveAttribute('href', '/cases/3/edit')
+    expect(currentStep(card)).toBe('1列品項')
+    expect(within(card).queryByText(/就不能再改/)).not.toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: '保固卡設定' })).toHaveAttribute('href', '/cases/3/edit#case-warranty')
     expect(within(card).getByRole('link', { name: '保養須知' })).toHaveAttribute('href', '/studio/care-guides')
     expect(within(card).queryByRole('button', { name: '點交連結給業主' })).not.toBeInTheDocument()
     fireEvent.click(within(card).getByRole('button', { name: '＋ 大門鑰匙' }))
@@ -71,8 +75,13 @@ describe('CaseHandover', () => {
     fireEvent.click(await screen.findByRole('button', { name: '＋ 大門鑰匙 ×3' }))
     expect(screen.queryByRole('button', { name: '＋ 大門鑰匙' })).not.toBeInTheDocument()
     expect(screen.getByText(/還沒收回：王師傅那裡 大門鑰匙 1 把/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '去收回' })).toHaveAttribute('href', '/cases/3?tab=schedule#site-keys')
+    expect(screen.getByRole('link', { name: '去收回 ›' })).toHaveAttribute('href', '/cases/3?tab=schedule#site-keys')
     await vi.waitFor(() => expect(requests.find((r) => r.method === 'POST')?.body).toEqual({ name: '大門鑰匙', quantity: 3, note: '', photoId: null }))
+    cleanup()
+    stubApi({ ...empty, items: [item(1, '大門鑰匙')] }, keys)
+    renderCard()
+    fireEvent.click(await screen.findByRole('button', { name: '先不收，照樣給業主簽收' }))
+    expect(screen.getByRole('button', { name: '點交連結給業主' })).toBeInTheDocument()
     cleanup()
     stubApi({ ...empty, items: [item(1, '大門鑰匙')], signedAt: since, signedBy: '王小姐', signed: true }, keys)
     renderCard()
@@ -103,6 +112,7 @@ describe('CaseHandover', () => {
     renderCard()
     const card = await screen.findByRole('region', { name: '交屋點交' })
     expect(within(card).queryByRole('button', { name: '＋ 大門鑰匙' })).not.toBeInTheDocument()
+    expect(within(card).getByText('業主簽收後，清單就不能再改。')).toBeInTheDocument()
     fireEvent.click(within(card).getByRole('button', { name: '點交連結給業主' }))
     expect(await within(card).findByText('點交連結')).toBeInTheDocument()
     expect(within(card).getByText(/業主已勾 1／2 項・連結還沒傳給業主/)).toBeInTheDocument()
@@ -111,11 +121,21 @@ describe('CaseHandover', () => {
     await vi.waitFor(() => expect(requests.some((r) => r.url === '/api/share-links/tok123/sent')).toBe(true))
   })
 
+  it.each([
+    ['the client is ticking', [item(1, '大門鑰匙'), item(2, '遙控器', '2026-12-19T02:00:00Z')], '2業主勾選'],
+    ['everything is ticked', [item(1, '大門鑰匙', '2026-12-19T02:00:00Z')], '3簽收'],
+  ])('marks the step where %s', async (_, items, step) => {
+    stubApi({ ...empty, items, token: 'tok', sharedAt: '2026-12-19T02:00:00Z' })
+    renderCard()
+    expect(currentStep(await screen.findByRole('region', { name: '交屋點交' }))).toBe(step)
+  })
+
   it('locks the list after the client signs', async () => {
     stubApi({ ...empty, items: [item(1, '大門鑰匙', '2026-12-19T02:00:00Z')], token: 'tok', signedAt: '2026-12-19T02:00:00Z', signedBy: '王小姐', signed: true })
     renderCard()
     const card = await screen.findByRole('region', { name: '交屋點交' })
     expect(within(card).getByText(/王小姐 已於 .* 簽收 1 項，清單已鎖定/)).toBeInTheDocument()
+    expect(currentStep(card)).toBeUndefined()
     expect(within(card).queryByRole('button', { name: '編輯' })).not.toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: '加入點交清單' })).not.toBeInTheDocument()
   })

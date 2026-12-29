@@ -1,22 +1,26 @@
 import MoneyField from '../components/MoneyField.tsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { intakeApi } from '../api/intakes.ts'
 import { caseInput } from '../api/inputs.ts'
 import type { Case, CaseInput, InvoiceInfoInput, PermitStage } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
+import FormFold from '../components/case/FormFold.tsx'
 import CaseLifecycle from '../components/case/CaseLifecycle.tsx'
 import PeerShareCard from '../components/case/PeerShareCard.tsx'
 import WarrantyItemsEditor from '../components/case/WarrantyItemsEditor.tsx'
 import WorkCalendarFields from '../components/case/WorkCalendarFields.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import HelpFold from '../components/HelpFold.tsx'
 import InvoiceInfoFields from '../components/InvoiceInfoFields.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import { safeReturnPath } from '../lib/studioProfile.ts'
 import MissingCasePage from '../components/MissingCasePage.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import SeenBy from '../components/SeenBy.tsx'
+import { askedFormPart, datesNow, invoiceNow, permitNow, siteNow } from '../lib/caseFormParts.ts'
 import { caseDraftFromIntake, meetingText } from '../lib/clientIntakes.ts'
-import { clientInCaseName, districtHome } from '../lib/crewCaseName.ts'
+import { autoCaseName, clientInCaseName, districtHome } from '../lib/crewCaseName.ts'
 import { firstMeetingPath } from '../lib/agendaPath.ts'
 import { formatBudget, parseBudget, wanFromBudget } from '../lib/intakeBudget.ts'
 import { emptyInvoiceInfo, invoiceInfoError, normalizeInvoiceInfo, sameInvoiceInfo } from '../lib/invoiceInfo.ts'
@@ -36,7 +40,8 @@ import { casePageApi } from '../api/casePage.ts'
 import { casesApi } from '../api/cases.ts'
 import { caseExportUrl, casePhotosUrl } from '../api/exportUrls.ts'
 import { errorMessage } from '../api/request.ts'
-import { estimatePath } from '../lib/casePlaces.ts'
+import { type CaseFormPart, estimatePath } from '../lib/casePlaces.ts'
+import { glideTo } from '../lib/reveal.ts'
 
 const emptyCase: CaseInput = {
   name: '',
@@ -92,13 +97,15 @@ function CaseFormPage() {
   const adjustNoticeRef = useRef<HTMLParagraphElement>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [siteOpen, setSiteOpen] = useState(id !== null)
   const fields = useFieldError<'name' | 'area' | 'budget' | 'finishReason' | 'months'>()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const intakeParam = searchParams.get('intake')
   const returnTo = safeReturnPath(searchParams.get('return'))
   const adjustStops = searchParams.get('adjust') === 'stops'
+  const askedPart = askedFormPart(useLocation().hash)
+  const [openParts, setOpenParts] = useState<(CaseFormPart | 'later')[]>(askedPart ? [askedPart] : adjustStops ? ['dates'] : [])
+  const [invoiceProblem, setInvoiceProblem] = useState('')
   const intakeId = id === null && intakeParam ? Number(intakeParam) : null
   const clientParam = id === null && intakeId === null ? searchParams.get('client') : null
   const clientCaseId = clientParam ? Number(clientParam) : null
@@ -147,7 +154,7 @@ function CaseFormPage() {
     const [c, items, stops] = saved
     setExisting(c)
     const adjustment = stops ? stopAdjustment(stops, c.finishOn, c.workCalendar) : null
-    setForm({ ...caseInput(c), ...calendarOf(c), ...(adjustment ? { finishOn: adjustment.finishOn } : {}) })
+    setForm({ ...caseInput(c), siteRules: c.siteRules ?? '', ...calendarOf(c), ...(adjustment ? { finishOn: adjustment.finishOn } : {}) })
     if (adjustment) {
       setFinishChangeReason(adjustment.reason)
       setAdjustNotice(`已依上次調整後停工 ${adjustment.days} 天，把預計完工從 ${formatPlanDay(c.finishOn)} 延到 ${formatPlanDay(adjustment.finishOn)}，日期和原因都可以修改，按儲存才會生效。`)
@@ -178,19 +185,41 @@ function CaseFormPage() {
     }
   }, [adjustNotice])
 
+  useEffect(() => {
+    if (askedPart && prefilled) {
+      glideTo(document.getElementById(`case-${askedPart}`), { block: 'start' })
+    }
+  }, [askedPart, prefilled])
+
   const typed = [form, area, budget, months, warrantyItems, invoiceInfo, finishChangeReason]
   const [opened, setOpened] = useState({ from: '', typed })
   if (prefilled && opened.from !== prefilledFrom) {
     setOpened({ from: prefilledFrom, typed })
   }
 
-  const crewCaseName = clientInCaseName(form)
+  const autoName = autoCaseName(form)
+  const caseName = form.name.trim() || autoName
+  const crewCaseName = clientInCaseName({ ...form, name: form.name.trim() ? form.name : autoName })
+  const budgetText = formatBudget(parseBudget(budget) ?? 0)
   const finishChanged = Boolean(existing?.finishOn) && form.finishOn !== existing?.finishOn
   const savedInvoiceInfo = existing?.invoiceInfo ?? emptyInvoiceInfo
   const invoiceInfoChanged = issuesInvoices && !sameInvoiceInfo(invoiceInfo, savedInvoiceInfo)
 
   function set<K extends keyof CaseInput>(key: K, value: CaseInput[K]) {
     setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  function showParts(...parts: (CaseFormPart | 'later')[]) {
+    setOpenParts((current) => [...new Set([...current, ...parts])])
+  }
+
+  function fold(part: CaseFormPart) {
+    return {
+      id: `case-${part}`,
+      plain: id === null,
+      open: openParts.includes(part),
+      onOpen: (open: boolean) => (open ? showParts(part) : setOpenParts((current) => current.filter((other) => other !== part))),
+    }
   }
 
   function changeAddress(address: string) {
@@ -208,8 +237,8 @@ function CaseFormPage() {
   }
 
   async function store(onStored?: (stored: Case) => void): Promise<boolean> {
-    if (!form.name.trim()) {
-      fields.fail('name', '請填寫案件名稱')
+    if (!caseName) {
+      fields.fail('name', '填業主姓名或地址，或取一個案件名稱')
       return false
     }
     const areaPing = area.trim() === '' ? 0 : Number(area)
@@ -223,7 +252,7 @@ function CaseFormPage() {
       return false
     }
     if (finishChanged && !finishChangeReason.trim()) {
-      setSiteOpen(true)
+      showParts('dates', 'later')
       fields.fail('finishReason', '調整預計完工日請寫原因')
       return false
     }
@@ -232,10 +261,10 @@ function CaseFormPage() {
       fields.fail('months', '保固月數請填 1 到 120 的整數')
       return false
     }
-    const invoiceProblem = invoiceInfoChanged ? invoiceInfoError(invoiceInfo) : ''
-    if (invoiceProblem) {
-      setSiteOpen(true)
-      setError(invoiceProblem)
+    const wrongInvoice = invoiceInfoChanged ? invoiceInfoError(invoiceInfo) : ''
+    setInvoiceProblem(wrongInvoice)
+    if (wrongInvoice) {
+      showParts('invoice', 'later')
       return false
     }
     const parsedItems = parseWarrantyItems(warrantyItems)
@@ -249,7 +278,7 @@ function CaseFormPage() {
       if (id !== null) {
         await casesApi.replaceWarrantyItems(id, parsedItems.items)
       }
-      const input = { ...form, areaPing, budget: budgetAmount, warrantyMonths }
+      const input = { ...form, name: form.name.trim() ? form.name : caseName, areaPing, budget: budgetAmount, warrantyMonths }
       const stored =
         id !== null
           ? await casesApi.updateCase(id, input, finishChanged ? finishChangeReason : '')
@@ -304,6 +333,113 @@ function CaseFormPage() {
     )
   }
 
+  const laterFields = (
+    <>
+      <FormFold title="日期" now={datesNow(form)} {...fold('dates')}>
+        <div className="grid-2">
+          <label className="field">
+            <span>預計開工</span>
+            <input className="input" type="date" value={form.startOn} onChange={(e) => set('startOn', e.target.value)} />
+          </label>
+          <label className="field">
+            <span>
+              預計完工
+              <SeenBy who="client" />
+            </span>
+            <input className="input" type="date" min={form.startOn || undefined} value={form.finishOn} onChange={(e) => changeFinishOn(e.target.value)} />
+          </label>
+        </div>
+        {finishChanged && adjustNotice && (
+          <p ref={adjustNoticeRef} className="notice" role="status">
+            {adjustNotice}
+          </p>
+        )}
+        {finishChanged && (
+          <label className="field">
+            <span>
+              為什麼調整完工日
+              <SeenBy who="client" />
+            </span>
+            <textarea
+              className="input"
+              rows={2}
+              maxLength={500}
+              value={finishChangeReason}
+              placeholder="例：業主追加衛浴變更，多 10 個工作天"
+              {...fields.control('finishReason')}
+              onChange={(e) => {
+                setFinishChangeReason(e.target.value)
+                fields.clear('finishReason')
+              }}
+            />
+            <ErrorText id={fields.errorId('finishReason')} message={fields.message('finishReason')} />
+            {stopSuggestion && finishChangeReason === stopSuggestion && <span className="hint">已依上次調整後的停工紀錄帶入，可以修改。</span>}
+          </label>
+        )}
+      </FormFold>
+      <FormFold title="許可" now={permitNow(form)} {...fold('permit')}>
+        <label className="checkbox">
+          <input type="checkbox" checked={form.needsPermit} onChange={(e) => set('needsPermit', e.target.checked)} />
+          需要申請室內裝修許可
+        </label>
+        {form.needsPermit && (
+          <label className="field">
+            <span>許可進度</span>
+            <select className="input" value={form.permitStage} onChange={(e) => set('permitStage', e.target.value as PermitStage)}>
+              {permitStages.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <HelpFold topic="什麼時候要申請">
+          動到固著天花板、內部牆面、1.2 公尺以上固定隔屏或分間牆，且屬供公眾使用建築物或經認定的建築物時需申請（建築物室內裝修管理辦法第 2、3 條）。
+        </HelpFold>
+      </FormFold>
+      <FormFold title="工地與可施工日" now={siteNow(form)} {...fold('site')}>
+        <label className="field">
+          <span>
+            工地須知
+            <SeenBy who="crew" />
+          </span>
+          <textarea
+            className="input"
+            rows={4}
+            maxLength={1000}
+            value={form.siteRules}
+            placeholder={'例：平日 9:00–17:00 可施工，假日禁止敲打\n電梯要先跟管理室登記、鋪保護板\n管理室 02-2700-1234，停車請停 B2 訪客位\n大門密碼 1234#'}
+            onChange={(e) => set('siteRules', e.target.value)}
+          />
+          <span className="hint">業主看不到。</span>
+        </label>
+        <WorkCalendarFields value={form} startOn={form.startOn} finishOn={form.finishOn} holidayThroughYear={holidayThroughYear} onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} />
+      </FormFold>
+      <LookupNote need={invoices} loading="正在載入發票設定…" failed="工作室設定沒載入，不確定要不要填發票資訊。" />
+      {issuesInvoices && (
+        <FormFold title="發票資訊" now={invoiceNow(invoiceInfo)} {...fold('invoice')}>
+          {existing?.invoiceInfo?.source === 'client' && !invoiceInfoChanged && (
+            <p>
+              <span className="badge">業主填寫</span>
+            </p>
+          )}
+          <InvoiceInfoFields
+            value={invoiceInfo}
+            types={['', 'personal', 'company']}
+            personPlaceholder={form.clientName ? `不填就用業主姓名（${form.clientName}）` : '不填就用業主姓名'}
+            onChange={(next) => {
+              setInvoiceInfo(next)
+              setInvoiceProblem('')
+            }}
+          />
+          <ErrorText message={invoiceProblem} reveal />
+          <p className="hint">業主也能在請款連結自己填。</p>
+        </FormFold>
+      )}
+    </>
+  )
+
   return (
     <main className="page page--with-bar">
       <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? (returnTo ?? `/cases/${id}`) : intakeId !== null ? '/intakes' : clientCaseId !== null ? `/cases/${clientCaseId}` : '/'} />
@@ -329,7 +465,7 @@ function CaseFormPage() {
           <input
             className="input"
             value={form.name}
-            placeholder="例：信義區住宅"
+            placeholder={autoName ? `不填就叫「${autoName}」` : '例：信義區住宅'}
             {...fields.control('name')}
             onChange={(e) => {
               set('name', e.target.value)
@@ -365,7 +501,12 @@ function CaseFormPage() {
             <ErrorText id={fields.errorId('area')} message={fields.message('area')} />
           </label>
           <MoneyField
-            label="業主預算"
+            label={
+              <>
+                業主預算
+                <SeenBy who="me" />
+              </>
+            }
             inputMode="decimal"
             placeholder="例：120 萬"
             value={budget}
@@ -378,7 +519,7 @@ function CaseFormPage() {
             {fields.message('budget') ? (
               <ErrorText id={fields.errorId('budget')} message={fields.message('budget')} />
             ) : (
-              <span className="hint">{formatBudget(parseBudget(budget) ?? 0) || '只有你看得到'}</span>
+              budgetText && <span className="hint">{budgetText}</span>
             )}
           </MoneyField>
         </div>
@@ -403,104 +544,19 @@ function CaseFormPage() {
           <span>想怎麼住、備註</span>
           <textarea className="input" rows={3} value={form.notes} placeholder={'例：兩大一小，常下廚\n想要大餐桌、很多收納'} onChange={(e) => set('notes', e.target.value)} />
         </label>
-        <details className="form-fold" open={siteOpen} onToggle={(event) => setSiteOpen(event.currentTarget.open)}>
-          <summary>
-            工地、許可與發票
-            {id === null && <span className="form-fold__later">開工前再填</span>}
-          </summary>
-          <div className="stack">
-            <div className="grid-2">
-              <label className="field">
-                <span>預計開工</span>
-                <input className="input" type="date" value={form.startOn} onChange={(e) => set('startOn', e.target.value)} />
-              </label>
-              <label className="field">
-                <span>預計完工</span>
-                <input className="input" type="date" min={form.startOn || undefined} value={form.finishOn} onChange={(e) => changeFinishOn(e.target.value)} />
-              </label>
-            </div>
-            {finishChanged && adjustNotice && (
-              <p ref={adjustNoticeRef} className="notice" role="status">
-                {adjustNotice}
-              </p>
-            )}
-            {finishChanged && (
-              <label className="field">
-                <span>為什麼調整完工日</span>
-                <textarea
-                  className="input"
-                  rows={2}
-                  maxLength={500}
-                  value={finishChangeReason}
-                  placeholder="例：業主追加衛浴變更，多 10 個工作天"
-                  {...fields.control('finishReason')}
-                  onChange={(e) => {
-                    setFinishChangeReason(e.target.value)
-                    fields.clear('finishReason')
-                  }}
-                />
-                <ErrorText id={fields.errorId('finishReason')} message={fields.message('finishReason')} />
-                <span className="hint">
-                  {stopSuggestion && finishChangeReason === stopSuggestion ? '已依上次調整後的停工紀錄帶入，可以修改。' : ''}業主的進度連結也看得到。
-                </span>
-              </label>
-            )}
-            <p className="hint">業主的進度連結看得到預計完工日。</p>
-            <label className="checkbox">
-              <input type="checkbox" checked={form.needsPermit} onChange={(e) => set('needsPermit', e.target.checked)} />
-              需要申請室內裝修許可
-            </label>
-            {form.needsPermit && (
-              <label className="field">
-                <span>許可進度</span>
-                <select className="input" value={form.permitStage} onChange={(e) => set('permitStage', e.target.value as PermitStage)}>
-                  {permitStages.map((option) => (
-                    <option key={option.key} value={option.key}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <p className="hint">
-              動到固著天花板、內部牆面、1.2 公尺以上固定隔屏或分間牆，且屬供公眾使用建築物或經認定的建築物時需申請（建築物室內裝修管理辦法第 2、3 條）。
-            </p>
-            <label className="field">
-              <span>工地須知</span>
-              <textarea
-                className="input"
-                rows={4}
-                maxLength={1000}
-                value={form.siteRules}
-                placeholder={'例：平日 9:00–17:00 可施工，假日禁止敲打\n電梯要先跟管理室登記、鋪保護板\n管理室 02-2700-1234，停車請停 B2 訪客位\n大門密碼 1234#'}
-                onChange={(e) => set('siteRules', e.target.value)}
-              />
-              <span className="hint">師傅的進場連結和 LINE 訊息看得到，業主看不到。</span>
-            </label>
-            <WorkCalendarFields value={form} startOn={form.startOn} finishOn={form.finishOn} holidayThroughYear={holidayThroughYear} onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} />
-            <LookupNote need={invoices} loading="正在載入發票設定…" failed="工作室設定沒載入，不確定要不要填發票資訊。" />
-            {issuesInvoices && (
-              <fieldset className="stack fieldset">
-                <legend>
-                  發票資訊{' '}
-                  {existing?.invoiceInfo?.source === 'client' && !invoiceInfoChanged && <span className="badge">業主填寫</span>}
-                </legend>
-                <InvoiceInfoFields
-                  value={invoiceInfo}
-                  types={['', 'personal', 'company']}
-                  personPlaceholder={form.clientName ? `不填就用業主姓名（${form.clientName}）` : '不填就用業主姓名'}
-                  onChange={(next) => {
-                    setInvoiceInfo(next)
-                    setError('')
-                  }}
-                />
-                <p className="hint">業主也能在請款連結自己填。</p>
-              </fieldset>
-            )}
-          </div>
-        </details>
+        {id === null ? (
+          <details className="form-fold" open={openParts.includes('later')} onToggle={(event) => (event.currentTarget.open ? showParts('later') : setOpenParts([]))}>
+            <summary>
+              工地、許可與發票
+              <span className="form-fold__later">開工前再填</span>
+            </summary>
+            <div className="stack">{laterFields}</div>
+          </details>
+        ) : (
+          laterFields
+        )}
         {existing && (
-          <fieldset className="stack fieldset">
+          <fieldset id="case-warranty" className="stack fieldset case-warranty">
             <legend>保固</legend>
             <div className="grid-2">
               <label className="field">

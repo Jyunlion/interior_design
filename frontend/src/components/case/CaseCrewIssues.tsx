@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import type { CrewFixer, CrewIssue } from '../../api/types.ts'
+import type { CrewFixer, CrewIssue, CrewIssuePayOffer } from '../../api/types.ts'
 import { answerOrder, changeOrderOutcome, crewFixMessage, crewIssueBadge, crewIssueMessage, draftUnsent, fixHoldsUp, fixOpen, maxCrewIssueReply, needsFollowUp, waitsForFix } from '../../lib/crewIssues.ts'
+import { newPayText } from '../../lib/crewIssuePay.ts'
 import { fixerName, nextCrewText } from '../../lib/crewFixes.ts'
 import { monthDay } from '../../lib/dateText.ts'
 import { shareUrl } from '../../lib/share.ts'
@@ -150,7 +151,7 @@ function IssuePhotos({ ids, onView }: { ids: number[]; onView: (photoId: number)
   )
 }
 
-type Panel = { to: 'reporter' | 'fixer'; token: string }
+type Panel = { to: 'reporter' | 'fixer' | 'pay'; token: string; newPay?: string }
 
 type ItemProps = { issue: CrewIssue; caseName: string; past?: boolean; onUpdated: (updated: CrewIssue) => void; onTodosAdded?: () => void; onNext?: () => void; onView?: (photoId: number) => void }
 
@@ -180,9 +181,21 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
     }
   }
 
-  async function share() {
-    setPanel({ to: 'reporter', token: (await casePageApi.crewAssignmentLink(issue.crewAssignmentId)).token })
+  async function share(newPay = '') {
+    setPanel({ to: 'reporter', token: (await casePageApi.crewAssignmentLink(issue.crewAssignmentId)).token, newPay })
   }
+
+  const tell = () => (issue.payOffer ? setPanel({ to: 'pay', token: '' }) : void run(() => share()))
+
+  const tellWithPay = (offer: CrewIssuePayOffer, amount: number | null) =>
+    run(async () => {
+      if (amount === null) {
+        return share()
+      }
+      await visitsApi.setCrewAgreedPay(issue.crewAssignmentId, amount)
+      await share(newPayText(offer.agreedPay, amount))
+      onUpdated({ ...issue, payOffer: undefined })
+    })
 
   async function shareWithFixer(visitId: number) {
     setPanel({ to: 'fixer', token: (await casePageApi.crewAssignmentLink(visitId)).token })
@@ -206,7 +219,7 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
       return [...(fixer && !open ? [askAction(fixer)] : []), ...otherFixers.map(askAction)]
     }
     return [
-      ...(fix.state === 'unsent' ? [{ label: `已經跟${fix.trade}師傅說了`, disabled: busy, onSelect: () => updateFix(visitsApi.recordCrewFixSent) }] : [{ label: `LINE 告訴${issue.trade}師傅`, disabled: busy, onSelect: () => void run(share) }]),
+      ...(fix.state === 'unsent' ? [{ label: `已經跟${fix.trade}師傅說了`, disabled: busy, onSelect: () => updateFix(visitsApi.recordCrewFixSent) }] : [{ label: `LINE 告訴${issue.trade}師傅`, disabled: busy, onSelect: () => void run(() => share()) }]),
       ...(fix.state === 'reported' ? [] : [{ label: '看過了，已經改好', disabled: busy, onSelect: () => void handle(() => visitsApi.settleCrewFix(issue.id)) }]),
       { label: `不用${fix.trade}改了`, disabled: busy, onSelect: () => updateFix(visitsApi.cancelCrewFix) },
     ]
@@ -232,7 +245,7 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
     subject: who,
     actions: [
       ...fixActions(),
-      ...(draft ? [{ label: 'LINE 回覆師傅', disabled: busy, onSelect: () => void run(share) }] : []),
+      ...(draft ? [{ label: 'LINE 回覆師傅', disabled: busy, onSelect: () => void run(() => share()) }] : []),
       ...(open ? [] : [{ label: replyLabel, disabled: busy, onSelect: () => setReplying(true) }]),
       ...(issue.changeOrderId ? [] : [{ label: '轉成變更單草稿', disabled: busy, onSelect: () => void handle(() => visitsApi.convertCrewIssueToChangeOrder(issue.id)) }]),
       ...(issue.todoId ? [] : [{ label: '轉成待辦', disabled: busy, onSelect: () => void convertToTodo() }]),
@@ -260,7 +273,7 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
       )
     }
     return (
-      <button type="button" className={`button ${state === 'unsent' || fixHoldsUp(issue, todayInTaipei()) ? 'button--line' : 'button--secondary'}`} disabled={busy} onClick={() => run(() => shareWithFixer(assignmentId))}>
+      <button type="button" className={`button ${state === 'unsent' || fixHoldsUp(issue, todayInTaipei()) ? 'button--primary' : 'button--secondary'}`} disabled={busy} onClick={() => run(() => shareWithFixer(assignmentId))}>
         {state === 'unsent' ? `LINE 傳給${trade}師傅` : `LINE 再問${trade}師傅`}
       </button>
     )
@@ -297,7 +310,7 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
       )
     }
     return (
-      <button type="button" className={`button ${issue.resultUntold ? 'button--line' : 'button--secondary button--small'}`} disabled={busy} onClick={() => run(share)}>
+      <button type="button" className={`button ${issue.resultUntold ? 'button--primary' : 'button--secondary button--small'}`} disabled={busy} onClick={tell}>
         {issue.resultUntold ? 'LINE 告訴師傅' : 'LINE 回覆師傅'}
       </button>
     )
@@ -329,7 +342,7 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
             />
             <div className="button-row">
               {issue.fix.state === 'waiting' && !issue.lineSentAt && (
-                <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => run(share)}>
+                <button type="button" className="button button--secondary button--small" disabled={busy} onClick={() => run(() => share())}>
                   也告訴{issue.trade}師傅 ›
                 </button>
               )}
@@ -339,13 +352,18 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
             </div>
           </div>
         )}
+        {panel?.to === 'pay' && issue.payOffer && (
+          <Suspense>
+            <CrewPayOffer offer={issue.payOffer} trade={issue.trade.trim()} busy={busy} onChoose={(amount) => void (issue.payOffer && tellWithPay(issue.payOffer, amount))} />
+          </Suspense>
+        )}
         {panel?.to === 'reporter' && (
           <div className="stack" role="status">
             <ShareActions
               reveal
               key={crewIssueMessage(issue)}
               token={panel.token}
-              message={crewIssueMessage(issue)}
+              message={crewIssueMessage(issue, panel.newPay)}
               title="傳 LINE 告訴師傅"
               previewLabel="預覽師傅畫面"
               onShared={() => run(async () => onUpdated(await visitsApi.recordCrewIssueLineSent(issue.id)))}
@@ -367,6 +385,7 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
   )
 }
 
+const CrewPayOffer = lazyPage(() => import('../CrewPayOffer.tsx'))
 const PhotoViewer = lazyPage(() => import('../present/PhotoViewer.tsx'))
 
 type Props = { caseId: number; caseName: string; visitsAsOf?: string; onFixChanged?: () => void; onChanged?: () => void; onTodosAdded?: () => void }

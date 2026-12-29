@@ -20,6 +20,11 @@ export function groupBySpace<T extends { space: string }>(lines: T[]): { space: 
   return [...groups].map(([space, grouped]) => ({ space, lines: grouped }))
 }
 
+export function listDetail(lines: { space: string }[], changed: boolean): string {
+  const spaces = groupBySpace(lines).map(({ space }) => space)
+  return [changed && '有改動', lines.length > 0 && `${lines.length} 項`, spaces.join('、')].filter(Boolean).join('・')
+}
+
 export function listChanges<L extends { id: number }>(before: L[], after: L[], title: (line: L) => string, lineChanges: (before: L, after: L) => string[]): string[] {
   const changed = after.flatMap((line) => {
     const previous = before.find(({ id }) => id === line.id)
@@ -106,7 +111,10 @@ export function sendLabel(list: StatusFields, decided = allDecided): string {
   if (list.sentAt) {
     return '再傳一次給業主'
   }
-  return nothingDecided(decided) ? '先傳給業主看' : '傳給業主確認'
+  if (nothingDecided(decided)) {
+    return '先傳給業主看'
+  }
+  return decided.open > 0 ? `先請業主確認 ${decided.total - decided.open} 項` : '傳給業主確認'
 }
 
 export function listStatus({ awaiting, sentAt, unsent, sentLines, ask }: StatusFields, decided = allDecided): { status: string; label: string } {

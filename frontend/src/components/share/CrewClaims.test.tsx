@@ -117,7 +117,7 @@ describe('CrewClaims', () => {
     expect(screen.queryByLabelText('您的姓名')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '送給設計師核對' }))
 
-    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated, '✓ 已告訴設計師，核對後會記帳'))
     expect(bodies).toEqual([{ name: '阿明', amount: 36000, description: '全室配管第一期', photoIds: [], resubmittedFrom: null }])
   })
 
@@ -148,7 +148,7 @@ describe('CrewClaims', () => {
     fireEvent.change(within(form).getByLabelText('這次要請多少（NT$）'), { target: { value: '33000' } })
     fireEvent.click(within(form).getByRole('button', { name: '送給設計師核對' }))
 
-    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated, '✓ 已告訴設計師，核對後會記帳'))
     expect(bodies).toEqual([{ name: '阿明', amount: 33000, description: '全室配管第一期', photoIds: [7], resubmittedFrom: 2 }])
     rerender(<CrewClaims token="abc" crew={updated.crew!} onUpdated={onUpdated} />)
     expect(screen.queryByRole('form', { name: '修改後重送請款' })).not.toBeInTheDocument()
@@ -174,7 +174,7 @@ describe('CrewClaims', () => {
     const ask = screen.getByRole('group', { name: '撤回這筆請款' })
     expect(ask).toHaveTextContent('撤回後設計師就不會處理這筆 NT$ 36,000。')
     fireEvent.click(within(ask).getByRole('button', { name: '確定撤回' }))
-    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated, '✓ 已撤回'))
     expect(urls).toEqual(['/api/share/abc/crew-claims/1/withdraw'])
     rerender(<CrewClaims token="abc" crew={updated.crew!} onUpdated={onUpdated} />)
     expect(screen.getByText('已撤回')).toBeInTheDocument()
@@ -328,7 +328,7 @@ describe('CrewClaims pay stages', () => {
   it('warns before the entry day and still sends', async () => {
     const amounts = openForm('2026-12-10', { pay: staged })
     fireEvent.click(screen.getByRole('button', { name: '送給設計師核對' }))
-    const warning = screen.getByRole('alertdialog', { name: '還沒到請款的時候' })
+    const warning = screen.getByRole('alertdialog', { name: '送出前確認' })
     expect(warning).toHaveTextContent('還沒進場，進場日是 12/14（一）。')
     expect(amounts).toEqual([])
     fireEvent.click(within(warning).getByRole('button', { name: '先不送' }))

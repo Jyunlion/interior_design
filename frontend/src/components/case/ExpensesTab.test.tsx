@@ -382,7 +382,7 @@ describe('ExpensesTab', () => {
     const stub = (completed: boolean) =>
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
-        return Promise.resolve(jsonResponse(url.endsWith('/profit') ? { ...profit, completed } : url.endsWith('/expenses') ? spent : []))
+        return Promise.resolve(jsonResponse(url.endsWith('/profit') ? { ...profit, completed, ...(completed && { finishedCost: 140000, unrecordedTrades: ['泥作'] }) } : url.endsWith('/expenses') ? spent : []))
       })
     const tab = (shown: Partial<Case>) =>
       renderPlain(
@@ -399,10 +399,14 @@ describe('ExpensesTab', () => {
     vi.stubGlobal('fetch', stub(true))
     tab({ acceptedAt: '2026-12-10T00:00:00Z' })
     const figures = await screen.findByLabelText('收支')
-    expect((await within(figures).findByText('實際毛利（80%）')).parentElement).toHaveClass('figure-list__total')
+    const margin = (await within(figures).findByText('毛利（支出還沒記齊）')).parentElement
+    expect(margin).toHaveClass('figure-list__total')
+    expect(margin).toHaveTextContent('約 NT$ 160,000')
+    expect(within(figures).queryByText(/實際毛利/)).toBeNull()
+    expect(screen.getByText('泥作還沒記支出，先照報價成本算。')).toBeInTheDocument()
     expect(await within(figures).findByText('報價毛利最多（50%）')).toBeInTheDocument()
     expect(screen.getByText('報價還有 1 項沒填成本。')).toBeInTheDocument()
-    expect(screen.getByText(/師傅請款待核對或談好還沒請款/)).toHaveTextContent('還有 NT$ 20,000')
+    expect(screen.getByText(/師傅請款待核對或談好還沒請款/)).toHaveTextContent('NT$ 20,000')
   })
 
   it('keeps advances out of costs and reminds to bill them', async () => {

@@ -46,7 +46,6 @@ function OutletsPage() {
         name="開關插座表"
         backTo={(id) => listBackPath(params, id)}
         calls={outletsApi}
-        empty="把每個空間的開關、插座、網路和專用迴路列出來，傳給業主確認。水電進場時會在自己的連結看到最新的表。"
         itemsOf={(list) => list.outlets}
         summary={outletsTotalText}
         gaps={outletGaps}
@@ -92,7 +91,7 @@ function OutletsPage() {
         crew={{ news: crewNews, redo: '封牆前要請他回來補做。', held }}
         quote={(list) => <ListQuoteCard list={outletQuote} caseId={caseId} listed={{ counts: countOutlets(list.outlets), note: '' }} />}
         extraNotices={(list, run) =>
-          circuitNotice(list.airconCircuits?.length ? circuitGaps(list.airconCircuits, circuitsListed(list.outlets)) : [], { name: '冷氣配置表', to: listPath('aircons', caseId) }, (outlets) => void add(run)(outlets))
+          circuitNotice(list.airconCircuits?.length ? circuitGaps(list.airconCircuits, circuitsListed(list.outlets)) : [], { name: '冷氣配置表', to: listPath('aircons', caseId) }, (outlets) => void add(run)(outlets), list.outlets.length === 0)
         }
       />
     </PlanSpots>

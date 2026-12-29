@@ -27,7 +27,7 @@ test('client ticks every handover item and signs, then the designer sees it sign
   const handoverUrl = await test.step('designer adds a quick-add item and a custom item, then creates the link', async () => {
     await page.goto(`/cases/${caseId}?tab=punch`)
     await expect(card).toBeVisible()
-    await expect(card.getByText('還沒有點交品項')).toBeVisible()
+    await expect(card.getByRole('list', { name: '點交三步驟' }).locator('[aria-current=step]')).toContainText('列品項')
     await card.getByRole('button', { name: '＋ 大門鑰匙' }).click()
     await expect(card.getByRole('listitem').filter({ hasText: '大門鑰匙 ×1' })).toBeVisible()
     await expect(card.getByRole('button', { name: '＋ 大門鑰匙' })).toHaveCount(0)
@@ -91,6 +91,7 @@ test('work calendar with Saturday off warns on a crew schedule that spans it and
 
   await test.step('designer sets Saturday off, holidays workable, and the work hours', async () => {
     await page.goto(`/cases/${caseId}/edit`)
+    await page.locator('summary').filter({ hasText: '工地與可施工日' }).click()
     const calendar = page.getByRole('group', { name: '可施工日' })
     await expect(calendar.getByRole('button', { name: '週日不施工' })).toHaveAttribute('aria-pressed', 'true')
     await calendar.getByRole('button', { name: '週六不施工' }).click()
@@ -161,7 +162,9 @@ test('crew fills insurance from my-schedule, the designer sees it, an expired da
 
   await test.step('designer sees the missing insurance hint on the schedule', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
-    await expect(page.getByRole('listitem').filter({ hasText: `拆除・${crewName}` }).getByText('還沒記意外險到期日')).toBeVisible()
+    const visit = page.getByRole('listitem').filter({ hasText: `拆除・${crewName}` })
+    await visit.getByText(/^還要準備 \d+ 件$/).click()
+    await expect(visit.getByText('還沒記意外險到期日')).toBeVisible()
   })
 
   await test.step('crew fills a valid expiry from my-schedule', async () => {

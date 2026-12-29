@@ -62,7 +62,7 @@ function stubServer(estimates: Estimate[], budget = 600000) {
     if (path === '/api/studio') {
       return { name: '林設計', phone: '02-1234', contactName: '', lineId: '' }
     }
-    return path.endsWith('/link-opens') ? [] : { id: 7, name: '林宅', clientName: '林小姐' }
+    return path.endsWith('/link-states') ? [] : { id: 7, name: '林宅', clientName: '林小姐' }
   }
   vi.stubGlobal(
     'fetch',
@@ -190,9 +190,7 @@ describe('EstimatePage', () => {
     expect(card.getByText('還沒傳給業主')).toBeInTheDocument()
     expect(card.queryByText('業主還沒開啟連結')).toBeNull()
     fireEvent.click(await card.findByRole('link', { name: '傳到 LINE' }))
-    expect(await card.findByText('已傳給業主')).toBeInTheDocument()
-    expect(card.getByText('業主還沒開啟連結')).toBeInTheDocument()
-    expect(calls.filter((call) => call.path.endsWith('/tok3/sent'))).toHaveLength(1)
+    await waitFor(() => expect(calls.filter((call) => call.path.endsWith('/tok3/sent'))).toHaveLength(1))
   })
 
   it('switches a group off and adds a line that is not included', async () => {

@@ -11,7 +11,7 @@
 不做：推播、自動記停工日、自動改完工日、從「我的行程」回報。
 
 ## 畫面
-- 師傅端：施工中「回報現場問題」就在主要按鈕下面，不用先展開（#441）；有回報後它下面是「現場問題」，收合並寫「N 件等回覆・N 件有回覆」；未處理的可撤回（原地再確認一次）。
+- 師傅端：「回報問題」固定在底部列，有常用句，只拍照也能送（#744）；有回報後它下面是「現場問題」，收合並寫「N 件等回覆・N 件有回覆」；未處理的可撤回（原地再確認一次）。
 - 還不能做的那幾件同時列在最上面的「先不要做」（[crew-link-priority](2026-12-22-crew-link-priority.md)）；徽章寫目前卡在誰（等設計師回覆、跟業主確認中），業主同意前用粗體寫「先不要做這一項」，不顯示金額；業主同意後多一行工錢談好了沒，沒談好用黃底，收合時也看得到。
 - 設計師端：排程分頁「今天在場」下面的「現場問題」，一次一件、照片在前（[site-schedule-tab](2026-12-24-site-schedule-tab.md)）；處理完的卡片留在原地顯示結果與「LINE 回覆師傅」，重新整理後才收進「已處理」；草稿還沒傳給業主、業主決定還沒告訴師傅的不收（[home-pending-followups](2026-12-22-home-pending-followups.md)）。
 
@@ -26,11 +26,7 @@
 - 業主同意後，師傅另外看到這段工錢談好了沒（#441，`extraPay`）：點工一律算談好；包工要師傅在業主同意之後，又按過目前議定工錢的「我同意」才算，否則寫「這段工錢還沒談好，先跟設計師確認」。同意之前談的總價可能沒含這段，所以寧可請師傅多問一句。有[發包單](2026-12-23-crew-work-order.md)時改看這張變更單的項目有沒有在確認過的發包單裡。
 
 ## 技術設計
-- 資料表 `crew_issues`；`photos.crew_issue_assignment_id`（哪個連結上傳）與 `photos.crew_issue_id`（屬於哪筆回報）。轉變更單時照片另掛 `change_order_id`，原本的歸屬不變。
-- 狀態：`open`、`handled`、`dismissed`、`withdrawn`。
 - 分享連結：`POST /api/share/{token}/crew-issue-photos`、`POST …/crew-issues`、`POST …/crew-issues/{id}/withdraw`（沿用 `limitShareWrite`；每筆最多 5 張、未送出最多 10 張、每個連結最多 40 張、未處理最多 20 筆、每個連結連撤回的算在內最多 60 筆）。
-- 設計師：`GET /api/cases/{id}/crew-issues`；`POST /api/crew-issues/{id}/reply`、`/todo`、`/change-order`、`/dismiss`、`/line-sent`。
-- 案件摘要加 `openCrewIssues`、`waitingCrewIssues`，併在原本的摘要查詢，不增加查詢次數。
 
 ## 風險
 - 刪除排程會一併刪掉該師傅的回報（與叫料、請款相同），已轉出的變更單與待辦不受影響。

@@ -148,14 +148,14 @@ function PayeeBody({ payees, onChanged }: LoadedProps) {
         <h1 className="report__title">{payees.year} 年度付款對象彙總</h1>
         <p className="muted">
           期間 {formatDate(payees.from)}–{formatDate(payees.asOf)}
-          ，只算已付且依付款日，與年度收支總表相同；師傅的本名與別名合併成一列
+          ，只算已付，依付款日
         </p>
       </header>
       <Totals payees={payees} />
       <p className="notice">僅供準備扣繳憑單參考，所得類別與扣繳請洽記帳士。</p>
       <section className="report-section" aria-label="各付款對象">
         <h2 className="section-title">
-          各付款對象 <span className="muted">點一列看明細</span>
+          各付款對象
         </h2>
         <PayeeList payees={payees} onChanged={onChanged} />
         <p className="hint no-print">同一位師傅被分成兩列時，到師傅頁加上別名即可合併。</p>

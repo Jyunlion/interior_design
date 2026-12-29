@@ -18,6 +18,5 @@
 - 打開已有名稱的項目時不主動跳出，改字後才出現；選過之後同一名稱不再跳出；Escape 關閉，改字後再出現；離開名稱欄即收起。
 
 ## 技術設計
-- `lib/catalogSuggestions.ts`：`catalogSuggestions(catalog, typed, trade)`。
 - `components/ItemNameField.tsx`：WAI-ARIA combobox（`role="combobox"`、`aria-expanded`、`aria-activedescendant`、`listbox`／`option`），清單在欄位下方佔版面而非浮層，不蓋住輸入欄；選項 `mousedown` 不搶焦點，每列至少 48px。
 - `LineItemsEditor` 保存已載入的項目庫，`fillFromCatalog` 更新該列。

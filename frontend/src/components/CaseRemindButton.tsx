@@ -56,7 +56,7 @@ function CaseRemindButton({ caseData, onReminded }: Props) {
           準備好了，傳 LINE 提醒業主
         </a>
       ) : (
-        <button type="button" className="button button--line button--small" disabled={loading} onClick={() => void prepare()} aria-label={`LINE 提醒業主：${caseData.name}`}>
+        <button type="button" className="button button--primary button--small" disabled={loading} onClick={() => void prepare()} aria-label={`LINE 提醒業主：${caseData.name}`}>
           LINE 提醒業主
         </button>
       )}

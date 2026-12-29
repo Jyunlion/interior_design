@@ -5,7 +5,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
@@ -28,6 +27,7 @@ func (a *api) registerLeaveSite(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/cases/{id}/leave-check", a.requireDesigner(a.checkSiteMyself))
 	mux.HandleFunc("DELETE /api/cases/{id}/leave-check", a.requireDesigner(a.forgetMySiteCheck))
 	mux.HandleFunc("POST /api/share/{token}/leave", a.limitShareWrite(a.leaveSite))
+	mux.HandleFunc("POST /api/share/{token}/arrived", a.limitShareWrite(a.arriveOnSite))
 }
 
 func (a *api) listLeaveChecks(w http.ResponseWriter, r *http.Request) {
@@ -65,17 +65,10 @@ func (a *api) forgetMySiteCheck(w http.ResponseWriter, r *http.Request) {
 	respondNoContent(w, a.store.ForgetMySiteCheck(r.Context(), id))
 }
 
-func onSiteOn(visit store.CrewAssignment, day string) bool {
-	if visit.CalledOffAt != nil || visit.StartsOn > day || visit.EndsOn < day || (visit.DoneAt != nil && domain.ShiftDay(*visit.DoneAt) < day) {
-		return false
-	}
-	return !slices.ContainsFunc(visit.OffDays, func(off domain.OffDay) bool { return off.Date == day })
-}
-
 func leavesAlone(self store.CrewAssignment, schedule []store.CrewAssignment, left []int64, day string) bool {
 	return !slices.ContainsFunc(schedule, func(other store.CrewAssignment) bool {
 		sameCrew := self.CrewName != "" && self.CrewName == other.CrewName
-		return other.ID != self.ID && !sameCrew && !slices.Contains(left, other.ID) && onSiteOn(other, day)
+		return other.ID != self.ID && !sameCrew && !slices.Contains(left, other.ID) && other.OnSiteOn(day)
 	})
 }
 
@@ -104,6 +97,19 @@ func (a *api) leaveSite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.store.LeaveSite(r.Context(), assignment, input); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	view, err := a.buildShareView(r.Context(), link)
+	respond(w, http.StatusOK, view, err)
+}
+
+func (a *api) arriveOnSite(w http.ResponseWriter, r *http.Request) {
+	link, assignment, ok := a.crewAssignment(w, r)
+	if !ok {
+		return
+	}
+	if err := a.store.ArriveOnSite(r.Context(), assignment); err != nil {
 		writeStoreError(w, err)
 		return
 	}

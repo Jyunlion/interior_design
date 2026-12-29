@@ -68,7 +68,7 @@ test('the standards of a trade are saved once, go with the visit, and later chan
     await expect(page.getByRole('button', { name: /^更多/ })).toBeVisible()
     await expect(page.getByText('施工要求改了，告訴師傅')).toBeVisible()
     await clientPage.reload()
-    await expect(clientPage.getByRole('region', { name: '設計師改了內容，和你上次看的不同' }).getByRole('listitem')).toHaveText(['新增「轉角收邊先問我」'])
+    await expect(clientPage.getByRole('region', { name: '設計師改了內容' }).getByRole('listitem')).toHaveText(['新增「轉角收邊先問我」'])
     await expect(standards.getByRole('listitem').last()).toHaveText('新轉角收邊先問我')
   })
 

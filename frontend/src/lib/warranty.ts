@@ -55,6 +55,15 @@ export function parseWarrantyItems(drafts: WarrantyItemDraft[]): { items: Warran
   return { items }
 }
 
+type WorkLine = { trade: string; amount: number }
+
+type WorkedOn = { schedule: { trade: string }[]; quote?: { items: WorkLine[] } | null; changeOrders: { status: string; items: WorkLine[] }[] }
+
+export function workedTrades({ schedule, quote, changeOrders }: WorkedOn): string[] {
+  const added = changeOrders.filter(({ status }) => status === 'approved').flatMap(({ items }) => items)
+  return [...(quote?.items ?? []), ...added].filter(({ amount }) => amount > 0).map(({ trade }) => trade).concat(schedule.map(({ trade }) => trade))
+}
+
 export function longestWarranty<T extends Warranty>(warranties: T[]): T {
   return warranties.reduce((longest, warranty) => (warranty.daysLeft > longest.daysLeft ? warranty : longest))
 }

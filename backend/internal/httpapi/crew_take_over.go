@@ -18,6 +18,9 @@ type shareTakeOverAnswer struct {
 	At        time.Time `json:"at"`
 	Reported  bool      `json:"reported"`
 	Withdrawn bool      `json:"withdrawn"`
+
+	Outcome  store.TakeOverOutcome `json:"outcome,omitempty"`
+	FixTrade string                `json:"fixTrade,omitempty"`
 }
 
 func (a *api) registerTakeOver(mux *http.ServeMux) {
@@ -70,7 +73,7 @@ func previousOnSite(self store.CrewAssignment, schedule []store.CrewAssignment) 
 }
 
 func asksTakeOver(self store.CrewAssignment, today string) bool {
-	return self.DoneAt == nil && self.CalledOffAt == nil && self.TakeOver == nil && self.StartsOn <= today
+	return self.DoneAt == nil && self.CalledOffAt == nil && self.TakeOver == nil && self.StartsOn <= domain.NextDay(today)
 }
 
 func takeOverOffer(self store.CrewAssignment, schedule []store.CrewAssignment, lists []store.WorkStandardList, today string) *store.TakeOverOffer {
@@ -84,7 +87,7 @@ func takeOverOffer(self store.CrewAssignment, schedule []store.CrewAssignment, l
 	if previous == nil || !asksTakeOver(self, today) {
 		return nil
 	}
-	lines := store.TakeOverLinesFor(lists, self.Trade)
+	lines := store.TakeOverLinesAfter(lists, self.Trade, previous.Trade)
 	if len(lines) == 0 {
 		return nil
 	}
@@ -98,7 +101,10 @@ func shareTakeOverOf(self store.CrewAssignment, schedule []store.CrewAssignment,
 	}
 	shared := &shareTakeOver{TakeOverOffer: *offer}
 	if taken := self.TakeOver; taken != nil {
-		shared.Answer = &shareTakeOverAnswer{By: taken.By, At: taken.At, Reported: taken.IssueID != nil, Withdrawn: taken.Withdrawn}
+		shared.Answer = &shareTakeOverAnswer{By: taken.By, At: taken.At, Reported: taken.IssueID != nil, Withdrawn: taken.Withdrawn, Outcome: taken.Outcome}
+		if taken.Outcome == store.TakeOverFixed || taken.Outcome == store.TakeOverFixReported {
+			shared.Answer.FixTrade = taken.FixTrade
+		}
 	}
 	return shared
 }

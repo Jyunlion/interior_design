@@ -3,7 +3,8 @@ import { clientTodoActions } from './clientTodoActions.ts'
 import { todayInTaipei, unbrokenMoney, quantityText } from './format.ts'
 import { decideText } from './decideText.ts'
 import { formatDay, addDays, compareDue } from './dateText.ts'
-import type { ListKind } from './casePlaces.ts'
+import { clientItemsAnchor, itemSizesAnchor, type ListKind } from './casePlaces.ts'
+import { clientFeedbackAnchor } from './clientFeedback.ts'
 import { listNames } from './clientListNames.ts'
 import { remainingAfterReports } from './installments.ts'
 import { upcomingAppointments } from './appointmentDays.ts'
@@ -148,21 +149,27 @@ export function clientTodoDeadline(todo: ClientTodo): string {
   return due ? `尚差 ${unbrokenMoney(remaining)}・${due}` : `尚差 ${unbrokenMoney(remaining)}`
 }
 
-export type NextStep = { key: string; title: string; detail: string; token?: string }
+export type NextStep = { key: string; title: string; detail: string; token?: string; place?: string }
+
+export function todoAnchor(key: string): string {
+  return `client-todo-${key}`
+}
+
+export const todoPlaces: Partial<Record<ClientTodo['kind'], string>> = { client_item: clientItemsAnchor, item_sizes: itemSizesAnchor, feedback: clientFeedbackAnchor }
 
 const answeredOnProgressPage = new Set<ClientTodo['kind']>(['task', 'client_item', 'item_sizes', 'feedback'])
 
 export function stepFor(entry: ClientTodoEntry, today: string): NextStep {
   if (entry.type === 'design_dates') {
-    return { key: entry.key, title: '看改過的日期', detail: entry.changes.map((change) => change.name).join('、') }
+    return { key: entry.key, title: '看改過的日期', place: todoAnchor(entry.key), detail: entry.changes.map((change) => change.name).join('、') }
   }
   if (entry.type === 'appointment') {
-    return { key: entry.key, title: '請您到場', detail: `${entry.appointment.title}，${formatDay(entry.appointment.startsOn)}` }
+    return { key: entry.key, title: '請您到場', place: todoAnchor(entry.key), detail: `${entry.appointment.title}，${formatDay(entry.appointment.startsOn)}` }
   }
   const { todo } = entry
   const due = clientTodoDeadline(todo) || (entry.date && decideText(entry.date, today))
   const step = { key: todo.token ?? `${todo.kind}-${todo.id ?? todo.title}`, title: clientTodoTitle(todo), detail: [clientTodoSubject(todo), due].filter(Boolean).join('，') }
-  return todo.token ? { ...step, token: todo.token } : step
+  return todo.token ? { ...step, token: todo.token } : { ...step, place: todoPlaces[todo.kind] ?? todoAnchor(entry.key) }
 }
 
 export function stepsLeft({ todos, appointments, designDateChanges }: ShareTodosLeft, currentToken: string, today: string): NextStep[] {

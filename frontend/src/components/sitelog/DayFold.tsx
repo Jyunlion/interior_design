@@ -2,6 +2,7 @@ import type { StopReason } from '../../api/types.ts'
 import { type LaborReport, laborReportsText, stopReasonChoices, stopReasonLabel } from '../../lib/stopDays.ts'
 import LogFold from './LogFold.tsx'
 import { formatDay } from '../../lib/dateText.ts'
+import SeenBy from '../SeenBy.tsx'
 
 type Props = {
   day: string
@@ -12,12 +13,13 @@ type Props = {
   stopReason: StopReason | ''
   laborReports: LaborReport[]
   missing: boolean
+  clientReads: boolean
   onDay: (day: string) => void
   onStopped: (stopped: boolean) => void
   onStopReason: (reason: StopReason) => void
 }
 
-function DayFold({ day, today, writing, dayOffReason, stopped, stopReason, laborReports, missing, onDay, onStopped, onStopReason }: Props) {
+function DayFold({ day, today, writing, dayOffReason, stopped, stopReason, laborReports, missing, clientReads, onDay, onStopped, onStopReason }: Props) {
   const date = day === '' ? '還沒選日期' : `${day === today ? '今天 ' : ''}${formatDay(day)}`
   const state = stopped ? `停工${stopReason ? `（${stopReasonLabel(stopReason)}）` : ''}` : dayOffReason ? '不施工日' : ''
   return (
@@ -37,7 +39,10 @@ function DayFold({ day, today, writing, dayOffReason, stopped, stopReason, labor
       </label>
       {stopped && (
         <>
-          <span className="hint">停工原因（業主進度連結看得到）</span>
+          <span className="hint">
+            停工原因
+            <SeenBy who={clientReads ? 'client' : 'me'} />
+          </span>
           <div className="chip-row" role="group" aria-label="停工原因">
             {stopReasonChoices.map((choice) => (
               <button key={choice.reason} type="button" className={`chip-link${stopReason === choice.reason ? ' chip-link--active' : ''}`} aria-pressed={stopReason === choice.reason} onClick={() => onStopReason(choice.reason)}>

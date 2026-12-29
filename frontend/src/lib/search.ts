@@ -9,6 +9,7 @@ import { spacePath } from './spacePaths.ts'
 import { selectionPath } from './selections.ts'
 import { surfacesPath } from './surfaces.ts'
 import { listPath, schedulePath, crewIssuesPath } from './casePlaces.ts'
+import { caseVisitsPath } from './agendaPath.ts'
 
 export const searchKindLabels: Record<SearchKind, string> = {
   case: '案件',
@@ -151,7 +152,7 @@ export function searchHitPath(kind: SearchKind, hit: SearchHit): string {
     case 'crew_issue':
       return crewIssuesPath(hit.caseId)
     case 'appointment':
-      return `/cases/${hit.caseId}?tab=schedule`
+      return caseVisitsPath(hit.caseId)
     case 'measurement':
       return spacePath(hit.caseId, hit.title)
     case 'need':

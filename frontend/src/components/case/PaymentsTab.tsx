@@ -7,11 +7,11 @@ import { useRowMenu } from '../useRowMenu.tsx'
 import { flushSync } from 'react-dom'
 import { Link, useLocation } from 'react-router'
 import { api } from '../../api/client.ts'
-import type { Case, Expense, ExtraRevision, LinkOpen, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
+import type { Case, Expense, ExtraRevision, LinkState, MilestoneInput, MilestoneTrigger, MilestoneTriggerInput, PaymentMethod, PaymentMilestone, Payments, Quote, TradeTriggerKind, TransferReport } from '../../api/types.ts'
 import { milestoneSplitAnchor, combinedBillingWaitText, earlierUnpaidText, earlyRequestText, metConditionText, triggerName, triggerSettingLabel } from '../../lib/billingTrigger.ts'
 import { formatDate, formatNearDate, formatMoney, moneyExample, parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { amountOfPercent, parsePercent, percentOf, percentText, type QuoteTradeAmount, remainingMilliPercent, renamedStepsText, type SplitPreset, splitByPercents, splitPresets, stepsForQuoteTrades, termsMismatchWarning, toMilliPercent } from '../../lib/milestoneSplit.ts'
-import { openedLabel, receiptOpenedLabel } from '../../lib/linkOpens.ts'
+import { openedLabel, receiptOpenedLabel, sendPhase } from '../../lib/linkOpens.ts'
 import { feesComeLast, nextInstallment, whenBillableText } from '../../lib/installmentFold.ts'
 import { agreedBreakdowns, roughTime } from '../../lib/moneyLineState.ts'
 import { defaultPaymentDue, plannedDueText } from '../../lib/paymentDue.ts'
@@ -20,6 +20,7 @@ import { revealTransferBatch, sharesTransfer } from '../../lib/sharedTransfer.ts
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { type ActiveSend, latestUnsentId, requestLineLabel, type SendTone } from '../../lib/activeSend.ts'
 import { revealField, revealWhenSettled, glideTo } from '../../lib/reveal.ts'
+import { markLinkSent } from '../../lib/sentLinks.ts'
 import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
 import { useInvoiceSetting, useReceiptNoInput } from '../../lib/receiptNo.ts'
 import { invoiceCopyText } from '../../lib/invoiceInfo.ts'
@@ -193,8 +194,10 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const outlook = payments?.outlook
   const hasOutlook = outlook !== undefined && (outlook.hidden || Object.keys(outlook.estimates).length > 0)
   const hasDue = billingReady.length > 0
+  const billedLink = justBilled && findOpen('payment', justBilled.id)
+  const justSent = ['sent', 'seen'].includes(sendPhase(billedLink))
   const inBarId = combinedOpen || confirmingEarly ? undefined : justBilled?.id
-  const unsentId = activeSend || combinedOpen ? undefined : latestUnsentId(allPayments, (id) => sentIds.includes(id) || findOpen('payment', id) !== undefined, today)
+  const unsentId = activeSend || combinedOpen ? undefined : latestUnsentId(allPayments, (id) => sentIds.includes(id) || sendPhase(findOpen('payment', id)) !== 'unsent', today)
   const awaitingPayment = unpaidRequested(milestones)
   const openId = stageToOpen({ justRequested, ready: billingReady, unsentId, next, stages: [...milestones, ...(payments?.designFees ?? []), ...(payments?.advances ?? [])] })?.id
   const owedInBar = owed !== undefined && owed.id !== passedOwedId
@@ -323,6 +326,9 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   function requestOrAsk(milestone: PaymentMilestone) {
     if (!nothingUnsaved()) {
       return
+    }
+    if (combinedOpen) {
+      closeCombined()
     }
     if (earlyRequestText(milestone, today) === '') {
       guardedRequest(milestone.id)
@@ -581,7 +587,11 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           {feesLast && designFees}
         </div>
       )}
-      {payments && milestones.length === 0 && contractTotal === 0 && <p className="hint">先開報價，就能依報價金額設定工程款分期。</p>}
+      {payments && milestones.length === 0 && contractTotal === 0 && (
+        <Link className="button button--secondary button--block" to={`/cases/${caseData.id}?tab=quotes`}>
+          先開報價，再分工程款
+        </Link>
+      )}
       {payments && beforeConfirm && (milestones.length > 0 || contractTotal > 0) && (
         <p className="hint">報價還沒確認：金額改了，各期會照比例跟著調整；業主確認後才能請款。</p>
       )}
@@ -773,18 +783,18 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           onCancel={() => setConfirmingEarlyId(null)}
         />
       ) : justBilled ? (
-        <ActionBar status={`已請款：${installmentLabel(justBilled)} ${formatMoney(justBilled.amount)}`}>
+        <ActionBar status={`${installmentLabel(justBilled)}：${openedLabel(billedLink) || '已請款'}`}>
           <NextDueButton due={billingReady} disabled={locked} onClick={moveOnToNext} />
           <a
-            className="button button--line"
-            aria-label={requestLineLabel(justBilled, 'primary')}
+            className={`button ${justSent ? 'button--secondary' : 'button--line'}`}
+            aria-label={requestLineLabel(justBilled, justSent ? 'secondary' : 'primary')}
             href={lineShareUrl(messageWithLink(paymentMessage(caseData, justBilled), justBilled.shareToken))}
             target="_blank"
             rel="noreferrer"
-            onClick={(event) => void nothingUnsaved(event)}
+            onClick={(event) => nothingUnsaved(event) && markLinkSent(justBilled.shareToken)}
           >
             <span className="action-bar__send">
-              傳到 LINE <small>{unbrokenMoney(paymentShortfall(justBilled))}</small>
+              {justSent ? '再傳一次' : '傳到 LINE'} <small>{unbrokenMoney(paymentShortfall(justBilled))}</small>
             </span>
           </a>
         </ActionBar>
@@ -944,26 +954,38 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
   const nextFee = fees.find((fee) => fee.status === 'pending')
   const usedNames = new Set(fees.map((fee) => fee.name))
   const suggestion = designFeeNames.find((n) => !usedNames.has(n)) ?? ''
+  const startAdding = () => {
+    setName(suggestion)
+    setAdding(true)
+  }
   const { form, submit } = useKeepTyping({ value: adding && (amount.trim() !== '' || name !== suggestion), saved: false, what: name.trim() || '設計費', save: store })
 
   return (
     <section className="stages__part" aria-label="設計費與丈量費">
       <div className="stages__head">
-        <h2>設計費與丈量費</h2>
-        {!adding && (
+        <h2>
+          設計費與丈量費 {fees.length === 0 && <span className="stages__aside">不算進工程合約</span>}
+        </h2>
+        {fees.length > 0 && !adding && (
           <button
             type="button"
             className="button button--quiet button--small"
-            onClick={() => {
-              setName(suggestion)
-              setAdding(true)
-            }}
+            onClick={startAdding}
           >
             新增
           </button>
         )}
       </div>
-      {fees.length === 0 && !adding && <p className="hint stages__body">丈量費、設計費不算進工程合約。設計費可以先傳<Link to={`/cases/${caseData.id}?tab=design-agreement`}>設計委託單</Link>給業主簽，簽好會自動列出各期。</p>}
+      {fees.length === 0 && !adding && (
+        <div className="stages__body button-row button-row--split">
+          <Link className="button button--secondary" to={`/cases/${caseData.id}?tab=design-agreement`}>
+            傳設計委託單
+          </Link>
+          <button type="button" className="button button--secondary" onClick={startAdding}>
+            自己新增
+          </button>
+        </div>
+      )}
       {adding && (
         <form ref={form} className="stages__body stack" onSubmit={submit}>
           <div className="grid-2">
@@ -1153,7 +1175,7 @@ type RowProps = {
   caseData: Case
   milestone: PaymentMilestone
   estimatedOn?: string
-  opened: LinkOpen | undefined
+  opened: LinkState | undefined
   requesting?: boolean
   onRequest?: () => void
   due?: boolean
@@ -1278,7 +1300,7 @@ function tradeChoice(kind: TradeTriggerKind, trade: string): string {
 }
 
 function triggerChoice(trigger: MilestoneTrigger | undefined): string {
-  if (!trigger || trigger.implied || trigger.kind === '' || trigger.kind === 'quote_confirmed' || trigger.kind === 'agreement_signed') {
+  if (!trigger || trigger.implied || trigger.kind === '' || trigger.kind === 'quote_confirmed' || trigger.kind === 'agreement_signed' || trigger.kind === 'settled') {
     return ''
   }
   return trigger.kind === 'accepted' ? acceptedChoice : tradeChoice(trigger.kind, trigger.trade ?? '')
@@ -1366,7 +1388,7 @@ function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onCha
 
 function requestLinkTitle({ status }: PaymentMilestone, tone: RowSending['request']): string {
   if (tone === 'elsewhere') {
-    return '已請款，按最下面的「傳到 LINE」傳給業主'
+    return '還沒傳給業主'
   }
   return status === 'overdue' ? '提醒付款連結' : '請款通知連結'
 }
@@ -1578,7 +1600,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
     due && (!onTrigger || milestone.retentionDue) && metConditionText(milestone),
     asked && milestone.trigger?.kind && `請款時機：${triggerName(milestone.trigger)}`,
     asked && (milestone.retentionMonths ?? 0) > 0 && `保留款（驗收後 ${milestone.retentionMonths} 個月）`,
-    awaiting && openedLabel(opened),
+    awaiting && sendPhase(opened) !== 'unsent' && openedLabel(opened),
     awaiting && milestone.lastRemindedAt && remindedText(milestone),
     settled && (milestone.shareToken || receiptToken) && receiptOpenedLabel(opened, milestone),
   ].filter((fact): fact is string => Boolean(fact))
@@ -1624,6 +1646,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
         open={open}
         due={due}
         today={today}
+        phase={sendPhase(opened)}
         note={onRequest || !share ? whenBillableText(milestone, estimatedOn, today) : `${share}・${whenBillableText(milestone, estimatedOn, today)}`}
         missingInvoice={issuesInvoices && payments.some((payment) => !payment.receiptNo && !payment.invoiceNotNeeded)}
         onToggle={() => (open ? close() : setOpen(true))}
@@ -1900,6 +1923,8 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
               lineTone={sending.request}
               lineLabel={requestLineLabel(milestone, sending.request === 'primary' ? 'primary' : 'secondary')}
               onShared={shareRequest}
+              sentAt={opened?.sentAt}
+              undoable={sendPhase(opened) === 'sent'}
             />
           )}
         </div>

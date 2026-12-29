@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { rememberDatesTold } from '../api/crewWeek.ts'
-import type { AppointmentReminder, CrewAssignment, CrewReminder, DayReminders } from '../api/types.ts'
+import type { Appointment, AppointmentReminder, CrewAssignment, CrewReminder, DayReminders } from '../api/types.ts'
 import { stillOn } from '../lib/appointmentDays.ts'
 import { appointmentWhen } from '../lib/appointments.ts'
 import { telHref } from '../lib/contactLinks.ts'
@@ -74,7 +74,7 @@ function ReminderRow({ to, title, detail, warning, status, below, reminded, remi
             {reminded ? '再傳' : '提醒'}
           </a>
         ) : (
-          <button type="button" className="button button--line button--small" disabled={busy} aria-label={`產生連結再提醒${who}`} onClick={onCreateLink}>
+          <button type="button" className="button button--primary button--small" disabled={busy} aria-label={`產生連結再提醒${who}`} onClick={onCreateLink}>
             產生連結
           </button>
         )}
@@ -94,7 +94,6 @@ function TomorrowReminders() {
   const tomorrow = addDays(today, 1)
   const [data, setData] = useState<DayReminders | null>(null)
   const [crewTokens, setCrewTokens] = useState<Record<number, string>>({})
-  const [progressTokens, setProgressTokens] = useState<Record<number, string>>({})
   const [reminded, setReminded] = useState<string[]>(() => loadReminded(today))
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -125,6 +124,12 @@ function TomorrowReminders() {
       setError(errorMessage(failure))
     }
     setBusy('')
+  }
+
+  function recordSent({ id }: AppointmentReminder) {
+    const keep = ({ sentAt }: Pick<Appointment, 'sentAt'>) =>
+      setData((current) => current && { ...current, appointments: current.appointments.map((entry) => (entry.id === id && !entry.intakeId ? { ...entry, sentAt } : entry)) })
+    void visitsApi.recordAppointmentSent(id).then(keep, () => undefined)
   }
 
   function paySaved(id: number, saved: CrewAssignment) {
@@ -209,7 +214,6 @@ function TomorrowReminders() {
 
   function appointmentRow(appointment: AppointmentReminder) {
     const key = appointmentReminderKey(appointment)
-    const token = progressTokens[appointment.caseId] || appointment.progressToken
     return (
       <ReminderRow
         key={key}
@@ -220,16 +224,13 @@ function TomorrowReminders() {
         below={<AgendaLink caseId={appointment.caseId} name={appointment.caseName} />}
         reminded={reminded.includes(key)}
         who={`業主${appointment.title}`}
-        message={token || appointment.agreed ? appointmentReminderMessage(appointment, token) : null}
-        busy={busy === key}
+        message={appointmentReminderMessage(appointment, appointment.progressToken)}
+        busy={false}
         phone={appointment.clientPhone}
-        onCreateLink={() =>
-          createLink(key, async () => {
-            const link = await casePageApi.progressLink(appointment.caseId)
-            setProgressTokens((tokens) => ({ ...tokens, [appointment.caseId]: link.token }))
-          })
-        }
-        onReminded={() => markReminded(key)}
+        onReminded={() => {
+          markReminded(key)
+          recordSent(appointment)
+        }}
       />
     )
   }

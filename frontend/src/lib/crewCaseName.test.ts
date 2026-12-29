@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clientInCaseName } from './crewCaseName.ts'
+import { autoCaseName, clientInCaseName } from './crewCaseName.ts'
 
 describe('a case name that tells the crew who the client is', () => {
   it.each([
@@ -21,5 +21,19 @@ describe('a case name that tells the crew who the client is', () => {
     ['', '王小明', ''],
   ])('says nothing about %s', (name, clientName, address) => {
     expect(clientInCaseName({ name, clientName, address })).toBeNull()
+  })
+})
+
+describe('a case nobody named', () => {
+  it.each([
+    ['陳小姐', '板橋', '板橋 陳小姐'],
+    ['陳小姐', '', '陳小姐'],
+    ['', '板橋', '板橋'],
+    ['陳小姐', '台北市信義區松仁路 100 號', '信義區住宅'],
+    ['陳小姐', '台中市文心路四段 100 號 5 樓', '台中市 陳小姐'],
+    ['陳小姐', '文心路四段 100 號 5 樓', '陳小姐'],
+    ['', '', ''],
+  ])('client %s at %s is called %s', (clientName, address, name) => {
+    expect(autoCaseName({ clientName, address })).toBe(name)
   })
 })

@@ -17,5 +17,4 @@
 ## 實作
 
 - 後端 `store.Payable` 新增 `claimRecordedOn`、`dueOn`；`listPayables` LEFT JOIN `crew_claims` 算出兩者，`ListDuePayables` 改成以 `dueOn ≤ 今天（台北）` 篩選、依 `dueOn` 排序。
-- 前端 `duePayables` 改用 `dueOn`；`duePayableText` 對請款款項顯示「師傅請款記帳已 N 天、還沒付」。
 - 單筆與批次記成支出的預計付款日欄位提示「沒填的話，記帳 7 天後首頁會提醒你付款」。

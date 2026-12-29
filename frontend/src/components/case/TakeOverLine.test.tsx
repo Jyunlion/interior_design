@@ -12,6 +12,12 @@ it('says who took over on which day and what they looked at', () => {
   expect(screen.queryByRole('link')).toBeNull()
 })
 
+it('keeps the way to a problem that was fixed without marking it as open', () => {
+  render(<TakeOverLine taken={{ ...taken, fine: false, issueId: 4, outcome: 'fixed', fixTrade: '木作' }} />)
+  expect(screen.getByText('回報的地方木作改好了')).not.toHaveClass('text-warning')
+  expect(screen.getByRole('link')).toBeInTheDocument()
+})
+
 it('leads to the reported problem', () => {
   render(<TakeOverLine taken={{ ...taken, fine: false, issueId: 4 }} />)
   expect(screen.getByText('回報有問題')).toBeInTheDocument()

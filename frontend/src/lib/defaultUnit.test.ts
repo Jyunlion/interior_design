@@ -41,19 +41,23 @@ describe('defaultUnitMatches', () => {
 describe('applyCatalogMatch', () => {
   it('fills unit, price, cost and spec but keeps the typed name and trade', () => {
     const item = draft('主臥插座新增', { trade: '弱電', note: '靠床頭' })
-    const applied = applyCatalogMatch(item, entry(1, '插座新增', '處', { unitPrice: 1500, unitCost: 900, brandModel: 'Panasonic' }), 0)
+    const applied = applyCatalogMatch(item, entry(1, '插座新增', '處', { unitPrice: 1500, unitCost: 900, brandModel: 'Panasonic' }), { areaPing: 0, spaces: [] })
     expect(applied).toEqual({ ...item, unit: '處', unitPrice: '1500', unitCost: '900', brandModel: 'Panasonic' })
   })
 
   it('keeps a changed quantity and existing values the library leaves empty', () => {
     const item = draft('插座新增', { trade: '', quantity: '4', brandModel: '國際牌', unitCost: '800' })
-    const applied = applyCatalogMatch(item, entry(1, '插座新增', '處', { unitPrice: 0 }), 0)
+    const applied = applyCatalogMatch(item, entry(1, '插座新增', '處', { unitPrice: 0 }), { areaPing: 0, spaces: [] })
     expect(applied).toEqual({ ...item, trade: '水電', unit: '處', unitPrice: '5000', unitCost: '800', brandModel: '國際牌', quantity: '4' })
   })
 
   it('uses the case area for area units when quantity is untouched', () => {
-    const applied = applyCatalogMatch(draft('天花板'), entry(3, '天花板', '坪', { trade: '木作' }), 30)
+    const applied = applyCatalogMatch(draft('天花板'), entry(3, '天花板', '坪', { trade: '木作' }), { areaPing: 30, spaces: [] })
     expect(applied.quantity).toBe('30')
     expect(applied.unit).toBe('坪')
+  })
+
+  it('asks for the quantity of wall work instead of leaving one ping', () => {
+    expect(applyCatalogMatch(draft('壁面乳膠漆'), entry(3, '壁面乳膠漆', '坪', { trade: '油漆' }), { areaPing: 30, spaces: [] }).quantity).toBe('')
   })
 })

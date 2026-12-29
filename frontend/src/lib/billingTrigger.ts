@@ -4,7 +4,12 @@ import { formatDate, formatMoney } from './format.ts'
 import { installmentLabel, billingReadyMilestones } from './installments.ts'
 import { reportedTransferTotal, paymentShortfall } from './paymentText.ts'
 
+const settledName = '業主簽結算單'
+
 export function triggerName(trigger: Pick<MilestoneTrigger, 'kind' | 'trade'>): string {
+  if (trigger.kind === 'settled') {
+    return settledName
+  }
   if (trigger.kind === 'accepted') {
     return '驗收完成'
   }
@@ -20,6 +25,9 @@ export function triggerName(trigger: Pick<MilestoneTrigger, 'kind' | 'trade'>): 
 const reportedText = '，師傅已回報，你確認完工後就能請款'
 
 export function triggerSettingLabel(trigger: MilestoneTrigger): string {
+  if (trigger.settled && trigger.metOn) {
+    return `請款時機：${settledName}，${monthDay(trigger.metOn)} 已達成`
+  }
   const met = trigger.metOn ? `，${monthDay(trigger.metOn)} 已達成` : ''
   return `請款時機：${triggerName(trigger)}${trigger.implied && trigger.trade ? '（照期名）' : ''}${trigger.reported ? reportedText : met}`
 }
@@ -28,7 +36,7 @@ export function metConditionText({ trigger, retentionDue, retentionDueOn }: Paym
   if (retentionDue && retentionDueOn) {
     return `保留款到期 ${monthDay(retentionDueOn)}`
   }
-  return trigger?.metOn ? `${triggerName(trigger)} ${monthDay(trigger.metOn)}` : ''
+  return trigger?.metOn ? `${trigger.settled ? settledName : triggerName(trigger)} ${monthDay(trigger.metOn)}` : ''
 }
 
 export const milestoneSplitAnchor = 'milestone-split'

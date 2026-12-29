@@ -5,7 +5,6 @@ import type { FamilyOpinion, Proposal } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import BoardLink from '../components/board/BoardLink.tsx'
 import ErrorText from '../components/ErrorText.tsx'
-import LineShareLink from '../components/LineShareLink.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ClientBrief from '../components/proposal/ClientBrief.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
@@ -22,17 +21,17 @@ import { schemeBoardPath } from '../lib/boardPaths.ts'
 import { caseTabBack, keepAgenda } from '../lib/agendaPath.ts'
 import { loadClientTaste } from '../lib/clientTaste.ts'
 import { formatDateTime, formatNearDateTime } from '../lib/format.ts'
-import { openedLabel } from '../lib/linkOpens.ts'
 import { chosenText, decidedInPerson, proposalMessage, reactionSummary, repliedAt } from '../lib/proposals.ts'
 import { presentPath } from '../lib/proposalSlides.ts'
 import { spaceBackPath } from '../lib/spacePaths.ts'
-import { messageWithLink } from '../lib/share.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
 import { casePageApi } from '../api/casePage.ts'
 import { designApi } from '../api/design.ts'
 import { errorMessage } from '../api/request.ts'
 import { useLinkOpens } from '../lib/useLinkOpens.ts'
+import SeenBy from '../components/SeenBy.tsx'
+import SendDocumentLink from '../components/SendDocumentLink.tsx'
 
 function InPersonNotice({ proposal, onUndone }: { proposal: Proposal; onUndone: (proposal: Proposal) => void }) {
   const [busy, setBusy] = useState(false)
@@ -165,7 +164,7 @@ function ProposalPage() {
       <PageHeader title={title} backTo={backTo} actions={<BoardLink to={schemeBoardPath(proposal.caseId, proposal.id)} />} />
       {inPerson && <InPersonNotice proposal={proposal} onUndone={setLoaded} />}
       {awaiting && !inPerson && (
-        <SentShareCard token={proposal.shareToken ?? ''} message={message} needs={[caseInfo]} opened={openedLabel(findOpen('proposal', proposal.id))} />
+        <SentShareCard token={proposal.shareToken ?? ''} message={message} needs={[caseInfo]} link={findOpen('proposal', proposal.id)} />
       )}
       {!awaiting && (
         <p className="row proposal-reply">
@@ -207,7 +206,7 @@ function ProposalPage() {
           </Link>
         )}
       </div>
-      {proposal.designerNote && <p className="hint pre-wrap">內部備註（業主看不到）：{proposal.designerNote}</p>}
+      {proposal.designerNote && <p className="hint pre-wrap">內部備註<SeenBy who="me" /> {proposal.designerNote}</p>}
       <ProposalOverview key={`overview-${proposal.id}`} proposal={proposal} family={family.value ?? noOpinions} />
       {proposal.status === 'sent' && !newerId && !inPerson && <ProposalDelete label={proposal.title} linkSent onDelete={remove} />}
       {!newerId && (
@@ -216,9 +215,7 @@ function ProposalPage() {
             改成第 {proposal.version + 1} 版
           </button>
           {awaiting && (
-            <LineShareLink className="button button--line" message={messageWithLink(message, proposal.shareToken ?? '')} needs={[caseInfo]}>
-              傳到 LINE
-            </LineShareLink>
+            <SendDocumentLink token={proposal.shareToken ?? ''} message={message} needs={[caseInfo]} link={findOpen('proposal', proposal.id)} />
           )}
         </ActionBar>
       )}

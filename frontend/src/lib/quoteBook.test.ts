@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LineItemView, QuoteSample } from '../api/types.ts'
 import { firstView, itemSections } from './itemSections.ts'
-import { bookPhotos, leftOutNotes, samplesOf, tapeCuts } from './quoteBook.ts'
+import { bookPhotos, leftOutNotes, samplesOf, sharesOfWhole, shareText } from './quoteBook.ts'
 
 function item(name: string, change: Partial<LineItemView> = {}): LineItemView {
   return { trade: '木作', name, unit: '式', quantityMilli: 1000, unitPrice: 100, brandModel: '', note: '', amount: 100, ...change }
@@ -11,14 +11,15 @@ function sample(photoId: number, change: Partial<QuoteSample> = {}): QuoteSample
   return { space: '客廳', photoId, state: 'proposed', name: '地板', spec: '', ...change }
 }
 
-describe('tapeCuts', () => {
-  it('lays the parts end to end on one tape', () => {
-    expect(tapeCuts([50, 25, 25])).toEqual([{ start: 0, length: 0.5 }, { start: 0.5, length: 0.25 }, { start: 0.75, length: 0.25 }])
+describe('sharesOfWhole', () => {
+  it('gives each part its share, and a deduction none', () => {
+    expect(sharesOfWhole([50, 25, 25])).toEqual([0.5, 0.25, 0.25])
+    expect(sharesOfWhole([100, -20])).toEqual([1, 0])
+    expect(sharesOfWhole([0])).toEqual([0])
   })
 
-  it('gives a deduction no length', () => {
-    expect(tapeCuts([100, -20])).toEqual([{ start: 0, length: 1 }, { start: 1, length: 0 }])
-    expect(tapeCuts([0])).toEqual([{ start: 0, length: 0 }])
+  it('writes the share in percent', () => {
+    expect([0.354, 0.002, 0].map(shareText)).toEqual(['占 35%', '不到 1%', ''])
   })
 })
 

@@ -22,14 +22,14 @@ describe('QuotesTab', () => {
     const opens = [{ kind: 'quote', targetId: 4, firstOpenedAt: '2026-12-10T06:05:00Z', lastOpenedAt: '2026-12-10T06:05:00Z', openCount: 1 }]
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/link-opens') ? opens : quotes))),
+      vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/link-states') ? opens : quotes))),
     )
     render(
       <MemoryRouter>
         <QuotesTab caseData={caseData} />
       </MemoryRouter>,
     )
-    expect(await screen.findByText('業主 12/10 14:05 已讀')).toBeInTheDocument()
+    expect(await screen.findByText('業主看過 12/10 14:05')).toBeInTheDocument()
   })
 
   function stubCase(quoteStatuses: string[], payments: object, schedule: object[] = [], contracts: object[] = []) {
@@ -136,12 +136,14 @@ describe('QuotesTab', () => {
 
   const sentQuote = { id: 5, caseId: 7, version: 2, status: 'sent', total: 50000, confirmedBy: '', confirmedAt: null, sentAt: '2020-01-01T03:00:00Z', validUntil: '2020-01-31', expired: true, shareToken: 'tok' }
 
-  function stubSent(quote: object, older: object[] = []) {
+  const quoteLink = { kind: 'quote', targetId: 5, sentAt: '2020-01-01T03:05:00Z', openCount: 0 }
+
+  function stubSent(quote: object, older: object[] = [], link: object = quoteLink) {
     const calls: string[] = []
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       calls.push(`${init?.method ?? 'GET'} ${url}`)
-      return Promise.resolve(jsonResponse(url.endsWith('/valid-until') ? { ...quote, expired: false, validUntil: '2999-01-31' } : url.endsWith('/reminded') ? { ...quote, expired: false, lastRemindedAt: new Date().toISOString(), remindCount: 1 } : url.endsWith('/quotes') ? [quote, ...older] : []))
+      return Promise.resolve(jsonResponse(url.endsWith('/valid-until') ? { ...quote, expired: false, validUntil: '2999-01-31' } : url.endsWith('/reminded') ? { ...quote, expired: false, lastRemindedAt: new Date().toISOString(), remindCount: 1 } : url.endsWith('/quotes') ? [quote, ...older] : url.endsWith('/link-states') ? [link] : []))
     }))
     return calls
   }
@@ -155,7 +157,16 @@ describe('QuotesTab', () => {
     fireEvent.click(reminder)
     expect(await screen.findByText(/^上次提醒 .*共 1 次$/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'LINE 提醒業主' })).toBeNull()
-    expect(calls.filter((call) => !call.startsWith('GET'))).toHaveLength(2)
+    expect(calls.filter((call) => !call.startsWith('GET') && !call.includes('/share-links/'))).toHaveLength(2)
+  })
+
+  it('leads back to the quote while its link was never sent, instead of saying it waits for the client', async () => {
+    stubSent({ ...sentQuote, expired: false, validUntil: '2999-01-31' }, [], { ...quoteLink, sentAt: null })
+    render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
+    expect(await screen.findByRole('link', { name: '去傳給業主' })).toHaveClass('button--primary')
+    expect(screen.getByText('還沒傳給業主')).toBeInTheDocument()
+    expect(screen.queryByText('等待業主確認')).toBeNull()
+    expect(screen.queryByText(/傳出/)).toBeNull()
   })
 
   it.each([
@@ -172,7 +183,7 @@ describe('QuotesTab', () => {
   it('folds older versions and says which one is signed', async () => {
     stubSent(sentQuote, [{ ...sentQuote, id: 4, version: 1, status: 'confirmed', expired: false, total: 48000, confirmedBy: '林小姐', confirmedAt: '2020-01-01T03:00:00Z' }])
     render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
-    expect(await screen.findByText(/^第 1 版已簽/)).toHaveTextContent('NT$ 48,000')
+    expect(await screen.findByText(/^第 1 版已簽(?!名)/)).toHaveTextContent('NT$ 48,000')
     expect(screen.getByRole('heading', { name: '之前 1 版' }).closest('details')).not.toHaveAttribute('open')
   })
 })

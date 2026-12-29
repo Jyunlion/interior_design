@@ -1,6 +1,6 @@
 import type { PaymentMilestone, ShareInstallments, ShareOtherDue, ShareView, Studio } from '../../api/types.ts'
 import AdvanceItemList from '../AdvanceItemList.tsx'
-import BankAccount from '../BankAccount.tsx'
+import BankAccount from './BankAccount.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import InstallmentSchedule from './InstallmentSchedule.tsx'

@@ -1,6 +1,7 @@
 import type { CatalogItem } from '../api/types.ts'
 import { catalogSuggestions, suggestionQuery } from './catalogSuggestions.ts'
 import { fromCatalog, type DraftItem } from './items.ts'
+import { startingQuantity, type QuantityScope } from './startingQuantity.ts'
 
 export const defaultUnit = '式'
 export const defaultUnitListLimit = 5
@@ -25,8 +26,8 @@ export function defaultUnitMatches(drafts: DraftItem[], catalog: CatalogItem[]):
   })
 }
 
-export function applyCatalogMatch(item: DraftItem, match: CatalogItem, areaPing: number): DraftItem {
-  const filled = fromCatalog(match, areaPing)
+export function applyCatalogMatch(item: DraftItem, match: CatalogItem, scope: Omit<QuantityScope, 'space'>): DraftItem {
+  const filled = fromCatalog(match, startingQuantity(match, { ...scope, space: item.space }))
   const keepQuantity = item.quantity.trim() !== '' && item.quantity.trim() !== '1'
   return {
     ...item,

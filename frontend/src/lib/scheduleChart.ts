@@ -1,5 +1,5 @@
 import { daysBetween } from './todos.ts'
-import { formatDayRange } from './dateText.ts'
+import { monthDay } from './dateText.ts'
 
 export type ScheduleItem = { trade: string; startsOn: string; endsOn: string }
 
@@ -27,7 +27,7 @@ export function scheduleChart(items: ScheduleItem[], today: string): ScheduleCha
     const bar = {
       left: percent(daysBetween(from, item.startsOn) / span),
       width: percent((daysBetween(item.startsOn, item.endsOn) + 1) / span),
-      label: formatDayRange(item.startsOn, item.endsOn),
+      label: item.startsOn === item.endsOn ? monthDay(item.startsOn) : `${monthDay(item.startsOn)}～${monthDay(item.endsOn)}`,
     }
     const row = rows.find((r) => r.trade === item.trade)
     if (row) {

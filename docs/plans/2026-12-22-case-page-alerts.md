@@ -24,5 +24,3 @@
 
 ## 技術設計
 - `lib/caseAlerts.ts`：`CaseAlert` 型別、排序與收合。`lib/caseSummaryAlerts.ts`：由案件摘要算出的提醒；`lib/caseAlertSources.ts`：各區塊回報的提醒；`lib/caseAlertLines.ts`：合併重複的列。`lib/useCaseAlerts.ts`：合併摘要與各區塊以 `onAlerts` 回報的提醒，同 key 以區塊回報的為準。
-- `lib/useCaseSection.ts`：哪個區塊展開（點列或 `#錨點`）。
-- `lib/todayTasks.ts`：`focusReason`、`focusPath`；`lib/recentActivity.ts`：`groupActivities`。

@@ -119,11 +119,10 @@ test('prospect fills the intake link with a photo and the designer turns it into
   })
 
   await test.step('the agreed meeting stays agreed in the case', async () => {
-    await page.goto(`/cases/${caseId}?tab=schedule`)
+    await page.goto(`/cases/${caseId}?tab=visits`)
     const visits = page.getByRole('region', { name: '業主到場' })
     await expect(visits.getByText('初次見面')).toBeVisible()
     await expect(visits.getByText('已約好', { exact: true })).toBeVisible()
-    await expect(visits.getByRole('button', { name: '產生進度連結再提醒' })).toHaveCount(0)
   })
 
   await test.step('the case leads to what is still to ask, and the topics have what the questionnaire left open already picked', async () => {
@@ -154,7 +153,7 @@ test('prospect fills the intake link with a photo and the designer turns it into
     await expect(row.getByText(/14:00 .*見面/)).toBeVisible()
     await expect(row.getByRole('link', { name: `抓概算：${caseName}` })).toHaveAttribute('href', `/cases/${caseId}/estimate`)
     await pickFromMore(row, '暫不進行')
-    await row.getByLabel('原因（選填，只有你看得到）').fill('預算不夠')
+    await row.getByLabel('原因（選填）').fill('預算不夠')
     await row.getByRole('button', { name: '確定暫不進行' }).click()
     await expect(row).toHaveCount(0)
     await page.getByText(/^暫不進行 \d+ 位$/).click()

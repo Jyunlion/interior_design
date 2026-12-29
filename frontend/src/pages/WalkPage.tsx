@@ -7,7 +7,7 @@ import RoomTape from '../components/walk/RoomTape.tsx'
 import WalkLoad from '../components/walk/WalkLoad.tsx'
 import { walkTrades } from '../lib/defectWords.ts'
 import { keepRecord } from '../lib/keptRecord.ts'
-import { looked, nextRoom, notLookedAt, recordedOnWalk, type ThisVisit, walkRooms } from '../lib/punchWalk.ts'
+import { allLookedAt, looked, lookedText, nextRoom, recordedOnWalk, type ThisVisit, walkRooms } from '../lib/punchWalk.ts'
 import { useCamera } from '../lib/useCamera.ts'
 import { useHeldShot } from '../lib/useHeldShot.ts'
 import { type OpenWalk, punchTabPath, usePunchWalk } from '../lib/usePunchWalk.ts'
@@ -30,8 +30,6 @@ function Walk({ of, rooms: stored, items, crews, drafts }: OpenWalk) {
   const [first] = useState(() => (rooms.find((room) => !looked(room)) ?? rooms[0]).name)
   const at = Math.max(rooms.findIndex(({ name }) => name === (asked || first)), 0)
   const room = rooms[at]
-  const seen = rooms.filter((each) => each.known && looked(each)).length
-  const known = rooms.filter((each) => each.known).length
 
   const goTo = (name: string) => setParams({ room: name }, { replace: true })
   const finish = () => void navigate(`/cases/${of.id}/walk/end`, { state: { recorded } })
@@ -92,7 +90,7 @@ function Walk({ of, rooms: stored, items, crews, drafts }: OpenWalk) {
     <CameraView
       camera={camera}
       title={room.name}
-      place={known > 0 ? `看過 ${seen}／${known}` : undefined}
+      place={lookedText(rooms) || undefined}
       references={[]}
       ratio={null}
       blank="拍下要改的地方"
@@ -110,7 +108,7 @@ function Walk({ of, rooms: stored, items, crews, drafts }: OpenWalk) {
       swipe={swipe.handlers}
       onShot={shoot}
       onSkip={finish}
-      skipLabel={notLookedAt(rooms).length > 0 ? '先到這裡' : '走完了'}
+      skipLabel={allLookedAt(rooms) ? '走完了' : '結束'}
       onClose={ask}
     />
   )
@@ -120,7 +118,7 @@ function WalkPage() {
   const { load, walk, caseId } = usePunchWalk()
   const backTo = punchTabPath(caseId)
   if (!walk) {
-    return <WalkLoad title="走一圈" load={load} backTo={backTo} />
+    return <WalkLoad title="逐間拍缺失" load={load} backTo={backTo} />
   }
   return walk.of.archivedAt ? <Navigate to={backTo} replace /> : <Walk {...walk} />
 }

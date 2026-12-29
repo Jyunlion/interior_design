@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { MonthlyReport } from '../api/types.ts'
@@ -94,7 +94,7 @@ describe('MonthlyReportPage', () => {
     expect(unpaid.getByText('未付')).toBeInTheDocument()
     expect(unpaid.getByText('之後於 12/2 付清')).toBeInTheDocument()
     expect(within(screen.getByLabelText('期末應收')).getByText('逾期，29 天')).toBeInTheDocument()
-    expect(within(screen.getByLabelText('保留款可請款')).getByText('林宅・保留款')).toBeInTheDocument()
+    expect(within(screen.getByLabelText('保留款可請款')).getByRole('cell', { name: '林宅・保留款' })).toBeInTheDocument()
   })
 
   it('lists cases accepted this month with estimated against actual margin', async () => {
@@ -276,6 +276,19 @@ describe('MonthlyReportPage', () => {
     await screen.findByRole('heading', { name: '2026 年 11 月 收支月報' })
     fireEvent.click(screen.getByRole('button', { name: '列印／存 PDF' }))
     expect(print).toHaveBeenCalled()
+  })
+
+  it('folds long lists on screen but prints all of them', async () => {
+    const expenses = Array.from({ length: 14 }, (_, index) => ({ ...report.expenses[0], expenseId: index + 1 }))
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ...report, expenses }), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    const section = within(await screen.findByRole('region', { name: '支出明細' }))
+    expect(section.getAllByRole('row')).toHaveLength(11)
+    act(() => void window.dispatchEvent(new Event('beforeprint')))
+    expect(section.getAllByRole('row')).toHaveLength(15)
+    act(() => void window.dispatchEvent(new Event('afterprint')))
+    fireEvent.click(section.getByRole('button', { name: '顯示全部 14 筆' }))
+    expect(section.getAllByRole('row')).toHaveLength(15)
   })
 
   it('shows studio costs apart from the cases, and what is left after them', async () => {

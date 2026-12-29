@@ -21,6 +21,7 @@
 
 .money-fold__summary::after {
   content: "▾";
+  margin-left: 0;
   color: var(--primary);
 }
 

@@ -33,7 +33,7 @@ describe('DesignAgreementView', () => {
 
   it('asks to contact the designer when it has expired', () => {
     renderView({ validUntil: '2026-12-21', expired: true })
-    expect(screen.getByText('委託單有效至 2026/12/21，已過期，請聯絡設計師更新')).toBeInTheDocument()
+    expect(screen.getByText('委託單有效至 2026/12/21，已經過期，更新後才能簽')).toBeInTheDocument()
     expect(screen.getByText('已過期')).toBeInTheDocument()
     expect(signButton()).toBeNull()
   })
@@ -62,7 +62,7 @@ describe('DesignAgreementView', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderView({}, { canAsk: true, items: [answered] })
     expect(screen.getByText('設計師回覆：可以')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '先問設計師' }))
+    fireEvent.click(screen.getByRole('button', { name: '簽名前先問設計師' }))
     expect(screen.queryByLabelText('位置（選填）')).toBeNull()
     fireEvent.change(screen.getByLabelText('想問什麼'), { target: { value: '圖什麼時候好？' } })
     fireEvent.change(screen.getAllByLabelText('您的姓名')[0], { target: { value: '王太太' } })

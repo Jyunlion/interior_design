@@ -1,0 +1,148 @@
+@media screen and (max-width: 599px) {
+  .report-table {
+    font-size: 0.9375rem;
+  }
+
+  .report-table__sub,
+  .report-table__receipt,
+  .report-table thead th {
+    font-size: 0.8125rem;
+  }
+
+  .report-table__joint {
+    display: none;
+  }
+
+  .report-table__detail {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+
+  .report-table--beside,
+  .report-table--below,
+  .report-table--receipts {
+    display: block;
+  }
+
+  :is(.report-table--beside, .report-table--below, .report-table--receipts) > :is(tbody, tfoot) {
+    display: block;
+  }
+
+  :is(.report-table--beside, .report-table--below, .report-table--receipts) > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  :is(.report-table--beside, .report-table--below, .report-table--receipts) > :is(tbody, tfoot) > tr {
+    display: grid;
+    column-gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  :is(.report-table--beside, .report-table--below, .report-table--receipts) > :is(tbody, tfoot) > tr > :is(td, th) {
+    padding: 0;
+    border: 0;
+  }
+
+  .report-table > tbody:first-of-type > tr:first-child {
+    border-top: 1px solid var(--ink);
+  }
+
+  .report-table > tfoot > tr:first-child {
+    border-bottom: 0;
+  }
+
+  .report-table [data-label]::before {
+    content: attr(data-label) ' ';
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .report-table [data-lead]::before {
+    content: attr(data-lead) ' ';
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  .report-table [data-label] {
+    font-size: 0.8125rem;
+  }
+
+  .report-table--beside > :is(tbody, tfoot) > tr {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .report-table--beside > :is(tbody, tfoot) > tr > :first-child {
+    grid-row: 1 / -1;
+  }
+
+  .report-table--beside > :is(tbody, tfoot) > tr > .num {
+    grid-column: 2;
+  }
+
+  .report-table--below > :is(tbody, tfoot) > tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+
+  .report-table--below > tbody > tr > :first-child > .report-table__sub {
+    white-space: nowrap;
+  }
+
+  .report-table .close-check__period {
+    margin-block: -10px;
+  }
+
+  .report-table--below > :is(tbody, tfoot) > tr > :first-child {
+    grid-area: 1 / 1;
+  }
+
+  .report-table--below > :is(tbody, tfoot) > tr > .report-table__lead {
+    grid-area: 1 / 2;
+  }
+
+  .report-table--below > :is(tbody, tfoot) > tr > [data-label] {
+    text-align: left;
+  }
+
+  .report-table--below > :is(tbody, tfoot) > tr > [data-label] + [data-label] {
+    text-align: right;
+  }
+
+  .report-table--receipts > tbody > tr {
+    grid-template-columns: 2.5rem 1fr auto;
+  }
+
+  .report-table--receipts > tbody > tr > .report-table__receipt {
+    grid-area: 2 / 2 / auto / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 12px;
+  }
+
+  .report-table--receipts > tbody > tr > .num {
+    grid-area: 1 / 3;
+  }
+}
+
+.report-table--months tr > :first-child {
+  white-space: nowrap;
+}
+
+@media screen and (max-width: 379px) {
+  .report-table--months {
+    font-size: 0.8125rem;
+  }
+
+  .report-table--months tr > :is(td, th) {
+    padding-inline: 2px;
+  }
+}

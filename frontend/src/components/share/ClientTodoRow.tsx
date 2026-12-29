@@ -1,15 +1,11 @@
 import type { ClientTodo, ClientTodoKind } from '../../api/types.ts'
-import { clientTodoDeadline, clientTodoSubject, clientTodoTitle, stillDue, stopsWorkText } from '../../lib/clientTodoList.ts'
-import { clientFeedbackAnchor } from '../../lib/clientFeedback.ts'
+import { clientTodoDeadline, clientTodoSubject, clientTodoTitle, stillDue, stopsWorkText, todoPlaces } from '../../lib/clientTodoList.ts'
 import { wholeAmounts, changeAmountText } from '../../lib/format.ts'
 import Money from '../Money.tsx'
 import { NextDecision } from './DecideBy.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import FoldLink from './FoldLink.tsx'
-import { itemSizesAnchor, clientItemsAnchor } from '../../lib/casePlaces.ts'
 import { dismissedReportBrief, transferPendingText } from '../../lib/paymentText.ts'
-
-const anchors: Partial<Record<ClientTodoKind, string>> = { client_item: clientItemsAnchor, item_sizes: itemSizesAnchor, feedback: clientFeedbackAnchor }
 
 function TodoAmount({ kind, amount }: { kind: ClientTodoKind; amount: number }) {
   return kind === 'change_order' ? <span className="money">{changeAmountText(amount)}</span> : <Money amount={amount} />
@@ -30,18 +26,18 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
         {due && (
           <span className={todo.overdue ? 'client-todos__passed' : 'muted'}>{due}</span>
         )}
-        {!todo.token && !anchors[todo.kind] && !todo.revising && <span className="muted">請向設計師索取連結</span>}
+        {!todo.token && !todoPlaces[todo.kind] && !todo.revising && <span className="muted">請向設計師索取連結</span>}
       </span>
       <span className="group__aside">
         {amount ? <TodoAmount kind={todo.kind} amount={amount} /> : null}
-        {(todo.token || anchors[todo.kind]) && <span className="chevron" aria-hidden="true">›</span>}
+        {(todo.token || todoPlaces[todo.kind]) && <span className="chevron" aria-hidden="true">›</span>}
       </span>
     </>
   )
 }
 
 function ClientTodoRow({ todo }: { todo: ClientTodo }) {
-  const anchor = anchors[todo.kind]
+  const anchor = todoPlaces[todo.kind]
   if (anchor) {
     return (
       <FoldLink className="group__link" to={anchor}>

@@ -29,35 +29,50 @@ export function punchDrafts(drafts: QuickDraft[], caseId: number): QuickDraft[] 
   return drafts.filter(({ kind, caseId: of }) => of === caseId && (kind === 'punch' || kind === 'room' || kind === 'recheck'))
 }
 
-function placesToWalk(rooms: PunchRoom[], extra: string): { name: string; known: boolean }[] {
-  const known = rooms.filter(({ kind }) => kind === 'room').map(({ name }) => name)
-  const guessed = roomsToInspect(known).filter((name) => !known.includes(name))
-  const added = extra && ![...known, ...guessed].includes(extra) ? [extra] : []
-  return [...known.map((name) => ({ name, known: true })), ...[...guessed, ...added].map((name) => ({ name, known: false }))]
+type Place = { name: string; known: boolean }
+
+function placesToWalk(rooms: PunchRoom[], extra: string): Place[] {
+  const own = rooms.filter(({ kind }) => kind === 'room')
+  const planned = own.filter(({ fromDefects }) => !fromDefects).map(({ name }) => name)
+  const names = [...new Set([...planned, ...roomsToInspect(planned), ...own.map(({ name }) => name), ...rooms.filter(({ kind, name }) => kind === 'unplaced' && name).map(({ name }) => name), ...(extra ? [extra] : [])])]
+  return names.map((name) => ({ name, known: own.some((room) => room.name === name) }))
 }
 
 export function walkRooms({ rooms, items, drafts, visit, extra = '', now = Date.now() }: Round): WalkRoom[] {
   const start = roundStart([...itemMoments(items), ...rooms.map(({ clearedAt }) => clearedAt)], now)
   const recent = new Set(items.filter(({ createdAt }) => since(createdAt, start)).map(({ id }) => id))
-  return placesToWalk(rooms, extra).map(({ name, known }) => {
-    const stored = rooms.find((room) => room.name === name)
-    const waiting = drafts.filter(({ kind, value }) => kind === 'punch' && (value as PunchItemInput | null)?.location === name).length
-    const checked = drafts.filter(({ kind, value }) => kind === 'room' && (value as PunchRoomInput | null)?.room === name).sort((a, b) => Number(b.id) - Number(a.id))[0]
-    return {
-      name,
-      known,
-      found: Math.max((stored?.itemIds.filter((id) => recent.has(id)).length ?? 0) + waiting, visit?.found[name] ?? 0),
-      clear: visit?.clear[name] ?? (checked?.value as PunchRoomInput | undefined)?.clear ?? since(stored?.clearedAt, start),
-    }
-  })
+  const typedIn = new Set(rooms.filter(({ kind }) => kind === 'unplaced').map(({ name }) => name))
+  return placesToWalk(rooms, extra)
+    .map(({ name, known }) => {
+      const stored = rooms.find((room) => room.name === name)
+      const waiting = drafts.filter(({ kind, value }) => kind === 'punch' && (value as PunchItemInput | null)?.location === name).length
+      const checked = drafts.filter(({ kind, value }) => kind === 'room' && (value as PunchRoomInput | null)?.room === name).sort((a, b) => Number(b.id) - Number(a.id))[0]
+      return {
+        name,
+        known,
+        found: Math.max((stored?.itemIds.filter((id) => recent.has(id)).length ?? 0) + waiting, visit?.found[name] ?? 0),
+        clear: visit?.clear[name] ?? (checked?.value as PunchRoomInput | undefined)?.clear ?? since(stored?.clearedAt, start),
+      }
+    })
+    .filter((room) => room.known || room.name === extra || !typedIn.has(room.name) || looked(room))
 }
+
+const listIsGuessed = (rooms: WalkRoom[]) => rooms.some((room) => !room.known && !looked(room))
 
 export function nextRoom(rooms: WalkRoom[], current: string): string | null {
   const at = rooms.findIndex(({ name }) => name === current)
-  if (!rooms.some(({ known }) => known)) {
-    return rooms[at + 1]?.name ?? null
-  }
-  return [...rooms.slice(at + 1), ...rooms.slice(0, Math.max(at, 0))].find((room) => room.known && !looked(room))?.name ?? null
+  const ahead = rooms.slice(at + 1).filter((room) => !looked(room))
+  const passed = rooms.slice(0, Math.max(at, 0)).filter((room) => room.known && !looked(room))
+  return [...ahead, ...passed][0]?.name ?? null
+}
+
+export function lookedText(rooms: WalkRoom[]): string {
+  const seen = rooms.filter(looked).length
+  return listIsGuessed(rooms) ? (seen > 0 ? `看過 ${seen} 間` : '') : `看過 ${seen}／${rooms.length}`
+}
+
+export function allLookedAt(rooms: WalkRoom[]): boolean {
+  return rooms.every(looked)
 }
 
 export function notLookedAt(rooms: WalkRoom[]): string[] {

@@ -15,6 +15,7 @@ type Props = {
   opened: boolean
   withSpace: boolean
   saved: string
+  onAddOption: () => void
   onOpen: () => void
   onPhotoAdded: () => void
 }
@@ -38,11 +39,12 @@ function Swatches({ place }: { place: MaterialPlace }) {
   )
 }
 
-function MaterialTile({ place, to, linkState, replace, opened, withSpace, saved, onOpen, onPhotoAdded }: Props) {
+function MaterialTile({ place, to, linkState, replace, opened, withSpace, saved, onAddOption, onOpen, onPhotoAdded }: Props) {
   const { id, location, item } = place
   const open = isOpenPlace(place)
   const price = decidedPrice(place)
   const bare = photographable(place)
+  const alone = place.state === 'choosing' && place.current.length === 1 && Boolean(place.current[0].unasked)
   const pictured = place.current.some(({ photoIds }) => photoIds.length > 0)
   return (
     <li className={`material-tile${open ? ' material-tile--open' : ''}${pictured ? '' : ' material-tile--plain'}`}>
@@ -61,6 +63,11 @@ function MaterialTile({ place, to, linkState, replace, opened, withSpace, saved,
         <span className="material-tile__saved" role="status">
           ✓ {saved}
         </span>
+      )}
+      {alone && (
+        <button type="button" className="button button--quiet button--small material-tile__option" aria-label={`再加一款讓業主選：${place.title}`} onClick={onAddOption}>
+          ＋ 再加一款
+        </button>
       )}
       {bare && <AddSelectionPhoto selection={bare} className="material-tile__add" onAdded={onPhotoAdded} />}
     </li>

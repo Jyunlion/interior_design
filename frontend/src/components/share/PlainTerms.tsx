@@ -6,9 +6,10 @@ function PlainTerms({ texts }: { texts: string[] }) {
   if (found.length === 0) {
     return null
   }
+  const names = found.map(({ term }) => term)
   return (
     <details className="help-fold plain-terms">
-      <summary>名詞說明：{found.map(({ term }) => term).join('、')}</summary>
+      <summary>名詞說明：{names.slice(0, 3).join('、')}{names.length > 3 && ` 等 ${names.length} 個`}</summary>
       <dl>
         {found.map(({ term, meaning }) => (
           <div key={term}>

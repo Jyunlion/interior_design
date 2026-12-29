@@ -29,7 +29,7 @@ function CrewDoors({ doors, changed }: { doors?: ShareCrewDoors; changed: boolea
       id="crew-doors-title"
       title="室內門"
       standing={confirmedStanding(doors, lines.filter(doorPending).length, words, lines.filter((line) => !doorPending(line) && doorMissing(line).length > 0).length)}
-      open={changed}
+      changed={changed}
       intro={lines.length > 0 && `${doorsTotalText(lines)}。尺寸是門洞，單位公分。${swingHint}`}
       lines={lines}
       show={(line) => <DoorLineText line={line} />}

@@ -1,5 +1,5 @@
 import type { Appointment, AppointmentReminder, CrewAssignment, CrewReminder, DayReminders, DayWrapUp, PayNotice, SiteLog, SiteVisit, WrapUpAgreement, WrapUpCrewFix, WrapUpDelivery, WrapUpMissingDrawings, WrapUpUnseenChange } from '../api/types.ts'
-import { appointmentWhen } from './appointments.ts'
+import { appointmentReplyState, appointmentWhen } from './appointments.ts'
 import { schedulePath } from './casePlaces.ts'
 import { fixerName, holdsUpNextCrew, nextCrewText } from './crewFixes.ts'
 import { contentSectionNames } from './crewSections.ts'
@@ -14,6 +14,7 @@ import { photoOnlySummary } from './quickLog.ts'
 import { crewPrefillLines } from './schedule.ts'
 import { stillUncovered, visitGroups } from './siteVisit.ts'
 import type { Ticks } from './siteVisitTicks.ts'
+import { caseVisitsPath } from './agendaPath.ts'
 
 export type HalfDoneVisit = { caseId: number; visit: SiteVisit; ticks: Ticks }
 
@@ -126,7 +127,7 @@ function crewItem(crew: CrewReminder): WrapUpItem {
 
 function appointmentItem(appointment: AppointmentReminder): WrapUpItem {
   const { intakeId, caseName, startsAt, title, place, reply } = appointment
-  const waiting = intakeId ? '還沒跟對方確認' : reply ? `業主想改到 ${appointmentWhen(reply)}` : '業主還沒回覆'
+  const waiting = intakeId ? '還沒跟對方確認' : reply ? `業主想改到 ${appointmentWhen(reply)}` : appointmentReplyState(appointment).label
   return {
     key: appointmentReminderKey(appointment),
     kind: 'appointment',
@@ -280,7 +281,7 @@ export function tomorrowPlan(visits: AppointmentReminder[], schedule: CrewAssign
       time: startsAt,
       what: intakeId ? `見${caseName || '新客'}` : `${caseName}・${title}`,
       place: place || caseAddress,
-      to: intakeId ? `/intakes?open=${intakeId}` : `/cases/${caseId}?tab=schedule`,
+      to: intakeId ? `/intakes?open=${intakeId}` : caseVisitsPath(caseId),
     })),
     ...crews.map((crew) => ({
       key: `crew-${crew.id}`,

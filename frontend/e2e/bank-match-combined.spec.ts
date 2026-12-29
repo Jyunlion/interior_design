@@ -116,7 +116,7 @@ test('two installments requested together are paid with one transfer, reported o
   expect(links).toHaveLength(2)
 
   await page.reload()
-  await expect(page.getByText('已請款', { exact: true })).toHaveCount(2)
+  await expect(page.getByText('還沒傳給業主', { exact: true })).toHaveCount(2)
   await expect(page.getByRole('button', { name: /一起請款（\d+ 期）/ })).toHaveCount(0)
 
   const { client, clientPage, clientFailures } = await openClient(browser)

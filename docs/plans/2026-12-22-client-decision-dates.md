@@ -35,7 +35,6 @@
 
 - `material_selections` 多 `decide_by_set`（NULL＝照規則，空字串＝不要期限，日期＝設計師訂的）、`decide_seen_on`、`decide_seen_from`。
 - 新增表單的日期由後端預覽（`PreviewSelectionDecision`，和存檔後同一套計算）。
-- `store/selection_decisions.go`：工班進場日與材料交期跟著選材那一句查詢帶回來，首頁與進度連結的查詢次數、來回次數不變。
 - 開連結時，頁面資料裡的日期和看過的不同才寫一次 `decide_seen_*`；快取命中時也會記。
 
 | 方法 | 路徑 | 說明 |

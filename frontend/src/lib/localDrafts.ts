@@ -4,7 +4,7 @@ import { blankItem, type DraftItem } from './items.ts'
 import { measurementsBasis, type MeasurementDraft } from './measurements.ts'
 import { isFields, load, store } from './deviceStore.ts'
 
-export type LocalSiteLog = { logDate: string; summary: string; concealedWork: boolean; photoIds: number[]; stopReason?: StopReason | ''; crews?: string[]; captions?: PhotoCaptions; savedAt: string }
+export type LocalSiteLog = { logDate: string; summary: string; concealedWork: boolean; photoIds: number[]; stopReason?: StopReason | ''; onlyMe?: boolean; crews?: string[]; captions?: PhotoCaptions; savedAt: string }
 
 export type LocalQuote = { basis: string; drafts: DraftItem[]; terms: string; discount: string; taxRate?: number; designCreditApplied?: boolean; exclusions?: string[]; leftOut?: LeftOutItem[]; savedAt: string }
 
@@ -41,6 +41,7 @@ export function loadLocalSiteLog(caseId: number): LocalSiteLog | null {
       (v.stopReason === undefined || v.stopReason === '' || isStopReason(v.stopReason)) &&
       (v.crews === undefined || (Array.isArray(v.crews) && v.crews.every((crew) => typeof crew === 'string'))) &&
       (v.captions === undefined || isFields(v.captions)) &&
+      (v.onlyMe === undefined || typeof v.onlyMe === 'boolean') &&
       Array.isArray(v.photoIds) &&
       v.photoIds.every((id) => typeof id === 'number'),
   )

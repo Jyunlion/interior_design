@@ -19,6 +19,7 @@ import ClientRequestSection from './ClientRequestSection.tsx'
 import { useShareConfirm } from '../../lib/sharedPage.ts'
 import ConfirmForm from './ConfirmForm.tsx'
 import NextStep from './NextStep.tsx'
+import ExpiredAsk from './ExpiredAsk.tsx'
 import InstallmentSchedule from './InstallmentSchedule.tsx'
 import QuoteRevisionNotice from './QuoteRevisionNotice.tsx'
 import PriorEstimateNote from './PriorEstimateNote.tsx'
@@ -60,6 +61,7 @@ type OpeningProps = { quote: Quote; revision?: Revision; onSeeChanges: () => voi
 function QuoteOpening({ quote, revision, onSeeChanges, onSeeLeftOut, onSign }: OpeningProps) {
   const waiting = quote.status === 'sent'
   const { versionDiff, exclusions = [] } = quote
+  const blocked = quote.expired || quote.designCreditOutdated || revision !== undefined
   return (
     <div className="quote-opening">
       <p className="row">
@@ -72,19 +74,14 @@ function QuoteOpening({ quote, revision, onSeeChanges, onSeeLeftOut, onSign }: O
         <span>{totalLabel(quote.total, false, (quote.tax ?? 0) !== 0)}</span>
         <strong>{unbrokenMoney(quote.total)}</strong>
       </p>
-      {waiting && quote.validUntil && (
-        <p className={quote.expired ? 'notice notice--warning' : undefined}>
-          報價有效至 {formatValidUntil(quote.validUntil)}
-          {quote.expired && '，報價已過期，請聯絡設計師更新'}
-        </p>
-      )}
+      {waiting && quote.validUntil && !quote.expired && <p>報價有效至 {formatValidUntil(quote.validUntil)}</p>}
       {revision && <QuoteRevisionNotice version={quote.version} revision={revision} />}
       {waiting && quote.resentAt && <p className="notice">設計師已在 {formatDate(quote.resentAt)} 更新這份報價，請以這裡的內容和金額為準。</p>}
       {waiting && quote.designCreditOutdated && (
         <p className="notice notice--warning">設計委託單已換新版，折抵金額和這份報價不同，請等設計師更新報價後再簽。</p>
       )}
       {versionDiff && waiting && (
-        <button type="button" className="quote-opening__changes" onClick={onSeeChanges}>
+        <button type="button" className={`quote-opening__changes${blocked ? ' quote-opening__changes--calm' : ''}`} onClick={onSeeChanges}>
           {wholeAmounts(totalDeltaText(versionDiff.totalDelta))}
           <span className="no-print">，看改了什麼</span>
         </button>
@@ -113,12 +110,14 @@ function QuoteView({ token, quote, book = noBook, masthead, children, onUpdated,
   const changes = useRef<HTMLDivElement>(null)
   const leftOut = useRef<HTMLElement>(null)
   const signing = useRef<HTMLHeadingElement>(null)
+  const expired = quote.status === 'sent' && quote.expired
   const signable = quote.status === 'sent' && !quote.expired && !quote.designCreditOutdated && !readOnly
   return (
     <section className="quote-book">
       {masthead && <QuoteCover token={token} masthead={masthead} photo={book.photo} onOpen={viewing.open} />}
       {children}
       <QuoteOpening quote={quote} revision={revision} onSeeChanges={() => revealHeading(changes.current)} onSeeLeftOut={() => revealHeading(leftOut.current)} onSign={signable && masthead ? () => revealHeading(signing.current) : undefined} />
+      {expired && <ExpiredAsk token={token} name="報價" until={formatValidUntil(quote.validUntil)} questions={questions} onUpdated={onUpdated} />}
       {masthead && <QuoteDivision token={token} items={quote.items} samples={samples} />}
       <div className="quote-book__main stack">
         <QuoteItems token={token} items={quote.items} bySpace={quote.versionDiff && Boolean(quote.versionDiff.bySpace)} samples={samples} onOpenPhoto={viewing.open} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
@@ -149,8 +148,8 @@ function QuoteView({ token, quote, book = noBook, masthead, children, onUpdated,
         )}
         {quote.terms && <QuoteTerms terms={quote.terms} />}
         {installments && <InstallmentSchedule plan={installments} title={revision?.latestVersion ? `第 ${quote.version} 版的付款分期` : undefined} />}
-        {questions && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} question={beforeSigning} onUpdated={onUpdated} />}
-        {quote.status === 'sent' && quote.expired && questions && questions.items.length > 0 && <NextStep />}
+        {questions && !expired && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} question={beforeSigning} onUpdated={onUpdated} />}
+        {expired && questions && questions.items.length > 0 && <NextStep />}
         {signable && (
           <section className="quote-sign stack" aria-labelledby="quote-sign-title">
             <h2 id="quote-sign-title" ref={signing} tabIndex={-1} className="no-print">確認簽名</h2>

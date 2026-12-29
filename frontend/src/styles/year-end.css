@@ -1,0 +1,138 @@
+.year-end__left {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.check-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.check-list > li {
+  border-bottom: 1px solid var(--rule);
+}
+
+.check-row {
+  display: grid;
+  grid-template-columns: 20px 1fr auto 16px;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 0;
+  list-style: none;
+}
+
+.check-row::-webkit-details-marker {
+  display: none;
+}
+
+.check-row--done {
+  min-height: 48px;
+}
+
+.check-row__mark {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--tape);
+  border-radius: 50%;
+  background: var(--tape);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.check-row--done .check-row__mark {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--surface);
+}
+
+.check-row__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.check-row--done .check-row__title {
+  font-weight: 400;
+}
+
+.check-row__count {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.check-row__ok {
+  grid-column: 3 / -1;
+  color: var(--ok);
+  font-size: 0.875rem;
+}
+
+.check-records {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0 16px 32px;
+}
+
+.check-records .group__link {
+  padding-inline: 12px;
+}
+
+@media (max-width: 389px) {
+  .check-row {
+    column-gap: 8px;
+  }
+
+  .check-row__title {
+    font-size: 0.9375rem;
+  }
+
+  .check-row > .money {
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 599px) {
+  .check-records {
+    padding-left: 0;
+  }
+}
+
+@media print {
+  .check-records .button {
+    display: none;
+  }
+
+  .check-row {
+    break-after: avoid;
+  }
+
+  .check-row--done .check-row__mark {
+    color: var(--primary);
+  }
+
+  .check-records .group__link {
+    min-height: 0;
+    padding-block: 4px;
+    font-size: 10pt;
+    break-inside: avoid;
+  }
+
+  .check-records .group__main {
+    flex-direction: row;
+    gap: 12px;
+  }
+
+  .check-records .group {
+    overflow: visible;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+}

@@ -7,6 +7,7 @@ import CatalogPriceAdjust from '../components/CatalogPriceAdjust.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import LibrarySwitch from '../components/LibrarySwitch.tsx'
 import LoadedPart from '../components/LoadedPart.tsx'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PriceNewsBar from '../components/priceCheck/PriceNewsBar.tsx'
 import QuoteBundleManager from '../components/QuoteBundleManager.tsx'
@@ -36,6 +37,12 @@ const smallCatalog = 12
 const tradePlace = (item: CatalogItem) => `trade-${catalogGroupKey(item)}`
 const movedPrice = (before: CatalogItem, after: CatalogItem) => ({ id: after.id, oldPrice: before.unitPrice, newPrice: after.unitPrice, oldCost: before.unitCost, newCost: after.unitCost })
 const isUnpriced = (item: CatalogItem) => item.unitPrice === 0
+
+const sampleRows: SketchRow[] = [
+  { name: '平釘天花板', detail: '木作・坪', end: 'NT$ 3,800' },
+  { name: '浴室壁磚鋪貼', detail: '泥作・坪', end: 'NT$ 6,500' },
+  { name: '新增插座', detail: '水電・個', end: 'NT$ 2,200' },
+]
 
 function CatalogPage() {
   const [query, setQuery] = useState('')
@@ -229,7 +236,7 @@ function CatalogPage() {
       <QuoteBundleManager />
       {items.some((item) => item.unitPrice > 0) && <CatalogPriceAdjust onAdjusted={adjusted} />}
       {items.length > 0 && <StarterCatalogButton onAdded={reloaded} onError={setError} />}
-      <p className="hint">報價或變更單送出時，用到的項目和單價會自動存進來。比這裡便宜的不會改這裡，要降價請直接在這裡改。</p>
+      <p className="hint">送出報價時，新項目和漲價會自動存進來；降價要在這裡改。</p>
     </>
   )
   const priceNews = !editing && <PriceNewsBar key={priceEdits} />
@@ -313,10 +320,7 @@ function CatalogPage() {
       )}
       {!loaded && !error && items.length === 0 && <p className="muted">載入中…</p>}
       {loaded && items.length === 0 && !error && (
-        <>
-          <p className="empty">項目庫還是空的。先加入常用項目範本，報價時點選就好，不用每項手打；之後送出的報價也會自動存進來。</p>
-          <StarterCatalogButton prominent onAdded={reloaded} onError={setError} />
-        </>
+        <EmptySketch title="項目庫還是空的" rows={sampleRows} action={<StarterCatalogButton prominent onAdded={reloaded} onError={setError} />} />
       )}
       {filtering && <p className="hint">未定價項目加入報價後，送出前要填單價。</p>}
       {searching && items.length > 0 && (found.length > 0 ? <CatalogRows key={query} place="found" items={found} mark={mark} withTrade onEdit={edit} /> : <p className="empty">找不到「{query.trim()}」。</p>)}

@@ -75,6 +75,7 @@ type shareTextForm struct {
 }
 
 var shareWritesWithoutText = []string{
+	"POST /api/share/{token}/arrived",
 	"POST /api/share/{token}/design-dates-seen",
 	"POST /api/share/{token}/changes-seen",
 	"POST /api/share/{token}/intake-photos",

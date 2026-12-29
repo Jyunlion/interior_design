@@ -102,6 +102,20 @@ describe('TodayAgenda', () => {
     expect(screen.queryByRole('link', { name: '到場清單 ›' })).toBeNull()
   })
 
+  it('says when a crew got there, by its own tap or by looking over the site first', async () => {
+    const takeOver = { at: '2026-12-23T00:20:00Z' }
+    stubToday({
+      crews: [
+        crew(5, '木作', '2026-12-22', '2026-12-28', { arrivedAt: '2026-12-22T00:12:00Z', confirmedAt: '2026-12-20T00:00:00Z' }),
+        crew(6, '水電', '2026-12-23', '2026-12-24', { arrivedAt: '2026-12-23T00:12:00Z', confirmedAt: '2026-12-20T00:00:00Z' }),
+        crew(7, '泥作', '2026-12-23', '2026-12-24', { takeOver, confirmedAt: '2026-12-20T00:00:00Z' } as object),
+      ],
+    })
+    renderAgenda()
+    await screen.findByText('王宅・08:12 到工地')
+    expect(rowTexts()).toEqual(['進場水電王宅・08:12 到工地›', '進場泥作王宅・08:20 到工地›', '施工木作王宅・師傅已確認›'])
+  })
+
   it('says who comes when: visits by time, crews entering, crews at work, then deliveries', async () => {
     const calls = stubToday({
       visits: [visit(1, '15:00', '討論廚房配置', { place: '工作室' }), visit(2, '', '選材'), visit(3, '09:30', '丈量'), visit(4, '11:00', '', { intakeId: 9, caseName: '陳小姐', place: '板橋區文化路 1 號' })],
@@ -182,8 +196,8 @@ describe('TodayAgenda', () => {
 
     stubToday({ visits: [later], crews: [crew(5, '木作', '2026-12-20', '2026-12-28')] })
     const working = renderAgenda()
-    expect(await screen.findByRole('link', { name: '下一個約 12/29（二） 09:00 林宅 業主丈量 ›' })).toHaveAttribute('href', '/cases/2?tab=schedule')
-    expect(screen.getByText('今天沒有約人')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '下一個約 12/29（二） 09:00 林宅 業主丈量 ›' })).toHaveAttribute('href', '/cases/2?tab=visits')
+    expect(screen.queryByText(/^今天沒有/)).toBeNull()
     working.unmount()
 
     stubToday({ visits: [visit(3, '15:00', '選材'), newClient] })
@@ -203,7 +217,7 @@ describe('TodayAgenda', () => {
   it('drops a visit the client was told will move and asks for a new time', async () => {
     stubToday({ visits: [visit(3, '15:00', '選材', { moving: true })] })
     renderAgenda()
-    expect(await screen.findByRole('link', { name: '和林宅 業主約新時間（原本 12/23（三）） ›' })).toHaveAttribute('href', '/cases/2?tab=schedule&visit=3')
+    expect(await screen.findByRole('link', { name: '和林宅 業主約新時間（原本 12/23（三）） ›' })).toHaveAttribute('href', '/cases/2?tab=visits&visit=3')
     expect(screen.queryByRole('link', { name: /^15:00/ })).toBeNull()
     expect(screen.queryByRole('link', { name: /^下一個約/ })).toBeNull()
   })

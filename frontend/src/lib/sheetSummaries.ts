@@ -4,7 +4,7 @@ import { doorDetails, doorSizeMissing, isRequestedDoor, swingMissing } from './d
 import { airconDetails, airconMissing } from './aircons.ts'
 import { isRequestedAircon } from './airconUnits.ts'
 import { isRequestedLight, lengthMissing, lightDetails } from './lights.ts'
-import { mustsText, unsettledMusts } from './needs.ts'
+import { unsettledMusts } from './needs.ts'
 import { landingsToCheck } from './needLandings.ts'
 import { heightUndecided, requestedKind } from './outlets.ts'
 import { type SharedSpecs, sharedSpecs, type Spec } from './sharedSpecs.ts'
@@ -89,7 +89,7 @@ export function sharedAirconSpecs(aircons: AirconInput[]): SharedSpecs {
 export function needGaps(needs: Need[]): SheetGap[] {
   const musts = unsettledMusts(needs)
   return [
-    ...sheetGap(idsOf(musts), (count) => `${mustsText(musts)}還有 ${count} 項沒處理`),
+    ...sheetGap(idsOf(musts), (count) => `「一定要」還有 ${count} 項沒處理`),
     ...sheetGap(idsOf(landingsToCheck(needs.filter((need) => !musts.includes(need)))), (count) => `${count} 項需求接的東西改過或刪掉了`),
   ]
 }

@@ -3,7 +3,7 @@ import type { CatalogItem, Measurement } from '../api/types.ts'
 import { withPercent } from '../lib/expenses.ts'
 import { formatMoney, parseMoney } from '../lib/format.ts'
 import { fieldIssue } from '../lib/itemIssues.ts'
-import { draftMargin, usualPriceOf, type DraftItem, type ItemField } from '../lib/items.ts'
+import { draftMargin, lacksQuantity, usualPriceOf, type DraftItem, type ItemField } from '../lib/items.ts'
 import { itemSpaceChoices, measuredSpace } from '../lib/itemSpaces.ts'
 import { revealField } from '../lib/reveal.ts'
 import ErrorText from './ErrorText.tsx'
@@ -15,6 +15,7 @@ import Money from './Money.tsx'
 import MoneyField from './MoneyField.tsx'
 import MoneyReading from './MoneyReading.tsx'
 import { grossMargin } from '../lib/profitDrop.ts'
+import SeenBy from './SeenBy.tsx'
 
 export type FieldAlert = { key: string; field: ItemField; seq: number }
 
@@ -122,7 +123,7 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
       <div className={`item-row__numbers${allowDeduction ? ' item-row__numbers--deductible' : ''}`}>
         <label className="field">
           <span>數量</span>
-          <input ref={bindField('quantity')} className="input" inputMode="decimal" value={item.quantity} {...errorProps('quantity')} onChange={(event) => onUpdate({ quantity: event.target.value })} />
+          <input ref={bindField('quantity')} className={lacksQuantity(item) ? 'input input--unfilled' : 'input'} placeholder={lacksQuantity(item) ? '未填' : undefined} inputMode="decimal" value={item.quantity} {...errorProps('quantity')} onChange={(event) => onUpdate({ quantity: event.target.value })} />
         </label>
         <label className="field">
           <span>單位</span>
@@ -173,7 +174,12 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
             <input className="input" value={item.note} onChange={(event) => onUpdate({ note: event.target.value })} />
           </label>
           <MoneyField
-            label="成本單價（元，只有你看得到）"
+            label={
+              <>
+                成本單價（元）
+                <SeenBy who="me" />
+              </>
+            }
             inputRef={bindField('unitCost')}
             value={item.unitCost ?? ''}
             placeholder="工班或材料報價"

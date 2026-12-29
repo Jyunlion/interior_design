@@ -97,7 +97,7 @@ describe('WaitingOnClient', () => {
       { status: 200, headers: { 'Content-Type': 'application/json' } },
     ))))
     renderCard()
-    expect(await screen.findByRole('link', { name: '3 個到場時間' })).toHaveAttribute('href', '/cases/7?tab=schedule')
+    expect(await screen.findByRole('link', { name: '3 個到場時間' })).toHaveAttribute('href', '/cases/7?tab=visits')
     expect(screen.getByRole('heading', { name: '等業主處理 1' })).toBeInTheDocument()
   })
 

@@ -34,6 +34,7 @@ test('the air conditioning plan estimates sizes, agrees with the outlet list, go
     await expect(composer.getByText(/每坪抓 450–550 kcal\/h。西曬，多抓 10–20%/)).toBeVisible()
     await composer.getByRole('button', { name: '3.6 kW' }).click()
     await composer.getByRole('button', { name: '床尾上方' }).click()
+    await composer.getByText(/^室外機、排水/).click()
     await composer.getByRole('button', { name: '後陽台' }).click()
     await composer.getByRole('button', { name: '自然排水' }).click()
     await composer.getByRole('button', { name: '加入清單' }).click()
@@ -41,6 +42,7 @@ test('the air conditioning plan estimates sizes, agrees with the outlet list, go
     await composer.getByRole('group', { name: '空間' }).getByRole('button', { name: '客廳', exact: true }).click()
     await composer.getByRole('button', { name: '吊隱式' }).click()
     await composer.getByLabel('冷房能力（kW）').fill('5.6')
+    await composer.getByText(/^室外機、排水/).click()
     await composer.getByRole('button', { name: '排水器抽水' }).click()
     await composer.getByRole('button', { name: '加入清單' }).click()
     await expect(page.getByRole('region', { name: '客廳', exact: true })).toContainText('室外機在後陽台・排水器抽水・220V 專用迴路')
@@ -61,7 +63,7 @@ test('the air conditioning plan estimates sizes, agrees with the outlet list, go
       await expect(crewPage.getByRole('region', { name: '先不要做' })).toContainText('業主還沒確認冷氣的位置和大小，先不要配管、拉冷氣的電')
       await expect(crewPage.getByText('3.6 kW')).toHaveCount(0)
     }
-    await page.getByRole('button', { name: '傳給業主確認' }).click()
+    await page.getByRole('button', { name: /^傳給業主確認$|^先請業主確認/ }).click()
     await expect(page.getByRole('link', { name: '傳到 LINE' })).toHaveAttribute('href', new RegExp(encodeURIComponent('1 項定好了，還有 1 項沒定')))
     await sendToLine(page.getByRole('link', { name: '傳到 LINE' }))
     const { shareToken } = (await (await page.request.get(`/api/cases/${caseId}/aircons`)).json()) as { shareToken: string }
@@ -73,7 +75,7 @@ test('the air conditioning plan estimates sizes, agrees with the outlet list, go
     await question.getByLabel('想問什麼').fill('客廳會不會很吵？')
     await question.getByLabel('您的姓名').fill('林小姐')
     await question.getByRole('button', { name: '送給設計師' }).click()
-    await expect(clientPage.getByText('設計師已收到，會再跟您確認。')).toBeVisible()
+    await expect(clientPage.getByText('設計師已收到，回覆會寫在這裡。')).toBeVisible()
     await clientPage.getByLabel('您的姓名').fill('林小姐')
     await clientPage.getByRole('button', { name: '確認定好的 1 項' }).click()
     await expect(clientPage.getByRole('heading', { name: '冷氣配置表（第 1 版）' })).toBeVisible()

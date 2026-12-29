@@ -52,13 +52,10 @@
 
 - `store.Store.concurrently(ctx, steps...)`：用 `errgroup` 同時跑互不相依的讀取；`Store` 包著 `ReadSnapshot` 的單一交易時改成逐一執行（同一條連線不能同時查）。考慮過把多句併成一句大 SQL，改動大、難維護，且不會比並行少多少時間，不採用。
 - 套用處：
-  - `queryCasesWithSummary`：主查詢之後的保留款、逾期收款、點工未付、可請款四個補充查詢一起跑。
   - `ClientTodoSourcesForCases`：11 個業主待辦來源一起跑（案件列表、案件頁都用到）。
-  - `DayReminders`：分兩輪（工班／行程／叫料，接著連結／業主聯絡／工作項目）。
   - 並行步驟只寫各自欄位；`withBillingReady` 原本整個複製 `CaseWithSummary` 取 `ID`，改成只讀 `cases[i].ID`，避免 data race。
 - 連線池：`SetMaxOpenConns(10)` 加 `SetMaxIdleConns(10)`。正式與測試站各最多 1 個 Cloud Run 執行個體，共 20 條，遠低於 Neon 免費方案上限，不增加費用。
 - JIT：`schema.sql` 末尾冪等 `DO` 區塊，`jit` 不是 off 時 `ALTER DATABASE <目前資料庫> SET jit = off`，並把當下連線也設為 off。用資料庫層設定而不是連線參數，是因為 Neon 連線池（PgBouncer 交易模式）會拒絕不認得的啟動參數、也不保證 session `SET`；沒有權限（不是資料庫擁有者）或多個測試同時改設定時略過，不擋啟動。
-- `seedbig`：新增 `-home`（首頁 12 個請求同時送出，印每個請求與全部完成的中位數）與 `-db-latency`（每句 SQL 前等待，模擬遠端資料庫）；端點清單補 `stop-notices`、`payables/due`。
 - 前端不改：沒有重複請求，全部同時送出。
 
 ## 量測（改之後）

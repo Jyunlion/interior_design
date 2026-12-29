@@ -52,7 +52,7 @@ function WeekPhotos({ label, photos, photoSrc, onOpen, under, last }: Props) {
   return (
     <ul className="week-slides" aria-label={label}>
       {photos.map((photo, index) => (
-        <li key={photo.photoId} className="week-slide">
+        <li key={photo.photoId} className={under ? 'week-slide reveal-row' : 'week-slide'}>
           <div className="week-slide__frame">
             <StoryPhoto photo={photo} eager={index === 0} photoSrc={photoSrc} onOpen={onOpen} />
             {photos.length > 1 && (

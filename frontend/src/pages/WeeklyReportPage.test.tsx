@@ -161,4 +161,11 @@ describe('WeeklyReportPage', () => {
     expect(screen.queryByRole('button', { name: '傳給業主' })).toBeNull()
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
+
+  it('offers the photos the crew took without putting them in by itself', async () => {
+    openPage({ photos: [], crewPhotos: [{ photoId: 21, takenOn: '2026-12-09', spot: '水電' }] })
+    fireEvent.click(await screen.findByRole('button', { name: '＋ 加照片' }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: '選照片' })).getByRole('button', { name: '師傅完工時拍的 1：12/9（三） 水電' }))
+    expect(slides()).toHaveLength(1)
+  })
 })

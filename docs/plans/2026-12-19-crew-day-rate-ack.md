@@ -23,9 +23,6 @@
 - 「LINE 確認工錢」訊息：「…工錢講好 點工每工 NT$ 2,500，有問題再跟我說」；派工訊息：「工錢：點工每工 NT$ 2,500（已講好）」；最近的回覆：「水電點工每工 NT$ 2,500」。
 
 ## 技術設計
-- schema：`ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS pay_acked_per_day BOOLEAN NOT NULL DEFAULT FALSE`（附加在最後）。
-- store：`CrewPayAck.PerDay`、`CrewPayAckInput.PerDay`；`AcknowledgeCrewPay` 依 `perDay` 比對 `day_rate` 或 `agreed_pay`；`CrewLastPay.PerDay`，`LastCrewAgreedPay` 與通訊錄上次工錢改用 `COALESCE(agreed_pay, day_rate)`。
-- API：`POST /api/share/{token}/pay-ack` `{name, amount, perDay}`；師傅連結 `crew.labor.ack`；`crew.pay.ack`／`payAck`／`lastPays`／`last` 多 `perDay`。
 - 前端：`lib/crewPay.ts` 加 `PayTerms`（`amount`、`perDay`）與 `payTermsOf`、`payTermsText`，`payAckState`、`designerPayAckLine`、`agreedPayMessage`、`lastPayHint`、`contactLastPayLine` 改吃算法；`AgreedPayConfirm`、`CrewPayAck`、`ScheduleTab`、`lib/schedule.ts` 跟著改。
 
 ## 風險

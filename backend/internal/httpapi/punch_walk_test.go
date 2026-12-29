@@ -65,6 +65,25 @@ func TestWalkRoomsComeFromTheSpacesOfTheCase(t *testing.T) {
 	}
 }
 
+func TestWalkRoomsTellWhichOnesOnlyDefectsNamed(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("中和吳宅")
+	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), map[string]any{"items": []map[string]any{
+		{"name": "客廳", "lengthCm": 420, "widthCm": 360, "heightCm": 280, "note": ""},
+	}}, http.StatusOK, nil)
+	tc.punchItem(caseID, store.PunchItemInput{Location: "客廳", Description: "刮傷"})
+	tc.punchItem(caseID, store.PunchItemInput{Location: "廚房", Description: "漏水"})
+	found := map[string]bool{}
+	for _, room := range tc.punchRooms(caseID) {
+		found[room.Name] = room.FromDefects
+	}
+	if len(found) != 2 || found["客廳"] || !found["廚房"] {
+		t.Fatalf("only the kitchen is known from its defect: %+v", found)
+	}
+}
+
 func TestPunchMarkStaysWithItsPhoto(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)

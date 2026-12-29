@@ -87,7 +87,7 @@ describe('yearPicture', () => {
 describe('the cases behind the year', () => {
   it('names why a case is not counted and links to where to fix it', () => {
     expect(unsureText(found(3, { unsure: 'no_costs' }))).toBe('簽了，但還沒有成本')
-    expect(yearCaseLink(found(3, { unsure: 'no_finish' }))).toBe('/cases/3/edit?return=%2Fmoney%2Fgoal')
+    expect(yearCaseLink(found(3, { unsure: 'no_finish' }))).toBe('/cases/3/edit?return=%2Fmoney%2Fgoal#case-dates')
     expect(yearCaseLink(found(3, { unsure: 'few_expenses', completed: true }))).toBe('/cases/3?tab=expenses')
     expect(yearCaseLink(found(3, { completed: true }))).toBe('/cases/3/lookback')
   })

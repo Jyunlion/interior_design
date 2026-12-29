@@ -46,6 +46,10 @@
   padding-inline: 16px 4px;
 }
 
+.week-tools__cue {
+  width: 100%;
+}
+
 .week-tools__row {
   display: flex;
   align-items: center;
@@ -119,15 +123,11 @@
 }
 
 .past-week > summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 0 10px;
-  min-height: 44px;
-  cursor: pointer;
 }
 
 .past-week > summary > .muted {
+  flex: 1;
   font-weight: 400;
 }
 

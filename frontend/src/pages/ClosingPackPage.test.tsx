@@ -87,6 +87,15 @@ describe('ClosingPackPage', () => {
     expect(screen.queryByRole('button', { name: '再試一次' })).toBeNull()
   })
 
+  it('leads back to the progress page while the case has no closing pack yet', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.endsWith('/closing') ? new Response(JSON.stringify({ error: 'not_found', message: '驗收後才有結案資料' }), { status: 404 }) : new Response(JSON.stringify(view), { status: 200 }))))
+    renderPage()
+    expect(await screen.findByRole('heading', { name: '還沒有結案資料' })).toBeInTheDocument()
+    expect(screen.getByText('驗收後才有結案資料')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '回進度頁' })).toHaveAttribute('href', expect.stringMatching(/^\/s\/[^/]+$/))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('prints through window.print', async () => {
     const print = vi.fn()
     vi.stubGlobal('print', print)

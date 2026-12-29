@@ -26,7 +26,6 @@
 ## 技術設計
 
 - `POST /api/crew-contacts/{id}/claims/record`，`CrewClaimBatchRecordInput{claimIds, paid, paidOn}`（最多 50 筆、不可重複），`store.RecordCrewContactClaims` 在一個交易裡依編號排序鎖住每筆、檢查屬於此師傅、逐筆 `recordCrewClaimExpense`（與單筆共用）。回傳記好的 `CrewClaim[]`。
-- `CrewStatementClaim.resubmitted`。
 - 前端 `CrewClaimsBatchRecord.tsx`、`crewClaimsBatchReply`、`statementClaimStatus`；`inputs.ts` 加 `crewClaimBatchRecordInput`。
 
 ## 風險

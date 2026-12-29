@@ -18,7 +18,7 @@ function CrewLinkPanel({ link, token, title, message, makeLabel, renewWarning }:
   return (
     <>
       <ErrorText message={link.error} />
-      <ShareActions reveal={link.created} token={token} title={title} message={message} previewLabel="預覽師傅畫面" onRevoke={link.revoke} />
+      <ShareActions reveal={link.created} token={token} tracked={false} title={title} message={message} previewLabel="預覽師傅畫面" onRevoke={link.revoke} />
       {link.confirmingRenew ? (
         <div className="notice notice--warning stack">
           <p>{renewWarning}</p>

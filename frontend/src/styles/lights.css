@@ -84,6 +84,20 @@
   text-decoration: none;
 }
 
+.wiring-gaps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wiring-gaps li {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
 .light-wiring {
   margin: 0 0 4px;
   font-size: 0.875rem;

@@ -213,9 +213,11 @@
   overflow-wrap: anywhere;
 }
 
-.sheet-facts > .button {
+.sheet-facts__actions {
+  display: flex;
   flex: none;
-  margin: -6px -12px 0 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 @media (orientation: landscape) and (max-height: 500px) {

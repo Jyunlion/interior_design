@@ -101,9 +101,9 @@ function SiteWall({ desk, backTo, onChange }: { desk: SiteWallDesk; backTo: stri
             </label>
           )}
         </section>
-        <p className="hint">
-          要貼電梯或給管委會的是另一張，<Link to={neighborNoticePath(caseData.id)}>做給鄰居的施工公告</Link>
-        </p>
+        <Link className="wall-options__other" to={neighborNoticePath(caseData.id)}>
+          貼電梯、給管委會的公告 ›
+        </Link>
         <WallLinkControl caseId={caseData.id} link={link} onChange={(next) => onChange({ ...desk, link: next })} />
         <PrintAtStore />
       </div>

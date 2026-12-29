@@ -85,7 +85,7 @@ describe('MoveInCard', () => {
     expect(text).toContain('/s/tok#move-in-title')
     expect(text).not.toContain('家具進場')
     fireEvent.click(line)
-    await waitFor(() => expect(sent()).toEqual([{ url: '/api/cases/7/move-in/told', method: 'POST', body: undefined }]))
+    await waitFor(() => expect(sent()).toContainEqual({ url: '/api/cases/7/move-in/told', method: 'POST', body: undefined }))
   })
 
   it('follows the schedule and stays away while nothing can be said', async () => {

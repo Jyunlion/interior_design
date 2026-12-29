@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { CrewContactInput } from '../api/types.ts'
 import { parseAliases, parseTrades } from '../lib/crews.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
+import SeenBy from './SeenBy.tsx'
 
 type Props = {
   initial?: CrewContactInput
@@ -58,7 +59,10 @@ function CrewContactForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
         <input className="input" placeholder="例：水電阿明、明哥" value={aliases} onChange={(e) => setAliases(e.target.value)} />
       </label>
       <label className="field">
-        <span>備註（只有你看得到）</span>
+        <span>
+          備註
+          <SeenBy who="me" />
+        </span>
         <textarea className="input" rows={2} placeholder="例：週日不接、配合過的案子品質好" value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <div className="button-row button-row--split">

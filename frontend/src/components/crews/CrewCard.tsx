@@ -25,7 +25,6 @@ function CrewCard({ contact, visits, today, scheduleToken, schedule, scheduleOpe
   const { menu, confirm } = useRowMenu({
     subject: contact.name,
     bare: true,
-    actions: [{ label: '編輯', onSelect: onEdit }],
     remove: { label: contact.name, consequence: deleteWarning, linkSent: false, onDelete },
   })
 
@@ -33,13 +32,23 @@ function CrewCard({ contact, visits, today, scheduleToken, schedule, scheduleOpe
     <section className="crew-namecard" aria-label="聯絡資料">
       <div className="crew-namecard__head">
         <h2>{contact.name}</h2>
-        {menu}
+        <div className="crew-namecard__actions">
+          <button type="button" className="button button--secondary button--small" aria-label={`編輯${contact.name}`} onClick={onEdit}>
+            編輯
+          </button>
+          {menu}
+        </div>
       </div>
       {contact.trades.length > 0 && <p className="crew-namecard__trades">{contact.trades.join('・')}</p>}
       {contact.aliases.length > 0 && <p className="muted">別名：{contact.aliases.join('、')}</p>}
       {contact.note && <p className="crew-namecard__note">{contact.note}</p>}
       {confirm}
       <div className="crew-namecard__reach">
+        {!contact.phone && (
+          <button type="button" className="button button--secondary" onClick={onEdit}>
+            ＋ 加電話
+          </button>
+        )}
         {contact.phone && (
           <a className="button button--primary" href={telHref(contact.phone)} data-call={`contact:${contact.id}`}>
             撥打 {contact.phone}

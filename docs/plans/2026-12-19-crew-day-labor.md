@@ -26,13 +26,9 @@
 - 改成包工後出工紀錄保留但不顯示，改回點工又會出現。
 
 ## 技術設計
-- 資料表 `crew_labor_days`（id、crew_assignment_id FK cascade、work_on、workers、note、reported_by、reported_at、corrected_at，UNIQUE(crew_assignment_id, work_on)）；`crew_assignments.day_rate BIGINT`。
-- `store/crew_labor.go`：`ReportCrewLaborDay`（師傅）、`SetCrewLaborDay`／`DeleteCrewLaborDay`（設計師）、批次載入到 `CrewAssignment.LaborDays`。
 - API：
   - `POST /api/share/{token}/labor-days` `{name, workOn, workers, note}` → share view；非點工 409、日期超出範圍 400。
-  - `PUT /api/schedule/{id}/labor-days/{date}` `{workers, note}` → CrewAssignment；`DELETE /api/schedule/{id}/labor-days/{date}` → CrewAssignment。
   - `CrewAssignment` 多 `dayRate`（也在 input）與 `laborDays`；師傅連結 `crew.labor = {dayRate, claimed, days:[{workOn, workers, note}]}`，只在點工時出現。
-- 最近的回覆 `crew_labor_day`：「阿明 回報 水電出工 12/18 3 人」，連到排程分頁。
 
 ## 風險
 - 排程查詢多一次批次查詢（每次列表一次，不隨列數成長）。

@@ -29,12 +29,9 @@
 - **可以開發票**：首頁原本沒有「還沒開發票」的列，所以新增一列，只算「案件已有發票資訊（業主或設計師填的）且還沒填號碼、沒標不用開」的收款；工作室沒勾「我會開立發票」時不出現。收支頁原有提示合併成一句，不另加卡片。
 
 ## 技術設計
-- `store.CaseSummary` 新增 `drawingRemindsDue`、`feedbackDue`、`invoiceReady`、`unpaidLabor`（組數）、`unpaidLaborAmount`、`unpaidLaborScheduleId`；業主進度連結的 `clientProgressSummary` 全部清 0。
-- `feedbackDue`、`invoiceReady`：加在 `caseSummaryColumns` 的子查詢，不增加查詢次數。
 - `unpaidLabor*`：`withUnpaidLabor` 一次查出這批案件所有點工排程（`case_id = ANY(?)`），在 Go 依（案件、師傅、工種）分組計算；只在有未封存案件時執行（同 `withRetentionDue`），案件列表查詢次數固定 +1、不隨案數成長。
 - `drawingRemindsDue`：`countClientTodos` 從已建好的待辦算，不加查詢。
 - 前端：`lib/todayTasks.ts` 新增 `drawings`、`unpaidLabor`、`feedback` 焦點與 `invoiceReady` 列；`CaseListPage` 焦點空白文案；`ScheduleTab` 列加 `id="schedule-<id>"` 與錨點捲動；`CaseFeedback` 加 `id="case-feedback"` 與錨點捲動；`ReceivablesPage` 提示文字；`UninvoicedPayments` 回報有發票資訊的筆數。
-- API：不新增路由；`GET /api/cases` 每案 `summary` 多上述欄位（`omitempty`）。
 
 ## 風險
 - 付款對象與師傅名不同（例如記成工班老闆名）時，點工提醒不會消失；細節文字顯示金額，設計師可對照。

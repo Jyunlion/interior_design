@@ -25,7 +25,6 @@
 - 照片最多保留 10 張，每份連結最多上傳 30 次；送出時沒保留的照片刪除；沿用分享連結寫入頻率限制與 15 MB 上限。
 
 ## 設計
-- API（設計師）：`GET/POST /api/client-intakes`、`GET /api/client-intakes/{id}`、`POST .../{id}/disable|enable|case`、`GET /api/client-intake-photos/{id}`。
 - API（業主）：`GET /api/share/{token}`（`kind: client_intake`，不快取）、`PUT /api/share/{token}/intake`、`POST /api/share/{token}/intake-photos`、`GET /api/share/{token}/intake-photos/{id}`。
 - 刪除案件時 `case_id` 以 `ON DELETE SET NULL` 清掉，需求調查仍保持已建案（鎖定）。
 

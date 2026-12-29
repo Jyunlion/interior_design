@@ -10,16 +10,19 @@ function respond(value: unknown) {
 describe('ShareInvoiceInfo', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('opens for a first fill, checks the business id and sends it as the client', async () => {
+  it('stays folded until opened, checks the business id and sends it as the client', async () => {
     const view = { kind: 'payment', case: { name: '陳宅', address: '', clientName: '陳先生' } } as ShareView
     const fetchMock = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => respond(view))
     vi.stubGlobal('fetch', fetchMock)
     const onUpdated = vi.fn()
     render(<ShareInvoiceInfo token="pay-1" info={null} clientName="陳先生" onUpdated={onUpdated} />)
 
-    const form = screen.getByRole('form', { name: '發票資訊' })
-    expect(screen.getByText('還沒填')).toBeInTheDocument()
-    expect(within(form).getByText('要開發票給誰？填一次，之後每期都用這份。')).toBeVisible()
+    const form = screen.getByRole('form', { hidden: true, name: '發票資訊' })
+    expect(form.closest('details')).not.toHaveAttribute('open')
+    fireEvent.click(screen.getByRole('heading', { name: '發票資訊' }))
+    expect(form.closest('details')).toHaveAttribute('open')
+    expect(screen.getByText('還沒填，要開發票請填')).toBeInTheDocument()
+    expect(within(form).getByText('填一次，之後每期都用這份。')).toBeVisible()
     expect(within(form).queryByRole('button', { name: '不填' })).not.toBeInTheDocument()
     fireEvent.click(within(form).getByRole('button', { name: '公司' }))
     fireEvent.change(within(form).getByLabelText('發票抬頭'), { target: { value: '陳氏股份有限公司' } })

@@ -32,7 +32,7 @@ function CrewPayAck({ token, crew, main = true, onUpdated }: UpdateProps & { cre
             label="工錢我同意"
             compactName
             second={!main}
-            hint="工錢沒問題就按同意，設計師會收到通知；有問題請直接 LINE 設計師。"
+            hint="金額不對就先不要按，LINE 跟設計師說。"
             onConfirm={(name) => crewShareApi.acknowledgeCrewPay(token, { name, amount: terms.amount, perDay: terms.perDay })}
             onUpdated={onUpdated}
           />

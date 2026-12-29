@@ -1,4 +1,4 @@
-import type { AddedWork, Case, CaseCrewAssignment, CrewContactInput, DelayRisk, ScheduledCrew, ShiftNotice, WorkCalendar } from '../api/types.ts'
+import type { AddedWork, Case, CaseCrewAssignment, CrewContactInput, CrewReadiness, DelayRisk, ScheduledCrew, ShiftNotice, WorkCalendar } from '../api/types.ts'
 import { unseenChangeText } from './crewChanges.ts'
 import { shortRange } from './crewDateChange.ts'
 import { assignmentInsuranceWarning } from './crewInsurance.ts'
@@ -28,7 +28,8 @@ type Sources = {
   today: string
 }
 
-export function silentCrews(visits: CaseCrewAssignment[], today: string): SilentCrew[] {
+export function silentCrews(visits: CaseCrewAssignment[], today: string, readiness: CrewReadiness[] = []): SilentCrew[] {
+  const notAsked = new Set(readiness.filter(({ gaps }) => gaps.some((gap) => gap.kind === 'crew' && !gap.sent)).map(({ assignmentId }) => assignmentId))
   return visits.flatMap((visit) => {
     if (visit.reschedule || visit.doneAt !== null || visit.endsOn < today || !startsSoon(visit.startsOn, today)) {
       return []
@@ -36,7 +37,7 @@ export function silentCrews(visits: CaseCrewAssignment[], today: string): Silent
     if (unseenChangeText(visit) !== '') {
       return [{ visit, reason: '改過的內容還沒看' }]
     }
-    return visit.confirmedAt === null && visit.startsOn >= today ? [{ visit, reason: '還沒確認進場' }] : []
+    return visit.confirmedAt === null && visit.startsOn >= today && !notAsked.has(visit.id) ? [{ visit, reason: '還沒確認進場' }] : []
   })
 }
 
@@ -69,7 +70,7 @@ export function siteReminders({ caseData, visits, notices, unlisted, today }: So
     { kind: 'delay', risks: summary?.delayRisks ?? [] },
     { kind: 'shift', notices },
     { kind: 'added', added },
-    { kind: 'silent', crews: silentCrews(visits, today) },
+    { kind: 'silent', crews: silentCrews(visits, today, summary?.crewReadiness) },
     { kind: 'unscheduled', trades: neverScheduled },
     { kind: 'insurance', visits: insuranceShort(visits, today) },
     { kind: 'overlap', overlaps: overlapsAhead(visits, workCalendar, today) },

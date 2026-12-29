@@ -8,7 +8,7 @@
 有開發票的設計師每兩個月報一次 401。收款紀錄已有發票號碼（#98）、「不用開發票」（#226）與未開發票追蹤（#261），報價也能含 5% 營業稅（#293），但沒有地方依申報期別一次算出已開發票的銷售額與稅額。
 
 ## 範圍
-- 包含：收支頁「匯出給會計」區塊加入口「營業稅期別」（只在工作室勾「我會開立發票」時出現）；新頁 `/money/tax` 選兩個月一期，列出該期有發票號碼的收款（收款日、案件・款項、發票號碼、含稅、未稅、稅額）與合計；另列該期還沒開發票（號碼空白、未標不用開）的筆數與金額，連到收支頁「還沒開發票」清單；下載該期 CSV（UTF-8 BOM）；畫面註明「僅供申報參考，以實際開立發票為準」。
+- 包含：收支頁「匯出給會計」區塊加入口「營業稅期別」（只在工作室勾「我會開立發票」時出現）；新頁 `/money/tax` 選兩個月一期，列出該期有發票號碼的收款（收款日、案件・款項、發票號碼、含稅、未稅、稅額）與合計；另列該期還沒開發票（號碼空白、未標不用開）的筆數與金額，連到收支頁「還沒開發票」清單；下載該期 CSV（UTF-8 BOM）；畫面註明「僅供申報參考，以實際開立發票為準」。 手機版面見 [screens-that-guide](2026-12-29-screens-that-guide.md)。
 - 不包含：電子發票串接、401 表單產生。支出的進項稅額後來由 [expense-input-tax](2026-12-19-expense-input-tax.md) 補上。
 
 ## 設計方向
@@ -29,10 +29,6 @@
 ## 技術設計
 - `domain.SplitTaxIncluded(amount int64) (net, tax int64)`：5% 含稅拆未稅與稅額。
 - `store.ParseTaxPeriod(period string) (time.Time, error)`；`store.TaxPeriodReport(ctx, start)` 一次查詢該期所有收款（`paid_at` 介於期別起訖），依收款日、id 排序，分成有號碼列（含 `net`、`tax`）與未開發票計數；另讀 `studio_profile.issues_invoices`。
-- API（設計師登入）：
-  - `GET /api/reports/tax-period?period=YYYY-MM` →
-    `{ period, from, to, issuesInvoices, invoiced: [{ paymentId, caseId, caseName, name, kind, paidOn, receiptNo, amount, net, tax }], totals: { count, amount, net, tax }, uninvoicedCount, uninvoicedTotal }`（`from`、`to` 是期別第一天與最後一天，`YYYY-MM-DD`）
-  - `GET /api/reports/tax-period.csv?period=YYYY-MM` → `tax-period-YYYY-MM.csv`，欄位「收款日、案件、款項、發票號碼、含稅金額、未稅金額、稅額」，最後一列「合計」；文字欄位經 `spreadsheetSafe`。
 - 前端：`lib/taxPeriod.ts`（期別清單、預設期別、標題）、`pages/TaxPeriodPage.tsx`、`App.tsx` 路由、`ReceivablesPage` 入口與 `#uninvoiced` 捲動、`api/client.ts`／`types.ts`。沒有新的寫入型別，`inputs.ts` 不變。
 - 不新增資料表或欄位。
 

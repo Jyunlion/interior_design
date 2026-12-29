@@ -6,14 +6,17 @@ import ActionBar from '../components/ActionBar.tsx'
 import ClientRefunds from '../components/ClientRefunds.tsx'
 import ClientWaitReminder from '../components/ClientWaitReminder.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import SeenBy from '../components/SeenBy.tsx'
+import SettlementBilling from '../components/SettlementBilling.tsx'
 import SettlementStatement from '../components/SettlementStatement.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import SignatureImage from '../components/SignatureImage.tsx'
 import { daysWaitingSince, settlementReminderMessage, waitedTooLong } from '../lib/clientReminders.ts'
 import { formatDateTime, todayInTaipei } from '../lib/format.ts'
 import { openedLabel } from '../lib/linkOpens.ts'
-import { issueLabel, settlementMessage, settlementState } from '../lib/settlement.ts'
+import { amountDue, issueLabel, settlementMessage, settlementState } from '../lib/settlement.ts'
 import { shareUrl } from '../lib/share.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import { casePageApi } from '../api/casePage.ts'
@@ -21,12 +24,13 @@ import { paymentsApi } from '../api/payments.ts'
 import { signatureUrl } from '../api/fileUrls.ts'
 import { errorMessage } from '../api/request.ts'
 import { useLinkOpens } from '../lib/useLinkOpens.ts'
+import '../styles/settlement-bar.css'
 
 function SettlementStatus({ caseId, overview }: { caseId: number; overview: SettlementOverview }) {
   const latest = overview.latest
   const findOpen = useLinkOpens(caseId)
   if (!latest) {
-    return <p className="hint">核對金額後，產生連結傳給業主確認。</p>
+    return null
   }
   switch (settlementState(latest)) {
     case 'confirmed':
@@ -97,22 +101,37 @@ function SettlementPage() {
 
   const latest = overview?.latest ?? null
   const state = settlementState(latest)
-  const canShare = latest?.shareToken && (state === 'waiting' || state === 'confirmed')
+  const settled = state === 'waiting' || state === 'confirmed'
+  const canShare = latest?.shareToken && settled
+  const due = overview ? amountDue(overview.current, overview.refunds ?? []) : { label: '', amount: 0 }
   const waitingDays = latest && latest.shareToken && state === 'waiting' ? daysWaitingSince(latest.issuedAt, todayInTaipei()) : null
   return (
     <main className="page page--with-bar">
       <PageHeader title="結算單" backTo={`/cases/${caseId}?tab=payments`} />
-      {caseData && <p className="muted">{caseData.name}</p>}
+      {caseData && (
+        <p className="muted">
+          {caseData.name}
+          {overview?.ready && <SeenBy who="client" />}
+        </p>
+      )}
       <ErrorText message={error} />
       {overview && !overview.ready && <p className="hint">業主確認報價後才能產生結算單。</p>}
       {overview?.ready && (
         <>
+          {settled && (
+            <p className="settlement-due">
+              {due.label}
+              <Money amount={due.amount} />
+            </p>
+          )}
           <SettlementStatus caseId={caseId} overview={overview} />
+          {caseData && state === 'confirmed' && <SettlementBilling caseData={caseData} />}
           {canShare && caseData && latest && (
             <ShareActions
               token={latest.shareToken}
               title={state === 'confirmed' ? '業主已確認，可再傳一次留存' : '傳給業主確認結算金額'}
               message={settlementMessage(caseData, latest.settlement)}
+              lineTone={state === 'confirmed' ? 'secondary' : 'primary'}
             />
           )}
           {caseData && latest && waitingDays !== null && waitedTooLong(waitingDays) && (
@@ -127,11 +146,14 @@ function SettlementPage() {
           )}
           <SettlementStatement settlement={overview.current} refunds={overview.refunds} />
           {caseData && <ClientRefunds caseData={caseData} overview={overview} shareToken={latest?.shareToken ?? ''} onChanged={reloadSettlement} />}
-          <p className="hint">不含成本與毛利。確認後內容會鎖定，之後有變動要再產生新版。</p>
         </>
       )}
-      {overview?.ready && state !== 'waiting' && state !== 'confirmed' && (
-        <ActionBar>
+      {overview?.ready && !settled && (
+        <ActionBar notice={<p className="settlement-lock">業主確認後就鎖定，再有變動要產生新版。</p>}>
+          <span className="action-bar__total">
+            {due.label}
+            <Money amount={due.amount} />
+          </span>
           <button type="button" className="button button--primary" disabled={busy} onClick={issue}>
             {issueLabel(latest)}
           </button>

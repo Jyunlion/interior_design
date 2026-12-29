@@ -34,6 +34,14 @@ describe('a client list with open rows', () => {
     expect(screen.queryByRole('button', { name: '確認這份冷氣配置表' })).toBeNull()
   })
 
+  it('marks every row that takes a note, and says when it already has one', () => {
+    show(waiting([bedroom, line(3, '主臥', { clientNote: '安靜一點' })]))
+    expect(screen.getByText('＋ 備註')).toBeInTheDocument()
+    expect(screen.getByText('改備註')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^寫備註：主臥/ }))
+    expect(screen.getByText('收起')).toBeInTheDocument()
+  })
+
   it('offers no confirmation when nothing is decided', () => {
     show(waiting([living]))
     expect(screen.getByRole('heading', { name: '冷氣配置表' })).toBeInTheDocument()
@@ -57,11 +65,11 @@ describe('a client list with open rows', () => {
       return Promise.resolve(new Response(JSON.stringify({ aircons, questions: { canAsk: true, items: [asked] } }), { status: 201, headers: { 'Content-Type': 'application/json' } }))
     }))
     show(aircons)
-    fireEvent.click(screen.getByRole('button', { name: '先問設計師' }))
+    fireEvent.click(screen.getByRole('button', { name: '先問設計師，不退回清單' }))
     fireEvent.change(screen.getByLabelText('想問什麼'), { target: { value: '會不會很吵？' } })
     fireEvent.change(screen.getAllByLabelText('您的姓名').at(-1)!, { target: { value: '王太太' } })
     fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
-    await waitFor(() => expect(screen.getByText('設計師已收到，會再跟您確認。')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('設計師已收到，回覆會寫在這裡。')).toBeInTheDocument())
     expect(sent).toEqual([{ url: '/api/share/tok/requests', body: { location: '', description: '會不會很吵？', name: '王太太', photoIds: [] } }])
     expect(screen.getByRole('button', { name: '確認這份冷氣配置表' })).toBeInTheDocument()
   })

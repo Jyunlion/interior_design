@@ -3,7 +3,7 @@ import type { Case, CaseSummary, CrewDrawingStatus, UnseenDrawing } from '../api
 import { caseCardPath } from './attention.ts'
 import { caseSummaryAlerts } from './caseSummaryAlerts.ts'
 import { homeReadiness } from './crewReadiness.ts'
-import { crewDrawingStatusText, crewsNotSeen, drawingUpdateMessage, previousApprovalText, revisionNote } from './drawingUpdates.ts'
+import { crewDrawingStatusText, crewsNotSeen, drawingUpdateMessage, previousApprovalText, revisionKinds, revisionNote } from './drawingUpdates.ts'
 import { snoozeOptions } from './taskSnooze.ts'
 import { todayTasks } from './todayTasks.ts'
 
@@ -25,7 +25,8 @@ function caseWith(id: number, name: string, summary: Partial<CaseSummary>): Case
 describe('revisionNote', () => {
   it('joins the quick choices and the text, and may stay empty', () => {
     expect(revisionNote(['位置', '尺寸'], ' 廚房插座右移 ')).toBe('尺寸、位置：廚房插座右移')
-    expect(revisionNote(['取消'], '')).toBe('取消')
+    expect(revisionNote(['拿掉'], '')).toBe('拿掉')
+    expect(revisionKinds).not.toContain('取消')
     expect(revisionNote([], '改門寬')).toBe('改門寬')
     expect(revisionNote([], ' ')).toBe('')
   })

@@ -12,13 +12,15 @@ const needs: ClientTodo = { kind: 'needs', title: '需求清單', overdue: false
 const outlets: ClientTodo = { kind: 'outlets', title: '開關插座表', overdue: false, token: 'outlets-token' }
 const quote: ClientTodo = { kind: 'quote', title: '報價單 第 1 版', dueOn: '2026-12-01', overdue: true, token: 'quote-token' }
 
+let clientItems: unknown[] = []
+
 function progressView(todos: ClientTodo[]): ShareView {
   return {
     kind: 'progress',
     case: caseInfo,
     studio: { name: '木與光' },
     progress: {
-      siteLogs: [], changeOrders: [], payments: [], upcoming: [], schedule: [], selections: [], finishChanges: [], canRepair: false, documents: [], designFees: [], repairs: [], canRequest: false, requests: [], todos, warranty: null,
+      siteLogs: [], changeOrders: [], payments: [], upcoming: [], schedule: [], selections: [], finishChanges: [], canRepair: false, documents: [], designFees: [], repairs: [], canRequest: false, requests: [], todos, clientItems, warranty: null,
       money: { contractReady: false, construction: noMoney, retentionHeld: 0, designFees: noMoney, advances: noMoney, paidTotal: 0, remainingTotal: 0 },
     },
   } as unknown as ShareView
@@ -50,6 +52,7 @@ describe('answering documents one after another from the progress link', () => {
   beforeEach(() => {
     left = [needs, outlets, quote]
     asked = []
+    clientItems = []
     vi.stubGlobal('scrollTo', vi.fn())
     vi.stubGlobal(
       'fetch',
@@ -126,6 +129,23 @@ describe('answering documents one after another from the progress link', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: /確認開關插座表/ })).toHaveFocus())
   })
 
+  it('lands on the very thing, opened, when it is answered on the progress page', async () => {
+    const size = { plan: '', brandModel: '', widthMm: 0, depthMm: 0, heightMm: 0, voltage: '', photoIds: [], gaps: ['width'], revision: 1, used: false }
+    const filled = { ...size, gaps: [], plan: 'keep', widthMm: 600 }
+    const item = { quantity: 1, specNote: '', neededBy: '', trade: '', status: 'pending', dueSoon: false, overdue: false }
+    clientItems = [{ ...item, id: 1, name: '冰箱', size: filled }, { ...item, id: 2, name: '洗衣機', size }]
+    left = [needs, { kind: 'item_sizes', title: '家電尺寸', count: 1, overdue: false }]
+    open('/s/progress-token')
+    fireEvent.click(await screen.findByRole('link', { name: /確認需求清單/ }))
+    fireEvent.change(await screen.findByLabelText('您的姓名'), { target: { value: '林美華' } })
+    const afterNeeds = await confirmList(/^確認這份需求清單/)
+    fireEvent.click(await within(afterNeeds).findByRole('link', { name: '下一件：填家電家具尺寸' }))
+    const heading = await screen.findByRole('heading', { name: '家電家具尺寸' })
+    await waitFor(() => expect(heading.closest('details')).toHaveAttribute('open'))
+    expect(heading.closest('summary')).toHaveFocus()
+    expect(screen.getByRole('button', { name: '儲存' }).closest('li')).toHaveTextContent('洗衣機')
+  })
+
   it('puts off something that cannot be finished now, for this visit', async () => {
     const sizes: ClientTodo = { kind: 'item_sizes', title: '家電尺寸', count: 2, dueOn: '2026-12-24', overdue: false }
     left = [needs, outlets, sizes]
@@ -160,7 +180,7 @@ describe('answering documents one after another from the progress link', () => {
     fireEvent.click(screen.getByRole('button', { name: /^確認這份需求清單/ }))
     expect(await screen.findByText(/已送出，設計師會收到通知/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /回進度頁/ })).toBeNull()
-    expect(screen.getByText('還有其他事要回覆的話，請打開設計師傳給您的進度連結。')).toBeInTheDocument()
+    expect(screen.queryByText(/進度連結/)).toBeNull()
     expect(screen.queryByRole('region', { name: '下一件事' })).toBeNull()
     expect(asked).toEqual(['GET needs-token', 'POST needs-token/needs-confirm'])
     expect(document.body.innerHTML).not.toContain('progress-token')

@@ -56,7 +56,6 @@ function DoorsPage() {
       name="室內門表"
       backTo={(id) => listBackPath(params, id)}
       calls={doorsApi}
-      empty="把每一樘門的大小、往哪邊開、材質、鎖和門止排好，量過的門洞會自己帶過來。傳給業主確認後，木工和裝門的師傅會在自己的連結看到。"
       itemsOf={(list) => list.doors}
       summary={doorsTotalText}
       gaps={doorGaps}

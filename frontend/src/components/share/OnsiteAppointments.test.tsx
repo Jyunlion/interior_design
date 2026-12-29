@@ -126,10 +126,13 @@ describe('OnsiteAppointments', () => {
         <OnsiteAppointments token="tok" onUpdated={noop} appointments={[appointment({ startsOn: addDays(today, 2), reply })]} />
       </SignerNameContext.Provider>,
     )
-    expect(screen.getByRole('status').textContent).toContain('已請求改到')
+    expect(screen.getByRole('status').textContent).toContain(`等設計師確認 ${formatDay(addDays(today, 4))}`)
     expect(screen.getByText('「週末方便」')).toBeTruthy()
     expect(screen.getByRole('button', { name: '改提其他時間' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '可以到' }))
+    expect(screen.queryByRole('button', { name: '可以到' })).toBeNull()
+    const original = screen.getByRole('button', { name: `${formatDay(addDays(today, 2))} 也可以到` })
+    expect(original).toHaveClass('button--secondary')
+    fireEvent.click(original)
     await vi.waitFor(() => expect(requests).toEqual([{ name: '王太太', status: 'ok', startsOn: '', startsAt: '', message: '', seen: [] }]))
   })
 

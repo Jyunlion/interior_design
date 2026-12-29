@@ -20,6 +20,10 @@ const milestone: PaymentMilestone = {
   adjustments: [],
 }
 
+it('says the signed settlement made an installment billable, whatever its own condition was', () => {
+  expect(triggerSettingLabel({ kind: 'trade_start', trade: '木作', metOn: '2026-12-29', ready: true, implied: true, settled: true })).toBe('請款時機：業主簽結算單，12/29 已達成')
+})
+
 describe('what an installment to act on says and where it is', () => {
   it('names the condition that was met, or the day the retention came due', () => {
     expect(metConditionText({ ...milestone, trigger: { kind: 'quote_confirmed', ready: true, metOn: '2026-12-02' } })).toBe('業主確認報價 12/2')

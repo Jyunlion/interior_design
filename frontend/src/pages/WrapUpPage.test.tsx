@@ -70,7 +70,7 @@ describe('今天收尾', () => {
     put({}, { appointments: [meeting] })
     open()
     expect(await screen.findByText('今天都收好了')).toBeVisible()
-    expect(screen.getByRole('link', { name: '10:00 林宅・選材' })).toHaveAttribute('href', '/cases/2?tab=schedule')
+    expect(screen.getByRole('link', { name: '10:00 林宅・選材' })).toHaveAttribute('href', '/cases/2?tab=visits')
     expect(screen.getByRole('link', { name: '地圖：建材行' })).toBeVisible()
   })
 

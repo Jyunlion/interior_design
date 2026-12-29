@@ -10,7 +10,7 @@ function SettlementTransfer({ token, transfer, onUpdated }: Props) {
   const [writing, setWriting] = useState(false)
   const open = transfer.lines.filter((line) => line.due > 0)
   if (open.length === 0) {
-    return <p className="hint no-print">設計師開出尾款請款後，這裡就能按「我已匯款」通知設計師。</p>
+    return null
   }
   if (writing) {
     return (

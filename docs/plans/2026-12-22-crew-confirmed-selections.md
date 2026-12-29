@@ -28,12 +28,8 @@
 - 補工種走獨立路由，只動 `trade`，業主確認的內容與確認紀錄不變。
 
 ## 技術設計
-- `material_selections.trade TEXT NOT NULL DEFAULT ''`；`SelectionInput.trade`。
-- `PUT /api/selections/{id}/trade`：`{trade}`，任何狀態可改。
-- `GET /api/share/{token}`（`crew`）加 `crew.selections[]{location, item, spec?, note?, surfaces?, photoIds, waiting}`；`POST /api/schedule/{id}/link` 與 `GET /api/day-reminders` 的師傅加 `selections{confirmed, waiting}` 給 LINE 文字用。
 - 篩選集中在 `store/crew_selections.go`；照片權限 `CrewSelectionPhotoVisible` 用同一份結果，看得到的照片與畫面列出的完全一致。
 - 分享快取沿用全站資料版本，任何寫入都會失效。
-- 前端：`lib/selectionTrades.ts`（猜工種、chip、提示）、`SelectionTradeField`、`share/CrewSelections`。
 
 ## 風險
 - 關鍵字猜測可能不準，畫面上看得到也改得掉。

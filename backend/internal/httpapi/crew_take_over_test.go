@@ -198,6 +198,7 @@ func TestTakeOverIsOnlyAskedWhenThereIsSomethingToTakeOver(t *testing.T) {
 		"months after the previous trade":  {changed(past, func(i *store.CrewAssignmentInput) { i.StartsOn, i.EndsOn = shiftDay(today, -90), shiftDay(today, -80) }), arriving, true},
 		"not there yet":                    {past, changed(arriving, func(i *store.CrewAssignmentInput) { i.StartsOn = shiftDay(today, 2) }), false},
 		"the previous crew is still there": {changed(past, func(i *store.CrewAssignmentInput) { i.EndsOn = shiftDay(today, 2) }), arriving, false},
+		"the day before":                   {past, changed(arriving, func(i *store.CrewAssignmentInput) { i.StartsOn = shiftDay(today, 1) }), true},
 		"first on site":                    {changed(past, func(i *store.CrewAssignmentInput) { i.StartsOn, i.EndsOn = shiftDay(today, 5), shiftDay(today, 6) }), arriving, false},
 		"their own earlier visit":          {changed(past, func(i *store.CrewAssignmentInput) { i.CrewName = "阿彩" }), arriving, false},
 		"same trade without a crew name":   {changed(past, func(i *store.CrewAssignmentInput) { i.Trade, i.CrewName = "油漆", "" }), arriving, false},
@@ -210,6 +211,48 @@ func TestTakeOverIsOnlyAskedWhenThereIsSomethingToTakeOver(t *testing.T) {
 			t.Errorf("%s: offered = %+v, want asked %v", name, offered, check.asked)
 		} else if offered == nil {
 			tc.takeOver(token, store.TakeOverInput{CrewIssueInput: store.CrewIssueInput{Name: "阿彩"}, Fine: true}, http.StatusConflict)
+		}
+	}
+}
+
+func TestTheDayBeforeACrewCanLookAndReportButNotSayItIsFine(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	today := tc.clock.In(taipei).Format(time.DateOnly)
+	caseID := tc.newCase("明天進場宅")
+	tc.assign(caseID, store.CrewAssignmentInput{Trade: "木作", CrewName: "老林", StartsOn: shiftDay(today, -7), EndsOn: today})
+	site := takeOverSite{token: tc.assignmentLink(tc.assign(caseID, store.CrewAssignmentInput{Trade: "油漆", CrewName: "阿彩", StartsOn: shiftDay(today, 1), EndsOn: shiftDay(today, 3)}))}
+	offered := tc.shareView(site.token).Crew.TakeOver
+	if offered == nil || offered.AfterTrade != "木作" {
+		t.Fatalf("offered the day before = %+v", offered)
+	}
+	site.seen = offered.Seen
+	tc.takeOver(site.token, site.fine(), http.StatusConflict)
+	if taken := tc.takeOver(site.token, site.problem("轉角撞凹"), http.StatusOK); !taken.Answer.Reported {
+		t.Fatalf("answer = %+v", taken.Answer)
+	}
+}
+
+func TestTakeOverOnlyListsWhatThePreviousTradeDid(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	today := tc.clock.In(taipei).Format(time.DateOnly)
+	for _, tt := range []struct {
+		before, after string
+		want          []string
+	}{
+		{"水電", "木作", []string{"要封起來的管線都做完了，水管試過壓", "出線的位置和圖一樣，線留得夠長"}},
+		{"水電工程", "泥作", []string{"水管試過壓不漏，管線都固定好", "出線盒、排水孔的位置和圖一樣"}},
+		{"拆除", "泥作", []string{"牆面、地面打乾淨，沒有鬆動的水泥塊"}},
+		{"空調", "泥作", []string{"空調做好的地方沒有裂開、撞凹或刮傷"}},
+	} {
+		caseID := tc.newCase(tt.before + tt.after)
+		tc.assign(caseID, store.CrewAssignmentInput{Trade: tt.before, CrewName: "前", StartsOn: shiftDay(today, -7), EndsOn: shiftDay(today, -1)})
+		token := tc.assignmentLink(tc.assign(caseID, store.CrewAssignmentInput{Trade: tt.after, CrewName: "後", StartsOn: today, EndsOn: shiftDay(today, 3)}))
+		if offered := tc.shareView(token).Crew.TakeOver; offered == nil || !slices.Equal(offered.Lines, tt.want) {
+			t.Errorf("%s after %s = %+v, want %v", tt.after, tt.before, offered, tt.want)
 		}
 	}
 }

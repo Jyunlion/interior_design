@@ -13,14 +13,14 @@ const nothingHereIsSent: readonly string[] = [
   'components/case/SelectionsToOrder.tsx', 'components/case/TodoTemplateSheet.tsx', 'components/desk/TradeSheet.tsx', 'components/trial/TrialCard.tsx', 'components/leads/CreateIntake.tsx', 'components/leads/IntakeTextForm.tsx', 'components/leads/MeetingForm.tsx', 'components/leads/PauseForm.tsx',
   'components/keys/KeyForm.tsx', 'components/wrapUp/LogForm.tsx', 'components/phone/AgreementForm.tsx', 'components/portfolio/SendPortfolio.tsx', 'components/quick/QuickLogForm.tsx', 'components/selections/SelectionTradeEditor.tsx', 'components/siteVisit/AddOwnLine.tsx', 'components/spots/SpotRename.tsx', 'components/walk/RoomTape.tsx',
   'components/templates/TemplateEditor.tsx', 'pages/CaseFormPage.tsx', 'pages/DrawingPinsPage.tsx', 'pages/InspirationAddPage.tsx', 'pages/LineChatPage.tsx', 'pages/LoginPage.tsx', 'components/MaterialEditor.tsx', 'pages/SiteLogFormPage.tsx',
-  'components/studio/StudioPartForm.tsx', 'components/studio/WordingForm.tsx', 'pages/TodoTemplatesPage.tsx',
+  'components/studio/StudioPartForm.tsx', 'components/studio/WordingForm.tsx', 'components/templates/TodoTemplateEditor.tsx',
   'components/case/ClientCoverWords.tsx', 'components/weekly/WeekEditor.tsx', 'components/crews/CrewMemoForm.tsx', 'components/StudioCostForm.tsx', 'components/StudioCostMonth.tsx', 'components/cash/NextCaseSheet.tsx', 'components/cash/TrialSheet.tsx', 'components/showroom/TripPlan.tsx',
   'components/furnishings/AddFurnishings.tsx', 'components/furnishings/FurnishingRow.tsx', 'components/furnishings/PlacementCard.tsx',
 ]
 
 const formTakesThePlaceOfTheSendButton: readonly string[] = [
   'components/case/CaseCrewIssues.tsx', 'components/case/ClientAppointments.tsx', 'components/case/DesignScheduleTab.tsx', 'components/case/DesignStepForm.tsx',
-  'components/CaseAreaAsk.tsx', 'components/case/MeetingsTab.tsx', 'components/case/ScheduleTab.tsx', 'components/drawings/TradesEditor.tsx', 'components/drawings/UploadForm.tsx', 'components/labor/LaborReceiptForm.tsx', 'components/money/RecordPayment.tsx', 'pages/StopNoticesPage.tsx', 'pages/DaysAwayPage.tsx',
+  'components/CaseAreaAsk.tsx', 'components/CrewPayOffer.tsx', 'components/case/MeetingsTab.tsx', 'components/case/ScheduleTab.tsx', 'components/drawings/TradesEditor.tsx', 'components/drawings/UploadForm.tsx', 'components/labor/LaborReceiptForm.tsx', 'components/money/RecordPayment.tsx', 'pages/StopNoticesPage.tsx', 'pages/DaysAwayPage.tsx',
 ]
 
 const sendingSavesFirst: readonly string[] = ['pages/ChangeOrderPage.tsx', 'pages/QuotePage.tsx', 'components/showroom/TagEditor.tsx']
@@ -29,7 +29,7 @@ const addsLinesOneByOne: readonly string[] = ['pages/FirstMeetingPage.tsx', 'pag
 
 const plainLineLinks: readonly string[] = [
   'components/AgreedPayConfirm.tsx', 'components/AppointmentReplyActions.tsx', 'components/CaseRemindButton.tsx', 'components/LineShareLink.tsx', 'components/PayablesList.tsx', 'components/ShareActions.tsx', 'components/TomorrowReminders.tsx',
-  'components/case/CaseClosingPack.tsx', 'components/case/CaseFeedback.tsx', 'components/case/CaseRepairs.tsx', 'components/case/ClientAppointments.tsx',
+  'components/case/CaseClosingPack.tsx', 'components/case/CaseFeedback.tsx', 'components/case/CaseRepairs.tsx',
   'components/case/PaymentsTab.tsx', 'components/case/WarrantyCheckin.tsx', 'components/leads/useProspectActions.tsx',
 ]
 

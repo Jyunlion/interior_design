@@ -16,7 +16,7 @@ test('a client question leads to a withdrawn, edited and resent agreement', asyn
   await clientPage.getByLabel('想問什麼').fill('付款可以分四期嗎？')
   await clientPage.getByLabel('您的姓名').first().fill('何小姐')
   await clientPage.getByRole('button', { name: '送給設計師' }).click()
-  await expect(clientPage.getByText('設計師已收到，會再跟您確認。')).toBeVisible()
+  await expect(clientPage.getByText('設計師已收到，回覆會寫在這裡。')).toBeVisible()
 
   await page.goto(`/cases/${caseId}?tab=changes`)
   await expect(page.getByText('設計委託單的問題')).toBeVisible()

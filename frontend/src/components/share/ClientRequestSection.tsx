@@ -33,14 +33,15 @@ type ClientRequestSectionProps = {
   changeOrders: ChangeOrder[]
   canRequest: boolean
   question?: QuestionWords
+  startWith?: string
   onUpdated: (view: ShareView) => void
 }
 
-type RequestFormProps = { token: string; question?: QuestionWords; onUpdated: (view: ShareView) => void; onCancel: () => void }
+type RequestFormProps = { token: string; question?: QuestionWords; startWith: string; onUpdated: (view: ShareView) => void; onCancel: () => void }
 
-function RequestForm({ token, question, onUpdated, onCancel }: RequestFormProps) {
+function RequestForm({ token, question, startWith, onUpdated, onCancel }: RequestFormProps) {
   const [location, setLocation] = useState('')
-  const [description, setDescription] = useState('')
+  const [description, setDescription] = useState(startWith)
   const signer = useSignerField()
   const { name } = signer
   const [photoIds, setPhotoIds] = useState<number[]>([])
@@ -115,7 +116,7 @@ function RequestForm({ token, question, onUpdated, onCancel }: RequestFormProps)
   )
 }
 
-function RequestOutcome({ request, changeOrders }: { request: ClientRequest; changeOrders: ChangeOrder[] }) {
+function RequestOutcome({ request, changeOrders, replyHere }: { request: ClientRequest; changeOrders: ChangeOrder[]; replyHere: boolean }) {
   if (request.status === 'declined') {
     return <p className="pre-wrap">設計師回覆：{request.reply}</p>
   }
@@ -136,12 +137,12 @@ function RequestOutcome({ request, changeOrders }: { request: ClientRequest; cha
     }
     return <p className="muted">設計師正在整理變更單，完成後會傳連結給您確認。</p>
   }
-  return <p className="muted">設計師已收到，會再跟您確認。</p>
+  return <p className="muted">設計師已收到，{replyHere ? '回覆會寫在這裡。' : '會再跟您確認。'}</p>
 }
 
-function ClientRequestSection({ token, requests, changeOrders, canRequest, question, onUpdated }: ClientRequestSectionProps) {
+function ClientRequestSection({ token, requests, changeOrders, canRequest, question, startWith = '', onUpdated }: ClientRequestSectionProps) {
   const { asking } = useProgressVisit()
-  const [askedFor] = useState(asking && question !== undefined && canRequest && requests.length === 0)
+  const [askedFor] = useState(startWith !== '' || (asking && question !== undefined && canRequest && requests.length === 0))
   const [writing, setWriting] = useState(askedFor)
   const title = useRef<HTMLHeadingElement>(null)
 
@@ -160,6 +161,7 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, quest
         <RequestForm
           token={token}
           question={question}
+          startWith={startWith}
           onCancel={() => setWriting(false)}
           onUpdated={(view) => {
             setWriting(false)
@@ -169,11 +171,9 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, quest
       )}
       {canRequest && !writing && (
         <div className="stack no-print">
-          <p className="hint">
-            {question ? question.hint : '有疑問、想加插座或改櫃子？設計師會回覆，需要變更時會開變更單給您確認。'}
-          </p>
-          <button type="button" className="button button--secondary" onClick={() => setWriting(true)}>
-            {question ? '先問設計師' : '提問或調整'}
+          {!question && <p className="hint">有疑問、想加插座或改櫃子？設計師會回覆，需要變更時會開變更單給您確認。</p>}
+          <button type="button" className={`button ${question ? 'button--quiet' : 'button--secondary'}`} onClick={() => setWriting(true)}>
+            {question ? question.ask : '提問或調整'}
           </button>
         </div>
       )}
@@ -189,7 +189,7 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, quest
               <span className="muted">
                 {request.requester} {formatDate(request.createdAt)} 提出
               </span>
-              <RequestOutcome request={request} changeOrders={changeOrders} />
+              <RequestOutcome request={request} changeOrders={changeOrders} replyHere={question !== undefined} />
               <PhotoLinks ids={request.photoIds} srcFor={(id) => sharePhotoUrl(token, id)} alt="想調整的位置照片" />
             </li>
           ))}
@@ -200,9 +200,11 @@ function ClientRequestSection({ token, requests, changeOrders, canRequest, quest
   if (question) {
     return (
       <>
-        <h2 ref={title} tabIndex={-1} className={requests.length === 0 ? 'no-print' : undefined}>
-          {question.heading}
-        </h2>
+        {(writing || requests.length > 0) && (
+          <h2 ref={title} tabIndex={-1} className={requests.length === 0 ? 'no-print' : undefined}>
+            {question.heading}
+          </h2>
+        )}
         {body}
       </>
     )

@@ -19,7 +19,7 @@ import {
 } from '../../lib/handover.ts'
 import { glideTo } from '../../lib/reveal.ts'
 import { shareUrl } from '../../lib/share.ts'
-import { siteKeysAnchor } from '../../lib/casePlaces.ts'
+import { siteKeysAnchor, caseFormPath } from '../../lib/casePlaces.ts'
 import { keyTotals, notYetBack } from '../../lib/siteKeys.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import { differs, useGuardedClose, useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
@@ -33,10 +33,11 @@ import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import { casePageApi } from '../../api/casePage.ts'
-import { casesApi } from '../../api/cases.ts'
 import { punchApi } from '../../api/punch.ts'
 import { signatureUrl, photoUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
+import '../../styles/handover-steps.css'
+import { recordLinkSent } from '../../lib/sentLinks.ts'
 
 type Props = { caseData: Case }
 
@@ -186,11 +187,37 @@ function HandoverRow({ caseId, item, locked, run }: RowProps) {
   )
 }
 
+const handoverSteps = ['列品項', '業主勾選', '簽收']
+
+function currentHandoverStep({ signedAt, sharedAt, items }: CaseHandoverData): number {
+  if (signedAt) {
+    return handoverSteps.length
+  }
+  return !sharedAt || items.length === 0 ? 0 : receivedCount(items) < items.length ? 1 : 2
+}
+
+function HandoverSteps({ current }: { current: number }) {
+  return (
+    <ol className="handover-steps" aria-label="點交三步驟">
+      {handoverSteps.map((step, index) => (
+        <li key={step} className={index < current ? 'handover-steps__step handover-steps__step--done' : 'handover-steps__step'} aria-current={index === current ? 'step' : undefined}>
+          <span className="handover-steps__mark" aria-hidden="true">
+            {index < current ? '✓' : index + 1}
+          </span>
+          {step}
+          {index < current && <span className="visually-hidden">（完成）</span>}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 function CaseHandover({ caseData }: Props) {
   const [data, setData] = useState<CaseHandoverData | null>(null)
   const [error, setError] = useState('')
   const [adding, setAdding] = useState('')
   const [writing, setWriting] = useState(false)
+  const [keysStayOut, setKeysStayOut] = useState(false)
   const section = useRef<HTMLElement>(null)
   const targeted = useLocation().hash === `#${handoverAnchor}`
   const [linkCreated, setLinkCreated] = useState(false)
@@ -268,19 +295,18 @@ function CaseHandover({ caseData }: Props) {
   const keysOut = locked ? '' : notYetBack(keys.value ?? [])
 
   return (
-    <section ref={section} id={handoverAnchor} className="card stack" aria-labelledby="case-handover-title">
+    <section ref={section} id={handoverAnchor} className="card stack handover" aria-labelledby="case-handover-title">
       <h2 id="case-handover-title" className="section-title">
         交屋點交
       </h2>
-      {data.signedAt ? (
+      <HandoverSteps current={currentHandoverStep(data)} />
+      {data.signedAt && (
         <>
           <p className="notice">
             {data.signedBy} 已於 {formatNearDateTime(data.signedAt)} 簽收 {data.items.length} 項，清單已鎖定。
           </p>
           {data.signed && <SignatureImage src={signatureUrl('handover', caseData.id)} name={data.signedBy} />}
         </>
-      ) : (
-        <p className="hint">列出要交給業主的鑰匙、遙控器、保固書與剩料，業主逐項勾選並簽名；簽收後就不能再改。另見<Link to={`/cases/${caseData.id}/edit`}>保固卡設定</Link>與<Link to="/studio/care-guides">保養須知</Link>。</p>
       )}
       {!locked && data.token && data.items.length > 0 && (
         <p className={pending > 0 && data.sharedAt ? 'muted' : 'text-warning'}>
@@ -298,9 +324,7 @@ function CaseHandover({ caseData }: Props) {
           onRemind={() => void recordReminder()}
         />
       )}
-      {data.items.length === 0 ? (
-        <p className="empty">還沒有點交品項。點下方常用品項一鍵加入，或自己填。</p>
-      ) : (
+      {data.items.length > 0 && (
         <ul className="group">
           {data.items.map((item) => (
             <HandoverRow key={item.id} caseId={caseData.id} item={item} locked={locked} run={run} />
@@ -310,9 +334,19 @@ function CaseHandover({ caseData }: Props) {
       {!locked && (
         <>
           {keysOut && (
-            <p className="notice notice--warning">
-              {keysOut}。<Link to={`/cases/${caseData.id}?tab=schedule#${siteKeysAnchor}`}>去收回</Link>
-            </p>
+            <div className="notice notice--warning stack">
+              <span>{keysOut}</span>
+              <div className="button-row">
+                <Link className="button button--secondary button--small" to={`/cases/${caseData.id}?tab=schedule#${siteKeysAnchor}`}>
+                  去收回 ›
+                </Link>
+                {data.items.length > 0 && !keysStayOut && (
+                  <button type="button" className="button button--quiet button--small" onClick={() => setKeysStayOut(true)}>
+                    先不收，照樣給業主簽收
+                  </button>
+                )}
+              </div>
+            </div>
           )}
           {keysToAdd.length > 0 && (
             <div className="stack">
@@ -347,20 +381,29 @@ function CaseHandover({ caseData }: Props) {
               自己填品項
             </button>
           )}
-          {data.items.length > 0 &&
+          {data.items.length > 0 && <p className="hint">業主簽收後，清單就不能再改。</p>}
+          {data.items.length > 0 && (!keysOut || keysStayOut) &&
             (data.token ? (
               <ShareActions
                 reveal={linkCreated}
                 token={data.token}
                 title="點交連結"
                 message={handoverMessage(caseData, data.items)}
-                onShared={() => void run(() => casesApi.recordShareLinkSent(data.token))}
+                onShared={() => void run(() => recordLinkSent(data.token))}
               />
             ) : (
               <button type="button" className="button button--secondary" onClick={() => createLink()}>
                 點交連結給業主
               </button>
             ))}
+          <div className="handover-links">
+            <Link className="button button--quiet button--small" to={caseFormPath(caseData.id, 'warranty')}>
+              保固卡設定
+            </Link>
+            <Link className="button button--quiet button--small" to="/studio/care-guides">
+              保養須知
+            </Link>
+          </div>
         </>
       )}
       <ErrorText message={error} />

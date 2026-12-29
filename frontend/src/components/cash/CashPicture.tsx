@@ -18,6 +18,7 @@ type Props = { days: DayBalance[]; opening: number; known: boolean; outlook: Cas
 
 const mondayGap = 14
 const edgeDays = 4
+const todayLabelDays = 8
 const firstMonthLabelAfter = 14
 
 function pinned(index: number, count: number): CSSProperties {
@@ -58,7 +59,7 @@ function DayReadout({ day, index, count, estimated }: { day: DayBalance; index: 
 }
 
 function Ruler({ days }: { days: DayBalance[] }) {
-  const firstMonday = days.findIndex(({ on }, index) => index > edgeDays && new Date(`${on}T00:00:00Z`).getUTCDay() === 1)
+  const firstMonday = days.findIndex(({ on }, index) => index > todayLabelDays && new Date(`${on}T00:00:00Z`).getUTCDay() === 1)
   const weekStart = firstMonday % 7
   const byMonth = days.length > usualTrialDays
   const startsMonth = (index: number) => days[index].on.endsWith('-01')

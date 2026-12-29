@@ -175,6 +175,7 @@ describe('MaterialBoardPage', () => {
     vi.spyOn(spacesApi, 'get').mockResolvedValue({ ...spaces, spaces: [] })
     open('/cases/7/board')
     expect(await screen.findByText(/還沒有照片或配色/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '去選材加照片' })).toHaveAttribute('href', '/cases/7?tab=selections')
     expect(screen.queryByRole('button', { name: '下載圖片' })).not.toBeInTheDocument()
   })
 })

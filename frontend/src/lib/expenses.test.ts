@@ -34,7 +34,17 @@ describe('grossMargin', () => {
       ['木作', 5000, false],
       ['油漆', 30000, true],
     ])
-    expect(variance.total).toEqual({ trade: '合計', estimatedCost: 190000, spent: 245000, difference: 55000, missingCost: 1, over: false })
+    expect(variance.total).toEqual({ trade: '合計', estimatedCost: 190000, spent: 245000, difference: 55000, missingCost: 1, over: false, waiting: false })
+  })
+
+  it('does not call a trade that has no spending yet, or a claim still waiting, a saving', () => {
+    const { rows, total } = costVariance([
+      { trade: '泥作', estimatedCost: 36000, spent: 0, missingCost: 0 },
+      { trade: '水電', estimatedCost: 91000, spent: 1850, missingCost: 0, pendingClaims: 89150, agreedLeft: 0 },
+      { trade: '油漆', estimatedCost: 30000, spent: 28000, missingCost: 0, pendingClaims: 0, agreedLeft: 0 },
+    ])
+    expect(rows.map((r) => [r.trade, r.waiting])).toEqual([['泥作', true], ['水電', true], ['油漆', false]])
+    expect(total.waiting).toBe(true)
   })
 
   it('works out estimated and actual margins for accepted cases and their totals', () => {
@@ -229,5 +239,6 @@ describe('marginRow', () => {
     expect(marginRow(done)).toEqual({ note: '實際毛利・報價 70%', figure: { amount: 150000, percent: 50, atMost: false } })
     expect(marginRow({ ...done, missingCostItems: 1 }).note).toBe('實際毛利・報價最多 70%')
     expect(marginRow({ ...done, materialTrades: ['水電'] }).note).toBe('實際毛利・材料費未齊')
+    expect(marginRow({ ...done, finishedCost: 210000, unrecordedTrades: ['泥作'], atMost: true })).toEqual({ note: '支出還沒記齊', figure: { amount: 90000, percent: null, atMost: false } })
   })
 })

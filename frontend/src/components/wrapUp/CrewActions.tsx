@@ -48,7 +48,7 @@ function CrewActions({ crew, today, tools: { busy, act, settle } }: { crew: Crew
           LINE 提醒
         </LineShareLink>
       ) : (
-        <button type="button" className="button button--line" aria-label={`產生連結再提醒${who}`} disabled={busy} onClick={() => act(async () => setToken((await casePageApi.crewAssignmentLink(crew.id)).token))}>
+        <button type="button" className="button button--primary" aria-label={`產生連結再提醒${who}`} disabled={busy} onClick={() => act(async () => setToken((await casePageApi.crewAssignmentLink(crew.id)).token))}>
           產生連結
         </button>
       )}

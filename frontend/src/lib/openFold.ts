@@ -16,6 +16,13 @@ export function openFold(id: string) {
   target.scrollIntoView?.({ block: 'start' })
 }
 
+export function openFoldAndFocus(id: string) {
+  openFold(id)
+  const target = document.getElementById(id)
+  const landing = target && (target.closest('summary') ?? target.querySelector<HTMLElement>('button, a, input'))
+  landing?.focus({ preventScroll: true })
+}
+
 export function openAllFolds() {
   document.querySelectorAll('details').forEach((details) => {
     details.open = true

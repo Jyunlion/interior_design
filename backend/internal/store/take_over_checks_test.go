@@ -14,8 +14,17 @@ func TestTakeOverLinesForMixedTrades(t *testing.T) {
 		"泥作、磁磚": {"泥一", "磚一", "共同", "泥三", "磚三"},
 		"窗簾":    {},
 	} {
-		if got := TakeOverLinesFor(lists, trade); !slices.Equal(got, want) {
+		if got := TakeOverLinesAfter(lists, trade, "木作"); !slices.Equal(got, want) {
 			t.Errorf("%s: %v, want %v", trade, got, want)
+		}
+	}
+}
+
+func TestTakeOverWorkNamesOnlyDefaultLines(t *testing.T) {
+	t.Parallel()
+	for line := range takeOverWorkOf {
+		if !slices.ContainsFunc(DefaultTakeOverChecks, func(list WorkStandardList) bool { return slices.Contains(list.Lines, line) }) {
+			t.Errorf("%q is in no default take-over list", line)
 		}
 	}
 }

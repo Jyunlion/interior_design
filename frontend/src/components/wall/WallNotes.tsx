@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import type { SiteWallNote } from '../../api/types.ts'
 import { privacyText } from '../../lib/siteWall.ts'
+import { caseFormPath } from '../../lib/casePlaces.ts'
 
 type Props = { caseId: number; notes: SiteWallNote[]; ticked: ReadonlySet<number>; onToggle: (index: number) => void }
 
@@ -28,7 +29,7 @@ function WallNotes({ caseId, notes, ticked, onToggle }: Props) {
       <section className="wall-options__part">
         <h2>工地須知</h2>
         <p className="muted">
-          還沒寫工地須知。<Link to={`/cases/${caseId}/edit`}>去寫</Link>
+          還沒寫工地須知。<Link to={caseFormPath(caseId, 'site')}>去寫</Link>
         </p>
       </section>
     )

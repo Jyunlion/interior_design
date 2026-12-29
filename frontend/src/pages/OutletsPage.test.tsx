@@ -81,7 +81,8 @@ describe('OutletsPage', () => {
     expect(remind.parentElement).not.toHaveAttribute('open')
     expect(remind.parentElement).toHaveTextContent('上次提醒 12/22・共 1 次')
     expect(remind.parentElement).toHaveTextContent('數量 2 改成 3')
-    expect(document.querySelectorAll('.button--line')).toHaveLength(1)
+    expect(within(lead).getByRole('button', { name: /^LINE 告訴師傅/ })).toHaveClass('button--primary')
+    expect(document.querySelectorAll('.button--line')).toHaveLength(0)
     expect(document.querySelectorAll('.notice-lead')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: '1 項高度未定' }))
     expect(screen.getByRole('button', { name: /雙插/, expanded: true })).toBeInTheDocument()
@@ -122,6 +123,13 @@ describe('OutletsPage', () => {
     expect(height).toHaveValue('110')
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     await vi.waitFor(() => expect(saves()).toHaveLength(1))
+  })
+
+  it('calls circuits the air conditioners need missing, not different, while the list is empty', async () => {
+    showPage([], { ...list, outlets: [], airconCircuits: [{ space: '主臥', quantity: 1 }, { space: '客廳', quantity: 2 }] })
+    expect(await screen.findByText('冷氣要 3 迴專用迴路，還沒列進來')).toBeInTheDocument()
+    expect(screen.queryByText(/不一樣/)).toBeNull()
+    expect(screen.getByRole('button', { name: '補進開關插座表' })).toBeInTheDocument()
   })
 
   it('says nothing when no crew has seen an older list', async () => {

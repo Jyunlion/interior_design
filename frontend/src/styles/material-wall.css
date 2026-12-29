@@ -227,6 +227,13 @@
   outline-offset: 2px;
 }
 
+.material-tile__option {
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: 4px;
+  padding-inline: 0 8px;
+}
+
 .material-tile__add {
   margin: 6px 0 -4px;
 }

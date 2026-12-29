@@ -14,32 +14,40 @@ type allowedChange struct {
 }
 
 const (
-	beforeRound13    = "fa343877"
-	undrawnReminded  = "沒有圖的案件也提醒缺圖，首頁與排程先列缺圖（docs/plans/2026-12-28-missing-drawing-without-files.md）"
-	fairActivity     = "14 天內超過 60 則回覆時，每一種輪流取最新的，選材不被請款擠掉（docs/plans/2026-12-28-same-counts-home-and-case.md）"
-	purchasesWait    = "業主自己要買、還沒買的東西在進度連結的待處理列成一件（docs/plans/2026-12-28-ask-before-choosing.md）"
-	doorsUnstarted   = "定案總覽的「還沒開始」多了室內門表（docs/plans/2026-12-28-door-schedule.md）"
-	openNotSettled   = "開關插座、燈具、室內門、冷氣和櫃體還有沒定的項目，就不算已定案，會前議程也列出來（docs/plans/2026-12-28-undecided-stays-undecided.md）"
-	airconsUnstarted = "定案總覽的「還沒開始」多了冷氣配置表（docs/plans/2026-12-28-air-con-plan.md）"
+	round13       = "73bb501a"
+	staysSigned   = "已簽名的報價在新版送出後照樣有效，設計階段不退回等確認（docs/plans/2026-12-29-first-time-unaided.md）"
+	alreadyBegan  = "動工後把工班往後改期，業主頁維持施工中，不退回尚未開工（docs/plans/2026-12-29-first-time-unaided.md）"
+	skipOffered   = "設計階段跳過的步驟可以標成這案不用做（docs/plans/2026-12-29-first-time-unaided.md）"
+	replacedOpen  = "簽過舊版的圖面換了新版、面材表還沒選的面，算進定案總覽的沒定（docs/plans/2026-12-29-first-time-unaided.md）"
+	roomsOnly     = "空間總覽只把房間算成空間，清單帶進報價的項目照清單上的空間放（docs/plans/2026-12-29-first-time-unaided.md）"
+	ownTradesLeft = "接手前的清單只留前工種自己做的地方（docs/plans/2026-12-28-crew-take-over-check.md）"
+	asksToo       = "業主的提問不再一律寫成「想調整」（docs/plans/2026-12-29-first-time-unaided.md）"
 )
 
 var expectedChanges = []allowedChange{
-	{production: beforeRound13, route: "/api/activity", field: "[]*", reason: fairActivity},
-	{production: beforeRound13, route: "/api/cases", field: "*crewReadiness[]*", reason: undrawnReminded},
-	{production: beforeRound13, route: "/api/cases/{id}", field: "*crewReadiness[]*", reason: undrawnReminded},
-	{production: beforeRound13, route: "/api/cases/{id}/export", field: "case.summary.crewReadiness[]*", reason: undrawnReminded},
-	{production: beforeRound13, route: "/api/export", field: "cases[].case.summary.crewReadiness[]*", reason: undrawnReminded},
-	{production: beforeRound13, route: "/api/share/{progress}", field: "progress.todos[]", reason: purchasesWait},
-	{production: beforeRound13, route: "/api/share/{progress}/todos", field: "todos[]", reason: purchasesWait},
-	{production: beforeRound13, route: "/api/cases/{id}/design-overview", field: "final.absent[]", reason: doorsUnstarted},
-	{production: beforeRound13, route: "/api/cases/{id}/final-design", field: "absent[]", reason: doorsUnstarted},
-	{production: beforeRound13, route: "/api/cases/{id}/design-overview", field: "final.absent[]", reason: airconsUnstarted},
-	{production: beforeRound13, route: "/api/cases/{id}/final-design", field: "absent[]", reason: airconsUnstarted},
-	{production: beforeRound13, route: "/api/cases/{id}/design-overview", field: "final.open[]*", reason: openNotSettled},
-	{production: beforeRound13, route: "/api/cases/{id}/design-overview", field: "final.settled[]*", reason: openNotSettled},
-	{production: beforeRound13, route: "/api/cases/{id}/final-design", field: "open[]*", reason: openNotSettled},
-	{production: beforeRound13, route: "/api/cases/{id}/final-design", field: "settled[]*", reason: openNotSettled},
-	{production: beforeRound13, route: "/api/cases/{id}/meeting-agenda", field: "lines[]*", reason: openNotSettled},
+	{production: round13, route: "/api/cases/{id}", field: "stage.design", reason: staysSigned},
+	{production: round13, route: "/api/share/{progress}", field: "progress.stage.design", reason: staysSigned},
+	{production: round13, route: "/api/cases/{id}", field: "stage.phase", reason: alreadyBegan},
+	{production: round13, route: "/api/cases/{id}", field: "stage.firstEntryOn", reason: alreadyBegan},
+	{production: round13, route: "/api/cases/{id}", field: "stage.startsOn", reason: alreadyBegan},
+	{production: round13, route: "/api/cases/{id}", field: "stage.next[]", reason: alreadyBegan},
+	{production: round13, route: "/api/share/{progress}", field: "progress.stage.phase", reason: alreadyBegan},
+	{production: round13, route: "/api/share/{progress}", field: "progress.stage.firstEntryOn", reason: alreadyBegan},
+	{production: round13, route: "/api/share/{progress}", field: "progress.stage.startsOn", reason: alreadyBegan},
+	{production: round13, route: "/api/share/{progress}", field: "progress.stage.next[]", reason: alreadyBegan},
+	{production: round13, route: "/api/cases/{id}", field: "designStage.steps[].skippable", reason: skipOffered},
+	{production: round13, route: "/api/cases/{id}/final-design", field: "open*", reason: replacedOpen},
+	{production: round13, route: "/api/cases/{id}/final-design", field: "unsigned*", reason: replacedOpen},
+	{production: round13, route: "/api/cases/{id}/design-overview", field: "final.open*", reason: replacedOpen},
+	{production: round13, route: "/api/cases/{id}/design-overview", field: "final.unsigned*", reason: replacedOpen},
+	{production: round13, route: "/api/cases/{id}/design-overview", field: "spaces", reason: roomsOnly},
+	{production: round13, route: "/api/cases/{id}/spaces", field: "spaces*", reason: roomsOnly},
+	{production: round13, route: "/api/cases/{id}/meeting-agenda", field: "lines*", reason: replacedOpen},
+	{production: round13, route: "/api/share/{crew}", field: "crew.takeOver.lines[]", reason: ownTradesLeft},
+	{production: round13, route: "/api/share/{crew}", field: "crew.takeOver.seen", reason: ownTradesLeft},
+	{production: round13, route: "/api/cases/{id}/history", field: "events[].key", kind: valueChanged, reason: asksToo},
+	{production: round13, route: "/api/cases/{id}/history", field: "events[].subject", kind: valueChanged, reason: asksToo},
+	{production: round13, route: "/api/cases/{id}/history", field: "events[].what", kind: valueChanged, reason: asksToo},
 }
 
 func allowedFor(production string) []allowedChange {

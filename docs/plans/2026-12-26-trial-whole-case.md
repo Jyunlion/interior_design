@@ -46,7 +46,6 @@
 ## 設計
 - `GET /api/workload`：`rows`（案件與洽談客人的階段、日期、報價）、`habits`（舊案習慣）。`store/workload.go` 取資料，`domain/case_habits.go` 計算。沒有新增資料表。
 - `GET /api/cash-flow?days=` 上限由 120 改為 183，欄位不變。
-- 前端：`lib/nextCase.ts` 產生收付與答案，走原本的 `applyTrial`；`lib/halfYear.ts` 排期與統計；`components/cash/NextCase*.tsx`、`pages/HalfYearPage.tsx`。
 
 ## 風險
 - 半年後段本來就缺還沒報價、還沒排的錢，所以只說大概。

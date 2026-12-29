@@ -204,6 +204,7 @@ type shareCrew struct {
 	ConfirmedBy  string                       `json:"confirmedBy"`
 	ByPhone      bool                         `json:"confirmedByPhone,omitempty"`
 	CalledOffAt  *time.Time                   `json:"calledOffAt,omitempty"`
+	ArrivedAt    *time.Time                   `json:"arrivedAt,omitempty"`
 	DoneAt       *time.Time                   `json:"doneAt"`
 	DoneBy       string                       `json:"doneBy"`
 	DoneNote     string                       `json:"doneNote"`
@@ -710,7 +711,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 	shown := shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn, SundayWork: assignment.SundayWork,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy, ByPhone: assignment.ByPhone,
-		CalledOffAt: assignment.CalledOffAt, DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, RemovablePhotoIDs: removableDonePhotos(assignment, undoablePhotos), Drawings: drawings,
+		CalledOffAt: assignment.CalledOffAt, ArrivedAt: assignment.ArrivedAt, DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, RemovablePhotoIDs: removableDonePhotos(assignment, undoablePhotos), Drawings: drawings,
 		Updates: shareDrawingUpdates(drawingStatuses), DrawingViews: shareDrawingViews(drawingStatuses),
 		Reschedule: assignment.Reschedule, DateChange: assignment.DateChange, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Outlets: outlets, Cabinets: cabinets, Lights: lights, Doors: doors, Aircons: aircons, Claims: claims, Statement: statement, Pay: crewPay(assignment, c.AcceptedAt != nil), Labor: crewLabor(assignment), WorkOrders: shareWorkOrders(assignment),
@@ -842,7 +843,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		cover.ShiftedOn = ""
 		designSteps, openDesignSteps, designDateChanges = nil, nil, nil
 	}
-	return shareProgress{unseen: unseen, MoveIn: moveInForClient(c, cover.MoveIn, moveIn), Arrangements: arrangementsForClient(c, cover.MoveIn, arrangements), Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, Plans: store.ClientPlans(documents, planContent, selections), SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
+	return shareProgress{unseen: unseen, MoveIn: moveInForClient(c, cover.MoveIn, moveIn), Arrangements: arrangementsForClient(c, cover.MoveIn, arrangements), Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All, confirmedQuoteForClient(quotes)), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, Plans: store.ClientPlans(documents, planContent, selections), SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
 		Appointments: shareAppointments(appointments, cover.DaysAway), Stage: stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), Lights: confirmedList("燈具表", sources.LightsShare), Doors: confirmedList("室內門表", sources.DoorsShare), Aircons: confirmedList("冷氣配置表", sources.AirconsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), ConstructionContract: signedContract(sources.Contracts), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: designDateChanges, HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Photo: cover.Photo, Title: cover.Title, Words: cover.Words, ShiftedOn: cover.ShiftedOn, Weekly: cover.Weekly}, nil
 }
@@ -948,13 +949,18 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	return summary
 }
 
-func caseCareGuides(guides []store.CareGuide, warrantyItems []store.WarrantyItem, schedule []shareScheduleItem) []store.CareGuide {
+func caseCareGuides(guides []store.CareGuide, warrantyItems []store.WarrantyItem, schedule []shareScheduleItem, quote *store.Quote) []store.CareGuide {
 	trades := make([]string, 0, len(warrantyItems)+len(schedule))
 	for _, item := range warrantyItems {
 		trades = append(trades, item.Trade)
 	}
 	for _, item := range schedule {
 		trades = append(trades, item.Trade)
+	}
+	if quote != nil {
+		for _, item := range quote.Items {
+			trades = append(trades, item.Trade)
+		}
 	}
 	return store.CareGuidesForTrades(guides, trades)
 }
@@ -1084,7 +1090,7 @@ func (a *api) getSharePhoto(w http.ResponseWriter, r *http.Request) {
 
 func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	if link.Kind == store.SharePeer {
-		return photo.CaseID == link.CaseID
+		return photo.CaseID == link.CaseID && !photo.InOwnLog
 	}
 	if link.Kind == store.ShareCrew && photo.CrewClaimAssignmentID != nil && *photo.CrewClaimAssignmentID == link.TargetID {
 		return photo.CaseID == link.CaseID
@@ -1099,7 +1105,7 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	case store.ShareChangeOrder:
 		return photo.ChangeOrderID != nil && *photo.ChangeOrderID == link.TargetID
 	case store.ShareProgress:
-		return (photo.SiteLogID != nil && !photo.FromIntake) || photo.ClientUpload
+		return (photo.SiteLogID != nil && !photo.FromIntake && !photo.InOwnLog) || photo.ClientUpload
 	case store.ShareAcceptance:
 		return photo.PunchItemID != nil || photo.ForDefectReport
 	case store.ShareSelections:

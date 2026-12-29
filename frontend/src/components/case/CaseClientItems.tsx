@@ -19,6 +19,7 @@ import { selectionsApi } from '../../api/selections.ts'
 import { errorMessage } from '../../api/request.ts'
 import { formatDay } from '../../lib/dateText.ts'
 import { itemSizesAnchor, clientItemsAnchor } from '../../lib/casePlaces.ts'
+import SeenBy from '../SeenBy.tsx'
 
 const statuses: ClientItemStatus[] = ['pending', 'bought', 'delivered']
 const badgeClasses: Record<ClientItemStatus, string> = { pending: 'badge--attention', bought: 'badge--requested', delivered: 'badge--confirmed' }
@@ -86,7 +87,10 @@ function ClientItemForm({ initial, undoable = false, trades, onSave, onDelete, o
         <input className="input" type="number" inputMode="numeric" min={1} max={9999} value={input.quantity} onChange={(e) => set('quantity', Number(e.target.value))} />
       </label>
       <label className="field">
-        <span>規格提醒（選填，業主看得到）</span>
+        <span>
+          規格提醒（選填）
+          <SeenBy who="client" />
+        </span>
         <input className="input" value={input.specNote} maxLength={200} placeholder="例：嵌燈開孔 9.5 cm" onChange={(e) => set('specNote', e.target.value)} />
       </label>
       <label className="field">

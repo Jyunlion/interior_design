@@ -36,9 +36,18 @@ function show(shown: DesignStage = stage) {
 describe('DesignStageBlock', () => {
   it('shows progress and the next step without a list of its own', () => {
     show()
-    expect(screen.getByRole('img', { name: '設計階段 3/9' })).toBeVisible()
+    expect(screen.getByRole('img', { name: '設計階段 1/9，跳過 2 步' })).toBeVisible()
     expect(screen.getByRole('link', { name: /下一步：丈量現場/ })).toHaveAttribute('href', '/cases/7/measurements')
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  })
+
+  it('keeps offering what was passed over, so it never looks done', () => {
+    const { onShowTab, update } = show({ ...stage, next: 'choices', steps: stage.steps.map((step) => (step.key === 'agreement' ? { ...step, state: 'passed' } : step)) })
+    expect(screen.getByText('還沒做：概算、委託、丈量、提案')).toBeVisible()
+    fireEvent.click(screen.getByText('準備設計委託單'))
+    expect(onShowTab).toHaveBeenCalledWith('design-agreement')
+    update({ ...stage, steps: stage.steps.map((step) => (step.key === 'estimate' ? { ...step, state: 'done' } : step)), next: 'proposal' })
+    expect(screen.getByRole('link', { name: /還沒做：丈量現場/ })).toBeVisible()
   })
 
   it('opens a step on the same page in its tab', () => {

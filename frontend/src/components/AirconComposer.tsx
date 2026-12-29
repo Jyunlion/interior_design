@@ -20,7 +20,7 @@ function AirconComposer({ aircons, areas, spaces, space, onAdd }: Props) {
       moved={(draft, chosen) => movedAircon(draft, chosen, aircons)}
       isListed={(aircon) => airconListed(aircons, aircon)}
       addedText={(aircon) => `${airconTitle(aircon)} ${aircon.quantity} 台`}
-      fields={(draft, onChange) => <AirconFields key={aircons.length} value={draft} areas={areas} onChange={onChange} />}
+      fields={(draft, onChange) => <AirconFields folded key={aircons.length} value={draft} areas={areas} onChange={onChange} />}
       onAdd={onAdd}
     />
   )

@@ -183,7 +183,7 @@ function ShiftNotify({ notice, today, typing, onChanged, onTold, onClose }: Prop
 type RowProps = { title: string; details: string[]; note?: string; prepare?: string; children?: ReactNode; done: string; who: string; message: string; needs: Needed[]; lead: boolean; busy: boolean; onPrepare: () => void; onSent: () => void }
 
 function NotifyRow({ title, details, note, prepare = '產生連結', children, done, who, message, needs, lead, busy, onPrepare, onSent }: RowProps) {
-  const tone = `button button--small ${lead ? 'button--line' : 'button--secondary'}`
+  const tone = (leading: string) => `button button--small ${lead ? leading : 'button--secondary'}`
   return (
     <li className="shift-notify">
       <span className="group__main">
@@ -197,11 +197,11 @@ function NotifyRow({ title, details, note, prepare = '產生連結', children, d
         {done && <span className="reminder-done">✓ {done}</span>}
       </span>
       {message ? (
-        <LineShareLink className={tone} message={message} needs={needs} label={`${done ? '再傳' : '傳 LINE'}給${who}`} onShared={onSent}>
+        <LineShareLink className={tone('button--line')} message={message} needs={needs} label={`${done ? '再傳' : '傳 LINE'}給${who}`} onShared={onSent}>
           {done ? '再傳' : '傳 LINE'}
         </LineShareLink>
       ) : (
-        <button type="button" className={tone} disabled={busy} aria-label={`${prepare}給${who}`} onClick={onPrepare}>
+        <button type="button" className={tone('button--primary')} disabled={busy} aria-label={`${prepare}給${who}`} onClick={onPrepare}>
           {prepare}
         </button>
       )}

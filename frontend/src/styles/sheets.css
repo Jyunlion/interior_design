@@ -1,9 +1,3 @@
-.sheet-case {
-  margin: 0 0 -4px;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
 .sheet-composer:empty {
   display: none;
 }
@@ -89,6 +83,29 @@
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
+}
+
+.sheet-row__main[aria-expanded] {
+  position: relative;
+  padding-right: 36px;
+}
+
+.sheet-row__main[aria-expanded]::after {
+  content: "▾" / "";
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  color: var(--primary);
+}
+
+.sheet-row__main[aria-expanded="true"]::after {
+  content: "▴" / "";
+}
+
+@media print {
+  .sheet-row__main[aria-expanded]::after {
+    display: none;
+  }
 }
 
 .sheet-row__line {

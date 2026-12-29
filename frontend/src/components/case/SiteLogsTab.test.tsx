@@ -138,12 +138,14 @@ describe('SiteLogsTab', () => {
     const logs = [
       { ...sample, id: 2, logDate: '2026-12-21', summary: '現場照片', photoIds: [1, 2, 3, 4, 5, 6], crews: ['木作（阿木）2 人'], captions: { 1: '窗邊' } },
       { ...sample, id: 1, logDate: '2026-12-20', summary: '放樣' },
+      { ...sample, id: 4, logDate: '2026-12-19', summary: '牆歪了', onlyMe: true },
     ]
     const schedule = [{ id: 3, trade: '泥作', crewName: '', laborDays: [{ workOn: '2026-12-20', workers: 3 }] }]
     openDiary(logs, { '/schedule': schedule, '/appointments': { appointments: [], progressToken: 'tok' } })
     expect(await screen.findByText('在場：木作（阿木）2 人')).toBeInTheDocument()
     expect(await screen.findByText('在場：泥作3 人')).toBeInTheDocument()
     expect(await screen.findAllByText('業主看得到')).toHaveLength(2)
+    expect(screen.getAllByText('只給自己看')).toHaveLength(1)
     expect(screen.queryByText('現場照片')).toBeNull()
     expect(screen.getByText('窗邊')).toBeInTheDocument()
     expect(screen.getAllByRole('img', { name: '2026-12-21 施工照片' })).toHaveLength(4)

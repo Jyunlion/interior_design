@@ -51,7 +51,7 @@ test('a removed off-day and a restored draft can both be taken back at 360', asy
   await page.setViewportSize({ width: 360, height: 640 })
   await logIn(page)
   const { id } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `反悔測試 ${uniqueSuffix()}`, clientName: '業主' })
-  await page.goto(`/cases/${id}/edit`)
+  await page.goto(`/cases/${id}/edit#case-site`)
   await page.getByLabel(/其他不施工日/).fill('2027-01-09')
   await page.getByRole('button', { name: '加入', exact: true }).click()
   await page.getByRole('button', { name: '移除 1/9（六）' }).click()

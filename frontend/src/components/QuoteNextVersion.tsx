@@ -30,6 +30,14 @@ export function UnsentVersionNotice({ version, replaces, onDrop }: { version: nu
   )
 }
 
+export function SignedStillStands({ signed, version }: { signed: number; version: number }) {
+  return (
+    <p>
+      <strong>第 {signed} 版已簽名，照樣有效。</strong>業主簽了第 {version} 版才換掉。
+    </p>
+  )
+}
+
 export function ReplacedQuoteNotice({ caseId, newer }: { caseId: number; newer: NonNullable<Quote['newer']> }) {
   const [params] = useSearchParams()
   return (

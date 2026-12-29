@@ -67,6 +67,7 @@ test('the client confirms two items, leaves the tiles for later and comes back',
   await test.step('a family member says what they like without deciding', async () => {
     const { client: husband, clientPage: husbandPage, clientFailures: husbandFailures } = await openClient(browser)
     await husbandPage.goto(`/s/${token}`)
+    await husbandPage.getByRole('heading', { name: '家人一起選' }).click()
     await husbandPage.getByRole('button', { name: '先生', exact: true }).click()
     const liked = husbandPage.waitForResponse((response) => response.url().endsWith('/selection-opinion'))
     await husbandPage.getByRole('button', { name: '喜歡：客浴・淋浴間壁磚 選項 A' }).click()
@@ -78,6 +79,7 @@ test('the client confirms two items, leaves the tiles for later and comes back',
 
   await test.step('the rest is answered later from the same link', async () => {
     await clientPage.reload()
+    await clientPage.getByRole('heading', { name: '家人一起選' }).click()
     await clientPage.getByRole('button', { name: '太太', exact: true }).click()
     await fitsScreen()
     await expect(clientPage.getByRole('radio', { checked: true })).toHaveCount(0)

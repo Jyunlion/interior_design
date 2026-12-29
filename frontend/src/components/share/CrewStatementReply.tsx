@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { CrewStatementReplyStatus, CrewStatementShare } from '../../api/types.ts'
+import { crewClaimsTotal } from '../../lib/crewClaims.ts'
 import { replyTotals } from '../../lib/crewStatementReply.ts'
 import { unbrokenMoney, formatShortDateTime } from '../../lib/format.ts'
 import { maxSignerNameLength } from '../../lib/signerName.ts'
@@ -25,6 +26,7 @@ function CrewStatementReply({ token, view, onUpdated }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [changing, setChanging] = useState(false)
+  const waiting = view.statement.claims.filter((claim) => claim.status === 'pending')
   const answered = latest !== null && latest.paidTotal === view.statement.paidTotal && latest.unpaidTotal === view.statement.unpaidTotal && !changing
 
   async function handleSubmit(event: FormEvent) {
@@ -71,7 +73,7 @@ function CrewStatementReply({ token, view, onUpdated }: Props) {
           <button type="button" className="button button--secondary button--large" onClick={() => setStatus('question')}>
             有疑問
           </button>
-          <button type="button" className="button button--primary button--large" onClick={() => setStatus('ok')}>
+          <button type="button" className={`button ${waiting.length > 0 ? 'button--secondary' : 'button--primary'} button--large`} onClick={() => setStatus('ok')}>
             對帳無誤
           </button>
         </div>
@@ -80,7 +82,7 @@ function CrewStatementReply({ token, view, onUpdated }: Props) {
           <h2>{status === 'ok' ? '對帳無誤' : '哪裡有疑問？'}</h2>
           {status === 'ok' ? (
             <p className="hint">
-              確認目前已付 {unbrokenMoney(view.statement.paidTotal)}、未付 {unbrokenMoney(view.statement.unpaidTotal)} 沒問題，設計師會收到通知。
+              確認目前已付 {unbrokenMoney(view.statement.paidTotal)}、未付 {unbrokenMoney(view.statement.unpaidTotal)} 沒問題，設計師會收到通知。{waiting.length > 0 && `核對中的 ${unbrokenMoney(crewClaimsTotal(waiting))} 不算在內。`}
             </p>
           ) : (
             <textarea

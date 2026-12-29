@@ -23,7 +23,6 @@
 
 ## 技術設計
 - `studio_logo`（單列）：`version`、`content_type`、`width`、`height`、`content BYTEA`。放資料庫而不是照片儲存空間，完整備份與還原自動包含，分享上傳清理也碰不到。
-- API：`GET`／`PUT`（multipart `logo`）／`DELETE /api/studio/logo` 需登入，回 `{"logo": {version, width, height} | null}`；公開的 `GET /api/studio-logo/{version}` 回圖檔，`Cache-Control: public, max-age=31536000, immutable`。
 - 分享資料多一個 `logo` 欄位，與 `studio` 分開，所以 `PUT /api/studio` 的欄位不變；`shareKindsWithoutLogo` 列出不顯示的種類。
 - 上傳與移除會讓 `dataVersion` 加一，分享頁快取立刻失效。
 - 前端在 `StudioLogoField` 與 `ShareTopBar`，都在延後載入的頁面裡；entry JS 只多 API 呼叫。

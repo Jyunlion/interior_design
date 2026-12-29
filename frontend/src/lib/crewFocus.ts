@@ -7,7 +7,7 @@ import { owedPhotoItems } from './photoLists.ts'
 import { asksLeave } from './leaveSite.ts'
 import { asksTakeOver } from './takeOver.ts'
 
-export type CrewFocus = 'confirm' | 'drawing' | 'pay' | 'go' | 'takeOver' | 'labor' | 'leave' | 'finish' | 'rework' | 'leftover' | 'punch' | 'photos' | 'returned' | 'claim' | 'wait'
+export type CrewFocus = 'confirm' | 'drawing' | 'pay' | 'go' | 'takeOver' | 'arrive' | 'labor' | 'leave' | 'finish' | 'rework' | 'leftover' | 'punch' | 'photos' | 'returned' | 'claim' | 'wait'
 
 export type CrewBlock =
   | 'holds'
@@ -56,6 +56,10 @@ export type CrewBlock =
 
 export function hasStarted(crew: Pick<ShareCrew, 'confirmedAt' | 'doneAt' | 'startsOn'>, today: string): boolean {
   return !crew.doneAt && crew.confirmedAt !== null && crew.startsOn <= today
+}
+
+export function asksArrival({ startsOn, arrivedAt, labor, takeOver }: Pick<ShareCrew, 'startsOn' | 'arrivedAt' | 'labor' | 'takeOver'>, today: string): boolean {
+  return startsOn === today && !arrivedAt && !labor && !takeOver
 }
 
 export function pastLastDay(crew: Pick<ShareCrew, 'doneAt' | 'endsOn'>, today: string): boolean {
@@ -114,8 +118,11 @@ export function crewFocus(crew: ShareCrew, today: string): CrewFocus {
     if (crew.startsOn === today && asksTakeOver(crew)) {
       return 'takeOver'
     }
+    if (asksArrival(crew, today)) {
+      return 'arrive'
+    }
     const unreportedToday = crew.labor && !crew.labor.days.some((day) => day.workOn === today)
-    return unreportedToday ? 'labor' : asksLeave(crew) ? 'leave' : 'finish'
+    return unreportedToday ? 'labor' : crew.labor && asksLeave(crew) ? 'leave' : 'finish'
   }
   return crewPayAckPending(crew) ? 'pay' : 'go'
 }
@@ -140,6 +147,7 @@ const focusBlocks: Record<CrewFocus, CrewBlock[]> = {
   pay: ['entryRecord', 'pay'],
   go: ['go', 'entryRecord'],
   takeOver: ['takeOver', 'labor', 'laborToday', 'finish', 'issueEntry', 'issues'],
+  arrive: ['finish', 'issueEntry', 'issues'],
   labor: ['labor', 'finish', 'issueEntry', 'issues'],
   leave: ['laborToday', 'leave', 'finish', 'issueEntry', 'issues'],
   finish: ['laborToday', 'finish', 'issueEntry', 'issues'],
@@ -157,6 +165,7 @@ const usualOrder: CrewBlock[] = [
   'drawingUpdates',
   'contentUpdate',
   'takeOver',
+  'leave',
   'photos',
   'handoffs',
   'rules',

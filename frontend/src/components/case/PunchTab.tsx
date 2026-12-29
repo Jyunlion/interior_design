@@ -15,9 +15,11 @@ import { walkPath } from '../../lib/usePunchWalk.ts'
 import { useUnsavedDrafts } from '../../lib/useUnsavedDrafts.ts'
 import ActionBar from '../ActionBar.tsx'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
+import EmptySketch, { type SketchRow } from '../EmptySketch.tsx'
 import ErrorText from '../ErrorText.tsx'
 import OpenedForm from '../OpenedForm.tsx'
 import ShareActions from '../ShareActions.tsx'
+import QuickIcon from '../quick/QuickIcon.tsx'
 import PlanSpots from '../plan/PlanSpots.tsx'
 import AcceptancePanel from './AcceptancePanel.tsx'
 import CaseRepairs from './CaseRepairs.tsx'
@@ -27,11 +29,17 @@ import PunchForm from './PunchForm.tsx'
 import SignedAcceptance from './SignedAcceptance.tsx'
 import '../../styles/punch-board.css'
 import { casePageApi } from '../../api/casePage.ts'
-import { casesApi } from '../../api/cases.ts'
 import { punchApi } from '../../api/punch.ts'
 import { errorMessage } from '../../api/request.ts'
+import { recordLinkSent } from '../../lib/sentLinks.ts'
 
 type Props = { caseData: Case; onChanged: () => void }
+
+const sampleRows: SketchRow[] = [
+  { name: '主臥 門片刮傷', detail: '油漆・師傅已修好', done: true },
+  { name: '玄關 抽屜卡住', detail: '木作・等師傅處理', done: false },
+  { name: '客浴 矽利康沒收乾淨', detail: '泥作・等師傅處理', done: false },
+]
 
 function PunchTab({ caseData, onChanged }: Props) {
   const [items, setItems] = useState<PunchItem[]>([])
@@ -181,7 +189,7 @@ function PunchTab({ caseData, onChanged }: Props) {
           onClose={() => setDispatched(null)}
         />
       )}
-      {loaded && items.length === 0 && !adding && <p className="empty">還沒有缺失。按「走一圈」，一間一間拍下要改的地方。</p>}
+      {loaded && items.length === 0 && !adding && <EmptySketch title="還沒有缺失" rows={sampleRows} />}
       {items.length > 0 && (
         <PlanSpots caseId={caseData.id}>
           <PunchBoard caseId={caseData.id} items={items} rooms={rooms} tradeGroups={tradeGroups} run={run} error={error} onDispatch={handleDispatch} />
@@ -201,7 +209,7 @@ function PunchTab({ caseData, onChanged }: Props) {
             setLink(next)
             refresh()
           }}
-          onShared={() => void run(() => casesApi.recordShareLinkSent(link.token))}
+          onShared={() => void run(() => recordLinkSent(link.token))}
           onClose={() => setLink(null)}
         />
       )}
@@ -213,7 +221,8 @@ function PunchTab({ caseData, onChanged }: Props) {
             </Link>
           )}
           <Link className={`button ${reported > 0 ? 'button--secondary' : 'button--primary'}`} to={walkPath(caseData.id)}>
-            走一圈
+            <QuickIcon shape="camera" />
+            逐間拍缺失
           </Link>
         </ActionBar>
       )}

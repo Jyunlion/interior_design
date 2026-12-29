@@ -19,6 +19,7 @@ type ConstructionScope struct {
 	FinishedAt        *time.Time               `json:"constructionFinishedAt,omitempty"`
 
 	Signed bool `json:"-"`
+	Began  bool `json:"-"`
 
 	facts      domain.ConstructionFacts
 	lastDoneAt *time.Time
@@ -48,6 +49,7 @@ type constructionWork struct {
 	StartOn            string              `json:"startOn"`
 	QuoteUnsigned      bool                `json:"quoteUnsigned"`
 	FinishedAt         string              `json:"finishedAt"`
+	Began              bool                `json:"began"`
 	Visits             []constructionVisit `json:"visits"`
 }
 
@@ -79,6 +81,9 @@ func constructionWorkOf(cases string) string {
 		(SELECT MAX(l.sent_at) FROM share_links l WHERE l.case_id = @.id AND l.kind IN ('`+string(ShareAcceptance)+`', '`+string(ShareHandover)+`') AND l.sent_means_done AND l.revoked_at IS NULL AND l.sent_at <> '')),
 	'startOn', @.start_on, 'finishedAt', @.construction_finished_at,
 	'quoteUnsigned', EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = @.id) AND NOT EXISTS (SELECT 1 FROM quotes q WHERE q.case_id = @.id AND q.status = '`+string(QuoteConfirmed)+`'),
+	'began', EXISTS (SELECT 1 FROM weekly_reports w WHERE w.case_id = @.id AND w.sent_at IS NOT NULL AND w.week_no > 0)
+		OR EXISTS (SELECT 1 FROM crew_assignments came WHERE came.case_id = @.id AND (came.arrived_at IS NOT NULL OR came.known_starts_on <> '' AND came.known_starts_on < came.starts_on
+			AND EXISTS (SELECT 1 FROM site_logs l WHERE l.case_id = @.id AND l.log_date >= came.known_starts_on AND l.log_date < came.starts_on AND l.stop_reason = '' AND NOT l.from_intake))),
 	'visits', (SELECT json_agg(json_build_object('trade', a.trade, 'crewName', a.crew_name, 'entersOn', `+crewEntryDayIn("@", "a")+`, 'endsOn', a.ends_on, 'doneAt', a.done_at, 'confirmedAt', a.done_confirmed_at, 'calledOffAt', a.called_off_at)
 		ORDER BY a.starts_on, a.id) FROM crew_assignments a WHERE a.case_id = @.id))`, "@", cases)
 }
@@ -133,7 +138,7 @@ func decodeConstructionScope(raw string) (ConstructionScope, error) {
 func (work constructionWork) scope() ConstructionScope {
 	trades := work.toSchedule()
 	finishedAt := timeOf(work.FinishedAt)
-	scope := ConstructionScope{FinishedAt: finishedAt, AddedAfterDone: domain.AddedAfterDone(trades), lastDoneAt: finishedAt,
+	scope := ConstructionScope{FinishedAt: finishedAt, AddedAfterDone: domain.AddedAfterDone(trades), lastDoneAt: finishedAt, Began: work.Began,
 		Signed: slices.ContainsFunc(work.Agreed, func(line agreedTradeScan) bool { return line.Number == 0 })}
 	for _, trade := range trades {
 		scope.UnscheduledTrades = append(scope.UnscheduledTrades, trade.Trade)

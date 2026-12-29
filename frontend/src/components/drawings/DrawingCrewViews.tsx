@@ -60,7 +60,7 @@ function DrawingCrewViews({ latest, onSheet: { version, pins, affected }, views,
   const records = views.filter((view) => view.groupId === latest.groupId)
   const waiting = [...version, ...pins]
   if (affected === 0 && records.length === 0 && waiting.length === 0) {
-    return latest.needsCrewCheck ? <p className="muted">這次改版影響的工種，目前沒有還沒完工的師傅。</p> : null
+    return latest.needsCrewCheck ? <p className="muted">這次改的地方，現在沒有師傅要通知。</p> : null
   }
   return (
     <section className="drawing-crews" aria-label={`${latest.title}師傅看過新版了嗎`}>

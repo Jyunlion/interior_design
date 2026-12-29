@@ -59,9 +59,10 @@ describe('trade templates on the care guide page', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lists every trade closed, with its count, its first line and whether it is still the example', async () => {
+  it('lists every trade closed, with its count and first line, and says once that all are still examples', async () => {
     const list = await openPage()
-    expect(within(list).getAllByRole('button').map((row) => row.textContent)).toEqual(['水電 範例 2 點不要串接延長線', '油漆 範例 1 點一個月內勿用力擦拭'])
+    expect(within(list).getAllByRole('button').map((row) => row.textContent)).toEqual(['水電  2 點不要串接延長線', '油漆  1 點一個月內勿用力擦拭'])
+    expect(screen.getByText(/^都是內建範例/)).toBeVisible()
     expect(lines()).toEqual([])
   })
 
@@ -76,6 +77,7 @@ describe('trade templates on the care guide page', () => {
     expect(header('水電')).toHaveTextContent('水電 2 點電器不要共用延長線')
     expect(header('水電')).toHaveFocus()
     expect(header('油漆')).toHaveTextContent('範例')
+    expect(screen.queryByText(/^都是內建範例/)).toBeNull()
   })
 
   it('splits pasted lines, removes with undo and reorders', async () => {
@@ -112,7 +114,7 @@ describe('trade templates on the care guide page', () => {
     tap('復原「水電」')
     expect(await screen.findByText('「水電」已改回原來的內容')).toBeInTheDocument()
     expect(lastSent()).toEqual(builtIn)
-    expect(header('水電')).toHaveTextContent('範例')
+    expect(screen.getByText(/^都是內建範例/)).toBeVisible()
   })
 
   it('keeps a trade that cannot be saved open, with its text', async () => {

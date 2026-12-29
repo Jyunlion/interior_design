@@ -60,6 +60,12 @@ describe('selectionNextStep', () => {
     expect(step({})).toBe('add')
   })
 
+  it('leaves ordering in the list, not on the main button, until the quote is signed', () => {
+    expect(step({ toOrder: [toOrder()], beforeSigning: true })).toBe('add')
+    expect(step({ toOrder: [toOrder({ orderBy: '2026-12-24' })], beforeSigning: true })).toBe('order')
+    expect(texts({ toOrder: [toOrder()], beforeSigning: true })).toEqual(['1 項選好了，報價簽完再下訂'])
+  })
+
   it('does not push a reminder twice, beside another green button, or an order nobody ticked', () => {
     const open = { selections: [selection(1)] }
     expect(step({ ...open, waiting: sent({ lastRemindedAt: '2026-12-23T02:00:00Z' }) })).toBe('add')

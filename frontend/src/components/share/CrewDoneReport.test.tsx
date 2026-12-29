@@ -23,7 +23,7 @@ describe('CrewDoneReport', () => {
     expect(screen.getByRole('button', { name: '刪除交接照片', hidden: true })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '刪除第 2 張完工照片', hidden: true }))
     fireEvent.click(within(screen.getByRole('alertdialog', { hidden: true })).getByRole('button', { name: '確定刪除', hidden: true }))
-    await waitFor(() => expect(onUpdated).toHaveBeenCalledWith({ kind: 'crew' }))
+    await waitFor(() => expect(onUpdated).toHaveBeenCalledWith({ kind: 'crew' }, '✓ 已刪除'))
     expect(calls).toEqual(['POST /api/share/abc/done-photos/6/remove'])
   })
 

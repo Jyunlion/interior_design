@@ -1,0 +1,15 @@
+.seen-by {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  color: var(--primary-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.seen-by--me {
+  color: var(--muted);
+}

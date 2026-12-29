@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import type { ShareView } from '../../api/types.ts'
 import DeleteConfirm from '../DeleteConfirm.tsx'
+import type { Updated } from './updateProps.ts'
 import { crewShareApi } from '../../api/crewShare.ts'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
 import { thumbUrl } from '../../api/fileUrls.ts'
 
-type Props = { token: string; photoIds: number[]; removableIds: number[]; name: string; onUpdated: (view: ShareView) => void }
+type Props = { token: string; photoIds: number[]; removableIds: number[]; name: string; onUpdated: Updated }
 
 function OwnPhotoGrid({ token, photoIds, removableIds, name, onUpdated }: Props) {
   const [deleting, setDeleting] = useState<number | null>(null)
@@ -30,7 +30,7 @@ function OwnPhotoGrid({ token, photoIds, removableIds, name, onUpdated }: Props)
         ))}
       </div>
       {deleting !== null && photoIds.includes(deleting) && (
-        <DeleteConfirm key={deleting} label={label(deleting)} onDelete={async () => onUpdated(await crewShareApi.removeCrewDonePhoto(token, deleting))} onCancel={() => setDeleting(null)} />
+        <DeleteConfirm key={deleting} label={label(deleting)} onDelete={async () => onUpdated(await crewShareApi.removeCrewDonePhoto(token, deleting), '✓ 已刪除')} onCancel={() => setDeleting(null)} />
       )}
     </>
   )

@@ -52,7 +52,7 @@ describe('todayTasks readiness before a crew starts', () => {
       makeCase(8, '陳宅', {}),
     ]
     expect(todayTasks(one, [], '2026-12-21')).toEqual([
-      { key: 'crewReadiness', label: '林宅・進場前還缺東西', detail: '泥作 12/24（四）進場，還缺 1 項選材、1 項材料、1 份圖面簽名', to: '/cases/7?tab=schedule#schedule-41' },
+      { key: 'crewReadiness', label: '林宅・進場前還缺東西', detail: '泥作 12/24（四）進場，還缺 地磚、1 項選材、1 份圖面簽名', to: '/cases/7?tab=schedule#schedule-41' },
     ])
   })
 
@@ -121,7 +121,7 @@ describe('todayTasks', () => {
       { key: 'billing', label: '可以請款 4 期', detail: '林宅、陳宅 等 3 案', to: '/money#billable' },
       { key: 'remind', label: '該提醒業主 2 案', detail: '林宅、陳宅' },
       { key: 'crewClaims', label: '師傅請款待核對 3 筆', detail: '林宅、陳宅' },
-      { key: 'clientReplies', label: '業主回覆待看 2 件', detail: '陳宅', to: '/cases/2?tab=schedule' },
+      { key: 'clientReplies', label: '業主回覆待看 2 件', detail: '陳宅', to: '/cases/2?tab=visits' },
     ])
   })
 
@@ -147,7 +147,7 @@ describe('todayTasks', () => {
 
   it('links straight to the case when only one case is involved', () => {
     const cases = [makeCase(7, '林宅', { billingReady: 1, clientRemindsDue: 1, pendingCrewClaims: 1, appointmentRequests: 1 }), makeCase(8, '陳宅', {})]
-    expect(todayTasks(cases, []).map((task) => task.to)).toEqual(['/cases/7?tab=payments#billing-due', '/cases/7#waiting-client', '/cases/7?tab=expenses#crew-claims', '/cases/7?tab=schedule'])
+    expect(todayTasks(cases, []).map((task) => task.to)).toEqual(['/cases/7?tab=payments#billing-due', '/cases/7#waiting-client', '/cases/7?tab=expenses#crew-claims', '/cases/7?tab=visits'])
   })
 
   it.each([

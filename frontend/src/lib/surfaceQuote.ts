@@ -50,7 +50,7 @@ export function surfacesForQuote(schedule: SurfaceSchedule): ListedForQuote {
     const kind = kindOf(view, surface.surface)
     const group = groups.get(foldText(kind)) ?? { kind, unit: quoteUnit(surface.surface), count: 0, spaces: [], trade: tradeOf(view, surface.surface) }
     const space = `${surface.space}${view.part ? view.part : ''}`
-    groups.set(foldText(kind), { ...group, count: group.count + view.amount, spaces: [...group.spaces, { space, count: view.amount, wastePercent: view.finish?.wastePercent ?? 0 }] })
+    groups.set(foldText(kind), { ...group, count: group.count + view.amount, spaces: [...group.spaces, { space, room: surface.space, count: view.amount, wastePercent: view.finish?.wastePercent ?? 0 }] })
   }
   const bySurface = (count: ListCount) => surfaceKeys.indexOf(surfaceOfKind(count.kind))
   const undeducted = schedule.rooms.flatMap((room) => {

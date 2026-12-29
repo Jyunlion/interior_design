@@ -1,8 +1,11 @@
 import { Link } from 'react-router'
 import { type BookOpenGroup, openCount } from '../../lib/handbook.ts'
 
-function HandbookOpenList({ open, printed }: { open: BookOpenGroup[]; printed: boolean }) {
+function HandbookOpenList({ open, empty, printed }: { open: BookOpenGroup[]; empty: boolean; printed: boolean }) {
   if (open.length === 0) {
+    if (empty) {
+      return null
+    }
     return <p className="book-all-settled">✓ 都定了</p>
   }
   return (

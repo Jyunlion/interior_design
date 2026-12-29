@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useEffectEvent, useState } from 'react'
 import type { ListSource } from '../api/types.ts'
 import ErrorText from './ErrorText.tsx'
 import ListImport from './ListImport.tsx'
@@ -23,8 +23,21 @@ const openLabel = '從過去案件帶入'
 function ListCopy<I extends { space: string; note: string }>({ name, unit, sources: findSources, itemsOf, notListed, keyOf, line, onAdd, main }: Props<I>) {
   type Picked = { source: ListSource; items: I[] }
   const [sources, setSources] = useState<ListSource[] | null>(null)
+  const [offered, setOffered] = useState(false)
   const [picked, setPicked] = useState<Picked | null>(null)
   const [error, setError] = useState('')
+
+  const lookForSources = useEffectEvent(findSources)
+
+  useEffect(() => {
+    let active = true
+    lookForSources()
+      .then((found) => active && setOffered(found.length > 0))
+      .catch(() => active && setOffered(true))
+    return () => {
+      active = false
+    }
+  }, [])
 
   async function attempt(work: () => Promise<void>) {
     try {
@@ -74,7 +87,7 @@ function ListCopy<I extends { space: string; note: string }>({ name, unit, sourc
     return (
       <>
         <ErrorText message={error} />
-        <SheetActionItem label={openLabel} order={3} main={main} onSelect={() => void attempt(async () => setSources(await findSources()))} />
+        {offered && <SheetActionItem label={openLabel} order={3} main={main} onSelect={() => void attempt(async () => setSources(await findSources()))} />}
       </>
     )
   }

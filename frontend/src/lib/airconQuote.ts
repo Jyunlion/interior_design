@@ -33,7 +33,8 @@ export function countAircons(aircons: AirconInput[]): ListCount[] {
 }
 
 export function airconsForQuote(aircons: AirconInput[]): ListedForQuote {
-  return { counts: countAircons(aircons), note: '' }
+  const unsized = aircons.filter((aircon) => !isRequestedAircon(aircon) && aircon.coolingW === null)
+  return { counts: countAircons(aircons), note: unsized.length > 0 ? `還沒定大小，單價會變：${unsized.map(({ space, kind }) => `${space}${kind}`).join('、')}` : '' }
 }
 
 function detailText({ spaces }: ListCount): string {

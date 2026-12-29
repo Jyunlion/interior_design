@@ -8,6 +8,8 @@ import ErrorText from '../components/ErrorText.tsx'
 import LibrarySwitch from '../components/LibrarySwitch.tsx'
 import { MaterialCard, MaterialList } from '../components/MaterialBrowser.tsx'
 import MaterialEditor from '../components/MaterialEditor.tsx'
+import EmptySketch from '../components/EmptySketch.tsx'
+import SketchTiles, { type SketchTile } from '../components/SketchTiles.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { borrowedPath } from '../lib/borrowedPath.ts'
 import { libraryBoardPath } from '../lib/boardPaths.ts'
@@ -18,6 +20,12 @@ import { useTileGrid } from '../lib/tileGrid.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
 import '../styles/library-desk.css'
+
+const sampleTiles: SketchTile[] = [
+  { fill: 'repeating-linear-gradient(90deg, #c89f72 0 22px, #b98e60 22px 24px)', name: '橡木地板', detail: 'NT$ 4,200' },
+  { fill: 'conic-gradient(from 90deg at 2px 2px, #a5aaa8 25%, #8d9391 0) 0 0 / 30px 30px', name: '霧面灰磚', detail: 'NT$ 2,600' },
+  { fill: 'repeating-linear-gradient(90deg, #7a5539 0 22px, #6a472d 22px 24px)', name: '胡桃木皮', detail: 'NT$ 1,800' },
+]
 
 function MaterialsPage() {
   const library = useLoaded('materials', materialsApi.list)
@@ -47,7 +55,7 @@ function MaterialsPage() {
   const empty = materials?.length === 0
   const add = (
     <Link
-      className={`button button--secondary${empty && !wide ? ' button--block' : ''}`}
+      className={empty ? 'button button--primary button--block' : 'button button--secondary'}
       to={wide ? besideMaterialsPath('new') : newMaterialPath}
       replace={opened}
       onClick={() => !wide && keepMaterialPlace(find, materials ?? [])}
@@ -70,7 +78,6 @@ function MaterialsPage() {
         } />
       <LibrarySwitch />
       <div className="desk__main">
-        {empty && add}
         <MaterialList
           ref={grid}
           materials={materials}
@@ -78,7 +85,7 @@ function MaterialsPage() {
           find={find}
           onFind={setFind}
           action={add}
-          empty={<p className="empty">還沒有材料。把常用的磁磚、地板、五金拍下來，選材和下訂時直接帶入。</p>}
+          empty={<EmptySketch title="還沒有材料" action={add}><SketchTiles tiles={sampleTiles} /></EmptySketch>}
           renderTile={(material) => (
             <Link
               className="material-card"

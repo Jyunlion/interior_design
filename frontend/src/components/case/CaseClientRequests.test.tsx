@@ -81,7 +81,7 @@ describe('CaseClientRequests', () => {
     const onChanged = vi.fn()
     renderRequests([], onChanged)
 
-    fireEvent.click(await screen.findByRole('button', { name: '不處理' }))
+    fireEvent.click(await screen.findByRole('button', { name: '回覆業主' }))
     fireEvent.click(screen.getByRole('button', { name: '送出回覆' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('請填寫給業主的回覆')
     fireEvent.change(screen.getByLabelText('回覆業主（會顯示在進度連結）'), { target: { value: '樑下高度不夠' } })

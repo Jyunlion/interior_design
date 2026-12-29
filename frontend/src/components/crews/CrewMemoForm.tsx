@@ -5,6 +5,7 @@ import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import ErrorText from '../ErrorText.tsx'
 import '../../styles/crew-record.css'
 import { errorMessage } from '../../api/request.ts'
+import SeenBy from '../SeenBy.tsx'
 
 type Props = { assignmentId: number; crewName: string; initial: string; skipLabel: string; onSaved: (memo: string) => void; onSkip: () => void }
 
@@ -31,9 +32,11 @@ function CrewMemoForm({ assignmentId, crewName, initial, skipLabel, onSaved, onS
   return (
     <form ref={form} className="crew-memo stack" onSubmit={submit} aria-label={`記一句${crewName}這次做得怎麼樣`}>
       <label className="field">
-        <span>記一句{crewName}這次做得怎麼樣（選填）</span>
+        <span>
+          記一句{crewName}這次做得怎麼樣（選填）
+          <SeenBy who="me" />
+        </span>
         <input className="input" maxLength={maxCrewMemo} placeholder="例：收邊細、要提早一週約" value={memo} onChange={(event) => setMemo(event.target.value)} />
-        <span className="hint">只有你看得到，師傅和業主都看不到。</span>
       </label>
       <ErrorText message={error} />
       <div className="button-row button-row--split">

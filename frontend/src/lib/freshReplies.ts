@@ -1,7 +1,7 @@
 import type { Activity, ActivityKind, Case, TaskSnoozeClearInput } from '../api/types.ts'
 import { taipeiDay } from './dateText.ts'
 import type { HomeTask } from './homeTasks.ts'
-import { answersSelections } from './recentActivity.ts'
+import { answersSelections, isSignature } from './recentActivity.ts'
 import type { TaskGroup } from './taskOrder.ts'
 
 export type ReplyFeed = { waiting: Activity[]; since: string }
@@ -37,6 +37,9 @@ const taskGroupsOf: Partial<Record<ActivityKind, TaskGroup[]>> = {
 const reportsOnly: readonly ActivityKind[] = ['crew_claim', 'crew_done', 'crew_leftover_done', 'crew_rework_done', 'transfer_reported', 'repair_reported']
 
 function turnOf(activity: Activity): number {
+  if (isSignature(activity)) {
+    return -1
+  }
   if (reportsOnly.includes(activity.kind)) {
     return 2
   }

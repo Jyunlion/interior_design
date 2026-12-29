@@ -35,7 +35,7 @@ function renderQuote(basis: 'quote' | 'contract', status: Quote['status'] = 'dra
     if (path.includes('/quotes/')) {
       return path.endsWith('/send') ? { ...quote, status: 'sent', shareToken: 'tok' } : { ...quote, status, sentAt: status === 'draft' ? null : '2026-12-11T02:00:00Z', shareToken: status === 'draft' ? '' : 'tok' }
     }
-    return /catalog|measurements|link-opens|client-requests/.test(path) ? [] : { id: 7, name: '王宅', clientName: '王先生', areaPing: 0, budget: 0 }
+    return /catalog|measurements|link-states|client-requests/.test(path) ? [] : { id: 7, name: '王宅', clientName: '王先生', areaPing: 0, budget: 0 }
   }
   vi.stubGlobal(
     'fetch',

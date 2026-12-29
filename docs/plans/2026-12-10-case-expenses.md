@@ -6,7 +6,6 @@
 設計師要付工班款、材料款，但工具只記業主付了多少。每個案子賺多少、還欠哪個師傅多少，只能翻記帳本或 LINE。
 
 ## 資料
-- `case_expenses (case_id, spent_on YYYY-MM-DD, payee, trade, amount, note, created_at)`；`amount` 為正整數 NT$。
 - `CaseSummary.expenseTotal`：支出合計。完工後的實際毛利＝合約未稅金額 − 支出合計，只給設計師看。
 
 ## API（只限設計師登入）

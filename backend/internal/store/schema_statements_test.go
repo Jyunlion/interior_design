@@ -48,6 +48,7 @@ func TestOnlyStatementsThatChangeSomethingArePending(t *testing.T) {
 	catalog := schemaCatalog{
 		relations:  map[string]bool{"old": true, "old_index": true, "legacy": true},
 		hasDefault: map[schemaColumn]bool{{"old", "plain"}: false, {"old", "defaulted"}: true},
+		defaultsTo: map[schemaColumn]string{{"old", "defaulted"}: "true"},
 	}
 	for statement, pending := range map[string]bool{
 		"CREATE TABLE IF NOT EXISTS old (id BIGINT)":                                false,
@@ -60,6 +61,9 @@ func TestOnlyStatementsThatChangeSomethingArePending(t *testing.T) {
 		"ALTER TABLE old ALTER COLUMN plain DROP DEFAULT":                           false,
 		"ALTER TABLE old ALTER COLUMN defaulted DROP DEFAULT":                       true,
 		"ALTER TABLE old ALTER COLUMN added DROP DEFAULT":                           true,
+		"ALTER TABLE old ALTER COLUMN defaulted SET DEFAULT TRUE":                   false,
+		"ALTER TABLE old ALTER COLUMN defaulted SET DEFAULT FALSE":                  true,
+		"ALTER TABLE old ALTER COLUMN plain SET DEFAULT TRUE":                       true,
 		"ALTER TABLE old DROP COLUMN IF EXISTS gone":                                false,
 		"ALTER TABLE old DROP COLUMN IF EXISTS plain":                               true,
 		"DROP TABLE IF EXISTS gone":                                                 false,

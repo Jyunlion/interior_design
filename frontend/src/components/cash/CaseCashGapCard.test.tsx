@@ -132,7 +132,7 @@ it('lists what is missing instead of a figure', async () => {
   expect(await within(card).findByText('還看不準')).toBeInTheDocument()
   expect(within(card).getByText(/至少要先墊/)).toHaveTextContent('至少要先墊 12 萬')
   expect(within(card).getByText(/木作還沒有成本/)).toBeInTheDocument()
-  expect(within(card).getByRole('link', { name: /還沒填預計開工日/ })).toHaveAttribute('href', '/cases/7/edit')
+  expect(within(card).getByRole('link', { name: /還沒填預計開工日/ })).toHaveAttribute('href', '/cases/7/edit#case-dates')
   expect(within(card).queryByRole('img')).toBeNull()
 })
 

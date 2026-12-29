@@ -3,9 +3,10 @@ import { cleanMember, familyInvitation, familyMembers, maxFamilyMember, memberCh
 import { lineShareUrl } from '../../lib/share.ts'
 import type { Family } from '../../lib/useFamily.ts'
 import { FamilyProblemText } from './FamilyTalk.tsx'
+import ShareFold from './ShareFold.tsx'
 import '../../styles/family.css'
 
-type Props = { token: string; place?: string; family: Family; what: string; why: string; howTo: string; onBecome?: (member: string) => void }
+type Props = { token: string; place?: string; family: Family; what: string; onBecome?: (member: string) => void }
 
 export const familyPanel = 'panel'
 
@@ -33,7 +34,7 @@ function OtherName({ onName }: { onName: (name: string) => void }) {
   )
 }
 
-function FamilyPanel({ token, place, family, what, why, howTo, onBecome = family.become }: Props) {
+function FamilyPanel({ token, place, family, what, onBecome = family.become }: Props) {
   const { member, opinions } = family
   const [choosing, setChoosing] = useState(false)
   const [typing, setTyping] = useState(false)
@@ -46,13 +47,7 @@ function FamilyPanel({ token, place, family, what, why, howTo, onBecome = family
   }
 
   return (
-    <section className="card family no-print" aria-label="家人一起選">
-      <div className="family__head">
-        <h2>家人一起選</h2>
-        <a className="button button--quiet button--small" href={lineShareUrl(familyInvitation(token, what, place))} target="_blank" rel="noreferrer">
-          傳給家人一起看
-        </a>
-      </div>
+    <ShareFold id="family-title" className="family no-print" title="家人一起選" meta={member ? `您是${member}` : others.length > 0 ? `${others.join('、')}說過意見` : undefined} open={family.problem?.place === familyPanel}>
       {member && !choosing ? (
         <>
           <p className="family__me">
@@ -63,7 +58,7 @@ function FamilyPanel({ token, place, family, what, why, howTo, onBecome = family
               換人
             </button>
           </p>
-          <p className="muted">{howTo}家人打開這個連結就看得到，還不算決定。</p>
+          <p className="muted">按「喜歡」還不算決定。</p>
         </>
       ) : (
         <>
@@ -81,12 +76,14 @@ function FamilyPanel({ token, place, family, what, why, howTo, onBecome = family
             )}
           </div>
           {typing && <OtherName onName={pick} />}
-          <p className="muted">{why}不點也能直接回覆。打開這個連結的人都看得到稱呼和意見。</p>
+          <p className="muted">打開這個連結的人都看得到稱呼和意見。</p>
         </>
       )}
       <FamilyProblemText family={family} place={familyPanel} />
-      {others.length > 0 && <p>說過意見的：{others.join('、')}</p>}
-    </section>
+      <a className="button button--secondary" href={lineShareUrl(familyInvitation(token, what, place))} target="_blank" rel="noreferrer">
+        傳給家人一起看
+      </a>
+    </ShareFold>
   )
 }
 

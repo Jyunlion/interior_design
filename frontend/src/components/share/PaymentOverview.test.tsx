@@ -34,6 +34,14 @@ function definition(container: HTMLElement, term: string): string {
 }
 
 describe('PaymentOverview', () => {
+  it('names the bank details only when the studio has given an account', () => {
+    const { rerender } = render(<PaymentOverview money={money} today="2026-12-10" />)
+    expect(screen.queryByText('查看請款單與匯款資訊')).not.toBeInTheDocument()
+    expect(screen.getAllByText('查看請款單').length).toBeGreaterThan(0)
+    rerender(<PaymentOverview money={money} today="2026-12-10" hasAccount />)
+    expect(screen.getAllByText('查看請款單與匯款資訊').length).toBeGreaterThan(0)
+  })
+
   it('says how much of the heading total is the separate design fee and advances', () => {
     const section = (remaining: number) => ({ ...empty, total: remaining, remaining, lines: [{ name: '款', amount: remaining, status: 'pending' as const }] })
     const { rerender } = render(<PaymentOverview money={{ ...money, construction: section(1427501), designFees: section(100000), advances: empty }} today="2026-12-10" />)
@@ -42,6 +50,20 @@ describe('PaymentOverview', () => {
     expect(screen.getByText('尚未付 NT$ 1,528,001，含設計費 NT$ 100,000，含代墊款 NT$ 500')).toBeInTheDocument()
     rerender(<PaymentOverview money={{ ...money, construction: section(1427501), designFees: empty, advances: empty }} today="2026-12-10" />)
     expect(screen.getByText('尚未付 NT$ 1,427,501')).toBeInTheDocument()
+  })
+
+  it('says a reported transfer is waiting and marks the card only when something is due now', () => {
+    const lines = (extra: object) => ({ ...money, retentionHeld: 0, designFees: empty, advances: empty, construction: { lines: [{ name: '完工', amount: 249000, status: 'requested' as const, dueOn: '2027-01-05', token: 't', ...extra }], total: 249000, paid: 0, remaining: 249000 } })
+    const { rerender } = render(<PaymentOverview money={lines({})} today="2026-12-29" />)
+    const card = screen.getByRole('region', { name: '款項' })
+    expect(card).toHaveClass('money-card--due')
+    rerender(<PaymentOverview money={lines({ transferReported: true, reportedAmount: 249000 })} today="2026-12-29" />)
+    expect(card.querySelector('.share-fold__meta')).toHaveTextContent('已回報匯款 NT$ 249,000，等待設計師確認')
+    expect(card).not.toHaveClass('money-card--due')
+    rerender(<PaymentOverview money={lines({ transferReported: true, reportedAmount: 49000 })} today="2026-12-29" />)
+    expect(card.querySelector('.share-fold__meta')).toHaveTextContent('尚未付 NT$ 200,000，已回報匯款 NT$ 49,000，等待設計師確認')
+    rerender(<PaymentOverview money={lines({ status: 'pending', dueOn: undefined, token: undefined })} today="2026-12-29" />)
+    expect(card).not.toHaveClass('money-card--due')
   })
 
   it('leads with what is due now, then shows each total once', () => {
@@ -367,7 +389,7 @@ describe('PaymentOverview', () => {
     expect(receipt).toHaveAttribute('href', '/s/receipt-1')
     expect(within(receipt).getByText('查看收據')).toBeInTheDocument()
     expect(within(construction).getAllByRole('link')).toHaveLength(1)
-    expect(within(construction).queryByText('查看請款單與匯款資訊')).not.toBeInTheDocument()
+    expect(within(construction).queryByText(/查看請款單/)).not.toBeInTheDocument()
   })
 
   it('shows paid net of refunds and lists each refund with its date and account', () => {

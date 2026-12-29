@@ -1,14 +1,14 @@
 import { type ReactNode, useId, useState } from 'react'
 import type { ShareLeave } from '../../api/types.ts'
 import { errorMessage } from '../../api/request.ts'
-import { headingHome, leaveAnswerText, leaveChoices } from '../../lib/leaveSite.ts'
+import { headingHome, leaveAnswerText, leaveChoices, leaveTitle } from '../../lib/leaveSite.ts'
 import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
 import '../../styles/leave-check.css'
 
 const refreshed = '要看的剛剛改過，已更新成最新的，請再看一次'
 
-type Props = { leave: ShareLeave; main: boolean; done?: boolean; signer?: ReactNode; onLeave: (last: boolean) => Promise<void> }
+type Props = { leave: ShareLeave; main: boolean; done?: boolean; bare?: boolean; signer?: ReactNode; onLeave: (last: boolean) => Promise<void> }
 
 function Lines({ lines }: { lines: string[] }) {
   return (
@@ -20,7 +20,7 @@ function Lines({ lines }: { lines: string[] }) {
   )
 }
 
-function LeaveCheck({ leave, main, done = false, signer, onLeave }: Props) {
+function LeaveCheck({ leave, main, done = false, bare = false, signer, onLeave }: Props) {
   const titleId = useId()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -62,9 +62,8 @@ function LeaveCheck({ leave, main, done = false, signer, onLeave }: Props) {
       {label}
     </button>
   )
-  return (
-    <section className="card stack leave-check" aria-labelledby={titleId}>
-      <h2 id={titleId}>離開前看一眼</h2>
+  const asked = (
+    <>
       <Lines lines={alone ? [...lines, ...lastLines] : lines} />
       {signer}
       <ErrorText message={error} />
@@ -76,6 +75,14 @@ function LeaveCheck({ leave, main, done = false, signer, onLeave }: Props) {
         </>
       )}
       {button(choices[choices.length - 1], main && choices.length === 1)}
+    </>
+  )
+  return bare ? (
+    <div className="stack leave-check">{asked}</div>
+  ) : (
+    <section className="card stack leave-check" aria-labelledby={titleId}>
+      <h2 id={titleId}>{leaveTitle}</h2>
+      {asked}
     </section>
   )
 }

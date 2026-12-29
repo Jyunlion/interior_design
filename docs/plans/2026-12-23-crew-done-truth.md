@@ -49,9 +49,7 @@
 
 ## 技術設計
 - 欄位：`crew_photo_items.missing_answer`（NULL 是還沒回填的舊資料，啟動時由 `photo_missing_reason` 補一次）、`missing_asked_at`；`cases.construction_finished_at`。
-- API（設計師）：`POST /api/schedule/{id}/photos-needed`、`PUT /api/cases/{id}/construction-finished` `{finished}`；案件頁多 `unscheduledTrades`、`constructionFinishedAt`，`stage.phase` 多 `unscheduled`；請款時機多 `reported`。
 - API（師傅連結）：`POST /api/share/{token}/done-photos/{photoId}/remove`；`photoItems` 多 `answer`、`askedAgain`，另有 `removablePhotoIds`。
-- 後端：`domain/crew_trades.go`、`store/{construction_scope,crew_entry_day}.go`。前端：`components/case/{ConstructionScope,CrewPhotoAnswer}.tsx`、`components/share/OwnPhotoGrid.tsx`。
 
 ## 風險
 - 上線後，師傅已回報、設計師還沒確認的工種完工款會從「可以請款」退回等確認。

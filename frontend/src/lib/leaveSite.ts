@@ -1,5 +1,7 @@
-import type { CrewLaborDay, ShareCrew, ShareLeave, SiteLeave } from '../api/types.ts'
+import type { CrewLaborDay, ShareCrew, ShareLeave, SiteLeave, VisitLeave } from '../api/types.ts'
 import { formatShortDateTime, timeInTaipei } from './format.ts'
+
+export const leaveTitle = '離開前看一眼'
 
 const headingHomeFrom = '12:00'
 const nightShiftEnds = '05:00'
@@ -30,6 +32,18 @@ export function leaveChoices({ lines, lastLines, alone }: Pick<ShareLeave, 'line
   return lines.length > 0 ? [{ last: false, label: '都好了，還有人在' }, lastOne] : [lastOne]
 }
 
+function leftText({ at, last }: SiteLeave): string {
+  return `${formatShortDateTime(at)} ${last ? '最後離開' : '離開前'}看過，都好了`
+}
+
 export function laborDayLeaveText({ leave }: Pick<CrewLaborDay, 'leave'>): string {
-  return leave ? `${formatShortDateTime(leave.at)} ${leave.last ? '最後離開' : '離開前'}看過，都好了` : ''
+  return leave ? leftText(leave) : ''
+}
+
+export function leaveRecordText(leave: VisitLeave): string {
+  return `${leave.by} ${leftText(leave)}`
+}
+
+export function asksEveryDay({ labor, doneAt }: Pick<ShareCrew, 'labor' | 'doneAt'>): boolean {
+  return !labor && doneAt === null
 }

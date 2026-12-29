@@ -20,6 +20,40 @@ export function linesOf(text: string): string[] {
     .filter(Boolean)
 }
 
+type Visit = { trade: string; startsOn: string }
+
+const entryLine = /^(\S+（.）) (.+?)進場(.*)$/
+const goingLine = /^(.+)繼續做$/
+
+function laterEntry(trade: string, schedule: Visit[], after: string): string | undefined {
+  return schedule
+    .filter((visit) => visit.trade === trade && visit.startsOn > after)
+    .map(({ startsOn }) => startsOn)
+    .sort()[0]
+}
+
+export function comingNow({ coming, to }: Pick<WeeklyReport, 'coming' | 'to'>, schedule: Visit[]): string {
+  return linesOf(coming)
+    .flatMap((line) => {
+      const [, day = '', trade = '', work = ''] = entryLine.exec(line) ?? []
+      if (trade && !schedule.some((visit) => visit.trade === trade && formatDay(visit.startsOn) === day)) {
+        const moved = laterEntry(trade, schedule, to)
+        return [moved ? `${formatDay(moved)} ${trade}進場${work}（原訂 ${day}）` : line]
+      }
+      const going = goingLine.exec(line)?.[1].split('、') ?? []
+      const moved = going.flatMap((name) => {
+        const startsOn = schedule.some((visit) => visit.trade === name && visit.startsOn <= to) ? undefined : laterEntry(name, schedule, to)
+        return startsOn ? [{ name, startsOn }] : []
+      })
+      if (moved.length === 0) {
+        return [line]
+      }
+      const still = going.filter((name) => !moved.some((other) => other.name === name))
+      return [...(still.length > 0 ? [`${still.join('、')}繼續做`] : []), ...moved.map(({ name, startsOn }) => `${name}改到 ${formatDay(startsOn)}再來`)]
+    })
+    .join('\n')
+}
+
 export function isFresh({ to }: Week, today: string): boolean {
   return addDays(to, freshDays) >= today
 }

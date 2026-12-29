@@ -59,7 +59,7 @@ function RequestForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () 
     }
     setBusy(true)
     try {
-      onUpdated(await crewShareApi.submitCrewRequest(token, { name: name.trim(), item: composed, quantity: quantity.trim(), neededOn, photoIds }))
+      onUpdated(await crewShareApi.submitCrewRequest(token, { name: name.trim(), item: composed, quantity: quantity.trim(), neededOn, photoIds }), '✓ 已告訴設計師，處理好會寫在「叫料」')
       signer.remember(name)
       onClose()
     } catch (failure) {

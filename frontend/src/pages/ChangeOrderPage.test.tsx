@@ -89,7 +89,7 @@ describe('ChangeOrderPage new order draft', () => {
         if (url.endsWith('/selections')) {
           return respond([{ id: 1, location: '客廳', item: '地板', changeOrderId: 9 }, { id: 2, location: '客浴', item: '地磚', changeOrderId: 4 }])
         }
-        return respond(/client-requests|measurements|link-opens/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+        return respond(/client-requests|measurements|link-states/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
       }),
     )
     render(
@@ -129,7 +129,7 @@ describe('ChangeOrderPage new order draft', () => {
         if (url.endsWith('/selection-take-backs')) {
           return respond([{ id: 1, changeOrderId: 9, location: '客浴', item: '龍頭' }, { id: 2, changeOrderId: 3, location: '主臥', item: '窗簾' }])
         }
-        return respond(/client-requests|measurements|link-opens|catalog/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+        return respond(/client-requests|measurements|link-states|catalog/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
       }),
     )
     render(
@@ -183,7 +183,7 @@ describe('ChangeOrderPage new order draft', () => {
       if (url.endsWith('/selections')) {
         return respond(selections)
       }
-      return respond(/client-requests|measurements|link-opens|catalog|take-backs/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+      return respond(/client-requests|measurements|link-states|catalog|take-backs/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
     }))
     render(
       <MemoryRouter initialEntries={['/change-orders/9']}>
@@ -198,7 +198,7 @@ describe('ChangeOrderPage new order draft', () => {
   it('saves what was typed as a new draft after the client take back deleted this one', async () => {
     const writes = openDraftWhileTheClientTakesBack(404, [selection(1, '檯面', 'draft', null), selection(2, '水槽', 'draft', null)])
     fireEvent.change(await screen.findByLabelText('標題'), { target: { value: '廚房追加' } })
-    fireEvent.change(screen.getByLabelText('原因說明'), { target: { value: '業主確認的選材和原報價有價差：\n廚房 檯面：石英石\n牆面要補平' } })
+    fireEvent.change(screen.getByLabelText(/^原因說明/), { target: { value: '業主確認的選材和原報價有價差：\n廚房 檯面：石英石\n牆面要補平' } })
     fireEvent.click(screen.getByRole('button', { name: /廚房 水槽/ }))
     fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '水槽開孔' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
@@ -245,7 +245,7 @@ describe('ChangeOrderPage new order draft', () => {
       if (url.endsWith('/change-orders/9')) {
         return init?.method === 'DELETE' ? new Promise<Response>((resolve) => { finishDelete = () => resolve(new Response(null, { status: 204 })) }) : respond(order)
       }
-      return respond(/client-requests|measurements|link-opens|catalog|selections|take-backs/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+      return respond(/client-requests|measurements|link-states|catalog|selections|take-backs/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
     }))
     render(
       <MemoryRouter initialEntries={['/change-orders/9']}>
@@ -280,6 +280,39 @@ describe('ChangeOrderPage new order draft', () => {
     const previewUrl = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/change-order-billing-preview'))
     expect(previewUrl).toContain('/cases/7/change-order-billing-preview?amount=12000')
     expect(previewUrl).not.toContain('changeOrderId')
+  })
+
+  it('asks before the client reads an amount written in the reason', async () => {
+    const sentPaths: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          sentPaths.push(url)
+          return respond({ ...saved, status: 'sent', shareToken: 'tok' }, 201)
+        }
+        if (url.endsWith('/studio')) {
+          return respond(completeStudio)
+        }
+        return respond(url.endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '王太太' } : [])
+      }),
+    )
+    const item = { key: 'x', trade: '水電', name: '給水管', unit: '式', quantity: '1', unitPrice: '9000', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '更換給水管', reason: '排水管爛掉，追加 6000 元，可以做嗎？', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    const warning = screen.getByRole('group', { name: '業主會讀到的金額' })
+    expect(warning).toHaveTextContent('追加 6000 元')
+    fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
+    expect(warning).toHaveFocus()
+    await settleEffects()
+    expect(sentPaths).toEqual([])
+
+    fireEvent.click(within(warning).getByRole('button', { name: '刪掉這句' }))
+    expect(screen.getByLabelText(/^原因說明/)).toHaveValue('排水管爛掉')
+    expect(warning).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
   })
 
   it('shows how signing the draft moves the budget gap, and nothing without a budget', async () => {
@@ -317,7 +350,7 @@ describe('ChangeOrderPage new order draft', () => {
       if (url.includes('/change-order-billing-preview')) {
         return respond({ billing: { merged: false, periods: [{ number: 3, name: '第 3 期' }] } })
       }
-      if (url.endsWith('/client-requests') || url.endsWith('/measurements') || url.endsWith('/link-opens')) {
+      if (url.endsWith('/client-requests') || url.endsWith('/measurements') || url.endsWith('/link-states')) {
         return respond([])
       }
       return respond(url.includes('/change-orders/') ? converted : { id: 7, name: '王宅', clientName: '' })
@@ -530,7 +563,7 @@ describe('ChangeOrderPage new order draft', () => {
         if (url.endsWith('/client-requests')) {
           return respond([request])
         }
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return respond([])
         }
         return respond(url.includes('/change-orders/') ? sent : { id: 7, name: '王宅', clientName: '王太太' })
@@ -553,7 +586,7 @@ describe('ChangeOrderPage new order draft', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
-        if (url.endsWith('/client-requests') || url.endsWith('/link-opens')) {
+        if (url.endsWith('/client-requests') || url.endsWith('/link-states')) {
           return respond([])
         }
         return respond(url.includes('/change-orders/') ? sent : { id: 7, name: '王宅', clientName: '王太太' })
@@ -581,7 +614,7 @@ describe('ChangeOrderPage new order draft', () => {
           posts.push(url)
           return respond({ ...sent, status: 'draft', shareToken: '' })
         }
-        if (url.endsWith('/client-requests') || url.endsWith('/link-opens')) {
+        if (url.endsWith('/client-requests') || url.endsWith('/link-states')) {
           return respond([])
         }
         return respond(url.includes('/change-orders/') ? sent : { id: 7, name: '王宅', clientName: '王太太' })
@@ -595,7 +628,7 @@ describe('ChangeOrderPage new order draft', () => {
       </MemoryRouter>,
     )
     const card = await screen.findByRole('region', { name: '業主連結' })
-    await waitFor(() => expect(card).toHaveTextContent('業主還沒開啟連結'))
+    await waitFor(() => expect(card).toHaveTextContent('還沒傳給業主'))
     expect(screen.getByText('同意後這筆追加會併入工程款第 2 期（木作進場）請款')).toBeInTheDocument()
     const lineLinks = await screen.findAllByRole('link', { name: '傳到 LINE' })
     expect(lineLinks[lineLinks.length - 1].closest('.action-bar')).not.toBeNull()
@@ -620,7 +653,7 @@ describe('ChangeOrderPage new order draft', () => {
           posts.push(url)
           return respond({ ...overdue, lastRemindedAt: '2026-12-15T02:00:00Z', remindCount: 2 })
         }
-        if (url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+        if (url.endsWith('/client-requests') || url.endsWith('/link-states') || url.endsWith('/measurements')) {
           return respond([])
         }
         return respond(url.includes('/change-orders/') ? overdue : { id: 7, name: '信義區', clientName: '王太太' })
@@ -658,7 +691,7 @@ describe('ChangeOrderPage new order draft', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
-        if (url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+        if (url.endsWith('/client-requests') || url.endsWith('/link-states') || url.endsWith('/measurements')) {
           return respond([])
         }
         return respond(url.includes('/change-orders/') ? waiting : { id: 7, name: '王宅', clientName: '' })
@@ -697,7 +730,7 @@ describe('ChangeOrderPage new order draft', () => {
         if (url.endsWith('/studio')) {
           return respond(completeStudio)
         }
-        return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
+        return respond(url.endsWith('/client-requests') || url.endsWith('/link-states') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
       }),
     )
     const item = { key: 'x', trade: '水電', name: '給水管', unit: '式', quantity: '1', unitPrice: '12000', brandModel: '', note: '', deduction: false }
@@ -722,7 +755,7 @@ describe('ChangeOrderPage new order draft', () => {
             answerOrder = () => resolve(new Response(JSON.stringify(existing), { status: 200, headers: { 'Content-Type': 'application/json' } }))
           })
         }
-        return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
+        return respond(url.endsWith('/client-requests') || url.endsWith('/link-states') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
       }),
     )
     render(
@@ -775,7 +808,7 @@ describe('ChangeOrderPage default unit reminder', () => {
         if (url.endsWith('/studio')) {
           return respond(completeStudio)
         }
-        return respond(url.endsWith('/client-requests') || url.endsWith('/link-opens') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
+        return respond(url.endsWith('/client-requests') || url.endsWith('/link-states') || url.endsWith('/measurements') ? [] : { id: 7, name: '王宅', clientName: '王太太' })
       }),
     )
     return calls
@@ -826,13 +859,17 @@ describe('ChangeOrderPage follow-ups', () => {
     changeOrderId: 9, changeOrderNumber: 1, changeOrderStatus: 'approved', resultUntold: true, createdAt: '2026-12-10T02:00:00Z', handledAt: null, lineSentAt: null, photoIds: [],
   }
 
-  function openOrder(order: object, summary: object) {
+  function openOrder(order: object, summary: object, crewIssue: object = issue) {
     const posts: string[] = []
     let settled = false
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
+        if (init?.method === 'PUT') {
+          posts.push(`${url} ${String(init.body)}`)
+          return respond({ id: 5 })
+        }
         if (init?.method === 'POST') {
           posts.push(url)
           settled = settled || !url.endsWith('/link')
@@ -842,9 +879,9 @@ describe('ChangeOrderPage follow-ups', () => {
           return respond({ ...saved, ...order })
         }
         if (url.endsWith('/crew-issues')) {
-          return respond([issue])
+          return respond([crewIssue])
         }
-        return respond(/client-requests|measurements|link-opens|selections/.test(url) ? [] : { id: 7, name: '王宅', clientName: '', summary: settled ? {} : summary })
+        return respond(/client-requests|measurements|link-states|selections/.test(url) ? [] : { id: 7, name: '王宅', clientName: '', summary: settled ? {} : summary })
       }),
     )
     render(
@@ -866,7 +903,29 @@ describe('ChangeOrderPage follow-ups', () => {
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('業主同意變更了')
     fireEvent.click(line)
     await waitFor(() => expect(screen.queryByRole('region', { name: '告訴師傅業主的決定' })).toBeNull())
-    expect(posts).toEqual(['/api/schedule/5/link', '/api/crew-issues/4/line-sent'])
+    expect(posts.filter((path) => !path.startsWith('/api/share-links/'))).toEqual(['/api/schedule/5/link', '/api/crew-issues/4/line-sent'])
+  })
+
+  const approved = { status: 'approved', decidedBy: '王先生', decidedAt: '2026-12-11T02:00:00Z' }
+  const offer = { ...issue, payOffer: { agreedPay: 88000, added: 3000 } }
+
+  it('offers the new agreed pay and sends it with the decision', async () => {
+    const posts = openOrder(approved, { crewResultsToTell: [9] }, offer)
+    const notice = await screen.findByRole('region', { name: '告訴師傅業主的決定' })
+    expect(notice).toHaveTextContent('原本 NT$ 88,000，照變更單的成本加 NT$ 3,000')
+    expect(posts).toEqual([])
+    fireEvent.click(within(notice).getByRole('button', { name: '改工錢並告訴師傅' }))
+    const line = await within(notice).findByRole('link', { name: '傳到 LINE' })
+    expect(posts).toEqual(['/api/schedule/5/agreed-pay {"agreedPay":91000}', '/api/schedule/5/link'])
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('工錢加 NT$ 3,000，議定工錢改為 NT$ 91,000，請在連結裡確認。')
+  })
+
+  it('tells only the decision when the pay stays as it is', async () => {
+    const posts = openOrder(approved, { crewResultsToTell: [9] }, offer)
+    fireEvent.click(await screen.findByRole('button', { name: '先不改工錢' }))
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(posts).toEqual(['/api/schedule/5/link'])
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).not.toContain('工錢')
   })
 
   it('goes away when the designer says the crew needs no message', async () => {
@@ -892,7 +951,7 @@ describe('ChangeOrderPage follow-ups', () => {
         if (url.endsWith('/change-orders/9')) {
           return respond({ ...saved, total: 0, items: [] })
         }
-        return respond(/client-requests|measurements|link-opens|catalog|selection/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
+        return respond(/client-requests|measurements|link-states|catalog|selection/.test(url) ? [] : { id: 7, name: '王宅', clientName: '' })
       }),
     )
     render(

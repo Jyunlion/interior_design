@@ -16,6 +16,7 @@ import { todayInTaipei } from '../lib/format.ts'
 import { handbookPath } from '../lib/handbookPath.ts'
 import { finalEntry, type ListEntry } from '../lib/listEntry.ts'
 import { openByOwner } from '../lib/openFinal.ts'
+import { quoteBackPath } from '../lib/quoteLinks.ts'
 import { agreedDesignPath } from '../lib/share.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import '../styles/crew-readiness.css'
@@ -35,10 +36,7 @@ function UnsignedDrawings({ caseId, from, drawings }: PlaceProps & { drawings: F
       <Link className="group__link measure-link" to={kindScreen(caseId, 'drawings', from)}>
         <span className="group__main">
           {drawings.map((drawing) => (
-            <span key={drawing.id}>
-              {drawing.title}
-              {drawing.signedVersion && <span className="text-warning">（業主簽的是第 {drawing.signedVersion} 版）</span>}
-            </span>
+            <span key={drawing.id}>{drawing.title}</span>
           ))}
         </span>
         <span aria-hidden="true">›</span>
@@ -119,7 +117,7 @@ function FinalDesignView({ loaded: { caseData, design, todos }, from, header, er
         {clientLink && <ShareActions reveal link={clientLink} title="把定案內容傳給業主" message={finalDesignMessage(caseData, design, clientLink)} onClose={() => setClientLink('')} />}
         {design.unsigned.length > 0 && <UnsignedDrawings {...place} drawings={design.unsigned} />}
         <AbsentKinds {...place} title="還沒開始" kinds={design.absent.filter((kind) => startableKinds.includes(kind))} />
-        <AbsentKinds {...place} title="這案沒有" kinds={design.absent.filter((kind) => !startableKinds.includes(kind))} />
+        <AbsentKinds {...place} title="這案還沒有" kinds={design.absent.filter((kind) => !startableKinds.includes(kind))} />
       </div>
       {bar && <ActionBar>{bar}</ActionBar>}
     </main>
@@ -128,7 +126,8 @@ function FinalDesignView({ loaded: { caseData, design, todos }, from, header, er
 
 function FinalDesignPage() {
   const caseId = Number(useParams().caseId)
-  const from = finalEntry(useSearchParams()[0])
+  const [params] = useSearchParams()
+  const from = finalEntry(params)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [error, setError] = useState('')
 
@@ -142,7 +141,7 @@ function FinalDesignPage() {
     (failure) => setError(errorMessage(failure)),
   )
 
-  const header = <PageHeader title="定案總覽" backTo={`/cases/${caseId}?tab=${from}`} />
+  const header = <PageHeader title="定案總覽" backTo={quoteBackPath(params, caseId) ?? `/cases/${caseId}?tab=${from}`} />
   if (!loaded) {
     return (
       <main className="page">

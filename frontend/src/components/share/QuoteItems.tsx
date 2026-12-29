@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { LineItemView, QuoteSample } from '../../api/types.ts'
 import { firstView, itemSections, type ItemsView } from '../../lib/itemSections.ts'
 import { usesSpaces } from '../../lib/itemSpaces.ts'
-import { itemsShownOpen, samplesOf, tapeCuts } from '../../lib/quoteBook.ts'
+import { itemsShownOpen, samplesOf, sharesOfWhole } from '../../lib/quoteBook.ts'
 import { isWideScreen } from '../../lib/useWideScreen.ts'
 import { ItemRow, ItemsFoot, ItemsHead, type ItemsTotals, ItemsViewSwitch, SignedMoney } from '../ItemsTableRows.tsx'
 import SpaceSamples from './SpaceSamples.tsx'
@@ -20,7 +20,7 @@ function QuoteItems({ token, items, samples, onOpenPhoto, bySpace, ...totals }: 
   const [everyOpen, setEveryOpen] = useState(() => !foldable || isWideScreen())
   const [turned, setTurned] = useState<ReadonlySet<string>>(new Set())
   const spaceColumn = spaced && view === 'trade'
-  const cuts = tapeCuts(groups.map(({ subtotal }) => subtotal))
+  const shares = sharesOfWhole(groups.map(({ subtotal }) => subtotal))
   const firstScene = groups.find(({ heading }) => samplesOf(heading, samples).some(({ state }) => state === 'scheme'))
   const columns = spaceColumn ? 4 : 3
 
@@ -88,7 +88,7 @@ function QuoteItems({ token, items, samples, onOpenPhoto, bySpace, ...totals }: 
                   </tr>
                   <tr className="quote-table__about">
                     <td colSpan={columns}>
-                      <TapeCut cut={cuts[index]} />
+                      <TapeCut share={shares[index]} />
                       {view === 'space' && <SpaceSamples token={token} space={heading} samples={samplesOf(heading, samples)} named={firstScene?.heading === heading} onOpen={onOpenPhoto} />}
                     </td>
                   </tr>

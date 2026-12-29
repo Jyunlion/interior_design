@@ -26,6 +26,7 @@ import { useLatestCallback } from '../lib/useLatestCallback.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { workTimes } from '../lib/workTimes.ts'
 import { usePrintPage } from '../lib/usePrintPage.ts'
+import { caseFormPath } from '../lib/casePlaces.ts'
 import '../styles/site-wall.css'
 import '../styles/neighbor-notice.css'
 
@@ -123,7 +124,7 @@ function NoticeDesk({ caseId, notice: kept, onChange }: { caseId: number; notice
         {saidDays && (
           <p className="notice notice--warning">
             案件的可施工時間寫的是{saidDays}，施工日卻是{openDays(notice.workCalendar) || '每天都不施工'}。{days && '紙上照施工日印。'}
-            <Link to={`/cases/${caseId}/edit`}>去改成一樣的</Link>
+            <Link to={caseFormPath(caseId, 'site')}>去改成一樣的</Link>
           </p>
         )}
         {notice.sundayTrades.length > 0 && (
@@ -134,7 +135,6 @@ function NoticeDesk({ caseId, notice: kept, onChange }: { caseId: number; notice
         {ready && (
           <section className="wall-options__part">
             <h2>LINE 文字</h2>
-            <p className="hint">傳給業主或管委會，對方可以直接轉到社區群組。</p>
             <p className="notice-message">{message}</p>
             <button type="button" className="button button--secondary" disabled={blocked} onClick={() => void copy()}>
               {copied ? '已複製' : '複製文字'}
@@ -153,7 +153,7 @@ function NoticeDesk({ caseId, notice: kept, onChange }: { caseId: number; notice
       </div>
       <ActionBar notice={<ErrorText message={error} />}>
         {!blocked && (
-          <LineShareLink className="button button--line" message={message} onShared={() => void given()}>
+          <LineShareLink className="button button--secondary" message={message} onShared={() => void given()}>
             傳到 LINE
           </LineShareLink>
         )}

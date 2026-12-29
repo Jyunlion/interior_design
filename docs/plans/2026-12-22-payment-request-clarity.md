@@ -19,8 +19,6 @@
 
 ## 技術設計
 - `payment_milestones` 加 `due_on`（空＝請款日 +7 天，舊資料不用回填）與 `first_due_on`（改過才有值）。`domain.PaymentDeadline` 是唯一算期限的地方；案件摘要的逾期筆數在 SQL 用同一規則。
-- `POST /api/payments/{id}/request` 可帶 `{ dueOn }`；`PUT /api/payments/{id}/due-on` 改期限；分期多 `dueChangedFrom`，請款時機多 `expectedOn`；分享頁多 `otherDue { lines, total }`；案件摘要多 `clientRemindsExpired`。
-- 請款連結改用 `ListCaseMilestones` 一次讀三類款項，查詢數不隨期數增加。
 
 ## 重大決策（已照建議處理）
 - 月底報表用現在的付款期限判斷逾期，不回溯當時的期限。

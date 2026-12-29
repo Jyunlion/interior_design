@@ -52,6 +52,12 @@ export function answersSelections({ kind }: Activity): boolean {
   return answeredSelections.includes(kind)
 }
 
+const signatures: readonly ActivityKind[] = ['quote_confirmed', 'design_agreement_signed', 'construction_contract_signed', 'case_accepted', 'handover_signed', 'settlement_signed']
+
+export function isSignature({ kind }: Activity): boolean {
+  return signatures.includes(kind)
+}
+
 export type SplitActivity = { waiting: Activity[]; others: Activity[] }
 
 export function splitListed({ activities, since }: { activities: Activity[]; since: string }, cases: Pick<Case, 'id' | 'summary'>[], waitingIntakes: number[]): SplitActivity {
@@ -61,7 +67,7 @@ export function splitListed({ activities, since }: { activities: Activity[]; sin
     if (activity.kind === 'intake_submitted') {
       return waitingIntakes.includes(activity.intakeId ?? 0)
     }
-    if (answersSelections(activity)) {
+    if (answersSelections(activity) || isSignature(activity)) {
       return activity.at >= since
     }
     const summary = summaries.get(activity.caseId)

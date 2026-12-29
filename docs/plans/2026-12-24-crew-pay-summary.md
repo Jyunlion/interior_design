@@ -54,8 +54,6 @@
 
 - `crew_claims.adjust_reason`（選填文字，預設空字串）；`POST /api/crew-claims/{id}/record` 多 `adjustReason`。
 - 師傅連結的 `pay`、`labor` 多 `recorded`、`paid`，請款多 `adjustReason`；設計師請款核對的 `pay` 多 `recorded`。都包含確定屬於這趟的其他支出。
-- 前端：`lib/payTable.ts`、`components/PayTable.tsx`、`lib/stagePayments.ts`、`lib/crewCaseName.ts`。
-- 核對請款的表單拆成 `CrewClaimActions.tsx` 延後載入，首次載入的 JS 變小。
 
 ## 風險
 

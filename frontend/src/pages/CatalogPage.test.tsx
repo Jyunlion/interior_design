@@ -47,7 +47,7 @@ describe('CatalogPage', () => {
     expect(screen.getByRole('alert').textContent).toContain('整數金額')
     expect((screen.getByRole('button', { name: '加入項目庫' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(screen.getByLabelText('單價（NT$）'), { target: { value: '1,200' } })
-    fireEvent.change(screen.getByLabelText('成本單價（選填，只有你看得到）'), { target: { value: '900' } })
+    fireEvent.change(screen.getByLabelText(/^成本單價（選填）/), { target: { value: '900' } })
     fireEvent.click(screen.getByRole('button', { name: '加入項目庫' }))
     expect(await screen.findByText('全室乳膠漆')).toBeTruthy()
   })

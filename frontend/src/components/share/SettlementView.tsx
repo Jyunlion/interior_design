@@ -1,7 +1,7 @@
 import type { SettlementRecord, SettlementTransfer as Transfer, Studio } from '../../api/types.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { settlementConfirmHint } from '../../lib/settlement.ts'
-import BankAccount from '../BankAccount.tsx'
+import BankAccount from './BankAccount.tsx'
 import SettlementStatement from '../SettlementStatement.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import { useShareConfirm } from '../../lib/sharedPage.ts'
@@ -14,13 +14,14 @@ import { shareSignatureUrl } from '../../api/shareUrls.ts'
 type Props = UpdateProps & { record: SettlementRecord; studio?: Studio; transfer?: Transfer }
 
 const reportHint = '匯款後請按下方「我已匯款」，填好金額就會通知設計師。'
-const confirmFirstHint = '確認結算金額後，匯款完成可在這裡按「我已匯款」通知設計師。'
+const billFirstHint = '設計師傳請款給您後，匯款完成就能在這裡按「我已匯款」。'
 
-function bankHint(record: SettlementRecord, transfer?: Transfer): string {
-  if (!transfer) {
-    return record.confirmedAt ? '' : confirmFirstHint
-  }
-  return transfer.reportable > 0 && transfer.reported === 0 && !transfer.dismissedReport ? reportHint : ''
+function waitsForBill(record: SettlementRecord, transfer?: Transfer): boolean {
+  return !record.superseded && record.settlement.dueNow > 0 && (transfer ? !transfer.lines.some((line) => line.due > 0) : !record.confirmedAt)
+}
+
+function bankHint(transfer?: Transfer): string {
+  return transfer && transfer.reportable > 0 && transfer.reported === 0 && !transfer.dismissedReport ? reportHint : ''
 }
 
 function SettlementView({ token, record, studio, transfer, onUpdated }: Props) {
@@ -52,7 +53,8 @@ function SettlementView({ token, record, studio, transfer, onUpdated }: Props) {
           onUpdated={onUpdated}
         />
       )}
-      {!record.superseded && (settlement.dueNow > 0 || (transfer?.reportable ?? 0) > 0) && <BankAccount studio={studio} hint={bankHint(record, transfer)} />}
+      {!record.superseded && (settlement.dueNow > 0 || (transfer?.reportable ?? 0) > 0) && <BankAccount studio={studio} hint={bankHint(transfer)} />}
+      {waitsForBill(record, transfer) && <p className="hint no-print">{billFirstHint}</p>}
       {transfer && <SettlementTransfer token={token} transfer={transfer} onUpdated={onUpdated} />}
     </section>
   )

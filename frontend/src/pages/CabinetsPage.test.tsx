@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Cabinet } from '../api/types.ts'
@@ -17,7 +17,7 @@ function showPage(shown: object = list, clientItems: object[] = [], schedule: ob
       if (init?.method === 'POST' || init?.method === 'PUT') {
         sent.push({ url, body: JSON.parse(String(init.body)) })
       }
-      const body = url.includes('/cabinets') ? shown : url.endsWith('/client-items') ? { items: clientItems } : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : url.endsWith('/schedule') ? schedule : []
+      const body = url.endsWith('/sources') ? pastCases : url.includes('/cabinets') ? shown : url.endsWith('/client-items') ? { items: clientItems } : url.endsWith('/cases/7') ? { id: 7, name: '陳宅', clientName: '' } : url.endsWith('/schedule') ? schedule : []
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -31,8 +31,19 @@ function showPage(shown: object = list, clientItems: object[] = [], schedule: ob
   return sent
 }
 
+let pastCases = [{ caseId: 3, name: '林宅', count: 2 }]
+
 describe('CabinetsPage', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it('does not offer past cases when there is none', async () => {
+    pastCases = []
+    showPage({ ...list, cabinets: [] })
+    expect(await screen.findByText('哪一間？')).toBeVisible()
+    await act(async () => undefined)
+    expect(screen.queryByRole('button', { name: '從過去案件帶入' })).toBeNull()
+    pastCases = [{ caseId: 3, name: '林宅', count: 2 }]
+  })
 
   it('adds a cabinet, guessing its form from the height, and keeps the finish for the next one', async () => {
     const sent = showPage()
@@ -53,6 +64,7 @@ describe('CabinetsPage', () => {
     expect(sent).toEqual([{ url: '/api/cases/7/cabinets', body: { cabinets: [{ space: '客廳', name: '電視櫃', kind: '系統櫃', form: '矮櫃', widthCm: 240, depthCm: 40, heightCm: 45, toCeiling: false, door: '木紋', board: '', hardware: '抽屜', interior: '', note: '', holds: 'other' }] } }])
     expect(field('櫃子名稱')).toHaveValue('')
     expect(field('寬（cm）')).toHaveValue('')
+    expect([field('深（cm）'), field('高（cm）')].map((input) => (input as HTMLInputElement).value)).toEqual(['', ''])
     expect(field('門板或面材')).toHaveValue('木紋')
   })
 
@@ -61,6 +73,7 @@ describe('CabinetsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '＋ 加櫃子' }))
     const composer = within(screen.getByRole('region', { name: '加櫃子' }))
     const pressed = (name: string) => composer.getByRole('button', { name }).getAttribute('aria-pressed')
+    fireEvent.click(composer.getByRole('button', { name: '主臥' }))
     fireEvent.change(composer.getByLabelText('櫃子名稱'), { target: { value: '衣櫃' } })
     fireEvent.change(composer.getByLabelText('寬（cm）'), { target: { value: '120' } })
     fireEvent.change(composer.getByLabelText('深（cm）'), { target: { value: '60' } })
@@ -147,7 +160,7 @@ describe('CabinetsPage', () => {
   it('does not ask again about a size that was saved on purpose', async () => {
     const sent = showPage({ ...list, cabinets: [{ ...shoes, widthCm: 700 }] })
     fireEvent.click(await screen.findByRole('button', { name: /鞋櫃/ }))
-    fireEvent.change(screen.getByLabelText('備註（選填，業主和師傅都看得到）'), { target: { value: '轉角' } })
+    fireEvent.change(screen.getByLabelText('備註（選填）業主、師傅看得到'), { target: { value: '轉角' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     await waitFor(() => expect(sent).toHaveLength(1))
   })

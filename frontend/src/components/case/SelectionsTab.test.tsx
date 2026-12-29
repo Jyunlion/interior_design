@@ -222,6 +222,14 @@ describe('SelectionsTab', () => {
     expect(spaces.queryByRole('button', { pressed: true })).toBeNull()
   })
 
+  it('offers a second option right on the tile of an item nobody was asked about', async () => {
+    const alone: Selection = { ...confirmed, id: 2, item: '地板', spec: '白橡木', status: 'draft', confirmedAt: null, confirmedBy: '', unasked: true }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/selections') ? [alone] : []))))
+    render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    fireEvent.click(await screen.findByRole('button', { name: /^再加一款讓業主選/ }))
+    expect(await screen.findByLabelText('項目')).toHaveValue('地板')
+  })
+
   it('labels options and starts another option for the same item', async () => {
     const draft = (id: number, spec: string): Selection => ({ ...confirmed, id, item: '地板', spec, status: 'draft', confirmedAt: null, confirmedBy: '' })
     const declined: Selection = { ...confirmed, id: 9, item: '窗簾', spec: '米色', status: 'declined', confirmedAt: null, confirmedBy: '' }
@@ -483,7 +491,7 @@ describe('SelectionsTab', () => {
   it('follows the item name until the designer picks a trade', async () => {
     stubCase([], [{ trade: '水電工程', doneAt: null }])
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
-    await screen.findByText(/還沒有選材紀錄/)
+    await screen.findByText(/還沒有選材/)
     fireEvent.click(screen.getByRole('button', { name: '新增選材' }))
     const field = screen.getByLabelText('給哪個工種看（選填）') as HTMLInputElement
     const item = screen.getByLabelText('項目')

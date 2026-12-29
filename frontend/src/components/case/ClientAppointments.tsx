@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import type { Appointment, AppointmentInput, Case } from '../../api/types.ts'
-import { appointmentMessage, appointmentTitles, appointmentWhen, replyStatusText } from '../../lib/appointments.ts'
+import { appointmentMessage, appointmentTitles, appointmentWhen, isFirstAsk, lacksExactPlace, replyStatusText } from '../../lib/appointments.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
-import { lineShareUrl, shareUrl } from '../../lib/share.ts'
+import { sentAtText } from '../../lib/linkOpens.ts'
+import { shareUrl } from '../../lib/share.ts'
 import AwayWarning from '../AwayWarning.tsx'
 import AppointmentReplyActions from '../AppointmentReplyActions.tsx'
 import AppointmentReplyBadge from '../AppointmentReplyBadge.tsx'
@@ -13,13 +14,19 @@ import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
+import LineShareLink from '../LineShareLink.tsx'
 import RowEditor from '../RowEditor.tsx'
+import SeenBy from '../SeenBy.tsx'
+import TakeBackSent from '../TakeBackSent.tsx'
+import VisitDayField, { VisitDayChips } from '../VisitDayField.tsx'
+import VisitPlaceField from './VisitPlaceField.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import { casePageApi } from '../../api/casePage.ts'
 import { visitsApi } from '../../api/visits.ts'
 import { errorMessage } from '../../api/request.ts'
-import { addDays } from '../../lib/dateText.ts'
 import { appointmentDayLabel, upcomingAppointments } from '../../lib/appointmentDays.ts'
+
+const firstChoices = ['見面', '丈量', '選材', '驗收']
 
 function emptyInput(today: string, title: string): AppointmentInput {
   return { startsOn: today, startsAt: '', title, place: '', note: '', agreed: false }
@@ -30,7 +37,9 @@ function toInput(appointment: Appointment): AppointmentInput {
   return { startsOn, startsAt, title, place, note, agreed: agreed && !appointment.moving }
 }
 
-function ClientAppointments({ caseData, bookMeeting = false, moveVisit, onChanged }: { caseData: Case; bookMeeting?: boolean; moveVisit?: number; onChanged?: () => void }) {
+function ClientAppointments({ caseData, asked = '', onChanged }: { caseData: Case; asked?: string; onChanged?: () => void }) {
+  const bookMeeting = asked === 'meet'
+  const moveVisit = Number(asked) || undefined
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [progressToken, setProgressToken] = useState('')
   const rows = useRowEditors(bookMeeting ? 'new' : moveVisit)
@@ -74,14 +83,16 @@ function ClientAppointments({ caseData, bookMeeting = false, moveVisit, onChange
     }
   }
 
-  async function ensureProgressLink() {
-    try {
-      setProgressToken((await casePageApi.progressLink(caseData.id)).token)
-      changed()
-      setError('')
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
+  function replaceStored(stored: Appointment) {
+    changed()
+    setAppointments((current) => current.map((appointment) => (appointment.id === stored.id ? stored : appointment)))
+    onChanged?.()
+  }
+
+  function markSent(sent: Appointment) {
+    changed()
+    setAppointments((current) => current.map((appointment) => (appointment.id === sent.id ? { ...appointment, sentAt: new Date().toISOString() } : appointment)))
+    void visitsApi.recordAppointmentSent(sent.id).then(replaceStored, () => void load())
   }
 
   async function save(row: RowKey, verb: string, action: () => Promise<Appointment>): Promise<boolean> {
@@ -96,8 +107,8 @@ function ClientAppointments({ caseData, bookMeeting = false, moveVisit, onChange
     })
   }
 
-  function openBlank() {
-    setFirstTitle('')
+  function openNew(title = '') {
+    setFirstTitle(title)
     rows.open('new')
   }
 
@@ -110,9 +121,10 @@ function ClientAppointments({ caseData, bookMeeting = false, moveVisit, onChange
       <div className="row">
         <h2 className="section-title">
           業主到場{upcoming.length > 0 && <span className="muted"> {upcoming.length} 個行程</span>}
+          <SeenBy who="client" />
         </h2>
         {!rows.isOpen('new') && (
-          <button type="button" className="button button--quiet button--small" onClick={openBlank}>
+          <button type="button" className="button button--quiet button--small" onClick={() => openNew()}>
             ＋ 新增
           </button>
         )}
@@ -124,9 +136,17 @@ function ClientAppointments({ caseData, bookMeeting = false, moveVisit, onChange
         </p>
       )}
       <RowEditor rows={rows} row="new">
-        <AppointmentForm today={today} initial={emptyInput(today, firstTitle)} submitLabel="加入行程" onSubmit={(input) => save('new', '已加入', () => visitsApi.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
+        <AppointmentForm initial={emptyInput(today, firstTitle)} submitLabel="加入行程" onSubmit={(input) => save('new', '已加入', () => visitsApi.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
       </RowEditor>
-      {upcoming.length === 0 && !rows.isOpen('new') && <p className="muted">見面、丈量、驗收等業主要親自到的日子；業主的進度連結看得到。</p>}
+      {upcoming.length === 0 && !rows.isOpen('new') && (
+        <div className="chip-row" role="group" aria-label="約業主到場">
+          {firstChoices.map((title) => (
+            <button key={title} type="button" className="chip-link" onClick={() => openNew(title)}>
+              ＋ {title}
+            </button>
+          ))}
+        </div>
+      )}
       {upcoming.length > 0 && (
         <ul className="group">
           {upcoming.map((appointment) =>
@@ -134,7 +154,6 @@ function ClientAppointments({ caseData, bookMeeting = false, moveVisit, onChange
               <li key={appointment.id} className="group__item">
                 <RowEditor rows={rows} row={appointment.id}>
                   <AppointmentForm
-                    today={today}
                     initial={toInput(appointment)}
                     submitLabel="儲存"
                     replyNotice={appointment.reply !== null}
@@ -153,7 +172,8 @@ function ClientAppointments({ caseData, bookMeeting = false, moveVisit, onChange
                 link={link}
                 leads={appointment === upcoming[0]}
                 run={run}
-                onNeedLink={ensureProgressLink}
+                onSent={() => markSent(appointment)}
+                onTakeBack={() => visitsApi.takeBackAppointmentSent(appointment.id).then(replaceStored)}
                 onEdit={() => rows.open(appointment.id)}
                 onResolved={reload}
               />
@@ -187,29 +207,28 @@ function removalOf(appointment: Appointment, run: Run) {
   }
 }
 
-type RowProps = { caseData: Case; appointment: Appointment; today: string; link: string; leads: boolean; run: Run; onNeedLink: () => void; onEdit: () => void; onResolved: () => void }
+type RowProps = { caseData: Case; appointment: Appointment; today: string; link: string; leads: boolean; run: Run; onSent: () => void; onTakeBack: () => Promise<unknown>; onEdit: () => void; onResolved: () => void }
 
-function AppointmentRow({ caseData, appointment, today, link, leads, run, onNeedLink, onEdit, onResolved }: RowProps) {
+function AppointmentRow({ caseData, appointment, today, link, leads, run, onSent, onTakeBack, onEdit, onResolved }: RowProps) {
   const { menu, confirm } = useRowMenu({ subject: `行程 ${appointment.title}`, actions: [{ label: '修改', onSelect: onEdit }], remove: removalOf(appointment, run) })
-  const tone = `button ${leads ? 'button--line' : 'button--secondary'} button--small`
+  const needsPlace = !appointment.moving && !appointment.place && lacksExactPlace(caseData.address)
+  const tone = `button ${leads && !appointment.sentAt ? 'button--line' : 'button--secondary'} button--small`
   return (
     <li className="group__item appointment">
       <AppointmentSummary appointment={appointment} today={today} casePlace={caseData.address} />
       <AppointmentReplyActions appointment={appointment} onResolved={onResolved} />
+      {needsPlace && <VisitPlaceField visit={appointment.title} onSave={(place) => run(() => visitsApi.updateAppointment(appointment.id, { ...toInput(appointment), place }))} />}
       <div className="card-foot">
         {appointment.moving ? (
           <button type="button" className={`button ${appointment.reply?.status === 'reschedule' ? 'button--secondary' : 'button--primary'} button--small`} onClick={onEdit}>
             約新時間
           </button>
-        ) : link || appointment.agreed ? (
-          <a className={tone} href={lineShareUrl(appointmentMessage(caseData, appointment, link))} target="_blank" rel="noreferrer">
-            傳 LINE 提醒
-          </a>
         ) : (
-          <button type="button" className={tone} onClick={onNeedLink}>
-            產生進度連結再提醒
-          </button>
+          <LineShareLink className={tone} message={appointmentMessage(caseData, appointment, link)} onShared={onSent}>
+            {isFirstAsk(appointment) ? '傳 LINE 約時間' : '傳 LINE 提醒'}
+          </LineShareLink>
         )}
+        {appointment.sentAt && !appointment.seenAt && !appointment.reply && <TakeBackSent onTakeBack={onTakeBack} />}
         {menu}
       </div>
       {confirm}
@@ -243,6 +262,7 @@ function AppointmentSummary({ appointment, today, casePlace = '' }: { appointmen
       {appointment.startsOn >= today && (
         <span>
           <AppointmentReplyBadge appointment={appointment} />
+          {appointment.sentAt && (appointment.agreed || appointment.reply) && <span className="muted"> {sentAtText(appointment.sentAt)}</span>}
         </span>
       )}
       {appointment.place && appointment.place !== casePlace && <span className="muted">地點：{appointment.place}</span>}
@@ -258,7 +278,6 @@ function AppointmentSummary({ appointment, today, casePlace = '' }: { appointmen
 }
 
 type FormProps = {
-  today: string
   initial: AppointmentInput
   submitLabel: string
   replyNotice?: boolean
@@ -267,7 +286,7 @@ type FormProps = {
   onCancel: () => void
 }
 
-function AppointmentForm({ today, initial: current, submitLabel, replyNotice = false, moving = false, onSubmit, onCancel }: FormProps) {
+function AppointmentForm({ initial: current, submitLabel, replyNotice = false, moving = false, onSubmit, onCancel }: FormProps) {
   const [initial] = useState(current)
   const [input, setInput] = useState(initial)
   const [busy, setBusy] = useState(false)
@@ -275,11 +294,6 @@ function AppointmentForm({ today, initial: current, submitLabel, replyNotice = f
   const sameTime = input.startsOn === initial.startsOn && input.startsAt === initial.startsAt
   const agreed = ticked ?? (initial.agreed && sameTime)
   const set = (patch: Partial<AppointmentInput>) => setInput((current) => ({ ...current, ...patch }))
-  const shortcuts = [
-    { label: '今天', value: today },
-    { label: '明天', value: addDays(today, 1) },
-    { label: '下週', value: addDays(today, 7) },
-  ]
 
   async function store(): Promise<boolean> {
     if (!input.title.trim() || !input.startsOn) {
@@ -312,24 +326,9 @@ function AppointmentForm({ today, initial: current, submitLabel, replyNotice = f
         <span>要業主到場做什麼</span>
         <input className="input" maxLength={100} placeholder="例：丈量" value={input.title} onChange={(e) => set({ title: e.target.value })} />
       </label>
-      <div className="todo-add__row">
-        {shortcuts.map((shortcut) => (
-          <button
-            key={shortcut.label}
-            type="button"
-            className={`chip-link${input.startsOn === shortcut.value ? ' chip-link--active' : ''}`}
-            aria-pressed={input.startsOn === shortcut.value}
-            onClick={() => set({ startsOn: shortcut.value })}
-          >
-            {shortcut.label}
-          </button>
-        ))}
-      </div>
+      <VisitDayChips day={input.startsOn} onPick={(startsOn) => set({ startsOn })} />
       <div className="grid-2">
-        <label className="field">
-          <span>日期</span>
-          <input className="input" type="date" required value={input.startsOn} onChange={(e) => set({ startsOn: e.target.value })} />
-        </label>
+        <VisitDayField label="日期" day={input.startsOn} onPick={(startsOn) => set({ startsOn })} />
         <label className="field">
           <span>時間（選填）</span>
           <input className="input" type="time" value={input.startsAt} onChange={(e) => set({ startsAt: e.target.value })} />
@@ -350,7 +349,10 @@ function AppointmentForm({ today, initial: current, submitLabel, replyNotice = f
         <input className="input" maxLength={200} placeholder="例：冠軍建材台北店" value={input.place} onChange={(e) => set({ place: e.target.value })} />
       </label>
       <label className="field">
-        <span>給業主的備註（選填，業主看得到）</span>
+        <span>
+          給業主的備註（選填）
+          <SeenBy who="client" />
+        </span>
         <input className="input" maxLength={500} placeholder="例：約 1 小時，請帶印章" value={input.note} onChange={(e) => set({ note: e.target.value })} />
       </label>
       <div className="button-row button-row--split">

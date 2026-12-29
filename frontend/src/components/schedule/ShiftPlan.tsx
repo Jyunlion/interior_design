@@ -15,6 +15,7 @@ import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import ShiftMisfits from './ShiftMisfits.tsx'
 import { ApiError, errorMessage } from '../../api/request.ts'
 import { formatDay, formatDayRange } from '../../lib/dateText.ts'
+import SeenBy from '../SeenBy.tsx'
 
 type Props = { target: ShiftTarget; today: string; typing: RefObject<HTMLElement | null>; onShifted: (notice: ShiftNotice) => void }
 
@@ -140,7 +141,10 @@ function ShiftPlan({ target: { visit, dates, crewName, edited }, today, typing, 
                     <ErrorText id={fields.errorId('finishOn')} message={fields.message('finishOn')} />
                   </label>
                   <label className="field">
-                    <span>調整原因（必填）</span>
+                    <span>
+                      調整原因（必填）
+                      <SeenBy who="client" />
+                    </span>
                     <textarea
                       className="input"
                       rows={2}
@@ -153,7 +157,6 @@ function ShiftPlan({ target: { visit, dates, crewName, edited }, today, typing, 
                       }}
                     />
                     <ErrorText id={fields.errorId('reason')} message={fields.message('reason')} />
-                    <span className="hint">業主的進度連結也看得到。</span>
                   </label>
                 </>
               )}

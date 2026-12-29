@@ -55,7 +55,7 @@ function CabinetComposer({ cabinets, spaces, space: opened, onAdd }: Props) {
     if (saved) {
       keep()
       setAdded(`已加入：${cabinetTitle(cabinet)}`)
-      if (startNext(draft, { ...draft, name: '', widthCm: null, interior: '', note: '', holds: undefined })) {
+      if (startNext(draft, { ...blankCabinet(''), kind: draft.kind, door: draft.door, board: draft.board, hardware: draft.hardware })) {
         name.current?.focus()
       }
     }
@@ -63,7 +63,7 @@ function CabinetComposer({ cabinets, spaces, space: opened, onAdd }: Props) {
     return saved
   }
 
-  useUnsavedEdit({ dirty: draft.name.trim() !== '' || draft.widthCm !== null || draft.note.trim() !== '', what: `要加的${draft.name.trim() || '櫃子'}`, save: add, element: form })
+  useUnsavedEdit({ dirty: draft.name.trim() !== '' || draft.widthCm !== null || draft.depthCm !== null || draft.note.trim() !== '', what: `要加的${draft.name.trim() || '櫃子'}`, save: add, element: form })
 
   return (
     <section className="card stack" aria-label="加櫃子">
@@ -88,21 +88,23 @@ function CabinetComposer({ cabinets, spaces, space: opened, onAdd }: Props) {
           onAdd={addPresets}
         />
       )}
-      <form
-        ref={form}
-        className="stack"
-        aria-label="加一座"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void add()
-        }}
-      >
-        <CabinetFields value={draft} nameRef={name} onChange={change} />
-        <ErrorText message={error} />
-        <button type="submit" className="button button--secondary" disabled={busy}>
-          加入清單
-        </button>
-      </form>
+      {space !== null && (
+        <form
+          ref={form}
+          className="stack"
+          aria-label="加一座"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void add()
+          }}
+        >
+          <CabinetFields value={draft} nameRef={name} onChange={change} />
+          <ErrorText message={error} />
+          <button type="submit" className="button button--primary" disabled={busy}>
+            加入清單
+          </button>
+        </form>
+      )}
       <p role="status" className="list-added">
         {added}
       </p>

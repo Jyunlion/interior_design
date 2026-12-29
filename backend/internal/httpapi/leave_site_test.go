@@ -131,7 +131,7 @@ func TestACrewSaysTheSiteIsSafeAfterReportingTheDay(t *testing.T) {
 	}
 }
 
-func TestACrewPaidForTheWholeJobIsOnlyAskedWhenItIsDone(t *testing.T) {
+func TestACrewPaidForTheWholeJobCanSayTheSiteIsSafeEveryDay(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
@@ -140,10 +140,18 @@ func TestACrewPaidForTheWholeJobIsOnlyAskedWhenItIsDone(t *testing.T) {
 	visit := tc.assign(caseID, store.CrewAssignmentInput{Trade: "木作", CrewName: "老林", StartsOn: "2026-12-01", EndsOn: "2026-12-02", AgreedPay: agreedPay(87654)})
 	token := tc.assignmentLink(visit)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+token+"/confirm", map[string]string{"name": "老林"}, http.StatusOK, nil)
-	if leave := tc.shareView(token).Crew.Leave; leave != nil {
-		t.Fatalf("a crew that never reports the day is asked every day: %+v", leave)
+	first := tc.shareView(token).Crew.Leave
+	if first == nil || first.Answer != nil {
+		t.Fatalf("on the first of two days = %+v", first)
 	}
-	tc.leaves(token, store.LeaveInput{Name: "老林"}, http.StatusConflict)
+	tc.leaves(token, store.LeaveInput{Name: "老林", Last: true, Seen: first.Seen}, http.StatusOK)
+	if leaves := tc.scheduled(caseID, visit).Leaves; len(leaves) != 1 || leaves[0].WorkOn != "2026-12-01" || leaves[0].By != "老林" || !leaves[0].Last {
+		t.Fatalf("on the schedule = %+v", leaves)
+	}
+	tc.at("2026-12-02 17:20")
+	if next := tc.shareView(token).Crew.Leave; next == nil || next.Answer != nil {
+		t.Fatalf("the answer of the day before counts for today: %+v", next)
+	}
 	var done shareView
 	tc.anonymous().do(http.MethodPost, "/api/share/"+token+"/done", store.CrewDoneInput{Name: "老林"}, http.StatusOK, &done)
 	if done.Crew.Leave == nil || !done.Crew.Leave.Alone {
@@ -155,6 +163,26 @@ func TestACrewPaidForTheWholeJobIsOnlyAskedWhenItIsDone(t *testing.T) {
 	at := slices.IndexFunc(history.Events, func(event store.CaseEvent) bool { return event.What == "最後離開，看過工地都好了" })
 	if at < 0 || !strings.Contains(history.Events[at].Detail, "大門鎖好") || history.Events[at].Who != "木作師傅" || history.Events[at].CrewName != "老林" || history.Events[at].PrivateNote != "" {
 		t.Fatalf("history = %+v", history.Events)
+	}
+}
+
+func TestACrewIsNotAskedToLeaveASiteItIsNotWorkingOn(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	tc.at("2026-12-01 17:20")
+	caseID := tc.newCase("包工宅")
+	for name, visit := range map[string]store.CrewAssignmentInput{
+		"one day only":  {Trade: "玻璃", CrewName: "小玻", StartsOn: "2026-12-01", EndsOn: "2026-12-01"},
+		"from tomorrow": {Trade: "木作", CrewName: "老林", StartsOn: "2026-12-02", EndsOn: "2026-12-04"},
+		"last week":     {Trade: "泥作", CrewName: "阿德", StartsOn: "2026-11-23", EndsOn: "2026-11-27"},
+	} {
+		token := tc.assignmentLink(tc.assign(caseID, visit))
+		tc.anonymous().do(http.MethodPost, "/api/share/"+token+"/confirm", map[string]string{"name": visit.CrewName}, http.StatusOK, nil)
+		if leave := tc.shareView(token).Crew.Leave; leave != nil {
+			t.Errorf("%s: asked %+v", name, leave)
+		}
+		tc.leaves(token, store.LeaveInput{Name: visit.CrewName}, http.StatusConflict)
 	}
 }
 

@@ -24,10 +24,10 @@ function withoutLaterDate(line: ShareMoneyLine): ShareMoneyLine {
   return movedCloser ? line : { ...line, dueChangedFrom: undefined }
 }
 
-function PayNow({ money, shownTokens }: { money: ShareMoney; shownTokens: ReadonlySet<string> }) {
+function PayNow({ money, listedTokens }: { money: ShareMoney; listedTokens: ReadonlySet<string> }) {
   const { due, total, firstDue } = dueNow(money)
   const only = due.length === 1 ? due[0] : undefined
-  if (due.length === 0 || (only?.token && shownTokens.has(only.token))) {
+  if (due.every(({ token }) => token && listedTokens.has(token))) {
     return null
   }
   return (

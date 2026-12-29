@@ -37,7 +37,7 @@
 - 連線時頁面一律來自伺服器，所以部署後下次打開就是新版。`/sw.js` 是 `no-cache`；新的 Service Worker 裝好立刻接手，刪掉舊版檔案與存著的資料（避免新程式讀到舊格式），再重新存。
 - 檔名帶雜湊，只從自己那一版的清單取，不會新舊混用；開著的舊頁面抓不到舊檔時，照原本的方式重新載入。
 - 退回沒有 `/sw.js` 的版本：連線時正常使用舊版。舊程式不會標示資料時間，所以沒帶 `X-May-Be-Kept` 的請求不給存著的資料。
-- 緊急關閉：`OFFLINE_APP=off`，見 [deploy.md](../deploy.md)。
+- Kill switch：`OFFLINE_APP=off`，見 [deploy.md](../deploy.md)。
 
 **加到主畫面**
 - 新增 manifest 與圖示，只放在設計師頁面。`display` 用 `minimal-ui`：保留瀏覽器的返回與下載；iPhone 上照舊用 Safari 開，登入與草稿共用。

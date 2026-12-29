@@ -185,7 +185,7 @@ function RoundBar({ round }: { round: TaskRound }) {
         )}
         {view.kind !== 'finished' && (
           <button type="button" className="task-round__stop" onClick={endRound}>
-            <span>先到這裡</span>
+            結束
           </button>
         )}
       </div>

@@ -1,5 +1,6 @@
 import type { ArrangementDoneInput, AskDoorsChangeInput, ConfirmDoorsInput, AskAirconsChangeInput, ConfirmAirconsInput, AgreedDesign, CrewStatementShare, CrewScheduleShare, ProposalReplyInput, RepairInput, ShareView, ShareClosing, ShareTodosLeft, ClientRequestInput, DrawingViewInput, InvoiceInfoInput, ClientIntakeShare, TransferReportInput, AppointmentReplyInput, ClientTodoDoneInput, ClientItemStatus, ClientFeedbackInput, SelectionAnswers, SelectionTakeBackInput, ProposalOpinionInput, SelectionOpinionInput, SharedFamily, AskNeedsChangeInput, ConfirmNeedsInput, AskOutletsChangeInput, ConfirmOutletsInput, AskCabinetsChangeInput, ConfirmCabinetsInput, AskLightsChangeInput, ConfirmLightsInput, ClientItemSizeReplyInput, SeenDesignDate } from './types.ts'
 import { request } from './request.ts'
+import { shareDocumentUrl } from './shareUrls.ts'
 import { invoiceInfoInput } from './inputs.ts'
 import { arrangementDoneInput, repairInput, clientRequestInput, transferReportInput, appointmentReplyInput, clientTodoDoneInput, clientItemStatusInput, clientItemSizeReplyInput, clientFeedbackInput, proposalReplyInput, selectionReplyInput, selectionTakeBackInput, designDatesSeenInput, drawingViewInput, confirmDoorsInput, askDoorsChangeInput, confirmAirconsInput, askAirconsChangeInput, confirmNeedsInput, askNeedsChangeInput, confirmOutletsInput, askOutletsChangeInput, confirmCabinetsInput, askCabinetsChangeInput, selectionOpinionInput, proposalOpinionInput, confirmLightsInput, askLightsChangeInput } from './shareInputs.ts'
 
@@ -25,6 +26,11 @@ export const shareApi = {
   getShareClosing: (token: string) => request<ShareClosing>('GET', `/share/${encodeURIComponent(token)}/closing`),
   confirmShare: (token: string, name: string, extra: { signature?: string; seen?: string[] } = {}) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...extra }),
+  canOpenDocument: (token: string) =>
+    fetch(shareDocumentUrl(token), { method: 'HEAD' }).then(
+      (response) => response.ok,
+      () => false,
+    ),
   confirmDrawingView: (token: string, input: DrawingViewInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/drawing-views`, drawingViewInput(input)),
   answerSelections: (token: string, name: string, answers: SelectionAnswers) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/confirm`, { name, ...answers, replies: answers.replies.map(selectionReplyInput) }),

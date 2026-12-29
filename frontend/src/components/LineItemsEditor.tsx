@@ -1,7 +1,7 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { laterItemsApi } from '../api/laterItems.ts'
-import type { CatalogItem, LaterItems, Measurement, QuoteBundle, QuoteBundleItems, QuoteSource } from '../api/types.ts'
+import type { CatalogItem, LaterItems, Measurement, QuoteBundle, QuoteBundleItems, QuoteSource, SurfaceSchedule } from '../api/types.ts'
 import { newSession, stillThere, withCatalogItem, withNewItems, type AddSession } from '../lib/addSession.ts'
 import { formatAmount, formatMoney, parseMoney } from '../lib/format.ts'
 import { canMove, groupItems, matchesSearch, moveInSection, openAllUpTo, settleHeld, type HeldItem, type ItemGroup } from '../lib/itemGroups.ts'
@@ -12,6 +12,7 @@ import { laterGroups } from '../lib/laterItems.ts'
 import { discountHint, type WrongCell } from '../lib/itemIssues.ts'
 import { tradeKey } from '../lib/tradeKey.ts'
 import { quickUnits } from '../lib/units.ts'
+import { quantitySource, startingQuantity } from '../lib/startingQuantity.ts'
 import { useItemsGrid } from '../lib/useItemsGrid.ts'
 import { useUndoableRemoval } from '../lib/useUndoableRemoval.ts'
 import AddItemsSheet, { type ItemSource } from './AddItemsSheet.tsx'
@@ -31,7 +32,9 @@ import SaveBundleSheet from './SaveBundleSheet.tsx'
 import TradeOrderSheet from './TradeOrderSheet.tsx'
 import UndoNotice from './UndoNotice.tsx'
 import '../styles/items-editor.css'
+import { casePageApi } from '../api/casePage.ts'
 import { catalogApi } from '../api/catalog.ts'
+import { loadPage } from '../lib/lazyPage.ts'
 import { quotesApi } from '../api/quotes.ts'
 import { listDetailText } from '../lib/tradeGroups.ts'
 
@@ -85,11 +88,11 @@ function tradeChoices(items: DraftItem[], catalog: CatalogItem[]): string[] {
   return [...used, ...others]
 }
 
-function itemDetail(item: DraftItem): string {
+function itemDetail(item: DraftItem, source: string): string {
   const price = parseMoney(item.unitPrice)
   const priceText = price === null ? (item.unitPrice.trim() ? '單價看不懂' : '未填單價') : formatMoney(price)
   const space = item.space?.trim() ? `${item.space.trim()}・` : ''
-  return `${space}${item.quantity.trim() ? `${item.quantity} ${item.unit}` : `未填數量（${item.unit}）`} × ${priceText}${usualPriceOf(item) ? `（平常 ${formatAmount(usualPriceOf(item))}）` : ''}${item.brandModel ? `，${item.brandModel}` : ''}`
+  return `${space}${item.quantity.trim() ? `${item.quantity} ${item.unit}${source && `（${source}）`}` : `未填數量（${item.unit}）`} × ${priceText}${usualPriceOf(item) ? `（平常 ${formatAmount(usualPriceOf(item))}）` : ''}${item.brandModel ? `，${item.brandModel}` : ''}`
 }
 
 function groupGaps({ unpriced, withoutQuantity }: ItemGroup, toCheck: number): string[] {
@@ -134,6 +137,7 @@ function LineItemsEditor({
   const [bundles, setBundles] = useState<QuoteBundle[] | 'failed' | null>(null)
   const [pastQuotes, setPastQuotes] = useState<QuoteSource[] | 'failed' | null>(null)
   const [later, setLater] = useState<LaterItems | 'failed' | null>(null)
+  const [chosen, setChosen] = useState<((items: DraftItem[], surfaces?: SurfaceSchedule) => DraftItem[]) | 'failed' | null>(null)
   const [inherited, setInherited] = useState<{ key: string; trade: string } | null>(null)
   const [nameFocus, setNameFocus] = useState<{ key: string; seq: number } | null>(null)
   const [fieldAlert, setFieldAlert] = useState<FieldAlert | null>(null)
@@ -151,6 +155,9 @@ function LineItemsEditor({
   const [broughtIn, setBroughtIn] = useState<{ before: DraftItem[]; after: DraftItem[]; text: string } | null>(null)
   const [stuck, setStuck] = useState<{ key: string; items: DraftItem[]; text: string } | null>(null)
 
+  const scope = { areaPing, spaces: onAreaPing ? spaces : noSpaces }
+  const sourceOf = (item: DraftItem) => quantitySource(item, scope)
+  const surfaces = lists.find(({ list }) => list.field === 'surface')?.listed?.rows?.surfaces
   const starting = offersStart && items.length === 0
   const sheetBehind: Sheet = starting ? 'none' : 'add'
   const undoable = broughtIn?.after === items ? broughtIn : null
@@ -183,6 +190,13 @@ function LineItemsEditor({
       .catch(() => undefined)
   }, [openKey, sheet, desk])
 
+  function readChosen(ofCase: number) {
+    Promise.all([casePageApi.listSelections(ofCase), loadPage(() => import('../lib/selectionItems.ts'))])
+      .then(([selections, { chosenLines }]) => setChosen(() => (current: DraftItem[], onSurfaces?: SurfaceSchedule) => chosenLines(Array.isArray(selections) ? selections : [], current, onSurfaces)))
+      .catch(() => setChosen('failed'))
+  }
+  const loadChosen = useEffectEvent(readChosen)
+
   useEffect(() => {
     if ((sheet !== 'add' && !starting) || sourcesRequested.current) {
       return
@@ -201,8 +215,11 @@ function LineItemsEditor({
         .list(caseId)
         .then(setLater)
         .catch(() => setLater('failed'))
+      if (offersStart) {
+        loadChosen(caseId)
+      }
     }
-  }, [sheet, starting, caseId])
+  }, [sheet, starting, caseId, offersStart])
 
   useEffect(() => {
     const wanted = reveal.current
@@ -401,7 +418,7 @@ function LineItemsEditor({
   }
 
   function addFromCatalog(picked: CatalogItem) {
-    const item = placed(fromCatalog(picked, areaPing))
+    const item = placed(fromCatalog(picked, startingQuantity(picked, { ...scope, space: working?.space })))
     onChange(insertInSiteOrder(items, [item]))
     setWorkingKey(item.key)
     setSession(withCatalogItem(session, picked.id, item.key))
@@ -450,7 +467,7 @@ function LineItemsEditor({
   }
 
   function fillFromCatalog(item: DraftItem, picked: CatalogItem) {
-    const { trade, name, unit, quantity, unitPrice, brandModel, unitCost } = fromCatalog(picked, areaPing)
+    const { trade, name, unit, quantity, unitPrice, brandModel, unitCost } = fromCatalog(picked, startingQuantity(picked, { ...scope, space: item.space }))
     const keepQuantity = item.quantity.trim() !== '' && item.quantity.trim() !== '1'
     update(item.key, { trade: trade.trim() ? trade : item.trade, name, unit, unitPrice, brandModel, unitCost, quantity: keepQuantity ? item.quantity : quantity })
   }
@@ -463,7 +480,10 @@ function LineItemsEditor({
     return [{ label: list.name, note: left > 0 ? `${left} 種還沒加` : undefined, onOpen: () => setSheet(list) }]
   })
   const laterCount = later === 'failed' ? 0 : laterGroups(later).reduce((sum, { items: waiting }) => sum + waiting.length, 0)
+  const chosenItems = chosen === 'failed' || !chosen ? [] : chosen(items, surfaces)
   const otherSources: ItemSource[] = [
+    ...(chosen === 'failed' && caseId ? [{ label: '業主選定的材料', note: '沒載入，再試', onOpen: () => readChosen(caseId) }] : []),
+    ...(chosenItems.length > 0 ? [{ label: '業主選定的材料', note: `${chosenItems.length} 項`, onOpen: () => addedFrom(insertInSiteOrder(items, chosenItems), `已從選材加入 ${chosenItems.length} 項。`) }] : []),
     ...(later === 'failed' || laterCount > 0 ? [{ label: '之後再做的', note: laterCount > 0 ? `${laterCount} 項` : undefined, onOpen: () => setSheet('later' as const) }] : []),
     ...(addsFromMeasurements && spaces.length > 0 ? [{ label: '丈量', note: starting ? `${spaces.length} 個空間` : undefined, onOpen: () => setSheet('measured' as const) }] : []),
     ...listSources,
@@ -635,12 +655,12 @@ function LineItemsEditor({
           </span>
           <Money amount={draftAmount(item)} />
           <span className="item-row__detail">
-            {itemDetail(item)}
+            {itemDetail(item, sourceOf(item))}
             {listDetailOf(item) && <span className="item-row__listed">{listDetailText(listDetailOf(item))}</span>}
           </span>
           <span className={open ? 'item-row__toggle item-row__toggle--open' : 'item-row__toggle'}>
             {open ? '收起 ' : <span className="visually-hidden">點開編輯</span>}
-            <span aria-hidden="true">{open ? '︿' : '﹀'}</span>
+            <span aria-hidden="true">{open ? '▴' : '▾'}</span>
           </span>
         </button>
         {open && (
@@ -695,6 +715,7 @@ function LineItemsEditor({
         spaces={spaces}
         allowDeduction={allowDeduction}
         needsCheck={needsCheck}
+        sourceOf={sourceOf}
         landed={landed}
         request={cellRequest}
         tools={head}
@@ -780,7 +801,7 @@ function LineItemsEditor({
       {sheet === 'add' && (
         <AddItemsSheet
           items={items}
-          areaPing={areaPing}
+          sourceOf={sourceOf}
           session={session}
           sources={sources}
           startQuery={startQuery}

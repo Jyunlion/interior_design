@@ -34,7 +34,10 @@ export function calledOffStatus(visit: LeftoverVisit): string {
   if (toldOffAt) {
     return `✓ ${formatShortDateTime(toldOffAt)} 已傳`
   }
-  return told ? `${toldText(visit)}，還沒通知他` : '沒跟他說過日期，不用通知'
+  if (!told) {
+    return '沒跟他說過日期，不用通知'
+  }
+  return sameDates(told, visit) ? '他還以為要來，還沒告訴他取消' : `他還以為 ${shortRange(told)} 要來，還沒告訴他取消`
 }
 
 export function calledOffMessage(visit: LeftoverVisit): string {

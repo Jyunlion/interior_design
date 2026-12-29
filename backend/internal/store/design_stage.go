@@ -36,6 +36,7 @@ type DesignStageFacts struct {
 	Skipped          []DesignStageStep
 	Visited          bool
 	NextVisitOn      string
+	VisitUnsent      bool
 	NextMeasureOn    string
 	Measured         bool
 	EstimateGiven    bool
@@ -50,6 +51,7 @@ type DesignStageFacts struct {
 const designStageColumns = `c.design_steps_skipped,
 	EXISTS (SELECT 1 FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on < ? AND ` + visitStillOn + `) OR EXISTS (SELECT 1 FROM meeting_notes mn WHERE mn.case_id = c.id) OR c.first_meeting_done_at IS NOT NULL,
 	COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND ` + visitStillOn + `), ''),
+	EXISTS (SELECT 1 FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND ` + visitStillOn + ` AND ap.sends_tracked AND ap.sent_at IS NULL AND NOT ap.agreed AND ap.reply_status = ''),
 	COALESCE((SELECT MIN(ap.starts_on) FROM case_appointments ap WHERE ap.case_id = c.id AND ap.starts_on >= ? AND ` + visitStillOn + ` AND ap.title LIKE '%丈量%'), ''),
 	EXISTS (SELECT 1 FROM case_measurements cm WHERE cm.case_id = c.id),
 	EXISTS (SELECT 1 FROM case_estimates e WHERE e.case_id = c.id AND e.given_at IS NOT NULL),
@@ -61,7 +63,7 @@ const designStageColumns = `c.design_steps_skipped,
 
 func (s *Store) designStageArgs() []any {
 	today := s.today()
-	return []any{today, today, today, DesignAgreementDraft, ProposalDraft}
+	return []any{today, today, today, today, DesignAgreementDraft, ProposalDraft}
 }
 
 type designStageScan struct {
@@ -71,7 +73,7 @@ type designStageScan struct {
 
 func (scan *designStageScan) targets() []any {
 	facts := &scan.found
-	return []any{&scan.skipped, &facts.Visited, &facts.NextVisitOn, &facts.NextMeasureOn, &facts.Measured, &facts.EstimateGiven, &facts.EstimateDraft,
+	return []any{&scan.skipped, &facts.Visited, &facts.NextVisitOn, &facts.VisitUnsent, &facts.NextMeasureOn, &facts.Measured, &facts.EstimateGiven, &facts.EstimateDraft,
 		&facts.DraftAgreementID, &facts.DraftProposalID, &facts.IntakeAnswered, &facts.ClientLimit}
 }
 

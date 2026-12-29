@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Settlement, SettlementOverview, SettlementRecord } from '../api/types.ts'
 import SettlementPage from './SettlementPage.tsx'
+import { completeStudio } from '../test/studio.ts'
 
 const settlement: Settlement = {
   quote: { version: 1, subtotal: 500000, discount: 0, total: 500000 },
@@ -38,6 +39,11 @@ const confirmed: SettlementRecord = {
 
 const caseData = { id: 3, name: '信義區住宅', clientName: '王先生', summary: {} }
 
+const billable = [
+  { id: 11, name: '木作進場', amount: 300000, status: 'pending', trigger: { kind: 'trade_start', trade: '木作', metOn: '2026-12-02', ready: true, settled: true } },
+  { id: 12, name: '尾款', amount: 200000, status: 'pending', trigger: { kind: 'settled', metOn: '2026-12-02', ready: true, settled: true } },
+]
+
 function jsonResponse(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
@@ -53,8 +59,18 @@ function renderPage(overview: SettlementOverview, onIssue: () => SettlementRecor
       if (url.endsWith('/settlement')) {
         return Promise.resolve(jsonResponse(overview))
       }
-      if (url.endsWith('/link-opens')) {
+      if (url.endsWith('/link-states')) {
         return Promise.resolve(jsonResponse([]))
+      }
+      if (url.endsWith('/payments')) {
+        return Promise.resolve(jsonResponse({ milestones: billable, designFees: [], advances: [] }))
+      }
+      if (url.endsWith('/request')) {
+        const found = billable.find(({ id }) => url.includes(`/payments/${id}/`))
+        return Promise.resolve(jsonResponse({ ...found, status: 'requested', shareToken: 'pay' }))
+      }
+      if (url.endsWith('/studio')) {
+        return Promise.resolve(jsonResponse(completeStudio))
       }
       return Promise.resolve(jsonResponse(caseData))
     }),
@@ -83,6 +99,21 @@ describe('SettlementPage', () => {
     expect(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')).toContain(encodeURIComponent('/s/new'))
   })
 
+  it('requests everything the signed settlement still owes with one button', async () => {
+    renderPage({ ready: true, current: settlement, latest: { ...confirmed, changed: false } }, () => confirmed)
+    fireEvent.click(await screen.findByRole('button', { name: /^一起請款（2 期）NT\$\s500,000$/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '確定請款 2 期' }))
+    expect(await screen.findByText(/^已請款 2 期，共 NT\$\s500,000/)).toBeInTheDocument()
+    expect(document.querySelectorAll('a.button--line')).toHaveLength(1)
+  })
+
+  it('shows the amount to pay and what the signature locks next to the button', async () => {
+    renderPage({ ready: true, current: settlement, latest: null }, () => confirmed)
+    const bar = (await screen.findByRole('button', { name: '產生結算單連結' })).closest('footer') as HTMLElement
+    expect(bar).toHaveTextContent('本次應付尾款NT$ 500,000')
+    expect(bar).toHaveTextContent('業主確認後就鎖定，再有變動要產生新版。')
+  })
+
   it('explains that a confirmed quote comes first', async () => {
     renderPage({ ready: false, current: settlement, latest: null }, () => confirmed)
     expect(await screen.findByText('業主確認報價後才能產生結算單。')).toBeInTheDocument()
@@ -105,7 +136,7 @@ describe('SettlementPage', () => {
         if (url.endsWith('/settlement')) {
           return Promise.resolve(jsonResponse({ ready: true, current: settlement, latest: waiting }))
         }
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([]))
         }
         return Promise.resolve(jsonResponse(caseData))

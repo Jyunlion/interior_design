@@ -9,6 +9,7 @@ import ErrorText from '../ErrorText.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
 import RowEditor from '../RowEditor.tsx'
+import SeenBy from '../SeenBy.tsx'
 import KeepPhoto, { KeepPhotoNotice } from '../KeepPhoto.tsx'
 import { type KeptPhotos, useKeptPhotos } from '../../lib/useKeptPhotos.ts'
 import { casePageApi } from '../../api/casePage.ts'
@@ -203,7 +204,7 @@ type RowProps = {
 function PairRow({ pair, kept, readOnly, first, last, onMove, onEdit, onDelete }: RowProps) {
   const [confirming, setConfirming] = useState(false)
   return (
-    <li className="group__item stack">
+    <li className="group__item stack reveal-row">
       <span className="group__title">{pair.space}</span>
       <div className="before-after-pick">
         {(['before', 'after'] as Side[]).map((side) => {
@@ -220,25 +221,27 @@ function PairRow({ pair, kept, readOnly, first, last, onMove, onEdit, onDelete }
       </div>
       <KeepPhotoNotice kept={kept} photoIds={[pair.beforePhotoId, pair.afterPhotoId]} />
       {!readOnly && (
-        <div className="button-row">
-          <button type="button" className="button button--quiet button--small" disabled={first} aria-label={`上移：${pair.space}`} onClick={() => onMove(-1)}>
-            上移
-          </button>
-          <button type="button" className="button button--quiet button--small" disabled={last} aria-label={`下移：${pair.space}`} onClick={() => onMove(1)}>
-            下移
-          </button>
-          <button type="button" className="button button--quiet button--small" aria-label={`修改：${pair.space}`} onClick={onEdit}>
-            修改
-          </button>
-          {confirming ? (
-            <button type="button" className="button button--danger-text button--small" onClick={onDelete}>
-              確定刪除「{pair.space}」
+        <div className={confirming ? undefined : 'reveal-cue reveal-cue--start'}>
+          <div className={confirming ? 'button-row' : 'button-row reveal'}>
+            <button type="button" className="button button--quiet button--small" disabled={first} aria-label={`上移：${pair.space}`} onClick={() => onMove(-1)}>
+              上移
             </button>
-          ) : (
-            <button type="button" className="button button--danger-text button--small" aria-label={`刪除：${pair.space}`} onClick={() => setConfirming(true)}>
-              刪除
+            <button type="button" className="button button--quiet button--small" disabled={last} aria-label={`下移：${pair.space}`} onClick={() => onMove(1)}>
+              下移
             </button>
-          )}
+            <button type="button" className="button button--quiet button--small" aria-label={`修改：${pair.space}`} onClick={onEdit}>
+              修改
+            </button>
+            {confirming ? (
+              <button type="button" className="button button--danger-text button--small" onClick={onDelete}>
+                確定刪除「{pair.space}」
+              </button>
+            ) : (
+              <button type="button" className="button button--danger-text button--small" aria-label={`刪除：${pair.space}`} onClick={() => setConfirming(true)}>
+                刪除
+              </button>
+            )}
+          </div>
         </div>
       )}
     </li>
@@ -288,21 +291,34 @@ function CaseBeforeAfter({ caseData }: { caseData: Case }) {
   const ids = data.pairs.map((pair) => pair.id)
   const full = data.pairs.length >= maxBeforeAfterPairs
   const adding = rows.isOpen('new')
+  if (data.pairs.length === 0 && caseData.archivedAt) {
+    return null
+  }
   return (
     <section className="before-after stack" aria-labelledby="before-after-heading">
       <div className="row">
         <h2 id="before-after-heading" className="section-title">
           前後對照
           {data.pairs.length > 0 && <span className="muted"> {data.pairs.length} 組</span>}
+          <SeenBy who="client" />
         </h2>
-        {!adding && !caseData.archivedAt && !full && (
+        {data.pairs.length > 0 && !adding && !caseData.archivedAt && !full && (
           <button type="button" className="button button--quiet button--small" onClick={() => rows.open('new')}>
             ＋ 新增一組
           </button>
         )}
       </div>
       {data.pairs.length === 0 && !adding && (
-        <p className="hint">挑同一個空間的施工前和完工照片配成一組。只有放進對照的照片業主才看得到。</p>
+        <button type="button" className="before-after-start" onClick={() => rows.open('new')}>
+          <span className="before-after-pick">
+            {Object.values(sideLabels).map((side) => (
+              <span key={side} className="before-after-start__frame">
+                {side}
+              </span>
+            ))}
+          </span>
+          <span className="before-after-start__add">＋ 新增一組</span>
+        </button>
       )}
       {full && <p className="hint">最多 {maxBeforeAfterPairs} 組，要再加請先刪掉一組。</p>}
       <RowEditor rows={rows} row="new">

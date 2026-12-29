@@ -326,7 +326,7 @@ func benchPaths(t benchTargets) []string {
 		casePath,
 	}
 	for _, tab := range []string{"quotes", "change-orders", "payments", "deposits", "site-logs", "expenses", "schedule", "todos", "client-todos",
-		"client-requests", "crew-requests", "crew-issues", "crew-claims", "appointments", "selections", "proposals", "inspirations", "portfolio-source", "design-agreements", "estimates", "needs", "outlets", "outlets/sources", "cabinets", "cabinets/sources", "lights", "lights/sources", "doors", "doors/sources", "aircons", "aircons/sources", "surfaces", "design-steps", "selection-orders", "selection-take-backs", "material-orders", "concealed-photos", "drawing-views", "plan-spots", "punch-items", "settlement", "link-opens", "documents", "client-items", "meetings", "crew-prices", "final-design", "meeting-agenda", "profit", "export"} {
+		"client-requests", "crew-requests", "crew-issues", "crew-claims", "appointments", "selections", "proposals", "inspirations", "portfolio-source", "design-agreements", "estimates", "needs", "outlets", "outlets/sources", "cabinets", "cabinets/sources", "lights", "lights/sources", "doors", "doors/sources", "aircons", "aircons/sources", "surfaces", "design-steps", "selection-orders", "selection-take-backs", "material-orders", "concealed-photos", "drawing-views", "plan-spots", "punch-items", "settlement", "link-states", "documents", "client-items", "meetings", "crew-prices", "final-design", "meeting-agenda", "profit", "export"} {
 		paths = append(paths, casePath+"/"+tab)
 	}
 	paths = append(paths, fmt.Sprintf("/api/quotes/%d", t.quoteID))

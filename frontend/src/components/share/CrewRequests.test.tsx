@@ -94,7 +94,7 @@ describe('CrewRequests', () => {
     expect(screen.queryByLabelText('您的姓名')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
 
-    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledWith(updated, '✓ 已告訴設計師，處理好會寫在「叫料」'))
     expect(bodies[0]).toEqual({ name: '阿明', item: '材料不夠：4 分 PVC 管', quantity: '20 支', neededOn: addDays(todayInTaipei(), 1), photoIds: [] })
     expect(await screen.findByRole('button', { name: '回報缺料或要準備的東西' })).toBeInTheDocument()
   })

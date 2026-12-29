@@ -34,7 +34,7 @@ function HalfYearRow({ row, months, today, asked, wish, onWish }: RowProps) {
         </Link>
         {row.note && <span className="muted">{row.note}</span>}
         {row.undated && (
-          <Link className="half-year__fill" to={`${row.to.split('?')[0]}/edit?return=${encodeURIComponent(halfYearPath())}`}>
+          <Link className="half-year__fill" to={`${row.to.split('?')[0]}/edit?return=${encodeURIComponent(halfYearPath())}#case-dates`}>
             填開工日 ›
           </Link>
         )}
@@ -90,7 +90,7 @@ function HalfYear({ workload: { rows, habits, today }, askedKey }: { workload: W
           <span className="half-year__legend">
             <span className="half-year__key half-year__key--design">設計</span>
             <span className="half-year__key half-year__key--build">施工</span>
-            <span className="half-year__key half-year__key--guess">還沒定</span>
+            <span className="half-year__key half-year__key--guess">還沒定，先抓 {habits.weeks} 週</span>
           </span>
           <ol className="half-year__months" aria-label="每個月同時幾案">
             {running.map(({ start, label, design, build, withLeads }) => (
@@ -112,7 +112,7 @@ function HalfYear({ workload: { rows, habits, today }, askedKey }: { workload: W
           })}
         </ul>
       </section>
-      <p className="hint">{habits.weekCases > 0 ? `沒填日期的，照你做完的 ${habits.weekCases} 案先抓 ${habits.weeks} 週。` : `沒填日期的，先抓 ${habits.weeks} 週。`}這裡選的月份不會存進案件。</p>
+      {placed.some(({ kind }) => kind === 'lead') && <p className="hint">這裡選的月份不會存進案件。</p>}
     </>
   )
 }

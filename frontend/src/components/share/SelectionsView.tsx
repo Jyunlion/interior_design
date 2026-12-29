@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import type { ClientRequest, FamilyOpinion, Selection, ShareQuestions, ShareView } from '../../api/types.ts'
 import { selectionDifferences, selectionOpinion, toggledOpinion, withComment } from '../../lib/family.ts'
 import { formatDateTime, formatShortDateTime, optionLetter } from '../../lib/format.ts'
@@ -11,6 +12,11 @@ import { submitHint } from '../../lib/selectionHint.ts'
 import { otherQuestions, questionsAbout } from '../../lib/selectionQuestions.ts'
 import { firstToDecide, selectionTitle } from '../../lib/selectionDecisions.ts'
 import { revealHeading, revealWhenSettled, glideTo } from '../../lib/reveal.ts'
+import { lazyPage } from '../../lib/lazyPage.ts'
+import type { SpreadPhoto } from '../../lib/proposalSpread.ts'
+import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
+import { viewerPhoto } from '../../lib/viewerPhoto.ts'
+import type { ViewerAction } from '../present/PhotoViewer.tsx'
 import { useFamily, type Family } from '../../lib/useFamily.ts'
 import '../../styles/selections.css'
 import ConfirmForm from './ConfirmForm.tsx'
@@ -28,16 +34,50 @@ import type { UpdateProps } from './updateProps.ts'
 import { shareApi } from '../../api/share.ts'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
 import { thumbUrl } from '../../api/fileUrls.ts'
+import { screenUrl } from '../../lib/photoSizes.ts'
 import { ApiError } from '../../api/request.ts'
 
 const maxComment = 500
 const shownConfirmed = 3
 const noQuestions: ShareQuestions = { canAsk: false, items: [] }
 
-function SelectionDetails({ token, selection, original, priceMissing = false, offered = false }: { token: string; selection: Selection; original?: Selection; priceMissing?: boolean; offered?: boolean }) {
-  const title = selectionTitle(selection)
+const PhotoViewer = lazyPage(() => import('../present/PhotoViewer.tsx'))
+
+function OptionPicture({ token, photoId, title, onView }: { token: string; photoId: number; title: string; onView: (photoId: number) => void }) {
+  return (
+    <button type="button" className="selection-option__picture" aria-label={`放大：${title} 樣品照片`} onClick={() => onView(photoId)}>
+      <img src={screenUrl(sharePhotoUrl(token, photoId))} alt={`${title} 樣品照片`} loading="lazy" />
+      <span className="selection-option__zoom no-print" aria-hidden="true">
+        放大
+      </span>
+    </button>
+  )
+}
+
+function optionPrice(selection: Selection, original?: Selection): string {
   const ownPrice = ownPurchaseText(selection, '您')
-  const price = ownPrice ? `${ownPrice}（不含在報價裡）` : original ? swapPriceText(original, selection) : offered ? offeredPriceText(selection.priceDelta) : priceDeltaText(selection.priceDelta)
+  if (ownPrice) {
+    return `${ownPrice}（不含在報價裡）`
+  }
+  return original ? swapPriceText(original, selection) : offeredPriceText(selection.priceDelta)
+}
+
+function SelectionViewer({ token, photos, viewed, actions, onClose }: { token: string; photos: SpreadPhoto[]; viewed: number; actions?: ViewerAction[]; onClose: () => void }) {
+  const start = photos.findIndex(({ item }) => item.photoId === viewed)
+  if (start < 0) {
+    return null
+  }
+  return (
+    <Suspense fallback={null}>
+      <PhotoViewer photos={photos} start={start} photoSrc={(id) => sharePhotoUrl(token, id)} actions={actions} onClose={onClose} />
+    </Suspense>
+  )
+}
+
+function SelectionDetails({ token, selection, original, priceMissing = false, offered = false, onView }: { token: string; selection: Selection; original?: Selection; priceMissing?: boolean; offered?: boolean; onView: (photoId: number) => void }) {
+  const title = selectionTitle(selection)
+  const photoIds = offered ? selection.photoIds.slice(1) : selection.photoIds
+  const price = offered || original || selection.clientBuys ? optionPrice(selection, original) : priceDeltaText(selection.priceDelta)
   return (
     <>
       <p className="selection-spec">
@@ -47,12 +87,12 @@ function SelectionDetails({ token, selection, original, priceMissing = false, of
       {price && <p className="selection-price">{price}</p>}
       {priceMissing && !price && <p className="muted">設計師還沒寫價差</p>}
       {selection.note && <p className="muted pre-wrap">{selection.note}</p>}
-      {selection.photoIds.length > 0 && (
+      {photoIds.length > 0 && (
         <div className="photo-grid">
-          {selection.photoIds.map((id) => (
-            <a key={id} href={sharePhotoUrl(token, id)} target="_blank" rel="noreferrer">
+          {photoIds.map((id, index) => (
+            <button key={id} type="button" className="lightbox__thumb" aria-label={`放大第 ${photoIds.length < selection.photoIds.length ? index + 2 : index + 1} 張：${title} 樣品照片`} onClick={() => onView(id)}>
               <img src={thumbUrl(sharePhotoUrl(token, id))} alt={`${title} 樣品照片`} loading="lazy" />
-            </a>
+            </button>
           ))}
         </div>
       )}
@@ -80,13 +120,19 @@ type ItemProps = {
   onChange: (answer: ItemAnswer) => void
 }
 
-function Choice({ name, checked, label, className = '', onPick, foot, children }: { name: string; checked: boolean; label: string; className?: string; onPick: () => void; foot?: ReactNode; children?: ReactNode }) {
+function Choice({ name, checked, label, className = '', onPick, picture, foot, children }: { name: string; checked: boolean; label: string; className?: string; onPick: () => void; picture?: ReactNode; foot?: ReactNode; children?: ReactNode }) {
   return (
     <div className={`selection-option${checked ? ' selection-option--picked' : ''} ${className}`}>
+      {picture}
       <label className="selection-option__pick">
         <span className="checkbox">
           <input type="radio" name={name} checked={checked} onChange={onPick} />
           <strong>{label}</strong>
+          {checked && (
+            <span className="selection-option__mark" aria-hidden="true">
+              ✓ 已選
+            </span>
+          )}
         </span>
         {children}
       </label>
@@ -120,14 +166,14 @@ function CommentField({ title, keeping, answer, onChange }: { title: string; kee
   )
 }
 
-function OriginalChoice({ token, original }: { token: string; original: Selection }) {
+function OriginalChoice({ token, original, onView }: { token: string; original: Selection; onView: (photoId: number) => void }) {
   const [photoId] = original.photoIds
   return (
     <div className="selection-original">
       {photoId !== undefined && (
-        <a href={sharePhotoUrl(token, photoId)} target="_blank" rel="noreferrer">
+        <button type="button" className="lightbox__thumb" aria-label={`放大：${selectionTitle(original)} 原本的樣品照片`} onClick={() => onView(photoId)}>
           <img src={thumbUrl(sharePhotoUrl(token, photoId))} alt={`${selectionTitle(original)} 原本的樣品照片`} loading="lazy" />
-        </a>
+        </button>
       )}
       <span>
         原本：<strong>{original.spec}</strong>
@@ -139,10 +185,24 @@ function OriginalChoice({ token, original }: { token: string; original: Selectio
 function WaitingItem({ token, pointed, group, answer, previous, change, priceMissing, family, questions, canAsk, onAsked, onOpinion, onChange }: ItemProps) {
   const single = group.options.length === 1
   const { original } = group
+  const pickLabel = original ? '換成這款' : '就用這個'
   const name = `selection-${group.key}`
   const ids = group.options.map(({ id }) => id)
   const { member, opinions } = family
   const place = useRef<HTMLLIElement>(null)
+  const viewing = usePhotoViewing(`selection-${group.key}`)
+  const nameOf = (index: number) => (single ? '' : `選項 ${optionLetter(index)}`)
+  const originalPhoto = original?.photoIds[0]
+  const photos = [
+    ...(original && originalPhoto !== undefined ? [viewerPhoto(originalPhoto, `${group.title} 原本的樣品照片`, group.title, '原本', original.spec)] : []),
+    ...group.options.flatMap((option, index) => option.photoIds.map((id) => viewerPhoto(id, `${[group.title, nameOf(index)].filter(Boolean).join(' ')} 樣品照片`, group.title, nameOf(index), [option.spec, optionPrice(option, original)].filter(Boolean).join('　')))),
+  ]
+  const optionOf = (photoId: number) => group.options.find((option) => option.photoIds.includes(photoId))
+
+  function pickFromViewer(photoId: number) {
+    onChange({ ...answer, pick: optionOf(photoId)?.id, none: false })
+    viewing.close()
+  }
 
   useEffect(() => (pointed && place.current ? revealWhenSettled(place.current) : undefined), [pointed])
 
@@ -170,14 +230,15 @@ function WaitingItem({ token, pointed, group, answer, previous, change, priceMis
             這是設計師新找的。{previous.clientComment && `您上次說：${previous.clientComment}`}
           </p>
         )}
-        {original && <OriginalChoice token={token} original={original} />}
+        {original && <OriginalChoice token={token} original={original} onView={viewing.open} />}
         {group.options.map((option, index) => (
           <Choice
             key={option.id}
             name={name}
             checked={answer.pick === option.id}
-            label={single ? (original ? '換成這款' : '就用這個') : `選項 ${optionLetter(index)}`}
+            label={single ? pickLabel : nameOf(index)}
             onPick={() => onChange({ ...answer, pick: option.id, none: false })}
+            picture={option.photoIds.length > 0 && <OptionPicture token={token} photoId={option.photoIds[0]} title={`${group.title}${single ? '' : ` ${nameOf(index)}`}`} onView={viewing.open} />}
             foot={
               <FamilyLike
                 family={family}
@@ -187,7 +248,7 @@ function WaitingItem({ token, pointed, group, answer, previous, change, priceMis
               />
             }
           >
-            <SelectionDetails token={token} selection={option} original={original} priceMissing={priceMissing} offered />
+            <SelectionDetails token={token} selection={option} original={original} priceMissing={priceMissing} offered onView={viewing.open} />
             {option.photoIds.length === 0 && <p className="text-warning selection-no-photo">沒有照片，請先看實品</p>}
           </Choice>
         ))}
@@ -202,6 +263,16 @@ function WaitingItem({ token, pointed, group, answer, previous, change, priceMis
             </button>
           </>
         )}
+        <SelectionViewer
+          token={token}
+          photos={photos}
+          viewed={viewing.viewed}
+          onClose={viewing.close}
+          actions={[
+            { label: single ? pickLabel : '就選這個', run: pickFromViewer, offered: (photoId) => optionOf(photoId) !== undefined && optionOf(photoId)?.id !== answer.pick },
+            { label: '✓ 已選，回到清單', run: viewing.close, offered: (photoId) => optionOf(photoId) !== undefined && optionOf(photoId)?.id === answer.pick },
+          ]}
+        />
         <SelectionQuestions token={token} title={group.title} selectionId={ids[0]} questions={questions} canAsk={canAsk} onAsked={onAsked} />
       </fieldset>
     </li>
@@ -221,10 +292,13 @@ function PriceTotal({ picks, taxRate, swapping, signed }: { picks: Priced[]; tax
 }
 
 function AnsweredDetails({ token, selection, original }: { token: string; selection: Selection; original?: Selection }) {
+  const viewing = usePhotoViewing(`answered-${selection.id}`)
+  const title = selectionTitle(selection)
   return (
     <>
       {original && <p className="muted">原本：{original.spec}</p>}
-      <SelectionDetails token={token} selection={selection} original={original} />
+      <SelectionDetails token={token} selection={selection} original={original} onView={viewing.open} />
+      <SelectionViewer token={token} photos={selection.photoIds.map((id) => viewerPhoto(id, `${title} 樣品照片`, title, '', selection.spec))} viewed={viewing.viewed} onClose={viewing.close} />
     </>
   )
 }
@@ -346,6 +420,9 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
   const [gone, setGone] = useState('')
   const family = useFamily(token, all, shared, showLatest)
   const [takenBack, setTakenBack] = useState('')
+  const [onlyTakeBack, setOnlyTakeBack] = useState(false)
+  const inView = (answeredOnes: Selection[]) => (onlyTakeBack ? answeredOnes.filter(canTakeBack) : answeredOnes)
+  const answeredCount = redoing.length + keeping.length + confirmed.length
   const top = useRef<HTMLElement>(null)
   const answered = useRef<HTMLDivElement>(null)
   const [pointed] = useState(pointedSelection)
@@ -388,12 +465,14 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
     setMoved([])
     setGone('')
     setSent(review)
+    setOnlyTakeBack(false)
     setTakenBack('')
     setAnswers(Object.fromEntries(review.changed.flatMap(({ key, answered }) => (answered ? [[key, { ...unanswered, comment: answered.comment }]] : []))))
     onUpdated(view)
   }
 
-  function showAnswered() {
+  function showTakeBack() {
+    flushSync(() => setOnlyTakeBack(true))
     const fold = answered.current?.closest('details')
     if (fold) {
       fold.open = true
@@ -415,13 +494,14 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
   function handleTakenBack(selection: Selection, view: ShareView) {
     setTakenBack(selectionTitle(selection))
     setSent(null)
+    setOnlyTakeBack(false)
     onUpdated(view)
   }
 
   return (
     <section ref={top} className="stack">
       {sent && <ReplyRefused reply={sent} />}
-      {sent && <ReplySent reply={sent} waiting={groups.map((group) => group.title)} takeBack={takeBackSummary(selections.filter(({ id }) => answeredIds.includes(id)))} onTakeBack={showAnswered} />}
+      {sent && <ReplySent reply={sent} waiting={groups.map((group) => group.title)} takeBack={takeBackSummary(selections.filter(({ id }) => answeredIds.includes(id)))} onTakeBack={showTakeBack} />}
       {takenBack && (
         <p className="notice notice--done" role="status">
           已收回「{takenBack}」的回覆，設計師會看到。請在下面重新選。
@@ -431,8 +511,7 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
       {selections.length === 0 && <p className="muted">目前沒有選材紀錄。</p>}
       {groups.length > 0 && (
         <p className="muted">
-          共 {groups.length} 項待您確認，請對照樣品或照片看過品牌、型號、色號。
-          {groups.length > 1 && '可以先回覆看好的幾項，其他的之後再回。'}
+          共 {groups.length} 項待您確認{groups.length > 1 && '，可以分次回覆'}
         </p>
       )}
       {gone && (
@@ -440,7 +519,7 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
           「{gone}」剛有人回覆了，或設計師拿掉了，意見沒有存。
         </p>
       )}
-      {groups.length > 0 && <FamilyPanel token={token} place={picked.size > 0 ? window.location.hash.slice(1) : ''} family={family} what="家裡的選材要決定了" why="點一下就能標喜歡哪個；" howTo="在每個選項按「喜歡」，" />}
+      {groups.length > 0 && <FamilyPanel token={token} place={picked.size > 0 ? window.location.hash.slice(1) : ''} family={family} what="家裡的選材要決定了" />}
       <PlainTerms texts={groups.flatMap((group) => group.options.flatMap(({ item, spec, note }) => [item, spec, note]))} />
       {groups.length > 0 && (
         <ul className="group">
@@ -489,12 +568,12 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
           <QuestionList questions={otherQuestions(groups, questions)} titled />
         </section>
       )}
-      {redoing.length + confirmed.length > 0 && (
-        <ShareFold id="selections-answered-title" title="已回覆的選材" meta={`${redoing.length + confirmed.length} 項`} open={groups.length === 0}>
+      {answeredCount > 0 && (
+        <ShareFold id="selections-answered-title" title={onlyTakeBack ? '可以收回的選材' : '已回覆的選材'} meta={`${inView([...redoing, ...keeping, ...confirmed]).length} 項`} open={groups.length === 0}>
           <div ref={answered} className="stack selection-answered" tabIndex={-1}>
-            {redoing.length > 0 && (
+            {inView(redoing).length > 0 && (
               <ul className="group" aria-label="設計師再找的選材">
-                {redoing.map((selection) => (
+                {inView(redoing).map((selection) => (
                   <li key={selection.id} className="group__item">
                     <div className="row">
                       <span className="group__title">{selectionTitle(selection)}</span>
@@ -507,9 +586,9 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
                 ))}
               </ul>
             )}
-            {keeping.length > 0 && (
+            {inView(keeping).length > 0 && (
               <ul className="group" aria-label="維持原本的選材">
-                {keeping.map((selection) => (
+                {inView(keeping).map((selection) => (
                   <li key={selection.id} className="group__item">
                     <div className="row">
                       <span className="group__title">{selectionTitle(selection)}</span>
@@ -522,9 +601,9 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
                 ))}
               </ul>
             )}
-            {confirmed.length > 0 && (
+            {inView(confirmed).length > 0 && (
               <ul className="group" aria-label="已確認的選材">
-                {confirmed.map((selection) => (
+                {inView(confirmed).map((selection) => (
                   <li key={selection.id} className="group__item">
                     <div className="row">
                       <span className="group__title">{selectionTitle(selection)}</span>
@@ -542,7 +621,12 @@ function SelectionsView({ token, selections: all, taxRate = 0, signed = false, f
                 ))}
               </ul>
             )}
-            {confirmed.some((selection) => !canTakeBack(selection) && !takeBackBlockedText(selection)) && <p className="muted">沒有「收回」按鈕的項目要更改，請直接跟設計師說。</p>}
+            {inView(confirmed).some((selection) => !canTakeBack(selection) && !takeBackBlockedText(selection)) && <p className="muted">沒有「收回」按鈕的項目要更改，請直接跟設計師說。</p>}
+            {onlyTakeBack && (
+              <button type="button" className="button button--quiet no-print" onClick={() => setOnlyTakeBack(false)}>
+                看全部已回覆的 {answeredCount} 項
+              </button>
+            )}
           </div>
         </ShareFold>
       )}

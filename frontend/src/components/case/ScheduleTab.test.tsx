@@ -287,6 +287,7 @@ describe('ScheduleTab', () => {
     const picker = await screen.findByLabelText('從師傅通訊錄選')
     expect(screen.getAllByRole('option', { name: '小林・木作、油漆・0933-111-222' })).toHaveLength(2)
     fireEvent.change(picker, { target: { value: '3|油漆' } })
+    expect(picker).toHaveValue('3|油漆')
     expect((screen.getByLabelText('工種') as HTMLInputElement).value).toBe('油漆')
     expect((screen.getByLabelText('師傅') as HTMLInputElement).value).toBe('小林')
     expect((screen.getByLabelText('師傅電話（選填）') as HTMLInputElement).value).toBe('0933-111-222')
@@ -659,7 +660,7 @@ describe('ScheduleTab', () => {
           saved = moved
           return Promise.resolve(jsonResponse({ ...moved, shareToken: 'tok', undoKey: 'u4' }))
         }
-        if (url.endsWith('/link-opens')) {
+        if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([{ kind: 'crew', targetId: 4, firstOpenedAt: '2026-12-01T02:00:00Z', lastOpenedAt: '2026-12-01T02:00:00Z', openCount: 1 }]))
         }
         return Promise.resolve(jsonResponse(url.endsWith('/schedule') ? [saved] : []))
@@ -895,6 +896,20 @@ describe('ScheduleTab', () => {
     }
   })
 
+  it('opens the visit on its pay when sent here to change it', async () => {
+    const visit = { id: 5, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-11-20', endsOn: '2026-11-22', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, agreedPay: 88000, claimedPay: 0 }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/7/schedule') ? [visit] : []))))
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/cases/7', search: '?tab=schedule', hash: '#schedule-5', state: { edit: 'pay' } }]}>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    const pay = await screen.findByLabelText(/^議定工錢/)
+    expect(pay).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    expect(screen.queryByLabelText(/^議定工錢/)).toBeNull()
+  })
+
   it('saves a day-rate schedule and lets the designer fix or delete reported labor days', async () => {
     const calls: { method: string; url: string; body: unknown }[] = []
     const base = { id: 4, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '泥作', crewName: '阿土', crewPhone: '', startsOn: '2026-12-08', endsOn: '2026-12-20', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null }
@@ -1061,6 +1076,37 @@ describe('ScheduleTab', () => {
     fireEvent.click(screen.getByRole('button', { name: '存工錢' }))
     expect(await screen.findByText('議定工錢 NT$ 12,000・師傅已請 NT$ 0・還可請 NT$ 12,000')).toBeInTheDocument()
     expect(screen.queryByText('還沒講好工錢')).toBeNull()
+  })
+
+  it('shows what goes along with the first message and lets the designer leave a line out', async () => {
+    const day = addDays(todayInTaipei(), 5)
+    const visit = { id: 9, trade: '泥作', crewName: '阿土', startsOn: day, endsOn: day, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, claimedPay: 0, agreedPay: null, standards: ['磁磚留縫 2 mm', '先排磚給我看'], photoItems: [{ id: 1, name: '試水水位', photoIds: [], waived: false }] }
+    const server = heldServer({
+      'GET /cases/7/schedule': () => ({ body: [visit] }),
+      'POST /schedule/9/link': { body: { token: 'tok9', work: { items: [] } } },
+      'PUT /schedule/9': () => {
+        Object.assign(visit, { standards: (server.sent('PUT', '/schedule/9').at(-1)?.body as { standards: string[] } | undefined)?.standards ?? [] })
+        return { body: { ...visit, shareToken: 'tok9' } }
+      },
+      'GET /': { body: [] },
+    })
+    const page = render(<ScheduleTab caseData={caseData} />, { wrapper: MemoryRouter })
+    const rest = (await screen.findByText('還要準備 3 件')).closest('details') as HTMLDetailsElement
+    expect(rest).not.toHaveAttribute('open')
+    expect(rest).toHaveTextContent('還沒講好工錢・還沒記意外險・要拍 1 項照片')
+    fireEvent.click(screen.getByRole('button', { name: '傳給師傅' }))
+    const along = (await screen.findByText('一起給師傅：施工要求 2 條、要拍 1 項')).closest('details') as HTMLDetailsElement
+    expect(along).toHaveAttribute('open')
+    expect(screen.getByRole('link', { name: '傳到 LINE' }).compareDocumentPosition(along) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(within(along).getByRole('checkbox', { name: '先排磚給我看' }))
+    expect(await screen.findByText('一起給師傅：施工要求 1 條、要拍 1 項')).toBeInTheDocument()
+    await waitFor(() => expect(server.sent('PUT', '/schedule/9')[0].body).toMatchObject({ standards: ['磁磚留縫 2 mm'], photoList: ['試水水位'] }))
+    await waitFor(() => expect(decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('施工要求 1 條'))
+
+    page.unmount()
+    render(<ScheduleTab caseData={caseData} />, { wrapper: MemoryRouter })
+    fireEvent.click(await screen.findByRole('button', { name: '傳給師傅' }))
+    expect((await screen.findByText(/^一起給師傅/)).closest('details')).not.toHaveAttribute('open')
   })
 
   it('confirms an added crew in one line and points to its row without a second LINE button', async () => {
@@ -1353,6 +1399,13 @@ describe('ScheduleTab', () => {
     await findRowMenu('泥作')
     fireEvent.click(within(openRowMenu({ about: '泥作' })).getByRole('menuitem', { name: '改期、編輯' }))
     expect(screen.queryByRole('button', { name: '後面的一起順延' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '儲存' })).toHaveClass('button--primary')
+    fireEvent.change(screen.getByLabelText('進場日'), { target: { value: '2099-12-16' } })
+    expect(screen.getByLabelText('完成日（選填）')).toHaveValue('2099-12-18')
+    expect(screen.getByText('和後面的木作 12/18（五）撞在一起')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '後面的一起順延' })).toHaveClass('button--primary')
+    expect(screen.getByRole('button', { name: '只改這一組' })).toHaveClass('button--secondary')
+    fireEvent.change(screen.getByLabelText('進場日'), { target: { value: '2099-12-14' } })
     fireEvent.change(screen.getByLabelText('完成日（選填）'), { target: { value: '2099-12-18' } })
     fireEvent.change(screen.getByLabelText('備註（會一起傳給師傅）'), { target: { value: '停後巷' } })
     fireEvent.click(await screen.findByRole('button', { name: '後面的一起順延' }))

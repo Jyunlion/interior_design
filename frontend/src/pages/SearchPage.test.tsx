@@ -111,7 +111,7 @@ describe('SearchPage', () => {
     expect(await screen.findByText('找不到符合「沒有」的紀錄。')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '清除' }))
-    expect(screen.getByText(/用空白分開/)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/王公館 主臥/)).toBeInTheDocument()
   })
 
   it('runs the search from the q parameter', async () => {
@@ -210,7 +210,7 @@ describe('SearchPage', () => {
     expect(request).toHaveAttribute('href', '/cases/5?tab=logs')
     expect(request).toHaveTextContent('王公館・2026-12-13・待處理')
     const appointment = within(screen.getByRole('region', { name: '業主到場行程' })).getByRole('link')
-    expect(appointment).toHaveAttribute('href', '/cases/5?tab=schedule')
+    expect(appointment).toHaveAttribute('href', '/cases/5?tab=visits')
     expect(appointment).toHaveTextContent('王公館・2026-12-20・業主想改時間')
     const measurement = within(screen.getByRole('region', { name: '丈量尺寸' })).getByRole('link')
     expect(measurement).toHaveAttribute('href', `/cases/5/spaces/${encodeURIComponent('主臥')}`)

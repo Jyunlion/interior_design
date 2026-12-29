@@ -2,7 +2,7 @@ import { fireEvent, render as renderPlain, screen, waitFor } from '@testing-libr
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Case, LinkOpen, PaymentMilestone, Payments } from '../../api/types.ts'
+import type { Case, LinkState, PaymentMilestone, Payments } from '../../api/types.ts'
 import PaymentsTab from './PaymentsTab.tsx'
 
 const now = '2026-12-23T02:00:00Z'
@@ -18,7 +18,7 @@ const requested = (requestedAt: string): Partial<PaymentMilestone> => ({ status:
 const woodwork = (extra: Partial<PaymentMilestone> = {}) => period(2, '木作完工', 475833, { label: '工程款（木作完工）', ...requested('2026-12-22T02:00:00Z'), ...extra })
 const designFee = (extra: Partial<PaymentMilestone> = {}) => period(9, '設計費', 50000, { kind: 'design', trigger: ready, ...extra })
 
-function stubPayments(initial: Partial<Payments>, { bankAccount = '012', opens = [] as LinkOpen[] } = {}) {
+function stubPayments(initial: Partial<Payments>, { bankAccount = '012', opens = [] as LinkState[] } = {}) {
   let payments = { milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: [], ...initial } as Payments
   const patch = (id: number, extra: Partial<PaymentMilestone>) => {
     const apply = (list: PaymentMilestone[]) => list.map((m) => (m.id === id ? { ...m, ...extra } : m))
@@ -36,7 +36,7 @@ function stubPayments(initial: Partial<Payments>, { bankAccount = '012', opens =
     if (url.endsWith('/studio')) {
       return { name: '林設計', phone: '02-1234', lineId: '', bankAccount }
     }
-    return url.endsWith('/link-opens') ? opens : url.endsWith('/quotes') ? [] : payments
+    return url.endsWith('/link-states') ? opens : url.endsWith('/quotes') ? [] : payments
   }
   vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
     Promise.resolve(new Response(JSON.stringify(answer(String(input), init?.method ?? 'GET')), { status: 200, headers: { 'Content-Type': 'application/json' } })),
@@ -110,6 +110,21 @@ describe('one send button after a payment request', () => {
     expect(greenSends()).toEqual([])
   })
 
+  it('still asks and requests a later period after several were requested together', async () => {
+    const waiting = period(4, '木作進場', 96000, { trigger: { kind: 'trade_start', trade: '木作', ready: false } })
+    stubPayments({ milestones: [period(3, '簽約', 81000, { trigger: ready }), waiting, period(5, '完工驗收', 72000, { trigger: ready })] })
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^王宅一起請款（2 期）/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '確定請款 2 期' }))
+    await screen.findByText(/^已請款 2 期/)
+    await openStage('木作進場')
+    fireEvent.click(await screen.findByRole('button', { name: '請款這期：木作進場' }))
+    const anyway = await screen.findByRole('button', { name: /^仍要請款/ })
+    await waitFor(() => expect(anyway).toBeEnabled(), { timeout: 2000 })
+    fireEvent.click(anyway)
+    await waitFor(() => expect(greenSends()).toEqual(['傳到 LINE：木作進場 NT$ 96,000']))
+  })
+
   it('keeps the period requested today in green after reloading until it is sent', async () => {
     const earlier = woodwork(requested('2026-12-23T01:00:00Z'))
     stubPayments({ milestones: [earlier], designFees: [designFee({ ...requested(now), trigger: undefined })] })
@@ -121,7 +136,7 @@ describe('one send button after a payment request', () => {
   })
 
   it('leaves no green button for a period the client has opened, an older one or an overdue one', async () => {
-    const opens = [{ kind: 'payment', targetId: 9, firstOpenedAt: now, lastOpenedAt: now, openCount: 1 }] as LinkOpen[]
+    const opens = [{ kind: 'payment', targetId: 9, firstOpenedAt: now, lastOpenedAt: now, openCount: 1 }] as LinkState[]
     const partial = period(3, '油漆完工', 300000, { ...requested('2026-12-01T00:00:00Z'), status: 'overdue', paidAmount: 120000 })
     stubPayments({ milestones: [woodwork(), partial], designFees: [designFee({ ...requested(now), trigger: undefined })] }, { opens })
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)

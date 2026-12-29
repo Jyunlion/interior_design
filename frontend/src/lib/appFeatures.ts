@@ -85,7 +85,7 @@ export const caseFeatures: CaseFeature[] = [
   { name: '本週進度', path: 'weekly', words: '週報 進度報告 傳進度' },
   { name: 'LINE 對話整理', path: 'line', words: '匯入對話 聊天紀錄' },
   { name: '新增變更單', path: 'change-orders/new', words: '變更單 追加 追減' },
-  { name: '驗收走一圈', path: 'walk', words: '驗收 缺失 走查 複驗' },
+  { name: '逐間拍缺失', path: 'walk', words: '驗收 走一圈 走查 複驗' },
   { name: '結算單', path: 'settlement', words: '結算 尾款 完工' },
   { name: '確認紀錄', path: 'history', words: '歷程 誰確認 簽名紀錄 爭議' },
   { name: '這一案的結案檢討', path: 'lookback', words: '結案檢討 檢討 回顧' },

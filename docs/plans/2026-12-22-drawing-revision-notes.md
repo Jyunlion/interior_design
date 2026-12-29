@@ -29,6 +29,3 @@
 
 ## 技術設計
 - `case_documents` 加 `needs_crew_check`、`revision_trades`；新表 `crew_drawing_views`（文件、排程、工種與姓名快照、時間、名字），納入匯出、還原與刪除。
-- `store/drawing_updates.go` 一段 SQL 供摘要、師傅連結與圖面分頁共用，案件列表的查詢次數不變。
-- 上傳表單多 `revisionTrades`（可重複）、`affectsCrews`；`GET /api/cases/{id}/drawing-views`；`POST /api/share/{token}/drawing-views`（`{name, documentId}`）。
-- 前端：`lib/drawingUpdates.ts`、`case/RevisionFields`、`drawings/DrawingCrewViews`、`share/CrewDrawingUpdates`、`styles/drawing-updates.css`。

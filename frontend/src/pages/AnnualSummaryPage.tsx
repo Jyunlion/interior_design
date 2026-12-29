@@ -16,10 +16,11 @@ import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 import { reportsApi } from '../api/reports.ts'
 import { annualSummaryExportUrl } from '../api/exportUrls.ts'
 import { errorMessage } from '../api/request.ts'
+import '../styles/report-phone.css'
 
-function NetCell({ value }: { value: number }) {
+function NetCell({ value, lead }: { value: number; lead?: string }) {
   return (
-    <td className={`num${value < 0 ? ' text-danger' : ''}`}>
+    <td className={`num${lead ? ' report-table__lead' : ''}${value < 0 ? ' text-danger' : ''}`} data-lead={lead}>
       <ReportAmount value={value} />
     </td>
   )
@@ -74,7 +75,7 @@ function Summary({ summary }: { summary: AnnualSummary }) {
 
 function MonthsTable({ summary }: { summary: AnnualSummary }) {
   return (
-    <table className="report-table">
+    <table className="report-table report-table--months">
       <thead>
         <tr>
           <th>月份</th>
@@ -115,7 +116,7 @@ function MonthsTable({ summary }: { summary: AnnualSummary }) {
 
 function StudioCostsTable({ summary }: { summary: AnnualSummary }) {
   return (
-    <table className="report-table">
+    <table className="report-table report-table--months">
       <thead>
         <tr>
           <th>月份</th>
@@ -188,7 +189,7 @@ function MethodsTable({ summary }: { summary: AnnualSummary }) {
 function CasesTable({ summary }: { summary: AnnualSummary }) {
   const contracts = summary.cases.reduce((sum, c) => sum + c.contractTotal, 0)
   return (
-    <table className="report-table">
+    <table className="report-table report-table--below">
       <thead>
         <tr>
           <th>案件・合約（含稅）</th>
@@ -206,13 +207,13 @@ function CasesTable({ summary }: { summary: AnnualSummary }) {
                 合約 <ReportAmount value={c.contractTotal} />
               </span>
             </td>
-            <td className="num">
+            <td className="num" data-label="收款">
               <ReportAmount value={c.received} />
             </td>
-            <td className="num">
+            <td className="num" data-label="已付支出">
               <ReportAmount value={c.spent} />
             </td>
-            <NetCell value={c.net} />
+            <NetCell lead="現金毛利" value={c.net} />
           </tr>
         ))}
       </tbody>
@@ -224,13 +225,13 @@ function CasesTable({ summary }: { summary: AnnualSummary }) {
               合約 <ReportAmount value={contracts} />
             </span>
           </th>
-          <td className="num">
+          <td className="num" data-label="收款">
             <ReportAmount value={summary.received} />
           </td>
-          <td className="num">
+          <td className="num" data-label="已付支出">
             <ReportAmount value={summary.spent} />
           </td>
-          <NetCell value={summary.net} />
+          <NetCell lead="現金毛利" value={summary.net} />
         </tr>
       </tfoot>
     </table>
@@ -244,7 +245,7 @@ function SummaryBody({ summary }: { summary: AnnualSummary }) {
         <ReportStudioHeader studio={summary.studio} />
         <h1 className="report__title">{summary.year} 年度收支總表</h1>
         <p className="muted">
-          期間 {formatDate(summary.from)}–{formatDate(summary.asOf)}，收款依收款日、支出只算已付且依付款日，與月報相同；表格金額單位：新台幣元
+          期間 {formatDate(summary.from)}–{formatDate(summary.asOf)}，收款依收款日、支出依付款日；單位：新台幣元
         </p>
       </header>
       <Summary summary={summary} />

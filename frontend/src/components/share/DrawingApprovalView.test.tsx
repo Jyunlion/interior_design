@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CaseDocument, DocumentApproval, ShareView } from '../../api/types.ts'
@@ -46,6 +46,7 @@ function renderShare(fetchMock: ReturnType<typeof vi.fn>) {
 
 describe('DrawingApprovalView', () => {
   afterEach(() => {
+    localStorage.clear()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })
@@ -80,9 +81,9 @@ describe('DrawingApprovalView', () => {
     expect(await screen.findByRole('heading', { name: '平面配置圖' })).toBeInTheDocument()
     expect(screen.getByText('第 2 版')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '平面配置圖 第 2 版' })).toHaveAttribute('src', '/api/share/abc/document')
-    expect(screen.getByRole('link', { name: /點圖可放大看原圖/ })).toHaveAttribute('href', '/api/share/abc/document')
+    expect(screen.getByRole('link', { name: /放大看原圖/ })).toHaveAttribute('href', '/api/share/abc/document')
     expect(screen.queryByRole('link', { name: '開啟原圖' })).not.toBeInTheDocument()
-    expect(screen.getByText(/請先看過上方圖面/)).toBeInTheDocument()
+    expect(screen.getByText(/簽名後代表您同意依這一版施工/)).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })
     const pad = screen.getByRole('img', { name: '簽名區' })
@@ -96,15 +97,68 @@ describe('DrawingApprovalView', () => {
     expect(screen.queryByRole('button', { name: '我確認這一版圖面' })).not.toBeInTheDocument()
   })
 
-  it('asks the client to open a PDF drawing before signing', async () => {
+  function pdfView(): ShareView {
     const pdf = view(pending)
-    if (pdf.drawingApproval) {
-      pdf.drawingApproval.document.contentType = 'application/pdf'
-    }
-    renderShare(vi.fn(() => Promise.resolve(jsonResponse(pdf))))
-    expect(await screen.findByRole('link', { name: '開啟 PDF 圖面' })).toHaveAttribute('href', '/api/share/abc/document')
+    pdf.drawingApproval!.document.contentType = 'application/pdf'
+    return pdf
+  }
+
+  function signHere() {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ scale: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn() } as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,c2ln')
+    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })
+    const pad = screen.getByRole('img', { name: '簽名區' })
+    fireEvent.pointerDown(pad, { pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(pad, { pointerId: 1, clientX: 40, clientY: 20 })
+    fireEvent.pointerUp(pad, { pointerId: 1 })
+    fireEvent.click(screen.getByRole('button', { name: '我確認這一版圖面' }))
+  }
+
+  it('leads with opening a PDF drawing, then with signing, and remembers it was opened', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(pdfView())))
+    renderShare(fetchMock)
+    const pdfLink = await screen.findByRole('link', { name: '開啟 PDF 圖面' })
+    expect(pdfLink).toHaveAttribute('href', '/api/share/abc/document')
     expect(screen.queryByRole('img', { name: '平面配置圖 第 2 版' })).not.toBeInTheDocument()
-    expect(screen.getByText(/請先開啟 PDF 看過內容/)).toBeInTheDocument()
+    const sign = screen.getByRole('button', { name: '我確認這一版圖面' })
+    expect(pdfLink).toHaveClass('button--primary')
+    expect(sign).toHaveClass('button--secondary')
+    expect(sign).toBeEnabled()
+    expect(screen.getByText('還沒看')).toBeInTheDocument()
+    fireEvent.click(pdfLink)
+    expect(await screen.findByRole('link', { name: '再看一次 PDF 圖面' })).toHaveClass('button--secondary')
+    expect(screen.getByText('✓ 看過了')).toBeInTheDocument()
+    expect(sign).toHaveClass('button--primary')
+    cleanup()
+    renderShare(fetchMock)
+    expect(await screen.findByText('✓ 看過了')).toBeInTheDocument()
+  })
+
+  it('asks once before signing a drawing that was never opened, and still lets the client sign', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) =>
+      Promise.resolve(jsonResponse(String(input).endsWith('/confirm') ? view({ ...pending, confirmedAt: '2026-12-20T03:00:00Z', confirmedBy: '王大明', signed: true }) : pdfView())),
+    )
+    renderShare(fetchMock)
+    await screen.findByRole('link', { name: '開啟 PDF 圖面' })
+    signHere()
+    expect(screen.getByRole('alert')).toHaveTextContent('「平面配置圖」還沒看過')
+    expect(screen.getByRole('link', { name: '先看圖' })).toHaveClass('button--primary')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: '不看了，直接簽名' }))
+    expect(await screen.findByText(/王大明 已於 .* 確認這一版/)).toBeInTheDocument()
+  })
+
+  it('says in the page when the drawing cannot be opened and does not count it as seen', async () => {
+    renderShare(vi.fn((_input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(init?.method === 'HEAD' ? new Response(null, { status: 404 }) : jsonResponse(pdfView()))))
+    fireEvent.click(await screen.findByRole('link', { name: '開啟 PDF 圖面' }))
+    expect(await screen.findByText(/圖面打不開/)).toBeInTheDocument()
+    expect(screen.getByText('還沒看')).toBeInTheDocument()
+  })
+
+  it('gives a way to tell the designer about a change instead of signing', async () => {
+    renderShare(vi.fn(() => Promise.resolve(jsonResponse(view(pending)))))
+    const tell = await screen.findByRole('link', { name: '有地方要改，用 LINE 跟設計師說' })
+    expect(decodeURIComponent(tell.getAttribute('href') ?? '')).toContain('「平面配置圖」第 2 版')
   })
 
   it('tells the client an old link is outdated and blocks signing it', async () => {

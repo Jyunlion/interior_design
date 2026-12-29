@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import type { Quote, ShareView } from '../../api/types.ts'
@@ -41,7 +41,16 @@ describe('QuoteView', () => {
   it('says nothing about a design fee when none was signed, and offers to ask first', () => {
     renderQuote()
     expect(screen.queryByText(/設計費/)).toBeNull()
-    expect(screen.getByRole('button', { name: '先問設計師' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '簽名前先問設計師' })).toBeInTheDocument()
+  })
+
+  it('puts the way to ask for a new date in the box that says the quote expired', () => {
+    renderQuote(undefined, { validUntil: '2026-12-27', expired: true })
+    const box = screen.getByText('報價有效至 2026/12/27，已經過期，更新後才能簽').parentElement!
+    expect(screen.queryByRole('button', { name: '簽名前先問設計師' })).toBeNull()
+    fireEvent.click(within(box).getByRole('button', { name: '請設計師更新報價' }))
+    expect(screen.getByLabelText('想問什麼')).toHaveValue('這份報價過期了，請幫我更新。')
+    expect(screen.getByRole('button', { name: '送給設計師' })).toBeInTheDocument()
   })
 
   it('lists the design credit on its own line and says the unpaid fee is still due', () => {
@@ -81,7 +90,7 @@ describe('QuoteView of a quote changed before signing', () => {
     expect(screen.getByText('修改中')).toBeInTheDocument()
     expect(screen.getByText(/先不用簽/)).toHaveTextContent('從這個連結就能看到第 2 版')
     expect(screen.getByText('天花板')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '先問設計師' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '簽名前先問設計師' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '我確認這份報價' })).toBeNull()
   })
 

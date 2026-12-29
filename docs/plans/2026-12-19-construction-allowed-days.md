@@ -28,7 +28,6 @@
 - `domain/holidays_tw.go`（靜態資料）、`domain/workdays.go`：`WorkCalendar{offWeekdays, offDates[{date, reason}]}`、`OffReason`、`AddWorkingDays`、`WorkingDaysBetween`、`OffDaysBetween`、`EndAfterWorkingDays`；前端 `lib/workCalendar.ts` 同一套規則（假日資料不重複，由後端隨案件提供）。
 - 資料表：`cases` 加 `off_weekdays TEXT DEFAULT '0'`、`work_on_holidays BOOLEAN DEFAULT false`、`extra_off_dates TEXT DEFAULT ''`、`work_hours TEXT DEFAULT ''`（`schema.sql` 末尾冪等 `ADD COLUMN IF NOT EXISTS`）。
 - API：`CaseInput` 加 `offWeekdays []int`（省略＝`[0]`，0–6 去重排序）、`workOnHolidays`、`extraOffDates []string`（YYYY-MM-DD，最多 60 天）、`workHours`（最多 100 字）；`GET /api/cases/{id}` 多回 `workCalendar`（已展開假日，列表不回）；分享連結：變更單與進度連結 `case.workCalendar`，師傅連結 `crew.workHours`、`crew.workCalendar`。
-- 後端：`extendFinishForChangeOrder` 用 `AddWorkingDays`；`normalizedReschedule` 用 `keptDurationEnd`。
 
 ## 風險
 - 變更單工期換算方式改變，業主可能以為是日曆天；變更單連結的預估日期已依新規則顯示。
@@ -50,7 +49,6 @@
 - 不能施工的日子由後端依案件設定算好，只回排程期間內的日子（`offDays`），不把整份行事曆附在每筆排程上，避免兩週列表重複送幾十筆國定假日。
 
 ### 技術設計
-- `domain.WorkCalendar.CrewOffDaysBetween(start, end, sundayWork)`。
 - `store.CrewAssignment` 多回 `workHours`、`offDays`（排程整段）；`CrewScheduleVisit` 多回 `workHours`、`offDays`（今天起）。所有回排程的 API（`GET /api/schedule`、案件排程、明天提醒）都帶到。無新資料表或欄位。
 - 前端 `lib/schedule.ts`：`offDayOf`、`offCasesOnDay`、`workCalendarLines`；`scheduledCrewsOnDay` 改看 `offDays`。
 
@@ -69,11 +67,6 @@
 - 整段排程都落在不能施工日時保留整段單一事件，避免檔案裡什麼都沒有。
 - 「週日也上工」沿用 `CrewOffDaysBetween`，只抵銷每週日；國定假日、社區不施工日與停工公告仍跳過。
 - 「我的行程」檔案用排程整段的不能施工日（不只今天起），避免已過日期又被補回事件。
-
-### 技術設計
-- `ical.Event.SkipDays`：只作用於整天事件，輸出時 `splitAroundSkipDays` 拆段；有時間的事件不拆。
-- `httpapi/calendar_work.go`：`offDayTimes`、`workCalendarDescriptionLines`；三個事件建構（`crewVisitEvent`、`crewScheduleEvent`、`crewEvent`）套用。
-- `store`：`crewCalendarScan` 多讀停工公告日（`crewStopNoticeOffColumn`）；`CrewScheduleVisit.ScheduleOffDays`（不輸出 JSON）。無新欄位或資料表。
 
 ## 後續：#342 國定假日資料到期提醒
 

@@ -10,7 +10,7 @@ function addVisit(page: Page, caseId: number, title: string, days: number) {
   return apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/appointments`, { startsOn: taipeiDaysFromToday(days), startsAt: '14:00', title, place: '', note: '', agreed: false })
 }
 
-test('a busy client sees what is urgent above the photos and the rest behind one row', { tag: '@iphone' }, async ({ page, browser }) => {
+test('a busy client sees what to do first above the photos, and the rest behind one row', { tag: '@iphone' }, async ({ page, browser }) => {
   const caseName = `E2E 業主頁順序 ${uniqueSuffix()}`
   const designerFailures = failedApiCalls(page)
   await logIn(page)
@@ -30,38 +30,35 @@ test('a busy client sees what is urgent above the photos and the rest behind one
   const { token } = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
   const { client, clientPage, clientFailures } = await openClient(browser)
   await clientPage.setViewportSize({ width: 360, height: 640 })
-  const urgent = clientPage.getByRole('region', { name: /請先看|收到了/ })
   const todos = clientPage.getByRole('region', { name: '待您處理' })
   const shown = todos.locator('.client-todos__list > li:visible')
 
-  await test.step('tomorrow is on the first screen, then the photos, then one row with the nearest day', async () => {
+  await test.step('tomorrow is on the first screen with the total, then one row with the nearest day, then the photos', async () => {
     await clientPage.goto(`/s/${token}`)
-    await expect(clientPage.getByRole('heading', { level: 2 }).first()).toHaveText('請先看這件')
-    await expect(urgent.getByRole('listitem')).toHaveCount(1)
-    await expect(urgent.getByRole('listitem')).toContainText('丈量')
-    await expect(urgent.getByRole('button', { name: '可以到' })).toBeInViewport()
+    await expect(clientPage.getByRole('heading', { level: 2 }).first()).toHaveText('有 8 件想請您處理')
+    await expect(shown).toHaveCount(2)
+    await expect(shown.nth(0)).toContainText('丈量')
+    await expect(shown.nth(0).getByRole('button', { name: '可以到' })).toBeInViewport()
     await expect(clientPage.getByRole('heading', { level: 2 }).nth(1)).toHaveText('施工日誌')
-    await expect(shown).toHaveCount(0)
-    await todos.getByText(/^最近 /).click()
-    await expect(todos.getByRole('heading', { name: '有 7 件想請您處理' })).toBeVisible()
-    await expect(shown).toHaveCount(7)
-    await expect(shown.nth(0)).toContainText('看磁磚')
-    await expect(shown.nth(1)).toContainText('給鑰匙')
-    await expect(shown.nth(2)).toContainText('找大樓管委會蓋章')
+    await todos.getByText('其他 6 件').click()
+    await expect(shown).toHaveCount(8)
+    await expect(shown.nth(1)).toContainText('看磁磚')
+    await expect(shown.nth(2)).toContainText('給鑰匙')
+    await expect(shown.nth(3)).toContainText('找大樓管委會蓋章')
     await expect(shown.filter({ hasText: '您自己要買的' })).toContainText('嵌燈 ×6')
     await expect(shown.last()).toContainText('選門把')
   })
 
   await test.step('the name is asked with the first answer only and each answer is confirmed', async () => {
     await expect(clientPage.getByLabel('您的姓名')).toHaveCount(0)
-    await urgent.getByRole('button', { name: '可以到' }).click()
+    await shown.nth(0).getByRole('button', { name: '可以到' }).click()
     await expect(clientPage.getByLabel('您的姓名')).toBeFocused()
     await clientPage.getByLabel('您的姓名').fill('林美華')
-    await urgent.getByRole('button', { name: '送出，可以到' }).click()
-    await expect(urgent.getByRole('status')).toContainText('丈量，您可以到')
+    await shown.nth(0).getByRole('button', { name: '送出，可以到' }).click()
+    await expect(shown.nth(0).getByRole('status')).toContainText('丈量，您可以到')
     await expect(clientPage.getByLabel('您的姓名')).toHaveCount(0)
-    await shown.nth(0).getByRole('button', { name: '可以到' }).click()
-    await expect(shown.nth(0).getByRole('status')).toContainText('看磁磚，您可以到')
+    await shown.nth(1).getByRole('button', { name: '可以到' }).click()
+    await expect(shown.nth(1).getByRole('status')).toContainText('看磁磚，您可以到')
     await shown.filter({ hasText: '給鑰匙' }).getByRole('button', { name: '我完成了' }).click()
     await todos.getByRole('button', { name: '送出，我完成了' }).click()
     await expect(todos.getByRole('heading', { name: '有 5 件想請您處理' })).toBeVisible()
@@ -127,7 +124,7 @@ test('the completion percentage waits for the signature and the designer, on bot
   const stage = clientPage.getByRole('region', { name: '工程階段' })
 
   await clientPage.goto(`/s/${token}`)
-  await expect(clientPage.getByRole('region', { name: '請先看這件' }).getByRole('link', { name: /確認報價/ })).toBeVisible()
+  await expect(clientPage.getByRole('region', { name: '待您處理' }).getByRole('link', { name: /確認報價/ })).toBeVisible()
   await expect(stage).toContainText('拆除已回報完工，設計師確認後才算完成')
   await expect(stage).not.toContainText('%')
 

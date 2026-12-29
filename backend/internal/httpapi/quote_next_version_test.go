@@ -42,8 +42,7 @@ func (tc *testClient) readAndSignQuote(token string) {
 
 func (tc *testClient) quoteOpens(caseID, quoteID int64) int {
 	tc.t.Helper()
-	var opens []store.LinkOpen
-	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/link-opens", caseID), nil, http.StatusOK, &opens)
+	opens := tc.openedLinks(fmt.Sprintf("/api/cases/%d/link-opens", caseID))
 	for _, open := range opens {
 		if open.Kind == store.ShareQuote && open.TargetID == quoteID {
 			return open.OpenCount
@@ -320,8 +319,7 @@ func TestResentNeedsShowWhatChangedAndCountAsUnread(t *testing.T) {
 	}
 	readOf := func() int {
 		t.Helper()
-		var opens []store.LinkOpen
-		tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/link-opens", caseID), nil, http.StatusOK, &opens)
+		opens := tc.openedLinks(fmt.Sprintf("/api/cases/%d/link-opens", caseID))
 		if len(opens) == 0 {
 			return 0
 		}

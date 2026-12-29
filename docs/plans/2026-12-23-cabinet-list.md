@@ -14,7 +14,7 @@
 ## 畫面
 
 - 入口：「報價 → 設計提案」與「工地」四頁的「[定案總覽](2026-12-23-final-design-summary.md)」。
-- 櫃體表（清單、缺項與底部列見 [compact-design-sheets](2026-12-24-compact-design-sheets.md)）：選空間 →「帶入玄關常用」先預覽（深度與高度是常見做法，寬度留空照現場填），或一座一座加。加完一座，空間、做法、深高、門板、板材與五金不變，只清掉名稱、寬度、內部與備註。「從過去案件帶入」同樣先預覽。
+- 櫃體表（清單、缺項與底部列見 [compact-design-sheets](2026-12-24-compact-design-sheets.md)）：選空間 →「帶入玄關常用」先預覽（深度與高度是常見做法，寬度留空照現場填），或一座一座加。加完一座，空間、做法、門板、板材與五金不變，名稱、尺寸、內部與備註清掉（深與高沿用會量錯）。「從過去案件帶入」同樣先預覽。
 - 業主連結：依空間看，每座可寫備註，也可以寫「想多做一個櫃子」，填姓名一次送出。
 - 師傅連結：「櫃體」區塊在開關插座後面。
 - 報價：和開關插座表相同的底部面板、「表改過了」提醒與差異卡，多一排進位方式。
@@ -48,7 +48,6 @@
 - 新表 `case_cabinets`、`case_cabinet_lists`、`case_cabinet_confirmations`；`line_items` 加 `cabinet_kind`、`cabinet_width_cm`（API 選填欄位 `cabinetKind`、`cabinetWidthCm`）。
 - 後端：`store/cabinets.go`、`httpapi/cabinets.go`；「業主想加」、來源案件與單筆讀寫移到共用的 `store/client_lists.go`、`store/client_list_changes.go`。
 - 前端共用：`lib/listQuote.ts`（每張表給一份 `QuoteList` 設定）、`components/{ListItemsSheet,ListPlanRow,ListQuoteImport,ListQuoteNotice,ListQuoteCard,ListCopy,ListItemPanel}.tsx`、`lib/listEntry.ts`。櫃體自己的在 `lib/{cabinets,cabinetPresets,cabinetQuote}.ts`、`pages/CabinetsPage.tsx`、`styles/cabinets.css`。沒有新增套件。
-- 分享連結新種類 `cabinets`。
 
 | 方法 | 路徑 | 說明 |
 |------|------|------|

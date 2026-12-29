@@ -24,7 +24,6 @@
 - 表 `task_snoozes (task_key, fingerprint, until_on, created_at, PK(task_key, fingerprint))`，納入備份，備份還原測試補種子列。
 - `GET /api/task-snoozes`：只回 `until_on` 在今天（台北）之後的；`PUT /api/task-snoozes {taskKey, fingerprint, until}`（同 key＋指紋覆蓋；順手清掉已過期列）；`POST /api/task-snoozes/clear {taskKey, fingerprint}`。皆 204／200，需設計師登入，未知欄位拒絕，指紋 ≤ 500 字。
 - 前端：`lib/taskSnooze.ts`（指紋、選項、哪幾項已延後）、`lib/homeTasks.ts` 的 `keepItems`（用剩下的案重寫那一列的標題、位置與排序）、`components/HomeTaskRow.tsx`（每案的「稍後」）、`components/TodayTasks.tsx`（已延後清單）、`api/inputs.ts` 兩個輸入欄位清單。
-- 不增加案件列表查詢次數（只多一個獨立的小查詢，由 `TodayTasks` 自己載入）。
 
 ## 後續（需求 #376，使用者測試第 16 輪）
 - 選項按鈕帶日期，例如「明天 12/21」「下週一 12/28」。

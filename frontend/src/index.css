@@ -1343,11 +1343,18 @@ button.chip-link {
 }
 
 .doc-header {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 24px 0 16px;
+  display: flow-root;
+  padding: 16px 0 12px;
   border-bottom: 2px solid var(--ink);
+}
+
+.doc-header > :is(h1, p) {
+  margin: 0;
+}
+
+.doc-header > .large-text-toggle {
+  float: right;
+  margin: -8px 0 4px 12px;
 }
 
 .doc-header__kind {
@@ -1453,6 +1460,23 @@ details > summary {
   align-items: center;
   font-weight: 700;
   cursor: pointer;
+}
+
+details > summary::after {
+  content: "▾" / "";
+  flex-shrink: 0;
+  margin-left: 0.375rem;
+  color: var(--primary);
+}
+
+details:where([open]) > summary::after {
+  content: "▴" / "";
+}
+
+@media print {
+  details > summary::after {
+    display: none;
+  }
 }
 
 @keyframes slide-up {
@@ -1571,27 +1595,25 @@ details > summary {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
 }
 
 .gantt__row {
   display: grid;
-  grid-template-columns: 4.5em 1fr;
-  align-items: center;
-  gap: 8px;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 0.9375rem;
 }
 
-.gantt__trade {
-  font-size: 0.875rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.gantt__days {
+  text-align: right;
 }
 
 .gantt__track {
   position: relative;
-  height: 18px;
-  border-radius: 4px;
+  grid-column: 1 / -1;
+  height: 6px;
   background: #e3e7e4;
 }
 
@@ -1600,8 +1622,7 @@ details > summary {
   top: 0;
   bottom: 0;
   min-width: 4px;
-  border-radius: 4px;
-  background: var(--primary);
+  background: var(--muted);
 }
 
 .gantt__today {
@@ -1615,7 +1636,6 @@ details > summary {
 .gantt__axis {
   display: flex;
   justify-content: space-between;
-  margin-left: calc(4.5em + 8px);
   font-size: 0.8125rem;
 }
 
@@ -1711,8 +1731,8 @@ details > summary {
   margin: 0;
 }
 
-.client-todos--urgent .group {
-  border-left: 4px solid var(--tape);
+.client-todos__urgent {
+  box-shadow: inset 4px 0 0 var(--tape);
 }
 
 .site-rules h2 {
@@ -1935,6 +1955,10 @@ details > summary {
 @media print {
   .report-page .page-header {
     display: none;
+  }
+
+  body:has(.report-page) {
+    page: report;
   }
 
   .report-page {
@@ -2364,7 +2388,7 @@ details > summary {
   border: 1px dashed #8a5a00;
 }
 
-.money-card {
+.money-card--due {
   border-left: 4px solid var(--tape);
 }
 
@@ -3170,7 +3194,11 @@ html {
 }
 
 .share-fold__summary {
-  gap: 8px;
+  position: relative;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 0 8px;
+  padding-right: 28px;
   min-height: 52px;
   list-style: none;
 }
@@ -3180,6 +3208,9 @@ html {
 }
 
 .share-fold__summary::after {
+  position: absolute;
+  top: 10px;
+  right: 0;
   content: "▾";
   color: var(--primary);
   font-size: 1.25rem;
@@ -3191,12 +3222,13 @@ html {
 }
 
 .share-fold__title {
-  flex-shrink: 0;
+  min-width: 0;
   margin: 0;
   font-size: 1.125rem;
 }
 
 .share-fold__meta {
+  flex: 1 1 4rem;
   min-width: 0;
   margin-left: auto;
   overflow-wrap: anywhere;
@@ -3242,24 +3274,28 @@ html {
 }
 
 .statement-totals__pending {
-  display: flex;
   flex: 1 0 100%;
-  flex-wrap: wrap;
-  gap: 0 6px;
-  padding-top: 12px;
-  border-top: 1px solid var(--rule);
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
 }
 
-.statement-totals .statement-totals__pending .muted {
-  flex-basis: 100%;
-  font-size: 0.9375rem;
-  font-weight: 400;
-}
-
-.statement-totals__pending dt,
-.statement-totals__pending dd {
-  font-size: 1.0625rem;
+.statement-totals__pending dt {
   font-weight: 700;
+}
+
+.statement-totals__pending dd {
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
+.statement-totals--waiting .statement-totals__unpaid dd {
+  font-size: 1.25rem;
+}
+
+.statement-totals__note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 .peer-facts {
@@ -3322,6 +3358,16 @@ html {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.appointment__place {
+  display: flex;
+  gap: 8px;
+}
+
+.appointment__place .input {
+  flex: 1;
+  min-width: 0;
 }
 
 .appointment--past {
@@ -3814,7 +3860,6 @@ html {
 
 .quote-diff__summary {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
   min-height: 48px;
@@ -3824,6 +3869,7 @@ html {
 
 .quote-diff__delta {
   margin-left: auto;
+  text-align: right;
   color: var(--primary);
 }
 
@@ -4050,6 +4096,35 @@ button.before-after-pick__slot {
   color: var(--muted);
 }
 
+.before-after-start {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 8px 12px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.before-after-start__frame {
+  display: grid;
+  aspect-ratio: 4 / 3;
+  max-height: 160px;
+  width: 100%;
+  place-items: center;
+  border: 1.5px dashed var(--muted);
+  border-radius: 8px;
+}
+
+.before-after-start__add {
+  color: var(--primary);
+  font-weight: 700;
+}
+
 .before-after-card__photos {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -4098,6 +4173,12 @@ button.before-after-pick__slot {
   align-items: center;
   gap: 6px;
   text-decoration: none;
+}
+
+.document-preview-link__zoom {
+  padding: 10px 16px;
+  color: var(--primary);
+  font-weight: 700;
 }
 
 .document-preview-link .document-preview {
@@ -5246,4 +5327,10 @@ html.share-large .items-table tfoot tr {
   margin-left: 8px;
   color: var(--muted);
   font-weight: 400;
+}
+
+.sheet-case {
+  margin: 0 0 -4px;
+  color: var(--muted);
+  font-size: 0.875rem;
 }

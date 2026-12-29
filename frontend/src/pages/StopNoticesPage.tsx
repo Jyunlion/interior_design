@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client.ts'
 import type { Case, StopNotice, StopNoticeBilling, StopNoticeCase, StopNoticeCrew } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PreBreakBilling from '../components/PreBreakBilling.tsx'
@@ -17,6 +18,7 @@ import { visitsApi } from '../api/visits.ts'
 import { errorMessage } from '../api/request.ts'
 import { formatDayRange } from '../lib/dateText.ts'
 import { noticeStatus, unsentCases } from '../lib/stopNoticeStatus.ts'
+import SeenBy from '../components/SeenBy.tsx'
 
 type Editing = { id: number | null; draft: StopNoticeDraft }
 
@@ -241,7 +243,10 @@ function NoticeForm({ editing, cases, onCancel, onSaved }: { editing: Editing; c
         </label>
       </div>
       <label className="field">
-        <span>公告內容（業主與師傅都看得到）</span>
+        <span>
+          公告內容
+          <SeenBy who="both" />
+        </span>
         <textarea className="input" rows={3} maxLength={500} value={draft.message} onChange={(e) => update({ message: e.target.value }, 'message')} {...fields.control('message')} />
         <ErrorText id={fields.errorId('message')} message={fields.message('message')} />
       </label>
@@ -269,6 +274,12 @@ function NoticeForm({ editing, cases, onCancel, onSaved }: { editing: Editing; c
     </form>
   )
 }
+
+const sampleNotice: SketchRow[] = [
+  { name: '春節停工', detail: '2/4～2/12', end: '開始前 14 天出現在連結上' },
+  { name: '林小姐', detail: '業主', end: '已傳' },
+  { name: '阿明師傅', detail: '水電', end: '已傳' },
+]
 
 function StopNoticesPage() {
   const [notices, setNotices] = useState<StopNotice[] | null>(null)
@@ -304,10 +315,15 @@ function StopNoticesPage() {
     setStatus('已儲存。按「傳給業主與師傅」逐案產生 LINE 文字。')
   }
 
+  const add = (
+    <button type="button" className="button button--primary" onClick={startNew}>
+      新增停工公告
+    </button>
+  )
+
   return (
     <main className="page page--with-bar">
       <PageHeader title="停工公告" backTo="/studio" />
-      <p className="hint">停工期間算成不施工日；業主與師傅連結從開始前 14 天顯示公告。</p>
       {notices === null ? (
         <>
           <ErrorText message={error} />
@@ -317,7 +333,12 @@ function StopNoticesPage() {
         <NoticeForm editing={editing} cases={cases} onCancel={() => setEditing(null)} onSaved={saved} />
       ) : (
         <div className="stack">
-          {notices.length === 0 && <p className="muted">還沒有停工公告。按下方「新增停工公告」，例如春節停工期間。</p>}
+          {notices.length === 0 && status && (
+            <p className="muted" role="status">
+              {status}
+            </p>
+          )}
+          {notices.length === 0 && <EmptySketch title="還沒有停工公告" rows={sampleNotice} action={add} />}
           {notices.map((notice) => (
             <NoticeCard
               key={notice.id}
@@ -331,11 +352,7 @@ function StopNoticesPage() {
               }}
             />
           ))}
-          <ActionBar status={status}>
-            <button type="button" className="button button--primary" onClick={startNew}>
-              新增停工公告
-            </button>
-          </ActionBar>
+          {notices.length > 0 && <ActionBar status={status}>{add}</ActionBar>}
         </div>
       )}
     </main>

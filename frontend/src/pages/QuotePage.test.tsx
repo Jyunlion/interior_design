@@ -239,7 +239,7 @@ describe('QuotePage studio profile reminder', () => {
           posts.push(url)
           return Promise.resolve(new Response(JSON.stringify({ ...quote, status: 'sent', shareToken: 'tok' }), { headers: { 'Content-Type': 'application/json' } }))
         }
-        const body = url.endsWith('/studio') ? studio : url.endsWith('/link-opens') ? [] : url.includes('/quotes/') ? quote : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        const body = url.endsWith('/studio') ? studio : url.endsWith('/link-states') ? [] : url.includes('/quotes/') ? quote : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -338,7 +338,7 @@ describe('QuotePage awaiting client confirmation', () => {
           posts.push(url)
           return Promise.resolve(new Response(JSON.stringify({ ...sent, status: 'draft', shareToken: '' }), { headers: { 'Content-Type': 'application/json' } }))
         }
-        const body = url.endsWith('/link-opens') ? opens : url.includes('/quotes/') ? sent : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        const body = url.endsWith('/link-states') ? opens : url.includes('/quotes/') ? sent : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -350,12 +350,12 @@ describe('QuotePage awaiting client confirmation', () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '業主連結' })
     expect(card).toHaveTextContent('等待業主確認')
-    await waitFor(() => expect(card).toHaveTextContent(/業主 .* 已讀，共開了 2 次/))
-    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    await waitFor(() => expect(card).toHaveTextContent(/業主看過 .*，共開了 2 次/))
+    const line = await screen.findByRole('link', { name: '再傳一次' })
     expect(line.closest('.action-bar')).not.toBeNull()
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('/s/tok123')
     expect(within(card).getByRole('link', { name: '預覽業主畫面' })).toHaveAttribute('href', expect.stringContaining('/s/tok123'))
-    expect(screen.getByRole('button', { name: '複製連結' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '複製文字' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '收回來改' }).closest('.action-bar')).toBeNull()
   })
 
@@ -363,7 +363,16 @@ describe('QuotePage awaiting client confirmation', () => {
     stubSent([])
     renderPage()
     const card = await screen.findByRole('region', { name: '業主連結' })
-    expect(card).toHaveTextContent('業主還沒開啟連結')
+    await waitFor(() => expect(card).toHaveTextContent('還沒傳給業主'))
+  })
+
+  it('says it was sent as soon as the designer leaves for LINE, and lets them take it back', async () => {
+    const posts = stubSent([])
+    renderPage()
+    const card = await screen.findByRole('region', { name: '業主連結' })
+    await waitFor(() => expect(card).toHaveTextContent('還沒傳給業主'))
+    fireEvent.click(await screen.findByRole('link', { name: '傳到 LINE' }))
+    await waitFor(() => expect(posts).toContain('/api/share-links/tok123/sent'))
   })
 
   it('asks before withdrawing and explains the client link stops working', async () => {
@@ -413,7 +422,7 @@ describe('QuotePage valid-until date', () => {
           puts.push(body)
           return Promise.resolve(new Response(JSON.stringify({ ...current, validUntil: body.validUntil, expired: false }), { headers: { 'Content-Type': 'application/json' } }))
         }
-        const body = url.endsWith('/link-opens') ? [] : url.includes('/quotes/') ? current : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        const body = url.endsWith('/link-states') ? [] : url.includes('/quotes/') ? current : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -590,7 +599,7 @@ describe('QuotePage case hint', () => {
             ? quote
             : url === '/api/studio'
               ? { name: '木子設計', targetMarginPercent: 30 }
-              : url.endsWith('/measurements') || url.endsWith('/link-opens')
+              : url.endsWith('/measurements') || url.endsWith('/link-states')
                 ? []
                 : url === '/api/cases/7'
                   ? { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
@@ -614,10 +623,10 @@ describe('QuotePage case hint', () => {
   it('loads the hinted case alongside the quote and reuses those responses', async () => {
     const { requested, release } = stubSlowServer()
     renderAt('/quotes/4?case=7')
-    await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/quotes/4', '/api/cases/7', '/api/cases/7/measurements', '/api/cases/7/link-opens'])))
+    await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/quotes/4', '/api/cases/7', '/api/cases/7/measurements', '/api/cases/7/link-states'])))
     release()
     expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
-    await waitFor(() => expect(requested.filter((url) => url.startsWith('/api/cases/7')).sort()).toEqual(['/api/cases/7', '/api/cases/7/aircons', '/api/cases/7/cabinets', '/api/cases/7/client-requests', '/api/cases/7/crew-prices', '/api/cases/7/doors', '/api/cases/7/estimates', '/api/cases/7/lights', '/api/cases/7/link-opens', '/api/cases/7/measurements', '/api/cases/7/needs', '/api/cases/7/outlets', '/api/cases/7/payments', '/api/cases/7/surfaces']))
+    await waitFor(() => expect(requested.filter((url) => url.startsWith('/api/cases/7')).sort()).toEqual(['/api/cases/7', '/api/cases/7/aircons', '/api/cases/7/cabinets', '/api/cases/7/client-requests', '/api/cases/7/crew-prices', '/api/cases/7/doors', '/api/cases/7/estimates', '/api/cases/7/lights', '/api/cases/7/link-states', '/api/cases/7/measurements', '/api/cases/7/needs', '/api/cases/7/outlets', '/api/cases/7/payments', '/api/cases/7/surfaces']))
     expect(requested.filter((url) => url === '/api/studio')).toHaveLength(1)
   })
 
@@ -627,7 +636,7 @@ describe('QuotePage case hint', () => {
     await waitFor(() => expect(requested).toContain('/api/cases/9'))
     release()
     expect(await screen.findByText('王宅，點項目即可修改')).toBeInTheDocument()
-    await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/cases/7', '/api/cases/7/measurements', '/api/cases/7/link-opens'])))
+    await waitFor(() => expect(requested).toEqual(expect.arrayContaining(['/api/cases/7', '/api/cases/7/measurements', '/api/cases/7/link-states'])))
     expect(screen.queryByText(/李宅/)).not.toBeInTheDocument()
   })
 
@@ -687,7 +696,7 @@ describe('QuotePage payment milestones', () => {
           result = { ...current, status: 'sent', shareToken: 'tok' }
         } else if (url.endsWith('/studio')) {
           result = studio
-        } else if (url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+        } else if (url.endsWith('/link-states') || url.endsWith('/measurements')) {
           result = []
         } else if (url.includes('/quotes/')) {
           result = current
@@ -957,7 +966,7 @@ describe('QuotePage version diff', () => {
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
-        const body = url.endsWith('/link-opens') ? [] : url.includes('/quotes/') ? sentQuote : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+        const body = url.endsWith('/link-states') ? [] : url.includes('/quotes/') ? sentQuote : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
         return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
       }),
     )
@@ -1006,7 +1015,7 @@ describe('QuotePage default unit reminder', () => {
           result = { ...current, status: 'sent', shareToken: 'tok' }
         } else if (url.endsWith('/studio')) {
           result = studio
-        } else if (url.endsWith('/link-opens') || url.endsWith('/measurements')) {
+        } else if (url.endsWith('/link-states') || url.endsWith('/measurements')) {
           result = []
         } else if (url.includes('/quotes/')) {
           result = current
@@ -1088,7 +1097,7 @@ describe('QuotePage business tax', () => {
           const body = JSON.parse(String(init.body)) as { items: Quote['items']; terms: string; taxRate: number }
           puts.push(body)
           result = { ...quote, items: body.items, terms: body.terms, taxRate: body.taxRate, tax: 1500, total: 31500 }
-        } else if (url.endsWith('/measurements') || url.endsWith('/link-opens')) {
+        } else if (url.endsWith('/measurements') || url.endsWith('/link-states')) {
           result = []
         } else if (url.includes('/quotes/')) {
           result = quote

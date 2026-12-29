@@ -3,13 +3,13 @@ import { useLocation } from 'react-router'
 import { caseKeysApi } from '../../api/caseKeys.ts'
 import { casePageApi } from '../../api/casePage.ts'
 import { errorMessage } from '../../api/request.ts'
-import type { Case, CaseCrewAssignment, CaseKey, CrewContact, KeyHolder } from '../../api/types.ts'
+import type { Case, CaseCrewAssignment, CaseKey, CrewContact, KeyHolder, KeyKind } from '../../api/types.ts'
 import { addDays, formatDay } from '../../lib/dateText.ts'
 import { siteKeysAnchor } from '../../lib/casePlaces.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { handoversToPrepare, itemsText, keyCrew, recordedText, waitingHandovers, type HandoverItem, type HandoverToPrepare, type WaitingHandover } from '../../lib/keyHandovers.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
-import { holderName } from '../../lib/siteKeys.ts'
+import { holderName, keyKinds } from '../../lib/siteKeys.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
 import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
@@ -27,7 +27,7 @@ type Props = { caseData: Case; visits: CaseCrewAssignment[]; contacts: CrewConta
 function SiteKeys({ caseData, visits, contacts, onChanged }: Props) {
   const today = todayInTaipei()
   const keys = useLoaded(`keys:${caseData.id}`, () => casePageApi.listCaseKeys(caseData.id))
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState<KeyKind | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [recorded, setRecorded] = useState<Recorded | null>(null)
@@ -140,13 +140,21 @@ function SiteKeys({ caseData, visits, contacts, onChanged }: Props) {
         <h2 id="site-keys-title" className="section-title">
           鑰匙在誰手上
         </h2>
-        {!locked && !adding && (
-          <button type="button" className="button button--secondary button--small" onClick={() => setAdding(true)}>
-            記一種
+        {!locked && !adding && listed.length > 0 && (
+          <button type="button" className="button button--secondary button--small" aria-label="新增鑰匙" onClick={() => setAdding('door')}>
+            ＋ 新增
           </button>
         )}
       </div>
-      {listed.length === 0 && !adding && <p className="hint">記下鑰匙、磁扣在哪裡，師傅進場前一天會提醒你先交接。</p>}
+      {listed.length === 0 && !adding && (
+        <div className="chip-row" role="group" aria-label="新增鑰匙">
+          {keyKinds.map(({ kind, name }) => (
+            <button key={kind} type="button" className="chip-link" onClick={() => setAdding(kind)}>
+              ＋ {name}
+            </button>
+          ))}
+        </div>
+      )}
       {toPrepare.map((next) => (
         <div key={pairOf(next)} className="notice site-keys__moved">
           <span>
@@ -158,10 +166,10 @@ function SiteKeys({ caseData, visits, contacts, onChanged }: Props) {
         </div>
       ))}
       <ErrorText message={error} reveal />
-      {adding && <KeyForm visits={visits} contacts={contacts} today={today} busy={busy} onClose={() => setAdding(false)} onSave={async (input) => {
+      {adding && <KeyForm kind={adding} visits={visits} contacts={contacts} today={today} busy={busy} onClose={() => setAdding(null)} onSave={async (input) => {
         const saved = await change(() => caseKeysApi.add(caseData.id, input))
         if (saved) {
-          setAdding(false)
+          setAdding(null)
         }
         return saved
       }} />}

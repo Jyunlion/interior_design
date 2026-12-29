@@ -83,8 +83,7 @@ func TestShareViewCacheStillRecordsClientOpensAfterPreview(t *testing.T) {
 	caseID, token := probe.progressLink("林宅")
 	client := probe.tc.anonymous()
 	opens := func() []store.LinkOpen {
-		var result []store.LinkOpen
-		probe.tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/link-opens", caseID), nil, http.StatusOK, &result)
+		result := probe.tc.openedLinks(fmt.Sprintf("/api/cases/%d/link-opens", caseID))
 		return result
 	}
 

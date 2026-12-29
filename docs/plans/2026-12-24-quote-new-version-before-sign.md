@@ -40,9 +40,7 @@
 
 - `quotes.status` 多一個 `superseded`，草稿建立時就設定，所有只看 `sent` 的查詢（等業主、提醒、過期、確認、新客）自然不會算到。
 - `quotes.shown_installments`：分期是整案一份，會跟著新草稿改金額，所以另存舊版傳出時的分期與請款時機（JSON），業主看舊連結與退回時都用它。
-- `case_need_lists`、`case_outlet_lists`、`case_cabinet_lists` 加 `seen_lines`：業主上次打開過的內容。
 - API：`POST /api/quotes/{id}/next-version`（201 回新草稿）、`DELETE /api/quotes/{id}`（只能刪沒傳過的新版，回恢復後的舊版）。`Quote` 多 `replacesVersion`、`replacedIds`、`newer`；分享頁多 `quoteRevision`（空物件是修改中，有 `latestVersion` 是已換新版）。`replacedIds`、`newer` 不給業主。
-- 主要程式：`store/quote_revisions.go`、`components/QuoteNextVersion.tsx`、`components/share/QuoteRevisionNotice.tsx`。
 
 ## 風險與限制
 
