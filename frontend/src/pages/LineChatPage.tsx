@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import type { LineDay, LineImportResult, LineMessage } from '../api/types.ts'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import FileButton from '../components/FileButton.tsx'
+import HelpFold from '../components/HelpFold.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import type { ChangeOrderDraft, SiteLogDraft } from '../lib/drafts.ts'
 import { decodeLineChatFile, lineChatTooLarge, maxLineChatFileBytes } from '../lib/lineChatFile.ts'
@@ -88,7 +90,7 @@ function ImportForm({ caseId, onImported }: { caseId: number; onImported: () => 
   return (
     <form ref={form} className="card stack" onSubmit={submit}>
       <strong>匯入 LINE 對話</strong>
-      <p className="hint">在 LINE 聊天室右上角選單 →「其他設定」→「傳送聊天記錄」，存成檔案後選取。重複匯入會自動略過。</p>
+      <HelpFold topic="怎麼從 LINE 存聊天記錄">在 LINE 聊天室右上角選單 →「其他設定」→「傳送聊天記錄」，存成檔案後選取。同一段匯入兩次，重複的會自動略過。</HelpFold>
       <FileButton label={fileName ? '換一個檔案' : '選聊天記錄檔（.txt）'} accept=".txt,text/plain" onPick={([file]) => void handleFile(file)} />
       {fileName && <p className="muted">已選取：{fileName}</p>}
       <label className="field">
@@ -255,6 +257,12 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
   )
 }
 
+const sampleDay: SketchRow[] = [
+  { name: '進度', detail: '浴室配管完成，明天試水' },
+  { name: '待辦', detail: '確認廚房插座高度', end: '＋ 待辦' },
+  { name: '可能的追加減', detail: '陽台多一個水龍頭', end: '→ 變更單' },
+]
+
 function LineChatPage() {
   const caseId = Number(useParams().caseId)
   const [days, setDays] = useState<LineDay[] | null>(null)
@@ -292,13 +300,13 @@ function LineChatPage() {
             每日整理 {pending > 0 && <span className="badge badge--attention">{pending} 天待確認</span>}
           </h2>
         )}
-        {days?.length === 0 && <p className="empty">還沒有匯入任何 LINE 對話。</p>}
+        {days?.length === 0 && <EmptySketch title="匯入後，每天早上 7 點整理成一天一張" rows={sampleDay} />}
         <ul className="list">
           {days?.map((day) => (
             <DayCard key={day.date} caseId={caseId} day={day} onChanged={reload} />
           ))}
         </ul>
-        <p className="hint">每天早上 7 點自動整理，也可以按「整理」立即產生。</p>
+        {days && days.length > 0 && <p className="hint">每天早上 7 點自動整理。</p>}
       </div>
     </main>
   )

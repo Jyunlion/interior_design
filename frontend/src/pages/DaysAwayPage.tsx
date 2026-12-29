@@ -6,9 +6,11 @@ import { errorMessage } from '../api/request.ts'
 import type { AwayPeriod, AwayPeriodInput, AwayPlan } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import DeleteConfirm from '../components/DeleteConfirm.tsx'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import LineShareLink from '../components/LineShareLink.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import SeenBy from '../components/SeenBy.tsx'
 import { awayClients, awayCrews, awayFollowUpLine, awayOtherClients, awayVendors, maxAwayDays, sortedPeriods, visitedBy, type AwayLine, type AwayPerson } from '../lib/awayPlan.ts'
 import { formatDay, formatDayRange, taipeiDay } from '../lib/dateText.ts'
 import { dayRangeProblem } from '../lib/dayRange.ts'
@@ -238,10 +240,13 @@ function PeriodForm({ editing, onCancel, onSaved }: { editing: Editing; onCancel
         </label>
       </div>
       <label className="field">
-        <span>給自己的備註（選填）</span>
+        <span>
+          給自己的備註（選填）
+          <SeenBy who="me" />
+        </span>
         <input className="input" maxLength={200} placeholder="例：回老家" value={input.note} onChange={(e) => setInput({ ...input, note: e.target.value })} />
-        <span className="hint">只有你看得到，訊息、連結和行事曆都不會寫。</span>
       </label>
+      <p className="hint">工地照排程做，不會改到任何日期。</p>
       {datesChanged && <p className="hint">日期改了，要重新告訴大家，之前的「已告訴」會清掉。</p>}
       <ErrorText message={error} reveal />
       <ActionBar>
@@ -256,6 +261,12 @@ function PeriodForm({ editing, onCancel, onSaved }: { editing: Editing; onCancel
   )
 }
 
+const sampleDays: SketchRow[] = [
+  { name: '林小姐', detail: '那幾天要確認磁磚', end: '已告訴' },
+  { name: '阿明師傅', detail: '水電，那幾天在工地', end: '已告訴' },
+  { name: '建材行', detail: '那幾天送料', end: '還沒告訴' },
+]
+
 function DaysAwayPage() {
   const periods = useLoaded('away', api.listAwayPeriods)
   const [editing, setEditing] = useState<Editing | null>(null)
@@ -263,6 +274,21 @@ function DaysAwayPage() {
   const today = todayInTaipei()
   const listed = periods.value ?? []
   const { ahead, past } = sortedPeriods(listed, today)
+
+  const empty = periods.phase === 'ready' && ahead.length === 0
+  const add = (
+    <button
+      type="button"
+      className="button button--primary"
+      disabled={periods.phase !== 'ready'}
+      onClick={() => {
+        setEditing({ id: null, input: { startsOn: '', endsOn: '', note: '' } })
+        setStatus('')
+      }}
+    >
+      新增不在的日子
+    </button>
+  )
 
   function card(period: AwayPeriod) {
     return (
@@ -298,7 +324,6 @@ function DaysAwayPage() {
         />
       ) : (
         <div className="stack">
-          <p className="hint">標出哪幾天不在，先告訴業主、師傅和廠商。工地照排程做，不會改到任何日期。</p>
           {periods.phase === 'loading' && <p className="muted">載入中…</p>}
           {periods.phase === 'failed' && (
             <>
@@ -308,7 +333,12 @@ function DaysAwayPage() {
               </button>
             </>
           )}
-          {periods.phase === 'ready' && ahead.length === 0 && <p className="muted">接下來沒有不在的日子。</p>}
+          {empty && status && (
+            <p className="muted" role="status">
+              {status}
+            </p>
+          )}
+          {empty && <EmptySketch title="接下來沒有不在的日子" rows={sampleDays} action={add} />}
           {ahead.map(card)}
           {past.length > 0 && (
             <details>
@@ -316,19 +346,7 @@ function DaysAwayPage() {
               <div className="stack">{past.map(card)}</div>
             </details>
           )}
-          <ActionBar status={status}>
-            <button
-              type="button"
-              className="button button--primary"
-              disabled={periods.phase !== 'ready'}
-              onClick={() => {
-                setEditing({ id: null, input: { startsOn: '', endsOn: '', note: '' } })
-                setStatus('')
-              }}
-            >
-              新增不在的日子
-            </button>
-          </ActionBar>
+          {!empty && <ActionBar status={status}>{add}</ActionBar>}
         </div>
       )}
     </main>

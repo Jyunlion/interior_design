@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router'
 import { caseLookbackApi, type CaseLookback } from '../api/caseLookback.ts'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import MissingCasePage from '../components/MissingCasePage.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -137,16 +138,27 @@ function Lookback({ caseId, lookback, onChanged }: { caseId: number; lookback: C
   )
 }
 
+const sampleTrades: SketchRow[] = [
+  { name: '木作', detail: '報 12 萬，花 14 萬', end: '少報 2 萬' },
+  { name: '水電', detail: '報 8 萬，花 8 萬', end: '剛好' },
+  { name: '油漆', detail: '報 6 萬，花 5 萬', end: '多報 1 萬' },
+]
+
 function NotYet({ caseId, lookback }: { caseId: number; lookback: CaseLookback }) {
   if (!lookback.report) {
     return <p className="empty desk__main">這案沒有簽過報價，沒有東西可以對照。</p>
   }
   return (
-    <div className="empty stack desk__main">
-      <p>還沒驗收。做完、支出記齊了，這裡會告訴你哪個工種報少了、下次怎麼報。</p>
-      <Link className="button button--secondary" to={caseMarginPath(caseId, false)}>
-        看現在的預估毛利
-      </Link>
+    <div className="desk__main">
+      <EmptySketch
+        title="驗收後就看得出哪個工種報少了"
+        rows={sampleTrades}
+        action={
+          <Link className="button button--primary" to={caseMarginPath(caseId, false)}>
+            看現在的預估毛利
+          </Link>
+        }
+      />
     </div>
   )
 }

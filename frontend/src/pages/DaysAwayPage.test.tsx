@@ -64,7 +64,7 @@ describe('DaysAwayPage', () => {
 
   it('只選一天就能新增', async () => {
     const requests = stubApi([])
-    expect(await screen.findByText('接下來沒有不在的日子。')).toBeVisible()
+    expect(await screen.findByText('接下來沒有不在的日子')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '新增不在的日子' }))
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByText('請選開始不在的日期')).toBeVisible()
@@ -84,7 +84,7 @@ describe('DaysAwayPage', () => {
     fireEvent.click(screen.getByRole('button', { name: `刪除 ${range}` }))
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '確定刪除' }))
     await waitFor(() => expect(requests.some(({ method }) => method === 'DELETE')).toBe(true))
-    expect(await screen.findByText('接下來沒有不在的日子。')).toBeVisible()
+    expect(await screen.findByText('接下來沒有不在的日子')).toBeVisible()
   })
 
   it('那幾天沒事時直接說', async () => {
