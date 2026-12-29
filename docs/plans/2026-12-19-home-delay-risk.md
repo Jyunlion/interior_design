@@ -28,7 +28,6 @@
 - `store/delay_risk.go`：`caseSummaryColumns` 末尾加一個子查詢，以 `json_agg` 帶出該案沒回報完工、結束日在 14 天內或之後的排程（含是否有有效連結）；在 Go 用 `Case.Calendar()` 算原因。**不增加查詢次數**，案件列表、案件頁、首頁的查詢次數測試不變。
 - `clientProgressSummary` 清掉 `delayRisks`，業主進度連結不外洩。
 - 前端：`lib/delayRisk.ts`（文字與師傅訊息）、`lib/todayTasks.ts` 新焦點 `delayRisk`、`CaseListPage` 篩選空白文案、`components/case/CaseDelayRisks.tsx` 放在 `ScheduleTab` 最上方並處理 `#delay-risk` 捲動。
-- API：不新增路由；`GET /api/cases`、`GET /api/cases/{id}` 的 `summary.delayRisks`（`omitempty`）。
 
 ## 風險
 - 師傅做完但沒按回報（例如口頭說），會一直列到結束後 14 天；設計師可改排程結束日或請師傅補回報。

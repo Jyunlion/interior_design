@@ -38,9 +38,7 @@
 
 ## 技術設計
 
-- 沒有改資料表。`store/crew_claim_pay.go` 的 `directPay` 判斷支出屬於哪一趟，請款與排程共用。
 - API：排程多 `directPay`；請款核對的 `pay` 多 `direct`，`elsewhere` 只剩不確定的；師傅連結 `pay`／`labor` 多 `direct`，請款多 `recordedAmount`（金額不同才有）。
-- `domain.CrewPaySplit.SharesAfter` 從最早一期抵已付；`domain.ExpectedAcceptanceOn` 決定預計驗收日。現金流的分期改讀所有已確認的發包單。
 - 核對請款的三個金額後來換成工錢表，見 [crew-pay-summary](2026-12-24-crew-pay-summary.md)。
 
 ## 風險

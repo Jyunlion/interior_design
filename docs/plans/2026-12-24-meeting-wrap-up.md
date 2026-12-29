@@ -24,11 +24,6 @@
 - 當面選定直接算選定，不另外等業主按確認。只當備註的話，師傅、下訂和價差都接不下去，等於要再做一次。設計師的紀錄不是業主的簽認，所以有加減錢的，仍要業主簽變更單才算數。
 - 比對清單前後差異，而不是記錄每一次修改：改了又改回來的不會出現，也不用動三張清單的寫入流程。
 
-## 技術設計
-- `material_selections.in_person_at`；`POST /api/selections/{id}/in-person`（`chosen`）。選定時狀態是 `confirmed`、`confirmed_by` 留空，後面的功能不用改。
-- `meeting_starts`：一案一列，存開始時間和清單當時的內容。`POST …/meeting-agenda/start` 開始或接續，回傳前後不同的列；文字用業主連結上同一套比對（`needChanges` 等）產生，隨 `POST …/meeting-agenda/meetings` 的 `changes` 送出。沒帶內容的舊頁面照常可用。
-- 準備單的選材列多了 `options`、`inPersonAt`、`inPersonUndo`；已經傳出的帶 `token`。
-
 ## 風險
 - 會議中業主自己在連結上補充的內容，也會列進「這次改了」。
 - 忘了整理、隔天又沒有記任何決定的，前一天改的清單不會列出。

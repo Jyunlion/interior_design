@@ -34,7 +34,6 @@
 - `store/crew_date_change.go` 的 `crewLastHeard` 是「師傅最後知道的日期」唯一來源；`keepHeardDates` 在每次改期時寫進 `known_*`。
 - `crew_assignments` 多 `called_off_at`、`called_off_told_at`、`called_off_before`（復原用）。排程與提醒的查詢改讀 `siteVisits`，錢與紀錄仍讀 `crew_assignments`。
 - API：`GET /api/cases/{id}/leftover-visits`，`POST …/call-off`、`…/undo`、`…/told`，內容都是 `{visitIds}`。
-- 前端：`components/case/{LeftoverPicker,CalledOffVisits}.tsx`、`lib/leftoverVisits.ts`。
 
 ## 風險
 - 新的排程查詢若忘了用 `siteVisits`，會把取消的進場算進去。

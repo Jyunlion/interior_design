@@ -42,17 +42,6 @@
   ```
   個人：`買受人：王小明`、有載具時 `載具：/ABC1234`，其餘同上；業主填寫的資料不另加註。
 
-## 技術設計
-- schema（附加在 `schema.sql` 尾端）：`cases.invoice_buyer_type`、`invoice_buyer_name`、`invoice_tax_id`、`invoice_carrier`、`invoice_source`（皆 `TEXT NOT NULL DEFAULT ''`）、`invoice_updated_at TEXT`。
-- `domain.ValidBusinessID(string) bool`、`domain.ValidMobileBarcode(string) bool`。
-- store：`InvoiceInfoInput{buyerType, buyerName, taxId, carrier}`、`InvoiceInfo{…, source, updatedAt}`；`Case.InvoiceInfo *InvoiceInfo`（沒填為 `null`）；`SetCaseInvoiceInfo(ctx, caseID, input, source)`；`UninvoicedPayment.InvoiceInfo`。
-- API：
-  - `PUT /api/cases/{id}/invoice-info`（設計師）body `InvoiceInfoInput`，`buyerType` 空字串表示清除，回傳 `Case`。
-  - `PUT /api/share/{token}/invoice-info`（業主，`limitShareWrite`）只接受 `payment` 類連結且工作室開票，`buyerType` 必填，回傳分享頁內容。
-  - `GET /api/share/{token}`（`payment` 類、工作室開票時）多 `invoiceInfo: { buyerType, buyerName, taxId, carrier } | null`、`invoiceInfoEnabled: true`。
-  - `GET /api/uninvoiced-payments` 每筆多 `invoiceInfo`、`clientName`。
-- 前端：`lib/invoiceInfo.ts`（驗證、正規化、摘要、複製文字、拆稅）、`components/InvoiceInfoFields.tsx`（表單欄位，案件表單與業主頁共用）、`components/CopyInvoiceDetails.tsx`、`components/share/ShareInvoiceInfo.tsx`、`CaseFormPage`、`UninvoicedPayments`、`case/PaymentsTab`、業主請款頁；`inputs.ts` 新增 `invoiceInfoInput`，`frontend_contract_test.go` 加 `InvoiceInfoInput`。
-
 ## 風險
 - 業主可覆寫設計師填的資料；以「業主填寫」標示提醒設計師開票前看一眼。
 - 一筆收款要開多張發票（例如分公司分攤）時仍需手動處理。

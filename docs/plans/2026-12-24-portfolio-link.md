@@ -31,7 +31,6 @@
 - 一位新客只有一條作品集連結，再傳一次是改內容，不會多一條。
 
 ## 技術
-- 資料表 `portfolio_works`、`portfolio_photos`、`portfolio_links`；分享種類 `portfolio`，照片走 `/api/share/{token}/portfolio-photos/{id}`，逐張檢查作品是否公開。
 - 上傳後沒存進作品的照片由排程清掉，最多累積 60 張。
 - 公開頁沿用提案的 `ProposalBoard`、全螢幕看照片；前後對照用新的 `BeforeAfterCompare`（可拖的捲尺）。
 - 前端輸入欄位放在 `api/portfolioInputs.ts`，不進首頁的程式。

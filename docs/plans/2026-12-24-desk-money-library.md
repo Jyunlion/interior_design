@@ -44,8 +44,6 @@
 
 ## 技術設計
 - `lib/deskPart.ts`：寬螢幕才下載的畫面（`ItemsGrid`、`CatalogDesk`、`SheetPlan`）；下載失敗就用手機版。
-- `lib/gridKeys.ts` 是表格按鍵，`lib/tileGrid.ts` 是照片格的方向鍵（`useTileGrid`，格子標 `data-tile`）。
-- 手機與寬螢幕共用同一份元件：`MaterialEditor`（材料頁與面板）、`InspirationViewer`（`beside`）、`PayablesList`、`UninvoicedPayments`。
 - 沒存的內容照舊由 `lib/unsavedEdits.ts` 看著。面板換一筆只改網址的查詢參數，要標 `data-tab-content` 才會先問；看照片的標籤表單也補上，手機上改到一半按下一張不再直接丟掉。
 
 ## 風險

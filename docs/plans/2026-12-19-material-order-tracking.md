@@ -33,12 +33,8 @@
   | 方法 | 路徑 | 說明 |
   |---|---|---|
   | GET | `/api/cases/{id}/material-orders` | `{orders, trades}`；`orders[]` 含 `crewStartsOn`、`warnings`；未到貨在前（預計日早的在前，空白最後），已到貨依到貨日新到舊 |
-  | POST | `/api/cases/{id}/material-orders` | `MaterialOrderInput {item, vendor, note, trade, orderedOn, expectedOn}` → 201 |
-  | PUT | `/api/material-orders/{id}` | 同上 → 200 |
   | POST | `/api/material-orders/{id}/arrived` | 記今天到貨；已到貨 409 |
   | POST | `/api/material-orders/{id}/reopen` | 清除到貨日；未到貨 409 |
-  | DELETE | `/api/material-orders/{id}` | 204 |
-- 前端：`CaseMaterialOrders.tsx`、`lib/materialOrders.ts`（標籤、警示文字、LINE 文字），`todayTasks.ts` 新 focus `materialOrders`，`attention.ts` 旗標與案件卡去處，`inputs.ts` 加 `materialOrderInput`（`frontend_contract_test.go` 對照）。
 - 考慮過：把警示算在 SQL 裡（少一次查詢，但規則分散在 SQL 與前端）。選材的關聯後來由 [確認的選材一鍵下訂](2026-12-22-selections-to-orders.md) 補上。
 
 ## 實作差異

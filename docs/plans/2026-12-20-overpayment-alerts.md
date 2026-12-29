@@ -2,7 +2,6 @@
 
 - 日期：2026-12-20
 - 狀態：完成
-- PR：見 PR 說明
 
 ## 目標
 第 17 輪使用者測試：減價變更單後已收超過合約，只有點進結算單才看得到溢收；全數退款後案件頁仍顯示退款前的已收，和收支頁（退款當負的收入）對不起來。讓設計師在首頁、案件卡、案件頁與收支頁就看到「溢收 NT$ N 待退」，案件頁的「已收」扣掉已退款。
@@ -27,11 +26,6 @@
 - **同一條規則**：溢收待退沿用退款功能的 `domain.RefundableAmount(結算餘額, 已退款)`；批次算（`computeSettlements` 4 次＋退款合計 1 次），案件清單、`openOverpayments`（現金流、年底檢查、新 API）共用，不重寫計算。
 - **封存與已驗收案件**：錢還欠業主，退完之前都提示；首頁資料改從 `GET /api/overpayments` 取，才包含封存案件（首頁案件清單只有未封存案件）。
 - **查詢預算**：案件清單固定多 5 次查詢，不隨案件數增加；首頁查詢數測試加入 `/api/overpayments`。
-
-## 技術設計
-- `store/client_refunds.go`：`withRefunds`（掛在 `queryCasesWithSummary`，封存清單也跑）、`OpenOverpayments`；`OpenOverpayment` 加 `archived`。
-- `httpapi/settlements.go`：`GET /api/overpayments`（設計師登入）。
-- 前端：`lib/settlement.ts`（`netReceived`、`refundedNote`、`overpaymentLabel`、`clientRefundsPath`）、`lib/todayTasks.ts`（`overpayments` 任務）、`lib/attention.ts`（旗標）、`components/case/CaseRefundLine.tsx`、`ReceivablesPage` 溢收待退區、`ClientRefunds` 錨點。
 
 ## 風險
 - 退款後又刪掉減價變更單時業主反而欠款：溢收待退歸零，已收淨額低於合約，照一般待收處理。

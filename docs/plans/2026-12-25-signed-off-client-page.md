@@ -35,7 +35,6 @@
 ## 設計
 - `httpapi/share_todos.go` 的 `askedAfterAcceptance` 是唯一定義；新增待辦種類時決定要不要加進去。沒列入的由 `neverConfirmedTodos` 交給案件頁（`GET /api/cases/{id}` 的 `neverConfirmed`）。
 - `defect_reports.answer_untold`（預設 FALSE，前一版可照跑）、`POST /api/cases/{id}/defect-reports/told` `{ids}`；`GET /api/cases/{id}/acceptance` 多回 `token`。
-- 前端：`ProgressView`、`case/{NeverConfirmed,TellDefectAnswers}.tsx`、`lib/afterAcceptance.ts`。
 
 ## 風險
 - 按了「傳到 LINE」卻沒真的送出，訊息也會消失。

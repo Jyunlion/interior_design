@@ -21,7 +21,6 @@
 ## 技術設計
 - 後端 `store.normalizeReceiptNo` 是單一來源：所有寫入 `receipt_no` 的 API（記錄收款、`PUT /api/payments/{id}/receipt-no`、`PUT /api/payment-records/{id}`）都經過它，再轉一次標準格式。
 - 前端 `lib/receiptNo.ts`：同一規則的 `normalizeReceiptNo`、`useReceiptNoInput`（離開欄位轉格式、送出用轉好的值、提示文字）；「是否開立發票」用 `rememberIssuesInvoices` 記住（工作室頁、收支頁、`useStudioGate` 載入時寫入），沒記住時讀一次 `/api/studio`。
-- `UninvoicedPayments` 回報不分月份時的筆數與每次填好，收支頁據此顯示頁首提示。
 
 ## 風險
 - 既有小寫或沒有「-」的號碼不會被改寫，下次修改該筆時才轉成標準格式。

@@ -20,4 +20,3 @@
 
 ## 設計
 - API：`GET /api/share/{token}` 的報價與請款種類多 `installments`：`{ planned, lines[], current?, paid, thisTime, after, designCredit? }`（`designCredit` 只在工程款請款且合約有折抵設計費時給），`lines` 與款項總覽的 `shareMoneyLine` 同格式。沒有工程款分期時不給。
-- 前端：`InstallmentSchedule`（報價頁條款下方；請款頁最下方，本期底色加左邊線與「本期」徽章）。

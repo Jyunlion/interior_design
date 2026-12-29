@@ -41,7 +41,6 @@
 ## 技術設計
 - `domain/schedule_draft.go`（順序、天數）、`store/schedule_draft.go`、`httpapi/schedule_draft.go`：`GET`／`POST /api/cases/{id}/schedule-draft`、`DELETE /api/cases/{id}/schedule-draft/{key}`。日期在前端算（`lib/scheduleDraft.ts`），畫面 `components/schedule/DraftSheet.tsx`、`DraftBatches.tsx` 延遲載入。
 - 新欄位 `crew_assignments.draft_key`（同一批初稿）；新表 `crew_moves`（每案最近一次單筆改日期前的狀態）。單筆不寫進 `crew_shifts`，因為那張表也決定業主進度頁的「日期有調整」。`PUT /api/schedule/{id}` 多回 `undoKey`，復原沿用 `POST /api/cases/{id}/shift-undo`。
-- `GET /api/schedule/sites` 多回 `unbooked`；`GET /api/cases` 多回 `crewCame`。
 
 ## 風險
 - 過去案件沒回報完工的不算進天數，用得少時多半是估的。

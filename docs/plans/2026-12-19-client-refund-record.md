@@ -2,7 +2,6 @@
 
 - 日期：2026-12-19
 - 狀態：完成
-- PR：見 PR 說明
 
 ## 目標
 減價變更單或業主多匯時，結算單會顯示「溢收金額」，但設計師沒有地方記錄「已經退了多少」，帳目結不清，業主也看不到退款。新增案件層級的退款紀錄（金額、日期、方式、備註），結算單、收支與報表都把退款算進去。
@@ -34,13 +33,8 @@
 - **營業稅**：本項不扣減銷項（#383 已在營業稅期別扣掉）；年底結帳檢查在開立發票時提示「已開發票的款項退款要開銷貨退回或折讓證明單」。
 
 ## 技術設計
-- 資料表（`schema.sql` 結尾，可重複執行）：
-  - `client_refunds (id, case_id → cases ON DELETE CASCADE, refunded_on TEXT, amount BIGINT, method TEXT, note TEXT, created_at TEXT)`
-  - `deleted_client_refunds (id, case_id → cases ON DELETE CASCADE, refund_id, refunded_on, amount, method, note, recorded_at, reason, deleted_at)`
-- `domain/refund.go`：`RefundableAmount(balance, refunded)`、`DueAfterRefunds(dueNow, refunded)`。
 - `store/client_refunds.go`：`CreateClientRefund`（鎖案件列、算目前結算、檢查可退金額）、`DeleteClientRefund`、`listClientRefunds`（依案件）、`openOverpayments`（固定 6 次查詢）、收支／月報／年度用的退款列。
 - `SettlementOverview` 加 `refunds`、`deletedRefunds`、`refundedTotal`、`refundable`；`SettlementRecord` 加 `refunds`、`refundedTotal`（`ForClient` 清掉備註）。
-- API（設計師登入）：`POST /api/cases/{id}/refunds`（201，回傳退款）、`POST /api/refunds/{id}/delete`（body `{reason}`，204）。輸入型別 `ClientRefundInput`、`ClientRefundDeleteInput` 加到 `inputs.ts` 與合約測試。
 - 前端：`components/ClientRefunds.tsx`（結算單頁卡片）、`SettlementStatement` 加 `refunds` 參數、`lib/settlement.ts` 的 `refundMessage`、收支頁／月報／年底檢查／現金流顯示。
 
 ## 追加：溢收說明清楚（#387，2026-12-20）

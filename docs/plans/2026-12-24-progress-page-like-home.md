@@ -41,10 +41,6 @@
 - 急件放在照片上方，不是照片下方：漏掉過期的簽核比晚一點看到照片更傷。
 - 電腦（1024px 以上）進度頁放寬到 1080px：封面左圖右字，收合的區塊排兩欄，打開時佔整列。
 
-## 技術設計
-- 欄位 `cases.client_title`、`cases.client_words`、`photos.client_caption`；`PUT /api/cases/{id}/client-cover`。順延日期用 `crew_shifts.created_at`，不加表。
-- 前端：`lib/todoGroups.ts`（急件與分組）、`lib/homeProgress.ts`（倒數與日期改了）、`lib/shiftClientMessage.ts`、`lib/skippedDays.ts`。
-
 ## 風險
 - 急件最多 2 件，一次過期很多件時其餘在下面那一行，只有件數。
 - 照片說明是設計師自己寫的，系統不檢查是否屬實。

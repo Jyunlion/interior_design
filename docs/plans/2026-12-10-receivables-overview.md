@@ -7,12 +7,9 @@
 
 ## API
 `GET /api/receivables`（需登入）回傳：
-- `month`：台北時間的本月（`YYYY-MM`）
-- `collectedThisMonth`、`collectedLastMonth`：`paid_at` 落在該月的 `paid_amount` 合計（收款日是設計師填的日期，所有案件含封存）
 - `outstanding`、`overdue`：未封存案件中已請款未收的分期金額；逾期依付款期限（預設 `domain.PaymentDueDays` 7 天，可改）
 - `unbilled`：未封存案件的合約金額（確認報價＋已同意變更單）扣掉已請款或已收的分期（已收算實收金額），每案最低 0
 - `receivables`：待收分期，依請款時間由舊到新，含請款天數與狀態
-- `collections`：本月收款明細，新到舊
 
 ## 畫面
 底部導覽「收支」（`/money`），現況見 [home-today-first](2026-12-23-home-today-first.md)；月報、年度總表與匯出後來另外加上。

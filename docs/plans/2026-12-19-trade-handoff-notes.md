@@ -23,10 +23,8 @@
 - 師傅重送完工回報會覆蓋留言與照片；設計師的隱藏狀態保留。
 
 ## 技術設計
-- 資料：`crew_assignments.handoff_note`、`handoff_hidden_at`；`photos.crew_handoff_assignment_id`（新 photo owner `photoOwnerCrewHandoff`）。不新增資料表，備份照既有通用匯出。
 - 上傳沿用 `POST /api/share/{token}/crew-photos`（同一個 blob 路徑），上限改為 `MaxCrewUploads = 10 + 3`；`POST /api/share/{token}/done` 新增 `handoffNote`、`handoffPhotoIds`，只能指定這個連結自己上傳的照片，與完工照片不可重複，完工照片 ≤10、交接照片 ≤3。送出時交接照片改掛 `crew_handoff_assignment_id`、移出完工照片。
 - 分享：`shareCrew.handoff`（自己的留言）與 `previousHandoffs`（`trade`、`crewName`、`doneOn`、`note`、`photoIds`）；照片可見性：自己的交接照片，或同案且符合上面規則、未隱藏的前面工種的交接照片。
-- 設計師：`CrewAssignment.handoff`（`note`、`photoIds`、`hiddenAt`）；`PUT /api/schedule/{id}/handoff-hidden` `{hidden}`。
 - 7 天未掛載的分享上傳清理排除 `crew_handoff_assignment_id`。
 
 ## 風險

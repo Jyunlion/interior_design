@@ -36,6 +36,4 @@
 - 保留款由確切日期改成旬，與其他期別一致；保固起迄日仍在保固卡。
 
 ## API
-- `GET /api/cases/{id}/payments` 多 `outlook: { hidden, estimates: { 期別 id: 日期 } }`。
-- `PUT /api/cases/{id}/payment-outlook`（`{ hidden }`）回傳同一份帳務資料。
 - 分享頁沿用既有的 `expected.on`，隱藏時不給。

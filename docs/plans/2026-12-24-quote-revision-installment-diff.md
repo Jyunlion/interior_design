@@ -44,8 +44,6 @@
 
 - `domain.DiffInstallments`：先用編號配對，再用名稱，最後才用順序；結果放在 `quoteChanges.installments`。
 - `quotes.installment_changes`（JSON 文字，預設空字串）：簽名或被取代時寫入，退回舊版時清掉。草稿與已傳出的版本即時計算。舊版伺服器不讀這欄，可以照常執行。
-- `quotes.shown_installments` 多存請款時機。它和改版功能同一批上線，沒有舊格式的資料。
-- 進度連結的待辦多 `revising`。前端顯示在 `components/InstallmentChanges.tsx`。
 
 ## 風險與限制
 

@@ -38,7 +38,6 @@
 
 ## 技術設計
 
-- 欄位：`cases.handbook`（JSON：兩種讀者的選擇、版次、內容代碼、日期）。
 - 內容由 `frontend/src/lib/handbook.ts` 從空間、軟裝、定案三支既有 API 組成；內容代碼是業主版全部空間的雜湊；附了需求那頁時也算進去。
 - 頁面 `/cases/:id/handbook` 是單獨一包，首頁與案件頁第一次下載不含它。
 

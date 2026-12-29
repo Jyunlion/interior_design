@@ -51,6 +51,4 @@
 ## 技術設計
 
 - 沒有改資料表。`crew_work_orders.terms` 多選填的 `payStages: [{at, percent}]`；詢價項目多 `selectionId`、`material`、`askedMaterial`，存在原本的 JSON。
-- 分期金額在 `domain/pay_stages.go`；選材在 `store/crew_price_materials.go`。師傅連結的 `crew.pay` 多 `stages`、`splitUnknown`、`caseAccepted`。
-- 前端：`lib/payStages.ts`、`lib/claimStages.ts`、`lib/crewPriceMaterials.ts`。
 - 材料算進詢價頁的指紋，舊畫面送出回 409。

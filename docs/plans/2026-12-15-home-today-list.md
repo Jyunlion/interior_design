@@ -19,7 +19,3 @@
 - 點擊：只牽涉一案時直接進該案對應分頁；可以請款多案時到收支頁，該付款到收支頁應付款；其他多案時在首頁篩出相關案件（再點或按「✕」取消）。
 - 業主名稱：業主端動作（確認報價、變更單、驗收、選材、報修、會議紀錄、想調整、回報匯款、到場時間回覆、完成待辦）顯示「案件業主姓名（簽名的人）」，兩者相同或其一空白只顯示一個；師傅與新客動作不變。
 - 首頁原本的「N 筆該付款了」提示併入卡片；備份提醒移到明天提醒之後、改成一般提示底色，自動備份失敗仍是警示色。
-
-## 技術設計
-- 後端：`domain.BillingTriggerQuoteConfirmed`、`CaseMoments`；`milestoneTriggerQuery` 對符合條件的第一期回傳 `quote_confirmed` 並帶最早確認時間；行事曆說明「業主已確認報價」。`Activity.clientName`（一次查詢補上案件業主名）。項目庫起始範本保護在前。
-- 前端：`lib/todayTasks.ts`、`components/TodayTasks.tsx`；`lib/activityActor.ts`；`siteOrder` 保護在前；`quote_confirmed` 的顯示文字。

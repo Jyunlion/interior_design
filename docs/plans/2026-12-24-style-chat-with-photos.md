@@ -36,7 +36,6 @@
 ## 技術設計
 
 - 資料表 `first_meeting_photos`（案件＋圖庫照片一列，兩邊刪除都連帶刪）。
-- `GET /api/cases/{id}/first-meeting` 多 `photos`；`POST /api/cases/{id}/first-meeting/photos` 存結果，只收風格類的需求。
 - 選照片與下結論的規則在 `lib/stylePhotos.ts`，手機草稿在 `lib/stylePhotosDraft.ts`。
 
 ## 後續

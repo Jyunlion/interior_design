@@ -27,10 +27,5 @@
 - 師傅連結分四段：設計師準備變更單 → 等業主決定 → 業主同意／業主沒同意。
 - 傳出時間記最後一次；沒傳出的不算「等業主」天數，也不提醒業主。全部選材都有答案後再加的新選項要重新傳。設計師自己預覽不算傳出。
 
-## 技術設計
-- `share_links.sent_at`（既有連結補成建立時間）、`change_orders.parked_at`、`material_selections.price_settled_at`、`crew_issues.result_dismissed_at`。
-- `POST /api/share-links/{token}/sent`、`POST /api/change-orders/{id}/park`、`PUT /api/cases/{id}/selection-price-settled`、`POST /api/crew-issues/{id}/dismiss-result`。
-- 案件摘要的新欄位併在原本那一次查詢（`store/pending_follow_ups.go`），查詢次數不變。
-
 ## 風險
 - 還原這次以前的備份時沒有傳出時間，還在等業主的舊連結會顯示「還沒傳」，再傳一次即可。

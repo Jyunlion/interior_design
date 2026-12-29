@@ -31,10 +31,6 @@
 - 舊日誌沒有記工班時，用點工回報推算顯示，不回填資料。
 - 舊版前端存檔沒有 `crews`、`captions` 時保留原值。
 
-## 技術設計
-- 欄位：`site_logs.crews`（JSON，空字串是沒記）、`photos.log_position`、`photos.log_caption`；索引 `photos_site_log`。備份自動涵蓋。
-- `lib/siteDiary.ts`（月份、搜尋、跳日期）、`lib/logLater.ts`（交給快速記錄佇列）；日誌分頁延遲載入。
-
 ## 風險
 - 日誌一次讀回整案文字，照片隨捲動載入；每月收合，畫面上只有展開的月份。
 - 日期選擇器與相機只在 Chromium 模擬驗證，沒有實機確認。

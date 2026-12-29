@@ -32,7 +32,6 @@
 
 ## 設計
 - 前端：`components/WanInput.tsx`、`lib/nextCaseStart.ts`（只重算試的那一案，每個開工日加回同一份每日餘額，不呼叫 API）、`lib/nextCase.ts` 的 `basisLines`、`lib/caseLookback.ts` 的 `gapParts`。
-- 後端：`domain/case_lookback.go` 的 `learnedCost` 改用千分比。`GET /api/cases/{id}/lookback` 欄位不變，`changes[].to` 可能差幾十元。
 
 ## 風險
 - 開工日只看半年內的收付，越晚開工，超出半年的錢越多，和圖一樣只看大概。

@@ -28,6 +28,4 @@
 
 ## 技術設計
 - store：`CrewMaterialOrders(ctx, caseID, trade, crewStartsOn)` 一次查詢該案有工種的下訂，Go 端用 `domain.SameTrade` 過濾，並以本人進場日重算警示。
-- httpapi：`shareCrew.materials []shareCrewMaterial{item, note, expectedOn, arrivedOn, lateForCrew}`（`crew_materials.go`），`buildCrew` 多一次查詢，不隨筆數增加。
-- 前端：`ShareCrewMaterial` 型別、`components/share/CrewMaterials.tsx`，`CrewView` 放在叫料之前。
 - 不需 schema 變更、不新增輸入型別。

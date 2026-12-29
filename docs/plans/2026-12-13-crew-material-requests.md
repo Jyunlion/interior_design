@@ -16,7 +16,6 @@
 
 - 師傅連結（kind `crew`，走 `limitShareWrite`）：`POST /api/share/{token}/crew-request-photos`、`POST /api/share/{token}/crew-requests`（`name`、`item`、`quantity`、`neededOn`、`photoIds`），回傳更新後的分享畫面；`shareCrew.requests` 只列這個排程自己的需求與回覆。業主連結（進度、驗收等）完全看不到，照片也只在該師傅連結可看。
 - 設計師：`GET /api/cases/{id}/crew-requests`、`POST /api/crew-requests/{id}/handle`（`reply` 選填）、`POST /api/crew-requests/{id}/reopen`（清掉回覆）。
-- 案件摘要加 `openCrewRequests`（進度連結歸零）；首頁近期動態加 `crew_request`。
 
 ## 畫面
 

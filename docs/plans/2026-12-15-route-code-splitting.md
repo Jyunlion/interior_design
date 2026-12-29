@@ -19,4 +19,3 @@
 
 ## 技術設計
 - `lib/lazyPage.ts`：`lazyPage(importer)` 回傳 lazy 元件並附 `preload()`（失敗靜默）；`loadPage` 在 import 失敗時呼叫 `reloadOnceAfterChunkError`（`sessionStorage` 的 `chunk-reload-at` 記時間）；`whenIdle` 用 `requestIdleCallback`，沒有時退回 2 秒計時。
-- `RequireLogin` 新增選填 `onSignedIn`，確認登入後於閒置時呼叫；`App` 傳入預先載入設計師頁面的函式。

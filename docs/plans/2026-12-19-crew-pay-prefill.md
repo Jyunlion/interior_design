@@ -20,9 +20,5 @@
 - **預設算法**：同師傅同工種上次是點工就預設點工並帶入單價，否則（含工種不同、沒有紀錄、沒填師傅名）預設包工，維持原本行為。
 - **點工走只改工錢的端點**：不改用整筆取代的 `PUT /api/schedule/{id}`（#263 的理由：從首頁資料組整筆會蓋掉別處剛改的內容）。`agreed-pay` 端點多收 `dayRate`：有值時檢查 1～`MaxCrewDayRate`、清掉 `agreed_pay` 並寫入 `day_rate`；同時帶非 0 的 `agreedPay` 回 400。只送 `agreedPay` 時行為與 body 不變。
 
-## 技術設計
-- 後端：`store.CrewAgreedPayInput.DayRate`、`setCrewDayRate`；`crew_pay_quick_edit_test.go`。
-- 前端：`types.ts`／`inputs.ts` 的 `CrewAgreedPayInput` 加 `dayRate`；`api.setCrewAgreedPay(id, agreedPay, dayRate?)`；`lib/expensePrefill.ts` `crewPayExpense`（`ScheduleTab` 的 `expenseLink` 改用）；`lib/crewLabor.ts` `parseDayRate`；`lib/crewPay.ts` `lastPayPerDay`；`CrewPayQuickEdit` 加切換；`TomorrowReminders` 存後同步 `dayRate`。
-
 ## 風險
 - 包工分期付款時「記工資」帶的是剩餘全額，設計師需改成這期金額；金額欄可改，備註寫明議定與已扣。

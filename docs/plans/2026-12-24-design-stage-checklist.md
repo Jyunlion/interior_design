@@ -39,10 +39,7 @@
 7. **問卷要追問的**：第一次見面前，會前準備自動列出並先選好：預算沒填或只寫文字、完工時間沒填、屋況沒填、老屋的漏水壁癌管線、想要的空間、要保留的、風格補充。需求清單已開始列時，後三項不重複。有會議紀錄、提案、報價，或把見面問到的整理成需求後就不再列，除非上次說下次再談。
 
 ## 技術設計
-- `cases.design_steps_skipped`（JSON 陣列）；`PUT /api/cases/{id}/design-stage/skipped` `{step, skipped}` 回傳案件。
-- 案件回應多 `designStage {steps[], next, intakeAnswered}`；`stage.design` 給案件頁與進度連結共用。
 - 判斷用的事實併進「施工範圍」那一次查詢，問卷併進「下一個行程」那一次查詢，查詢數與往返次數都不變。
-- 前端 `lib/designStage.ts`、`components/case/DesignStageBlock.tsx`（延後載入）。
 
 ## 決策
 - 「不需要」用 `cases` 一個欄位存，不加資料表。
