@@ -37,7 +37,7 @@ function ChangesActions({ change, today, tools: { busy, act, settle } }: { chang
           {`LINE 傳給${who}`}
         </LineShareLink>
       ) : (
-        <button type="button" className="button button--line" aria-label={`準備訊息給${who}`} disabled={busy} onClick={() => act(prepare)}>
+        <button type="button" className="button button--primary" aria-label={`準備訊息給${who}`} disabled={busy} onClick={() => act(prepare)}>
           準備訊息
         </button>
       )}

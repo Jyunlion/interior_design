@@ -75,7 +75,7 @@ function WarrantyCheckin({ caseData, warranty, onSent }: Props) {
             傳 LINE 邀業主檢查並報修
           </a>
         ) : (
-          <button type="button" className="button button--line button--small" onClick={() => void prepareLink()}>
+          <button type="button" className="button button--primary button--small" onClick={() => void prepareLink()}>
             準備進度連結
           </button>
         ))

@@ -118,7 +118,7 @@ function CaseFeedback({ caseData }: Props) {
                 LINE 請業主留回饋
               </a>
             ) : (
-              <button type="button" className="button button--line button--small" onClick={() => void prepareLink()}>
+              <button type="button" className="button button--primary button--small" onClick={() => void prepareLink()}>
                 準備進度連結
               </button>
             )}

@@ -322,7 +322,7 @@ function DrawingSheet({ caseData, sheets, at, drawings: { groups, crews, crewVie
             </LineShareLink>
           )}
           {next === 'crew' && crewToTell && (
-            <button type="button" className="button button--line" aria-label={`LINE 傳給師傅：${crewToTell.name}`} onClick={() => change({ askedCrew: crewToTell.assignmentId })}>
+            <button type="button" className="button button--primary" aria-label={`LINE 傳給師傅：${crewToTell.name}`} onClick={() => change({ askedCrew: crewToTell.assignmentId })}>
               LINE 傳給師傅
             </button>
           )}

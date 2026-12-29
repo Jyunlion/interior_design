@@ -274,7 +274,7 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
       )
     }
     return (
-      <button type="button" className={`button ${state === 'unsent' || fixHoldsUp(issue, todayInTaipei()) ? 'button--line' : 'button--secondary'}`} disabled={busy} onClick={() => run(() => shareWithFixer(assignmentId))}>
+      <button type="button" className={`button ${state === 'unsent' || fixHoldsUp(issue, todayInTaipei()) ? 'button--primary' : 'button--secondary'}`} disabled={busy} onClick={() => run(() => shareWithFixer(assignmentId))}>
         {state === 'unsent' ? `LINE 傳給${trade}師傅` : `LINE 再問${trade}師傅`}
       </button>
     )
