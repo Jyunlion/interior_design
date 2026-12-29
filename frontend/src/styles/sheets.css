@@ -1,9 +1,3 @@
-.sheet-case {
-  margin: 0 0 -4px;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
 .sheet-composer:empty {
   display: none;
 }
