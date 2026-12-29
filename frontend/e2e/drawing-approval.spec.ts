@@ -41,7 +41,7 @@ test('client signs a drawing version, then the old link is superseded when the d
     await form.getByRole('button', { name: '送給設計師' }).click()
     await expect(clientPage.getByText('設計師已收到，回覆會寫在這裡。')).toBeVisible()
     await page.goto(`/cases/${caseId}?tab=design`)
-    await page.getByRole('link', { name: /圖面.*業主有 1 則提問/ }).click()
+    await page.getByRole('button', { name: /^圖面.*業主有 1 則提問/ }).click()
     await expect(page.getByText(`圖面的問題：${drawingTitle}`)).toBeVisible()
     await page.getByRole('button', { name: '回覆業主' }).click()
     await page.getByLabel('回覆業主（會顯示在圖面連結）').fill('可以，照這版簽就好')
