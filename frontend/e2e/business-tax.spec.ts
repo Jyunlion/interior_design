@@ -89,7 +89,9 @@ test('5% business tax flows from quote through milestones and change order into 
   const paymentLink = await test.step('designer bills period 1 including the taxed addition', async () => {
     await page.goto(`/cases/${caseId}?tab=payments`)
     const first = page.getByRole('listitem').filter({ hasText: '簽約' })
-    await expect(first.getByText('30%：NT$ 25,200＋追加 NT$ 12,600')).toBeVisible()
+    const sum = first.getByRole('list', { name: '金額怎麼來的' })
+    await expect(sum).toContainText('原本 30% NT$ 25,200')
+    await expect(sum).toContainText('+NT$ 12,600')
     await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 37,800' }).click()
     const requested = first.filter({ hasText: /(還沒|已)傳給業主/ })
     await skipStudioGateIfShown(page, requested)
