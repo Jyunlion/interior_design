@@ -89,6 +89,20 @@ export function stagePercentLine(stage: ProgressStage): string {
   return stage.phase === 'working' && stage.percent ? `約完成 ${stage.percent}%` : ''
 }
 
+export function stageMeasure({ phase, percent }: ProgressStage): number | undefined {
+  switch (phase) {
+    case 'not_started':
+      return 0
+    case 'working':
+      return percent ?? 0
+    case 'finished':
+    case 'accepted':
+      return 100
+    default:
+      return undefined
+  }
+}
+
 export function stageCheckingLine(stage: ProgressStage): string {
   const trades = checkingTrades(stage)
   return stage.phase === 'working' && trades ? `${trades}已回報完工，設計師確認後才算完成` : ''

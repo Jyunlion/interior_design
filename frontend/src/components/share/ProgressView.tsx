@@ -43,6 +43,7 @@ import ShareFold from './ShareFold.tsx'
 import { movingDay } from '../../lib/arrangements.ts'
 import { stageDates } from '../../lib/progressStage.ts'
 import StageCard from './StageCard.tsx'
+import StageTape from './StageTape.tsx'
 import { workedTrades } from '../../lib/warranty.ts'
 import type { UpdateProps } from './updateProps.ts'
 import WarrantyCard from './WarrantyCard.tsx'
@@ -214,6 +215,12 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
   )
   const money = <PaymentOverview money={progress.money} listedTokens={todoTokens} hasAccount={Boolean(studio?.bankAccount)} />
   const handedOver = progress.handoverSignedAt && <p className="notice">{handoverSignedLine(progress.handoverSignedAt)}</p>
+  const newsLine = !accepted && news && (
+    <p className="progress-hero__news">
+      {news}
+      {progress.schedule.length > 0 && <FoldLink to="schedule-chart-title">看新的日期</FoldLink>}
+    </p>
+  )
   const schedule = <ScheduleChart items={progress.schedule} today={today} finishOn={finishOn} />
   const extras = (
     <>
@@ -225,10 +232,13 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
   return (
     <SharedSignerFieldContext.Provider value={signer}>
       <section className="stack progress-page">
-        <ProgressHero token={token} masthead={heading} photo={progress.photo} onOpen={viewing.open}>
+        <ProgressHero token={token} masthead={heading} photo={progress.photo} onOpen={viewing.open} news={newsLine}>
           <div className="progress-hero__stage">
             {accepted ? (
-              <FinishedLines acceptedOn={masthead.period} warranty={warrantyLine(progress)} />
+              <>
+                <FinishedLines acceptedOn={masthead.period} warranty={warrantyLine(progress)} />
+                <StageTape percent={100} />
+              </>
             ) : (
               <>
                 {design && (
@@ -238,12 +248,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
                   </>
                 )}
                 {stage && <StageCard stage={stage} note={warrantyLine(progress)} countdown={design ? '' : finishCountdown(home, today)} className={design ? 'stage-card--quiet' : ''} />}
-                {news && (
-                  <p className="progress-hero__news">
-                    {news}
-                    {progress.schedule.length > 0 && <FoldLink to="schedule-chart-title">看新的日期</FoldLink>}
-                  </p>
-                )}
+                {!stage && design && <StageTape percent={0} />}
               </>
             )}
           </div>

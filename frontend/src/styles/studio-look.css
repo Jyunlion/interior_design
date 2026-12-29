@@ -7,7 +7,7 @@
   font-weight: 700;
 }
 
-.studio-look :is(.quote-cover:not(.quote-cover--cloth) h1, .progress-hero__name > h1, .proposal-hero__plate) {
+.studio-look :is(.quote-cover:not(.quote-cover--cloth) h1, .progress-hero:not(.progress-hero--plain) .progress-hero__name > h1, .proposal-hero__plate) {
   background: var(--cover);
   color: var(--on-cover);
   print-color-adjust: exact;
@@ -26,20 +26,6 @@
 
 .studio-look .proposal-hero__plate :is(p, a) {
   color: inherit;
-}
-
-.studio-look .progress-hero--plain .progress-hero__plate {
-  padding-top: 0;
-  border-bottom-color: var(--cover);
-}
-
-.studio-look .progress-hero--plain .progress-hero__name {
-  margin: 0 -16px 8px;
-}
-
-.studio-look .progress-hero--plain .progress-hero__name > h1 {
-  flex: 1;
-  padding: 2.75rem 16px 0.875rem;
 }
 
 .studio-look .quote-cover--cloth .studio-logo {
