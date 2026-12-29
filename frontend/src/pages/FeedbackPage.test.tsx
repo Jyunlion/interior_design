@@ -53,9 +53,17 @@ describe('FeedbackPage', () => {
     expect(links[1]).toHaveTextContent('未填稱呼')
   })
 
-  it('explains how to collect feedback when there is none', async () => {
-    stubList([])
+  it('leads to the accepted cases when there is none', async () => {
+    const cases = [
+      { id: 4, name: '中山區 王宅', acceptedAt: '2026-12-01T02:00:00Z' },
+      { id: 5, name: '大安區 林宅', acceptedAt: null },
+      { id: 6, name: '信義區 陳宅', acceptedAt: '2026-12-20T02:00:00Z' },
+      { id: 9, name: '範例', acceptedAt: '2026-12-21T02:00:00Z', sample: true },
+    ]
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(url.includes('/cases') ? cases : []), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
     renderPage()
     expect(await screen.findByText(/還沒有業主回饋/)).toBeInTheDocument()
+    const links = within(await screen.findByRole('list', { name: '驗收過的案件' })).getAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/cases/6?tab=punch#case-feedback', '/cases/4?tab=punch#case-feedback'])
   })
 })
