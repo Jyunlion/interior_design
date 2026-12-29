@@ -110,6 +110,21 @@ describe('one send button after a payment request', () => {
     expect(greenSends()).toEqual([])
   })
 
+  it('still asks and requests a later period after several were requested together', async () => {
+    const waiting = period(4, '木作進場', 96000, { trigger: { kind: 'trade_start', trade: '木作', ready: false } })
+    stubPayments({ milestones: [period(3, '簽約', 81000, { trigger: ready }), waiting, period(5, '完工驗收', 72000, { trigger: ready })] })
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^王宅一起請款（2 期）/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '確定請款 2 期' }))
+    await screen.findByText(/^已請款 2 期/)
+    await openStage('木作進場')
+    fireEvent.click(await screen.findByRole('button', { name: '請款這期：木作進場' }))
+    const anyway = await screen.findByRole('button', { name: /^仍要請款/ })
+    await waitFor(() => expect(anyway).toBeEnabled(), { timeout: 2000 })
+    fireEvent.click(anyway)
+    await waitFor(() => expect(greenSends()).toEqual(['傳到 LINE：木作進場 NT$ 96,000']))
+  })
+
   it('keeps the period requested today in green after reloading until it is sent', async () => {
     const earlier = woodwork(requested('2026-12-23T01:00:00Z'))
     stubPayments({ milestones: [earlier], designFees: [designFee({ ...requested(now), trigger: undefined })] })
