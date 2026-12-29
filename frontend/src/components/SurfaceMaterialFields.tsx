@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import type { SurfaceChoice } from '../api/types.ts'
+import SeenBy from './SeenBy.tsx'
 import { choiceSpec, choiceTitle, type FinishDraft, maxSurfaceMaterial, wasteChoices } from '../lib/surfaces.ts'
 
 type Props = { value: FinishDraft; choices: SurfaceChoice[]; near: Set<number>; of: string; onChange: (value: FinishDraft) => void }
@@ -50,7 +51,10 @@ function SurfaceMaterialFields({ value, choices, near, of, onChange }: Props) {
       )}
       {writing && (
         <label className="field">
-          <span>材料或色號（師傅連結看不到）</span>
+          <span>
+            材料或色號
+            <SeenBy who="me" />
+          </span>
           <input className="input" maxLength={maxSurfaceMaterial} value={value.material} placeholder="例：得利 A123 百合白" enterKeyHint="done" onChange={(event) => onChange({ ...value, material: event.target.value })} />
         </label>
       )}

@@ -5,6 +5,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import HelpFold from '../components/HelpFold.tsx'
 import ListImport from '../components/ListImport.tsx'
 import ListQuoteCard from '../components/ListQuoteCard.tsx'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import NoticeStack from '../components/sheet/NoticeStack.tsx'
 import SharedSpecsCard from '../components/sheet/SharedSpecsCard.tsx'
@@ -30,6 +31,12 @@ function linkedSurface(params: URLSearchParams): string | undefined {
   const surface = surfaceKeys.find((key) => key === params.get('surface'))
   return surface && surfaceRowKey({ space: params.get('room') ?? '', surface })
 }
+
+const sampleRows: SketchRow[] = [
+  { name: '客廳 地板', detail: '橡木地板', end: '6.0 坪' },
+  { name: '客廳 牆面', detail: '百合白乳膠漆', end: '12.1 坪' },
+  { name: '主浴 牆面', detail: '霧面灰壁磚', end: '7.5 坪' },
+]
 
 function SurfacesPage() {
   const caseId = Number(useParams().caseId)
@@ -106,15 +113,9 @@ function SurfacesPage() {
   const shared = sharedSurfaceSpecs(rooms)
   const upcoming = firstUnchosen(rooms)
   const help = (
-    <>
-      <p className="hint">
-        連到選材而且業主確認過的，師傅會在自己的連結看到用在哪一面，業主的「定案內容」也會寫。自己寫的材料他們的連結都看不到，帶進報價才會變成項目名稱；要給師傅看請先
-        <Link to={`/cases/${caseId}?tab=selections`}>加到選材</Link>。
-      </p>
-      <HelpFold topic="數量怎麼算">
-        地板和天花＝長 × 寬；牆面＝周長 × 天花高，扣掉門窗；踢腳＝周長，扣掉門寬。1 坪＝3.3058 m²，1 尺＝30.3 cm，都取到小數一位。損耗是裁切會浪費的量：10% 就是扣完之後再乘 1.1，寫多少由你決定，帶進報價的數量已經含損耗。
-      </HelpFold>
-    </>
+    <HelpFold topic="數量怎麼算">
+      地板和天花＝長 × 寬；牆面＝周長 × 天花高，扣掉門窗；踢腳＝周長，扣掉門寬。1 坪＝3.3058 m²，1 尺＝30.3 cm，都取到小數一位。損耗是裁切會浪費的量：10% 就是扣完之後再乘 1.1，寫多少由你決定，帶進報價的數量已經含損耗。
+    </HelpFold>
   )
   return (
     <SheetActions>
@@ -123,12 +124,15 @@ function SurfacesPage() {
         <p className="sheet-case">{caseData?.name}</p>
         <ErrorText message={error} reveal />
         {rooms.length === 0 ? (
-          <>
-            <p className="empty">先量好每個空間，這裡就會列出地板、牆面、天花和踢腳各有多少，再選每一面用什麼材料。</p>
-            <Link className="button button--primary" to={`/cases/${caseId}/measurements`}>
-              去量尺寸
-            </Link>
-          </>
+          <EmptySketch
+            title="還沒量尺寸"
+            rows={sampleRows}
+            action={
+              <Link className="button button--primary" to={`/cases/${caseId}/measurements`}>
+                去量尺寸
+              </Link>
+            }
+          />
         ) : (
           <>
             <div className="desk__side">
@@ -159,7 +163,7 @@ function SurfacesPage() {
               <SharedSpecsCard name="共用面材" shared={shared} />
               <div className="group surface-rooms">
                 {rooms.map((room) => (
-                  <SurfaceRoom key={room.space} room={room} schedule={schedule} rows={editors} shared={shared.specs} startsOpen={opensAll || rooms.length === 1 || room.space === firstLinked} onSave={save} />
+                  <SurfaceRoom key={room.space} caseId={caseId} room={room} schedule={schedule} rows={editors} shared={shared.specs} startsOpen={opensAll || rooms.length === 1 || room.space === firstLinked} onSave={save} />
                 ))}
               </div>
               {!wide && help}
