@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openCrewForm } from './designer.ts'
+import { logIn, openAcceptanceStep, openCrewForm } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, signOnPad, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const items = [{ trade: '拆除', name: '室內拆除', unit: '式', quantity: 1, unitPrice: 30000 }]
@@ -26,6 +26,7 @@ test('client ticks every handover item and signs, then the designer sees it sign
 
   const handoverUrl = await test.step('designer adds a quick-add item and a custom item, then creates the link', async () => {
     await page.goto(`/cases/${caseId}?tab=punch`)
+    await openAcceptanceStep(page, '交屋點交')
     await expect(card).toBeVisible()
     await expect(card.getByRole('list', { name: '點交三步驟' }).locator('[aria-current=step]')).toContainText('列品項')
     await card.getByRole('button', { name: '＋ 大門鑰匙' }).click()
@@ -64,6 +65,7 @@ test('client ticks every handover item and signs, then the designer sees it sign
 
   await test.step('designer sees it signed and the list locked', async () => {
     await page.reload()
+    await openAcceptanceStep(page, '交屋點交')
     await expect(card.getByText(/林美華 已於 .+簽收 2 項，清單已鎖定/)).toBeVisible()
     await expect(card.getByRole('img', { name: '林美華 的簽名' })).toBeVisible()
     await expect(card.getByRole('button', { name: '加入點交清單' })).toHaveCount(0)

@@ -145,6 +145,10 @@ export async function openInstallment(page: Page, name: string) {
   await page.getByRole('button', { name: new RegExp(`^${name}`), expanded: false }).click()
 }
 
+export async function openAcceptanceStep(page: Page, name: '缺失改善' | '業主驗收' | '交屋點交') {
+  await page.getByRole('list', { name: '驗收三步驟' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
+}
+
 export async function openWholeCase(page: Page) {
   await page.getByRole('button', { name: /打開案件概況$/ }).click()
 }

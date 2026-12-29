@@ -97,7 +97,7 @@ function CannotCancel({ caseId, holds, onClose }: { caseId: number; holds: Accep
           </li>
         ))}
       </ul>
-      {!undoable && <p>還要修的地方，記在下面的「缺失」。</p>}
+      {!undoable && <p>還要修的地方，記在「缺失改善」。</p>}
       <button type="button" className="button button--secondary button--small" onClick={onClose}>
         關閉
       </button>
