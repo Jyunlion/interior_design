@@ -437,7 +437,7 @@
 }
 
 .items-desk__keys {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   gap: 4px 20px;
   margin: 0;

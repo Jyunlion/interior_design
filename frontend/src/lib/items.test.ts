@@ -144,23 +144,6 @@ describe('groupByTrade', () => {
     const starter = { id: 2, trade: '拆除', name: '地坪磁磚打除', unit: '坪', unitPrice: 0, brandModel: '', unitCost: 0, useCount: 0 }
     expect(fromCatalog(starter).unitPrice).toBe('')
   })
-
-  it('starts per-ping catalog items at the case area', () => {
-    const catalogItem = { id: 1, trade: '油漆', name: '乳膠漆', unit: '坪', unitPrice: 1200, brandModel: '', unitCost: 0, useCount: 1 }
-    expect(fromCatalog(catalogItem, 32.5).quantity).toBe('32.5')
-    expect(fromCatalog(catalogItem).quantity).toBe('1')
-    expect(fromCatalog({ ...catalogItem, unit: '式' }, 32.5).quantity).toBe('1')
-  })
-
-  it('leaves demolition and wall items off the case area', () => {
-    const catalogItem = { id: 1, trade: '拆除', name: '', unit: '坪', unitPrice: 0, brandModel: '', unitCost: 0, useCount: 0 }
-    for (const name of ['地坪磁磚打除', '隔間牆拆除', '舊天花板拆除', '砌磚牆', '壁面粉光']) {
-      expect(fromCatalog({ ...catalogItem, name }, 28).quantity).toBe('1')
-    }
-    for (const name of ['地坪整平', '天花板乳膠漆', '地面保護工程']) {
-      expect(fromCatalog({ ...catalogItem, name }, 28).quantity).toBe('28')
-    }
-  })
 })
 
 describe('draftMargin', () => {

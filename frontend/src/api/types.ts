@@ -683,6 +683,7 @@ export type SiteLog = {
   photoIds: number[]
   stopReason?: StopReason | ''
   fromIntake?: boolean
+  onlyMe?: boolean
   createdAt: string
   crews?: string[]
   captions?: PhotoCaptions
@@ -696,6 +697,7 @@ export type SiteLogInput = {
   concealedWork: boolean
   photoIds: number[]
   stopReason?: StopReason | ''
+  onlyMe?: boolean
   crews?: string[]
   captions?: PhotoCaptions
 }
@@ -3025,7 +3027,7 @@ export type SelectionsReminder = { lastRemindedAt: string | null; remindCount: n
 
 export type CrewLastPay = { amount: number; trade: string; caseId: number; caseName: string; startsOn: string; perDay?: boolean; fromPriceQuote?: boolean }
 
-export type MilestoneSplitBase = { total: number; basis: '' | 'quote' | 'contract' }
+export type MilestoneSplitBase = { total: number; basis: '' | 'quote' | 'contract'; signedVersion?: number }
 
 export type ChangeOrderBillingPeriod = { number: number; name: string }
 

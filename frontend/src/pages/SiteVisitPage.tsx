@@ -82,7 +82,7 @@ function VisitList({ caseId, visit, ticks, onTick }: Props) {
         </Link>
       )}
       <Link className="visit-walk" to={`/cases/${caseId}/walk`}>
-        看到新的缺失，走一圈邊拍邊記 ›
+        看到新的缺失，逐間拍下來 ›
       </Link>
       <ActionBar
         notice={

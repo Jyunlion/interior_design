@@ -10,14 +10,7 @@ test('importing from schedules puts every scheduled crew in the contacts', async
   await apiCall(page, 'POST', `/cases/${caseId}/schedule`, { trade: '水電', crewName, startsOn: taipeiToday(), endsOn: taipeiDaysFromToday(1), note: '' })
   await page.goto('/crews')
   const importButton = page.getByRole('button', { name: '匯入排過工的' })
-  const more = page.getByRole('button', { name: '更多：師傅通訊錄' })
-  await expect(importButton.or(more)).toBeVisible()
-  if (await more.isVisible()) {
-    await more.click()
-    await page.getByRole('menuitem', { name: '匯入師傅' }).click()
-  } else {
-    await importButton.click()
-  }
+  await importButton.click()
   await expect(page.getByRole('status').filter({ hasText: '已從排程匯入' })).toBeVisible()
   await page.getByRole('link').filter({ hasText: crewName }).click()
   await expect(page).toHaveURL(/\/crews\/\d+$/)

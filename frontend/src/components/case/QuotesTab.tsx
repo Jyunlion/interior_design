@@ -175,7 +175,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
       {caseData.summary && showsContract && <ContractNow summary={caseData.summary} />}
       {quotes && <DocumentQuestions caseId={caseData.id} clientName={caseData.clientName} kind="quote" versions={quotes} onChanged={onChanged} />}
       {shown && (
-        <QuoteCard quote={shown} caseData={caseData} replacedVersion={revisedVersion} blocked={blocked} link={findOpen('quote', shown.id)} today={today}>
+        <QuoteCard quote={shown} caseData={caseData} replacedVersion={revisedVersion} signedVersion={signed?.version ?? 0} blocked={blocked} link={findOpen('quote', shown.id)} today={today}>
           {canRevise ? (
             <button type="button" className="button button--secondary button--small" onClick={() => void handleCreate()}>
               建立新版本報價（複製已確認版）

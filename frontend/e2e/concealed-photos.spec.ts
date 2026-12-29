@@ -33,7 +33,7 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
     await list.getByRole('button', { name: '加入' }).click()
     await expect(list.getByText('師傅在連結裡會看到這 3 項')).toBeVisible()
     await page.getByRole('button', { name: '加入排程' }).click()
-    await expect(page.getByText(/封起來前要拍 0\/3/)).toBeVisible()
+    await expect(page.getByText(/要拍 3 項照片/)).toBeVisible()
     const schedule: { id: number; trade: string }[] = await (await page.request.get(`/api/cases/${caseId}/schedule`)).json()
     const link = await apiCall<{ token: string }>(page, 'POST', `/schedule/${schedule.find((entry) => entry.trade === '防水')?.id}/link`)
     return `/s/${link.token}`
@@ -96,6 +96,7 @@ test('waterproofing is photographed item by item before the tiles cover it, and 
     await gaps.getByRole('link', { name: '補照片' }).click()
     await expect(page.getByText('師傅沒拍的原因：改天補拍')).toBeVisible()
     await page.getByLabel('加照片：管線根部與地排').setInputFiles(photo)
+    await page.locator(`#schedule-${tiler.id}`).getByText(/^還要準備 \d+ 件$/).click()
     await expect(gaps.getByText(/還有 1 項沒拍/)).toBeVisible()
     await page.getByRole('button', { name: '不用拍：門檻收邊' }).click()
     await expect(page.getByText(/封起來前要拍 2\/2/)).toBeVisible()

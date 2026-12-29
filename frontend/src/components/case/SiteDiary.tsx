@@ -22,6 +22,9 @@ function seenByClient(log: SiteLog, progressToken: string | null): string {
   if (log.fromIntake) {
     return '需求調查附件，不列入業主看的進度'
   }
+  if (log.onlyMe) {
+    return '只給自己看'
+  }
   return progressToken === null ? '' : progressToken ? '業主看得到' : '業主還沒有進度連結'
 }
 

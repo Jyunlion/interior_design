@@ -30,11 +30,11 @@ test('designer sees days ahead what a tiler still lacks, chases it from the sche
 
   await test.step('the schedule row names what is missing and offers the message that settles it', async () => {
     await page.goto(`/cases/${created.id}?tab=schedule#schedule-${tiler.id}`)
-    await expect(gaps.getByText('進場前還缺 4 項')).toBeVisible()
+    await expect(gaps.getByText('進場前還缺 3 項')).toBeVisible()
     await expect(gaps.getByText('還沒有圖：地坪磁磚計畫圖')).toBeVisible()
     await gaps.getByRole('button', { name: '圖用 LINE 傳，這案不提醒' }).click()
     await expect(page.getByRole('button', { name: '復原「缺的圖」' })).toBeVisible()
-    await expect(gaps.getByText('進場前還缺 3 項')).toBeVisible()
+    await expect(gaps.getByText('進場前還缺 2 項')).toBeVisible()
     await expect(gaps.getByText('1 項選材還沒傳給業主確認：浴室 壁磚')).toBeVisible()
     await gaps.getByRole('button', { name: /^LINE 問廠商：地磚/ }).click()
     await expect(gaps.getByText('問廠商什麼時候到')).toBeVisible()
@@ -62,8 +62,8 @@ test('designer sees days ahead what a tiler still lacks, chases it from the sche
   await test.step('arrived tiles and a confirmed crew leave nothing on the row', async () => {
     await apiCall(page, 'POST', `/material-orders/${order.id}/arrived`)
     await page.reload()
-    await expect(gaps.getByText('進場前還缺 1 項')).toBeVisible()
     await page.locator(`#schedule-${tiler.id}`).getByRole('button', { name: '傳給師傅' }).click()
+    await expect(gaps).toHaveCount(0)
     const crewLink = await page.locator(`#schedule-${tiler.id}`).getByRole('link', { name: '預覽師傅畫面' }).getAttribute('href')
     const token = (crewLink ?? '').split('/s/')[1]
     await apiCall(page, 'POST', `/share/${token}/confirm`, { name: '阿泥' })

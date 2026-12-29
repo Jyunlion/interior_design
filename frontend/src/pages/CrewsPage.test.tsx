@@ -63,8 +63,7 @@ describe('CrewsPage', () => {
     expect(within(found).getAllByRole('listitem')).toHaveLength(1)
     expect(within(found).getByRole('link', { name: '陳師傅' })).toHaveAttribute('href', '/crews/2')
 
-    fireEvent.click(screen.getByRole('button', { name: '更多：師傅通訊錄' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: '匯入師傅' }))
+    fireEvent.click(screen.getByRole('button', { name: '匯入排過工的' }))
     await vi.waitFor(() => expect(requests.filter((request) => request.endsWith('/import'))).toHaveLength(2))
   })
 
@@ -637,8 +636,8 @@ describe('one crew member', () => {
       </MemoryRouter>,
     )
     const scrolled = stubScroll()
-    const card = await screen.findByRole('region', { name: '師傅我的行程' })
-    fireEvent.click(within(card).getByRole('button', { name: '產生我的行程連結' }))
+    const card = await screen.findByRole('region', { name: '師傅的行程連結' })
+    fireEvent.click(within(card).getByRole('button', { name: '產生行程連結' }))
     const line = await within(card).findByRole('link', { name: '傳到 LINE' })
     await vi.waitFor(() => expect(scrolled).toEqual([line.closest('.share-actions')]))
     expect(requests).toContain('POST /api/crew-contacts/1/schedule-link')
@@ -653,11 +652,11 @@ describe('one crew member', () => {
     expect(within(card).getByText('師傅 12/11 09:30 看過行程')).toBeInTheDocument()
 
     fireEvent.click(within(card).getByRole('button', { name: '停用連結' }))
-    expect(await within(card).findByRole('button', { name: '產生我的行程連結' })).toBeInTheDocument()
+    expect(await within(card).findByRole('button', { name: '產生行程連結' })).toBeInTheDocument()
     expect(requests).toContain('DELETE /api/crew-contacts/1/schedule-link')
   })
 
-  it('calls or sends the schedule from the card, and keeps edit and delete in the menu', async () => {
+  it('calls or sends the schedule from the card, edits from a button and deletes from the menu', async () => {
     const requests: string[] = []
     const detail = { contact: ming, assignments: [], payments: [], paidTotal: 0, unpaidTotal: 0, recentPaid: [], claims: [], payeeSuggestions: [], lastPays: [], workPhotos: [], record: noRecord, statementToken: '', statementOpens: { firstOpenedAt: null, lastOpenedAt: null, openCount: 0 }, latestStatementReply: null, scheduleToken: 'sched1', scheduleLastOpenedAt: null }
     vi.stubGlobal(
@@ -683,8 +682,7 @@ describe('one crew member', () => {
     expect(within(card).getByRole('button', { name: '複製阿明的 LINE ID' })).toBeInTheDocument()
     expect(requests).toEqual(['GET /api/crew-contacts/1'])
 
-    fireEvent.click(within(card).getByRole('button', { name: '更多：阿明' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: '編輯' }))
+    fireEvent.click(within(card).getByRole('button', { name: '編輯阿明' }))
     expect(screen.getByLabelText('師傅')).toHaveValue('阿明')
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     fireEvent.click(screen.getByRole('button', { name: '更多：阿明' }))

@@ -95,7 +95,7 @@ const showableWeeklyPhoto = viewablePhoto + ` AND ` + scenePhotoFilter + ` AND N
 	AND p.punch_item_id IS NULL AND p.punch_fix_item_id IS NULL AND p.change_order_id IS NULL AND p.crew_photo_item_id IS NULL
 	AND p.crew_rework_assignment_id IS NULL AND p.repair_request_id IS NULL
 	AND (p.site_log_id IS NOT NULL OR p.photo_spot_id IS NOT NULL)
-	AND NOT EXISTS (SELECT 1 FROM site_logs l WHERE l.id = p.site_log_id AND (l.concealed_work = 1 OR l.from_intake OR l.stop_reason <> ''))`
+	AND NOT EXISTS (SELECT 1 FROM site_logs l WHERE l.id = p.site_log_id AND (l.concealed_work = 1 OR l.from_intake OR l.only_me OR l.stop_reason <> ''))`
 
 const weeklyPhotoTakenOn = `COALESCE(p.spot_taken_on, (SELECT l.log_date FROM site_logs l WHERE l.id = p.site_log_id), '')`
 
@@ -105,7 +105,8 @@ const weeklyReportJSON = `json_build_object('id', w.id, 'weekNo', w.week_no, 'fr
 			'beforeTakenOn', CASE WHEN b.id IS NULL THEN '' ELSE rp.before_taken_on END) ORDER BY rp.position)
 		FROM weekly_report_photos rp JOIN photos p ON p.id = rp.photo_id
 		LEFT JOIN photos b ON b.id = rp.before_photo_id AND (b.site_log_id IS NOT NULL OR b.photo_spot_id IS NOT NULL)
-		WHERE rp.report_id = w.id AND (rp.uploaded OR p.site_log_id IS NOT NULL OR p.photo_spot_id IS NOT NULL)), '[]'))`
+			AND NOT EXISTS (SELECT 1 FROM site_logs own WHERE own.id = b.site_log_id AND own.only_me)
+		WHERE rp.report_id = w.id AND ` + outsideOwnLogs + ` AND (rp.uploaded OR p.site_log_id IS NOT NULL OR p.photo_spot_id IS NOT NULL)), '[]'))`
 
 const sentWeeklyReportsJSON = `(SELECT COALESCE(json_agg(` + weeklyReportJSON + ` ORDER BY w.sent_at DESC, w.id DESC), '[]') FROM weekly_reports w WHERE w.sent_at IS NOT NULL AND w.case_id = `
 

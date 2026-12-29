@@ -101,14 +101,13 @@ export function followsCaseArea(item: { name: string; unit: string }): boolean {
   return areaUnits.includes(item.unit.trim()) && !notWholeAreaPattern.test(item.name)
 }
 
-export function fromCatalog(item: CatalogItem, areaPing = 0): DraftItem {
-  const useArea = areaPing > 0 && followsCaseArea(item)
+export function fromCatalog(item: CatalogItem, quantity = '1'): DraftItem {
   return {
     key: newKey(),
     trade: item.trade,
     name: item.name,
     unit: item.unit,
-    quantity: useArea ? formatQuantity(Math.round(areaPing * 1000)) : '1',
+    quantity,
     unitPrice: item.unitPrice > 0 ? String(item.unitPrice) : '',
     brandModel: item.brandModel,
     note: '',
@@ -195,12 +194,21 @@ export function isUntouchedBlank(item: DraftItem): boolean {
   return !item.name.trim() && !item.unitPrice.trim() && !item.brandModel.trim() && !item.note.trim() && !item.unitCost?.trim()
 }
 
+export function isUnusedRow(item: DraftItem): boolean {
+  return isUntouchedBlank(item) && item.quantity.trim() === '1' && item.unit.trim() === lumpSumUnit
+}
+
+export function onlyBlankRowsDiffer(before: DraftItem[], after: DraftItem[]): boolean {
+  const [kept, next] = [before, after].map((items) => items.filter((item) => !isUnusedRow(item)))
+  return kept.length === next.length && kept.every((item, index) => item === next[index])
+}
+
 export function duplicateItem(item: DraftItem): DraftItem {
   return { ...item, key: newKey(), selectionId: undefined, selectionPrice: undefined, outlet: undefined, cabinet: undefined, light: undefined, door: undefined, aircon: undefined, surface: undefined }
 }
 
-export function withKeysOf(typed: DraftItem[], saved: DraftItem[]): DraftItem[] {
-  const ordered = clientOrder(typed)
+export function withKeysOf(typed: DraftItem[], saved: DraftItem[], keptBlank = ''): DraftItem[] {
+  const ordered = clientOrder(typed).filter((item) => !isUntouchedBlank(item) || item.key === keptBlank)
   const filled = ordered.filter((item) => !isUntouchedBlank(item))
   if (filled.length !== saved.length || filled.some((item, index) => item.name.trim() !== saved[index].name)) {
     return saved

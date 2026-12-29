@@ -20,10 +20,17 @@ function Editor({ start }: { start: DraftItem[] }) {
 describe('QuoteSpaceGaps', () => {
   it('shows what has no space yet and places named rooms in one tap, with a way back', () => {
     render(<Editor start={toDraftItems([item('主臥衣櫃'), item('全室配線'), item('流理台', '廚房')])} />)
-    expect(screen.getByRole('region', { name: '還沒分空間的項目' })).toHaveTextContent('全室／未分 2 項')
-    fireEvent.click(screen.getByRole('button', { name: '放過去' }))
+    expect(screen.getByRole('region', { name: '還沒標空間的項目' })).toHaveTextContent('還沒標空間 2 項')
+    fireEvent.click(screen.getByRole('button', { name: '標上空間' }))
     expect(screen.getByLabelText('空間')).toHaveTextContent('主臥 - 廚房')
     fireEvent.click(screen.getByRole('button', { name: '復原' }))
     expect(screen.getByLabelText('空間')).toHaveTextContent('- - 廚房')
+  })
+
+  it('only asks about the named rooms in a quote that uses no spaces', () => {
+    render(<Editor start={toDraftItems([item('浴室防水'), item('全室配線')])} />)
+    const region = screen.getByRole('region', { name: '還沒標空間的項目' })
+    expect(region).toHaveTextContent('這一項做在這裡嗎？')
+    expect(region).not.toHaveTextContent('還沒標空間')
   })
 })

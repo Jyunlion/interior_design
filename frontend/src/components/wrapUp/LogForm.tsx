@@ -68,7 +68,7 @@ function LogForm({ site, skipKey, onSaved, onClose }: Props) {
         </div>
       )}
       <p className="hint">
-        {crews.length > 0 && `在場：${crews.join('、')}。`}業主看得到日誌和照片。<Link to={`/cases/${caseId}/site-logs/${log ? `${log.id}/edit` : 'new'}`}>加照片、改在場的人</Link>
+        {crews.length > 0 && `在場：${crews.join('、')}。`}業主看得到日誌和照片。<Link to={`/cases/${caseId}/site-logs/${log && !log.onlyMe ? `${log.id}/edit` : 'new'}`}>加照片、改在場的人</Link>
       </p>
       <ErrorText message={error} reveal />
       <div className="wrap-row__actions">

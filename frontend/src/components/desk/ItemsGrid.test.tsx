@@ -117,6 +117,23 @@ describe('the item table on a wide screen', () => {
     await waitFor(() => expect(cell(1, '數量')).toHaveFocus())
   })
 
+  it('takes back a row added by Enter once it is left without anything typed', async () => {
+    await open([named('木作', '天花板'), named('油漆', '批土')])
+    focus(1, '單價')
+    press('Enter')
+    await waitFor(() => expect(cell(2, '項目')).toHaveFocus())
+    expect(names()).toEqual(['木作:天花板', '木作:', '油漆:批土'])
+    focus(3, '項目')
+    await waitFor(() => expect(names()).toEqual(['木作:天花板', '油漆:批土']))
+    focus(1, '單價')
+    press('Enter')
+    await waitFor(() => expect(cell(2, '項目')).toHaveFocus())
+    type('櫃體')
+    focus(3, '項目')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(names()).toEqual(['木作:天花板', '木作:櫃體', '油漆:批土'])
+  })
+
   it('hides cost until asked, and shows it when the page points at a bad cost', async () => {
     await open([named('木作', '天花板', { unitCost: '700' }), named('木作', '櫃體', { unitCost: '7.5' })])
     expect(screen.queryByRole('columnheader', { name: '成本單價' })).toBeNull()

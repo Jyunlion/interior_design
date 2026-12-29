@@ -347,7 +347,7 @@ function ChangeOrderPage() {
   }
 
   function applyUnit(key: string, match: CatalogItem) {
-    setDrafts(drafts.map((item) => (item.key === key ? applyCatalogMatch(item, match, 0) : item)))
+    setDrafts(drafts.map((item) => (item.key === key ? applyCatalogMatch(item, match, { areaPing: 0, spaces: [] }) : item)))
   }
 
   function settleCrewResult() {

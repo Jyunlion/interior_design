@@ -45,10 +45,15 @@ type PairablePhoto struct {
 const scenePhotoFilter = `NOT p.is_reference AND p.expense_id IS NULL AND p.transfer_milestone_id IS NULL
 	AND p.crew_request_assignment_id IS NULL AND p.crew_claim_assignment_id IS NULL AND p.crew_issue_assignment_id IS NULL`
 
-const pairablePhotoFilter = scenePhotoFilter + `
+const outsideOwnLogs = `NOT EXISTS (SELECT 1 FROM site_logs own WHERE own.id = p.site_log_id AND own.only_me)`
+
+const pairablePhotoFilter = scenePhotoFilter + ` AND ` + outsideOwnLogs + `
 	AND (p.site_log_id IS NOT NULL OR p.change_order_id IS NOT NULL OR p.punch_item_id IS NOT NULL
 	     OR p.punch_fix_item_id IS NOT NULL OR p.selection_id IS NOT NULL OR p.crew_assignment_id IS NOT NULL
 	     OR p.photo_spot_id IS NOT NULL)`
+
+const pairOutsideOwnLogs = `NOT EXISTS (SELECT 1 FROM photos p JOIN site_logs own ON own.id = p.site_log_id
+	WHERE p.id IN (before_after_pairs.before_photo_id, before_after_pairs.after_photo_id) AND own.only_me)`
 
 func beforeAfterSpace(space string) (string, error) {
 	space = strings.TrimSpace(space)
@@ -107,6 +112,10 @@ func (s *Store) ListBeforeAfterPairs(ctx context.Context, caseID int64) ([]Befor
 	return s.CaseBeforeAfterPairs(ctx, caseID)
 }
 
+func (s *Store) ClientBeforeAfterPairs(ctx context.Context, caseID int64) ([]BeforeAfterPair, error) {
+	return s.queryBeforeAfterPairs(ctx, s.db, `case_id = ? AND `+pairOutsideOwnLogs, caseID)
+}
+
 func (s *Store) listBeforeAfterPairs(ctx context.Context, scope caseScope) (byCase[BeforeAfterPair], error) {
 	where, args := scope.filter("case_id")
 	pairs, err := s.queryBeforeAfterPairs(ctx, s.db, where, args...)
@@ -116,7 +125,7 @@ func (s *Store) listBeforeAfterPairs(ctx context.Context, scope caseScope) (byCa
 func (s *Store) PhotoInBeforeAfter(ctx context.Context, caseID, photoID int64) (bool, error) {
 	var found bool
 	err := s.db.QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM before_after_pairs WHERE case_id = ? AND (before_photo_id = ? OR after_photo_id = ?))`,
+		`SELECT EXISTS (SELECT 1 FROM before_after_pairs WHERE case_id = ? AND (before_photo_id = ? OR after_photo_id = ?) AND `+pairOutsideOwnLogs+`)`,
 		caseID, photoID, photoID).Scan(&found)
 	if err != nil {
 		return false, fmt.Errorf("check before-after photo: %w", err)

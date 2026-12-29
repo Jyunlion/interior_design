@@ -90,7 +90,7 @@ func (s *Store) lastLogsOfDay(ctx context.Context, day string) ([]WrapUpSite, er
 	sites := []WrapUpSite{}
 	err := eachRow(ctx, s.db, "logs of the day",
 		`SELECT `+siteLogColumns+`, (SELECT c.name FROM cases c WHERE c.id = case_id) FROM site_logs
-		 WHERE id IN (SELECT MAX(l.id) FROM site_logs l JOIN `+realCases+` c ON c.id = l.case_id WHERE c.archived_at IS NULL AND l.log_date = ? AND NOT l.from_intake GROUP BY l.case_id)
+		 WHERE id IN (SELECT DISTINCT ON (l.case_id) l.id FROM site_logs l JOIN `+realCases+` c ON c.id = l.case_id WHERE c.archived_at IS NULL AND l.log_date = ? AND NOT l.from_intake ORDER BY l.case_id, l.only_me, l.id DESC)
 		 ORDER BY case_id`, []any{day},
 		func(row rowScanner) error {
 			site := WrapUpSite{PhotoIDs: []int64{}}

@@ -42,7 +42,7 @@ export function fitForStory(text: string): boolean {
 }
 
 function logsBetween(logs: SiteLog[], from: string, to: string): SiteLog[] {
-  return logs.filter((log) => !log.fromIntake && from <= log.logDate && log.logDate <= to).sort((a, b) => a.logDate.localeCompare(b.logDate) || a.id - b.id)
+  return logs.filter((log) => !log.fromIntake && !log.onlyMe && from <= log.logDate && log.logDate <= to).sort((a, b) => a.logDate.localeCompare(b.logDate) || a.id - b.id)
 }
 
 function sentences(log: SiteLog): string[] {

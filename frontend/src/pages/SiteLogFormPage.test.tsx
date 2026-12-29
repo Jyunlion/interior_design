@@ -37,7 +37,7 @@ describe('SiteLogFormPage editing', () => {
       const url = String(input)
       if (init?.method === 'PUT') {
         expect(url).toContain('/api/site-logs/5')
-        expect(JSON.parse(String(init.body))).toEqual({ logDate: '2026-12-08', summary: '浴室防水', concealedWork: false, photoIds: [], stopReason: '', captions: {} })
+        expect(JSON.parse(String(init.body))).toEqual({ logDate: '2026-12-08', summary: '浴室防水', concealedWork: false, onlyMe: false, photoIds: [], stopReason: '', captions: {} })
         return Promise.resolve(jsonResponse(log))
       }
       return Promise.resolve(jsonResponse(url.endsWith('/site-logs') ? [log] : []))
@@ -333,7 +333,7 @@ describe('SiteLogFormPage phrases', () => {
     expect(screen.getByRole('button', { name: '天候（下雨／颱風）' }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
     await screen.findByText(/^案件頁/)
-    expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], stopReason: 'weather', captions: {} }])
+    expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, onlyMe: false, photoIds: [], stopReason: 'weather', captions: {} }])
   })
 
   it('warns without blocking when a crew reported workers on the stopped day', async () => {
@@ -365,7 +365,7 @@ describe('SiteLogFormPage phrases', () => {
     fireEvent.click(screen.getByRole('button', { name: '天候（下雨／颱風）' }))
     fireEvent.click(screen.getByRole('button', { name: '儲存日誌' }))
     await screen.findByText(/^案件頁/)
-    expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, photoIds: [], stopReason: 'weather', captions: {} }])
+    expect(bodies).toEqual([{ logDate: '2026-12-08', summary: '浴室放水', concealedWork: false, onlyMe: false, photoIds: [], stopReason: 'weather', captions: {} }])
   })
 })
 

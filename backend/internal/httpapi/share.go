@@ -1084,7 +1084,7 @@ func (a *api) getSharePhoto(w http.ResponseWriter, r *http.Request) {
 
 func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	if link.Kind == store.SharePeer {
-		return photo.CaseID == link.CaseID
+		return photo.CaseID == link.CaseID && !photo.InOwnLog
 	}
 	if link.Kind == store.ShareCrew && photo.CrewClaimAssignmentID != nil && *photo.CrewClaimAssignmentID == link.TargetID {
 		return photo.CaseID == link.CaseID
@@ -1099,7 +1099,7 @@ func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	case store.ShareChangeOrder:
 		return photo.ChangeOrderID != nil && *photo.ChangeOrderID == link.TargetID
 	case store.ShareProgress:
-		return (photo.SiteLogID != nil && !photo.FromIntake) || photo.ClientUpload
+		return (photo.SiteLogID != nil && !photo.FromIntake && !photo.InOwnLog) || photo.ClientUpload
 	case store.ShareAcceptance:
 		return photo.PunchItemID != nil || photo.ForDefectReport
 	case store.ShareSelections:

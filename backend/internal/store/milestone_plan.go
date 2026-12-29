@@ -18,8 +18,9 @@ const (
 )
 
 type MilestoneSplitBase struct {
-	Total int64      `json:"total"`
-	Basis SplitBasis `json:"basis"`
+	Total         int64      `json:"total"`
+	Basis         SplitBasis `json:"basis"`
+	SignedVersion int64      `json:"signedVersion,omitempty"`
 }
 
 type PlannedQuote struct {
@@ -53,7 +54,11 @@ func (s *Store) PlannedQuote(ctx context.Context, caseID int64) (PlannedQuote, e
 }
 
 func (q PlannedQuote) SplitBase() MilestoneSplitBase {
-	return MilestoneSplitBase{Total: q.Total + q.SignedChanges, Basis: q.Basis}
+	base := MilestoneSplitBase{Total: q.Total + q.SignedChanges, Basis: q.Basis}
+	if q.Basis == SplitBasisContract {
+		base.SignedVersion = q.Version
+	}
+	return base
 }
 
 func (q PlannedQuote) Reconcile(payments []PaymentMilestone) *domain.InstallmentReconciliation {

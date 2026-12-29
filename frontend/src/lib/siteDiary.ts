@@ -47,6 +47,7 @@ export function searchLogs(logs: SiteLog[], words: string, schedule: CrewAssignm
       ...crewsThere(log, schedule),
       ...Object.values(log.captions ?? {}),
       log.concealedWork ? '隱蔽工程' : '',
+      log.onlyMe ? '只給自己看' : '',
       log.stopReason ? `停工 ${stopReasonLabel(log.stopReason)}` : '',
     ]
       .join('\n')

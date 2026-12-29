@@ -27,6 +27,7 @@ type Props = {
   allowDeduction: boolean
   measured: boolean
   flagged: boolean
+  quantityFrom: string
   landed: boolean
   alerted: ItemField | null
   onUpdate: (key: string, patch: Partial<DraftItem>) => void
@@ -38,7 +39,7 @@ type Props = {
 const noProps = {}
 const noRef = () => undefined
 
-function GridRow({ item, id, position, first, last, fields, catalog, units, rooms, allowDeduction, measured, flagged, landed, alerted, onUpdate, onPickCatalog, onAct, onDiscount }: Props) {
+function GridRow({ item, id, position, first, last, fields, catalog, units, rooms, allowDeduction, measured, flagged, quantityFrom, landed, alerted, onUpdate, onPickCatalog, onAct, onDiscount }: Props) {
   const { key } = item
   const issues = checkedFields.map((field) => ({ field, text: cellIssue(item, field, allowDeduction) })).filter(({ text }) => text)
   const alertText = alerted ? fieldIssue(item, alerted, allowDeduction) : ''
@@ -117,10 +118,11 @@ function GridRow({ item, id, position, first, last, fields, catalog, units, room
   const inputs = fields.map((field) => (
     <td key={field} data-field={field} className={cellState(field)}>
       {cell(field)}
-      {field === 'name' && (flagged || item.deduction || detail || usual > 0 || messages.length > 0) && (
+      {field === 'name' && (flagged || quantityFrom || item.deduction || detail || usual > 0 || messages.length > 0) && (
         <div id={notesId} className="items-grid__notes">
           {item.deduction && <span className="badge badge--warning">減項</span>}
           {flagged && <span className="badge badge--warning">請檢查數量</span>}
+          {quantityFrom && <span className="items-grid__detail">數量是{quantityFrom === '整案坪數' ? quantityFrom : `${quantityFrom}算的`}</span>}
           {detail && <span className="items-grid__detail">{listDetailText(detail)}</span>}
           {usual > 0 && <span className="items-grid__detail">只降給這位客人，平常 {formatMoney(usual)}</span>}
           {messages.map((text) => (

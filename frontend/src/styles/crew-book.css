@@ -191,6 +191,13 @@
   overflow-wrap: anywhere;
 }
 
+.crew-namecard__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
 .crew-namecard__trades {
   font-size: 1rem;
 }

@@ -22,12 +22,13 @@ import {
 import { gridAction, historyAction, isSaveKey, tabStep } from '../../lib/gridKeys.ts'
 import type { ItemGroup } from '../../lib/itemGroups.ts'
 import { changedPlace, goBack, goForward, record, startHistory } from '../../lib/itemHistory.ts'
-import { blankItem, draftAmount, insertInSiteOrder, sectionOf, type DraftItem, type ItemField } from '../../lib/items.ts'
+import { blankItem, draftAmount, insertInSiteOrder, isUnusedRow, sectionOf, type DraftItem, type ItemField } from '../../lib/items.ts'
 import { itemSpaceChoices, measuredSpace } from '../../lib/itemSpaces.ts'
 import { addPasted, belowHeader, fillCells, hasOwnTrade, isSure, parseTable, pasteBase, pasteTarget, pasteUndo, readLines, readSetup, type PasteBase, type PasteSetup, type PasteUndo } from '../../lib/pasteItems.ts'
 import { useDialogKeys } from '../../lib/useDialogKeys.ts'
 import { revealField } from '../../lib/reveal.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
+import HelpFold from '../HelpFold.tsx'
 import MeasurementPicker from '../MeasurementPicker.tsx'
 import GridRow, { type RowAct } from './GridRow.tsx'
 import MarginCell from './MarginCell.tsx'
@@ -48,6 +49,7 @@ export type ItemsGridProps = {
   spaces: Measurement[]
   allowDeduction: boolean
   needsCheck?: (item: DraftItem) => boolean
+  sourceOf: (item: DraftItem) => string
   landed: string[]
   request: CellRequest | null
   tools: ReactNode
@@ -116,7 +118,9 @@ function MeasureSheet({ item, spaces, onPick, onClose }: { item: DraftItem; spac
   )
 }
 
-function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spaces, allowDeduction, needsCheck, landed, request, tools, empty, onChange, onPasted, onPickCatalog, onDuplicate, onRemove, onWorkOn, onStuck, onTravel, onDiscount }: ItemsGridProps) {
+const leftRowMs = 250
+
+function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spaces, allowDeduction, needsCheck, sourceOf, landed, request, tools, empty, onChange, onPasted, onPickCatalog, onDuplicate, onRemove, onWorkOn, onStuck, onTravel, onDiscount }: ItemsGridProps) {
   const id = useId()
   const [showCost, setShowCost] = useState(false)
   const [costAskedBy, setCostAskedBy] = useState(0)
@@ -359,8 +363,18 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
     const at = placeOf(event.target)
     if (at) {
       settle(at)
+      window.setTimeout(dropUnused, leftRowMs, at.key)
     }
   }
+
+  const dropUnused = useLatestCallback((key: string) => {
+    const item = items.find((candidate) => candidate.key === key)
+    const row = root.current?.querySelector(`[data-row="${key}"]`)
+    const busy = !document.hasFocus() || row?.contains(document.activeElement) || document.querySelector('[aria-modal="true"]')
+    if (row && item && !busy && items.length > 1 && isUnusedRow(item)) {
+      onChange(items.filter((other) => other !== item))
+    }
+  })
 
   function pasteInto(event: ClipboardEvent) {
     const at = placeOf(event.target)
@@ -559,6 +573,7 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
                     allowDeduction={allowDeduction}
                     measured={spaces.length > 0}
                     flagged={needsCheck?.(item) ?? false}
+                    quantityFrom={sourceOf(item)}
                     landed={landed.includes(item.key)}
                     alerted={request?.alerts[item.key] ?? null}
                     onUpdate={typeInto}
@@ -590,36 +605,38 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
           </table>
         </div>
       )}
-      <p id={`${id}-keys`} className="items-desk__keys">
-        <span>
-          <kbd>Enter</kbd> 下一列
+      <HelpFold topic="快捷鍵與貼上 Excel">
+        <span id={`${id}-keys`} className="items-desk__keys">
+          <span>
+            <kbd>Enter</kbd> 下一列
+          </span>
+          <span>
+            <kbd>Ctrl</kbd>
+            <kbd>Z</kbd> 復原
+          </span>
+          <span>
+            <kbd>Ctrl</kbd>
+            <kbd>S</kbd> 儲存
+          </span>
+          <span>
+            <kbd>=6000*2</kbd> 直接算
+          </span>
+          <span>
+            <kbd>Alt</kbd>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd> 移動這列
+          </span>
+          <span>
+            <kbd>Shift</kbd>
+            <kbd>F10</kbd> 更多動作
+          </span>
+          <span>
+            <kbd>Esc</kbd>
+            <kbd>Tab</kbd> 離開表格
+          </span>
+          <span>可直接貼上 Excel 的表格</span>
         </span>
-        <span>
-          <kbd>Ctrl</kbd>
-          <kbd>Z</kbd> 復原
-        </span>
-        <span>
-          <kbd>Ctrl</kbd>
-          <kbd>S</kbd> 儲存
-        </span>
-        <span>
-          <kbd>=6000*2</kbd> 直接算
-        </span>
-        <span>
-          <kbd>Alt</kbd>
-          <kbd>↑</kbd>
-          <kbd>↓</kbd> 移動這列
-        </span>
-        <span>
-          <kbd>Shift</kbd>
-          <kbd>F10</kbd> 更多動作
-        </span>
-        <span>
-          <kbd>Esc</kbd>
-          <kbd>Tab</kbd> 離開表格
-        </span>
-        <span>可直接貼上 Excel 的表格</span>
-      </p>
+      </HelpFold>
       {choosingTrade && (
         <TradeSheet
           title={choosingTrade === 'new' ? '加工種' : 'row' in choosingTrade ? `「${choosingTrade.row.name.trim() || '這一項'}」移到` : `「${choosingTrade.section}」整組改成`}

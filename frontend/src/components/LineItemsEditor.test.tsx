@@ -349,10 +349,11 @@ describe('LineItemsEditor', () => {
     fireEvent.click(sheet.getByRole('button', { name: /^乳膠漆/ }))
     fireEvent.click(sheet.getByRole('button', { name: '完成（3）' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('已加入 3 項')
+    expect(screen.getByLabelText('數量')).toHaveAttribute('placeholder', '未填')
+    expect(screen.getAllByText('未填數量')).toHaveLength(1)
     expect(within(screen.getByRole('region', { name: '油漆' })).getByText('乳膠漆')).toBeInTheDocument()
     expect(screen.queryByText(/未命名/)).not.toBeInTheDocument()
-    expect(screen.getByText('合計').textContent).toContain('NT$ 43,000')
+    expect(screen.getByText('合計').textContent).toContain('NT$ 38,000')
   })
 
   it('suggests library items while typing a name and fills the row from the picked one', async () => {

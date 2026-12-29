@@ -89,6 +89,8 @@ import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
 import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
 import CrewReadinessGaps from './CrewReadinessGaps.tsx'
+import SentAlong from './SentAlong.tsx'
+import VisitRest from './VisitRest.tsx'
 import CrewRosterCopy from './CrewRosterCopy.tsx'
 import SiteKeys from '../keys/SiteKeys.tsx'
 import { MoveInCard } from './lazyMoveIn.ts'
@@ -111,7 +113,7 @@ import { photoUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
 import { formatDay, formatDayRange } from '../../lib/dateText.ts'
 import { scheduleAnchor } from '../../lib/casePlaces.ts'
-import { withoutDrawingUpdates, withoutRepeatedGaps, nothingMissingText } from '../../lib/readinessGaps.ts'
+import { withoutCrewGap, withoutDrawingUpdates, withoutRepeatedGaps, nothingMissingText } from '../../lib/readinessGaps.ts'
 import type { FindOpen } from '../../lib/useLinkOpens.ts'
 import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 import { beforeSigning } from '../../lib/attention.ts'
@@ -654,10 +656,10 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
 
   return (
     <form ref={form} className="card stack" onSubmit={submit}>
-      {contacts.length > 0 ? (
+      {contacts.length > 0 && (
         <label className="field">
           <span>從師傅通訊錄選</span>
-          <select className="input" value="" onChange={(e) => pickContact(e.target.value)}>
+          <select className="input" value={pickedContact(contacts, input)} onChange={(e) => pickContact(e.target.value)}>
             <option value="">選擇師傅，自動填入工種與電話</option>
             {contactsByTrade(contacts).map((group) => (
               <optgroup key={group.trade} label={group.trade}>
@@ -670,10 +672,6 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
             ))}
           </select>
         </label>
-      ) : (
-        <Link className="button button--quiet button--small" to="/crews">
-          建立師傅通訊錄，排程時直接選 ›
-        </Link>
       )}
       <div className="grid-2">
         <label className="field">
@@ -813,6 +811,12 @@ function AssignmentForm({ caseId, calendar, crews, contacts, photoLists, workSta
   )
 }
 
+function pickedContact(contacts: CrewContact[], { crewName, trade }: CrewAssignmentInput): string {
+  const listed = contactsByTrade(contacts).flatMap((group) => group.contacts.map((contact) => ({ trade: group.trade, contact })))
+  const picked = crewName.trim() && listed.find((entry) => entry.contact.name === crewName.trim() && sameTrade(entry.trade, trade))
+  return picked ? `${picked.contact.id}|${picked.trade}` : ''
+}
+
 function payAmountOf(text: string, max: number): number | null | undefined {
   if (!text.trim()) {
     return null
@@ -932,7 +936,7 @@ function useCrewFold(assignmentId: number, startsOpen: boolean) {
   const [choice, setChoice] = useState<OpenChoice | null>(null)
   const linked = linksToVisit(hash, assignmentId)
   const open = linked && choice?.visit !== visit ? true : (choice?.open ?? startsOpen)
-  return { open, toggle: () => setChoice({ visit, open: !open }), keepOpen: () => setChoice({ visit, open: true }) }
+  return { open, linked, toggle: () => setChoice({ visit, open: !open }), keepOpen: () => setChoice({ visit, open: true }) }
 }
 
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
@@ -955,11 +959,16 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
   const navigate = useNavigate()
   const unseen = unseenOf(assignment, readiness)
   const tellsChanges = unseen !== '' || Boolean(assignment.dateChange && !past)
-  const missing = unseen ? withoutDrawingUpdates(readiness) : readiness
+  const waiting = unseen ? withoutDrawingUpdates(readiness) : readiness
+  const crewGap = waiting?.gaps.find((gap) => gap.kind === 'crew')
+  const neverAsked = crewGap !== undefined && !crewGap.sent
+  const ahead = assignment.doneAt === null && !past && (group === 'coming' || neverAsked)
+  const missing = ahead ? withoutCrewGap(waiting) : waiting
   const status = past && !assignment.doneAt && shared.has('overdue') ? '' : crewStatus(assignment, findOpen, past, unseen !== '')
   const changesSeen = changesSeenText(assignment)
   const waitsForPhone = waitsForPhoneConfirm(assignment, today)
   const askedInReadiness = Boolean(missing?.gaps.some((gap) => gap.kind === 'crew'))
+  const askText = neverAsked ? '還沒請師傅確認進場' : '師傅還沒確認進場'
   const tape = visitTape(assignment, calendar, today)
   const inProgress = group === 'now' || group === 'resting'
   const sharing = linkToken !== '' || reply !== null || news !== null
@@ -988,7 +997,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
 
   const fold = crewFold(assignment, crews, today, unseen, missing, shared)
   const [startsOpen] = useState(fold === null || justAdded || startOrder)
-  const { open, toggle, keepOpen } = useCrewFold(assignment.id, startsOpen)
+  const { open, linked, toggle, keepOpen } = useCrewFold(assignment.id, startsOpen)
   const folded = fold !== null && !open
   const toggleFold = useGuardedClose(item, toggle)
 
@@ -1196,6 +1205,18 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
     </p>
   )
 
+  const insurance = assignmentInsuranceWarning(assignment, today)
+  const readinessGaps = <CrewReadinessGaps caseData={caseData} readiness={missing} crewStatus={status} others={saysAsked(shared)} phoneConfirm={waitsForPhone ? { visitId: assignment.id, who, onChanged: () => void run(() => Promise.resolve()) } : undefined} onChanged={onReminded} />
+  const payAndPhotos = (
+    <>
+      {assignment.agreedPay === null && !assignment.dayRate && (
+        <CrewPayQuickEdit crew={assignment} who={who} sendsElsewhere onSaved={() => run(() => Promise.resolve())} />
+      )}
+      <CrewWorkOrders assignment={assignment} who={who} run={run} startsOpen={startOrder} offered={!past && assignment.doneAt === null} asking={decidingExtras} onSaved={sendToCrew} onSend={openMessage} />
+      <CrewPhotoChecklist assignment={assignment} run={run} />
+    </>
+  )
+
   return (
     <li ref={item} id={scheduleAnchor(assignment.id)} tabIndex={-1} className={itemClass} style={tapeStyle} hidden={hidden}>
       {foldRow ?? <div className="row">{heading}</div>}
@@ -1204,10 +1225,10 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       <ClashLines clashes={clashes} caseId={assignment.caseId} />
       {!askedInReadiness && (waitsForPhone || assignment.confirmedByPhone) && assignment.doneAt === null ? (
         <PhoneConfirm visitId={assignment.id} who={who} byPhone={assignment.confirmedByPhone === true} onChanged={() => void run(() => Promise.resolve())}>
-          <p className={statusClass(assignment, past)}>{status || (saysAsked(shared) ? '進場確認' : '師傅還沒確認進場')}</p>
+          <p className={statusClass(assignment, past)}>{status || (saysAsked(shared) ? '進場確認' : askText)}</p>
         </PhoneConfirm>
       ) : (
-        status && !askedInReadiness && <p className={statusClass(assignment, past)}>{status}</p>
+        (status || (ahead && crewGap)) && !askedInReadiness && <p className={statusClass(assignment, past)}>{status || askText}</p>
       )}
       {assignment.takeOver && (
         <Suspense fallback={null}>
@@ -1225,29 +1246,6 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       <PhotoLinks ids={assignment.photoIds} srcFor={photoUrl} alt={`${assignment.trade}完工照片`} />
       <CrewDoneReview assignment={assignment} run={run} />
       {assignment.nextTrade && <NextTradeNotify quiet={!assignment.doneConfirmedAt} key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
-      {foot}
-      {confirm}
-      <CrewReadinessGaps caseData={caseData} readiness={missing} crewStatus={status} others={saysAsked(shared)} phoneConfirm={waitsForPhone ? { visitId: assignment.id, who, onChanged: () => void run(() => Promise.resolve()) } : undefined} onChanged={onReminded} />
-      <InsuranceWarningLine assignment={assignment} listedBelow={othersUninsured} />
-      {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
-      <AgreedPay assignment={assignment} shared={shared} />
-      <PhoneAgreements
-        place={{ visitId: assignment.id, contactId: 0 }}
-        crewName={assignment.crewName}
-        visit={assignment}
-        agreements={assignment.phoneAgreements ?? []}
-        startsOpen={recordingCall}
-        hiddenWhenEmpty
-        onClosed={() => setRecordingCall(false)}
-        onChanged={() => void run(() => Promise.resolve())}
-      />
-      <CrewLaborDays assignment={assignment} run={run} />
-      {assignment.agreedPay === null && !assignment.dayRate && (
-        <CrewPayQuickEdit crew={assignment} who={who} sendsElsewhere onSaved={() => run(() => Promise.resolve())} />
-      )}
-      <CrewWorkOrders assignment={assignment} who={who} run={run} startsOpen={startOrder} offered={!past && assignment.doneAt === null} asking={decidingExtras} onSaved={sendToCrew} onSend={openMessage} />
-      <CrewPhotoChecklist assignment={assignment} run={run} />
-      <CrewHandoffReview assignment={assignment} run={run} />
       {reply && (
         <ShareActions
           reveal
@@ -1269,11 +1267,44 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
           previewLabel="預覽師傅畫面"
           onClose={stopSharing}
           message={payOnly && pendingOrders.length > 0 ? workOrderMessage(assignment, pendingOrders, shareUrl(linkToken)) : payOnly ? agreedPayMessage(assignment, terms, shareUrl(linkToken)) : crewMessage(assignment, shareUrl(linkToken), linkWork, withPay, linkSelections, linkDrawings)}
-          extra={payChoice}
+          extra={
+            <>
+              {!payOnly && <SentAlong assignment={assignment} onSave={(input) => run(() => visitsApi.updateCrewAssignment(assignment.id, input))} />}
+              {payChoice}
+            </>
+          }
           onShared={payOnly ? undefined : () => void run(() => rememberDatesTold(assignment))}
           undoable
         />
       )}
+      {foot}
+      {confirm}
+      {!ahead && readinessGaps}
+      {(!ahead || insurance?.level === 'danger') && <InsuranceWarningLine assignment={assignment} listedBelow={othersUninsured} />}
+      {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
+      {!ahead && <AgreedPay assignment={assignment} shared={shared} />}
+      <PhoneAgreements
+        place={{ visitId: assignment.id, contactId: 0 }}
+        crewName={assignment.crewName}
+        visit={assignment}
+        agreements={assignment.phoneAgreements ?? []}
+        startsOpen={recordingCall}
+        hiddenWhenEmpty
+        onClosed={() => setRecordingCall(false)}
+        onChanged={() => void run(() => Promise.resolve())}
+      />
+      <CrewLaborDays assignment={assignment} run={run} />
+      {ahead ? (
+        <VisitRest assignment={assignment} missing={missing} forced={linked || decidingExtras || startOrder}>
+          {readinessGaps}
+          {insurance?.level !== 'danger' && <InsuranceWarningLine assignment={assignment} listedBelow={othersUninsured} />}
+          <AgreedPay assignment={assignment} shared={shared} />
+          {payAndPhotos}
+        </VisitRest>
+      ) : (
+        payAndPhotos
+      )}
+      <CrewHandoffReview assignment={assignment} run={run} />
     </li>
   )
 }
