@@ -29,6 +29,8 @@ Report per item, besides what `wf-autopilot` step 2 asks: PR, and minutes for de
 
 ## Checks a new feature must be registered in
 
+This is the 「交件前檢查」 list that `wf-autopilot` refers to: when the full suite or CI catches something a lane could have caught, add a row here.
+
 | Change | Check |
 |---|---|
 | Form or draft | `unsavedEdits.test.ts`, `typingGuards.test.ts` |
