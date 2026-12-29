@@ -1,16 +1,5 @@
 .share-page--crew .doc-header {
-  display: flow-root;
   padding: 12px 0 10px;
-}
-
-.share-page--crew .doc-header > .large-text-toggle {
-  float: right;
-  margin: -8px 0 4px 12px;
-}
-
-.share-page--crew .doc-header h1,
-.share-page--crew .doc-header__address {
-  margin: 0;
 }
 
 .crew-share:focus,

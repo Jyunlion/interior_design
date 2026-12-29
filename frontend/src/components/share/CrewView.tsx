@@ -156,7 +156,7 @@ function SiteRules({ crew }: { crew: ShareCrew }) {
     return null
   }
   return (
-    <section className="notice notice--warning site-rules" aria-label="工地須知">
+    <section className="card site-rules" aria-label="工地須知">
       <h2>工地須知</h2>
       {crew.workHours && (
         <p>

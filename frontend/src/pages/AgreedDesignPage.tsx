@@ -18,7 +18,7 @@ function AgreedDesignPage() {
   useStudioLook(loaded?.view.color)
 
   if (!loaded) {
-    return <ShareLoading failure={failure} onRetry={retry} />
+    return <ShareLoading token={token} title="還沒有定案內容" failure={failure} onRetry={retry} />
   }
   const { view, progress, extra: agreed } = loaded
   return (

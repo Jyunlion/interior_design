@@ -7,7 +7,7 @@ import { spaceChoices } from '../../lib/roomOffers.ts'
 import { formatDateTime } from '../../lib/format.ts'
 import type { OpenRow } from '../../lib/openRows.ts'
 import { openRowsText } from '../../lib/openRowsText.ts'
-import { aboutList } from '../../lib/questionWords.ts'
+import { aboutList, askAnytime } from '../../lib/questionWords.ts'
 import { loadLocalListReply, saveLocalListReply } from '../../lib/localDrafts.ts'
 import { revealHeading } from '../../lib/reveal.ts'
 import { revealRoom } from '../../lib/revealRoom.ts'
@@ -256,7 +256,6 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
         fold={fold}
         revised={Boolean(compared)}
         guided={editing && awaiting && !compared}
-        hint={editing && !introduced && lines.length > 0}
         notes={notes}
         onNote={editing ? (id, note) => setNotes({ ...notes, [id]: note }) : undefined}
       />
@@ -333,7 +332,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
           {asked ? '想再補充，或改成確認' : '想補充，或有地方要改'}
         </button>
       )}
-      {questions && !unsent && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} question={aboutList} onUpdated={onUpdated} />}
+      {questions && !unsent && <ClientRequestSection token={token} requests={questions.items} changeOrders={[]} canRequest={questions.canAsk} question={awaiting && !asked ? aboutList : askAnytime} onUpdated={onUpdated} />}
       {awaiting && confirmed && (
         <details>
           <summary>

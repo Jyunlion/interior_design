@@ -73,7 +73,7 @@ test('the air conditioning plan estimates sizes, agrees with the outlet list, go
     await question.getByLabel('想問什麼').fill('客廳會不會很吵？')
     await question.getByLabel('您的姓名').fill('林小姐')
     await question.getByRole('button', { name: '送給設計師' }).click()
-    await expect(clientPage.getByText('設計師已收到，會再跟您確認。')).toBeVisible()
+    await expect(clientPage.getByText('設計師已收到，回覆會寫在這裡。')).toBeVisible()
     await clientPage.getByLabel('您的姓名').fill('林小姐')
     await clientPage.getByRole('button', { name: '確認定好的 1 項' }).click()
     await expect(clientPage.getByRole('heading', { name: '冷氣配置表（第 1 版）' })).toBeVisible()

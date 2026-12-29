@@ -122,7 +122,7 @@ describe('client documents on the progress link', () => {
     render(<ProgressView masthead={{ caseName: '林宅', address: '', period: '' }} token="prog" progress={progress} onUpdated={() => {}} />)
 
     expect(screen.getByRole('heading', { name: '#2 改超耐磨地板' })).toBeInTheDocument()
-    expect(screen.getByText(/請用設計師在 LINE 傳給您的「變更單簽認連結」/)).toBeInTheDocument()
+    expect(screen.getByText('這份變更單還在等您回覆。')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '前往回覆' })).toHaveAttribute('href', '/s/co-token')
     expect(screen.queryByRole('button', { name: '我同意這份變更' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '我不同意' })).not.toBeInTheDocument()

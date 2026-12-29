@@ -30,17 +30,25 @@ function NoteText({ saved, typed }: { saved: string; typed: string | undefined }
 function ClientListRow({ title, label, example, saved, typed, mark, undecided, onNote, children }: Props) {
   const [open, setOpen] = useState(false)
   const writing = open && Boolean(onNote)
+  const noted = Boolean((typed ?? saved).trim())
   return (
     <li className="client-row">
       <div className="client-row__body">
-        {(mark || undecided) && (
-          <span className="client-row__marks">
-            {mark && <span className="badge badge--warning">{mark === 'new' ? '新加的' : '改過'}</span>}
-            {undecided && <span className="badge badge--warning">還沒定</span>}
+        <div className="client-row__text">
+          {(mark || undecided) && (
+            <span className="client-row__marks">
+              {mark && <span className="badge badge--warning">{mark === 'new' ? '新加的' : '改過'}</span>}
+              {undecided && <span className="badge badge--warning">還沒定</span>}
+            </span>
+          )}
+          {children}
+          {!writing && <NoteText saved={saved} typed={onNote && typed} />}
+        </div>
+        {onNote && (
+          <span className="client-row__cue no-print" aria-hidden="true">
+            {open ? '收起' : noted ? '改備註' : '＋ 備註'}
           </span>
         )}
-        {children}
-        {!writing && <NoteText saved={saved} typed={onNote && typed} />}
         {onNote && <button type="button" className="client-row__tap" aria-expanded={open} aria-label={`${saved || typed ? '修改備註' : '寫備註'}：${title}`} onClick={() => setOpen(!open)} />}
       </div>
       {writing && (

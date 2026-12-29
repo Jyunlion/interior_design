@@ -13,12 +13,11 @@ type Props<L> = {
   fold: OpenRooms
   revised: boolean
   guided: boolean
-  hint: boolean
   notes: Record<string, string>
   onNote?: (id: number, note: string) => void
 }
 
-function ClientListRooms<L extends { id: number; space: string }>({ desk, rooms, fold, revised, guided, hint, notes, onNote }: Props<L>) {
+function ClientListRooms<L extends { id: number; space: string }>({ desk, rooms, fold, revised, guided, notes, onNote }: Props<L>) {
   const id = useId()
   const spaces = rooms.map(({ space }) => space)
   const allOpen = spaces.every((space) => fold.open.includes(space))
@@ -37,14 +36,12 @@ function ClientListRooms<L extends { id: number; space: string }>({ desk, rooms,
 
   return (
     <>
-      {(foldable || hint) && (
+      {foldable && (
         <div className="client-rooms__bar no-print">
-          <p className="muted">{[guided && long && `共 ${spaces.length} 間，看過 ${seen} 間`, hint && '點一項就能寫備註'].filter(Boolean).join('。')}</p>
-          {foldable && (
-            <button type="button" className="button button--quiet button--small" onClick={() => fold.show(allOpen ? [] : spaces)}>
-              {allOpen ? '全部收合' : '全部展開'}
-            </button>
-          )}
+          {guided && long && <p className="muted">共 {spaces.length} 間，看過 {seen} 間</p>}
+          <button type="button" className="button button--quiet button--small" onClick={() => fold.show(allOpen ? [] : spaces)}>
+            {allOpen ? '全部收合' : '全部展開'}
+          </button>
         </div>
       )}
       {rooms.map(({ space, lines, marks, changes }, index) => {

@@ -78,10 +78,7 @@ function NextStepCard({ progress }: { progress: string }) {
 
 function NextStep() {
   const { token, here } = useProgressVisit()
-  if (token) {
-    return here ? null : <NextStepCard progress={token} />
-  }
-  return <p className="muted no-print">還有其他事要回覆的話，請打開設計師傳給您的進度連結。</p>
+  return token && !here ? <NextStepCard progress={token} /> : null
 }
 
 export function SkipForNow() {

@@ -53,7 +53,6 @@ test('a client who finds a wrong size sends the table back without agreeing, and
     await expect(clientPage.getByRole('region', { name: '設計師的修改' })).toContainText('改成「寬 200')
     await clientPage.getByRole('button', { name: '確認這份櫃體表' }).click()
     await expect(clientPage.getByRole('heading', { name: '櫃體表（第 1 版）' })).toBeInViewport()
-    await expect(clientPage.getByText('還有其他事要回覆的話，請打開設計師傳給您的進度連結。')).toBeVisible()
     await clientPage.goto(`/s/${crewToken}`)
     await expect(clientPage.getByText('業主已確認').first()).toBeVisible()
     await page.reload()

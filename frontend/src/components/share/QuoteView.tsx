@@ -60,6 +60,7 @@ type OpeningProps = { quote: Quote; revision?: Revision; onSeeChanges: () => voi
 function QuoteOpening({ quote, revision, onSeeChanges, onSeeLeftOut, onSign }: OpeningProps) {
   const waiting = quote.status === 'sent'
   const { versionDiff, exclusions = [] } = quote
+  const blocked = quote.expired || quote.designCreditOutdated || revision !== undefined
   return (
     <div className="quote-opening">
       <p className="row">
@@ -84,7 +85,7 @@ function QuoteOpening({ quote, revision, onSeeChanges, onSeeLeftOut, onSign }: O
         <p className="notice notice--warning">設計委託單已換新版，折抵金額和這份報價不同，請等設計師更新報價後再簽。</p>
       )}
       {versionDiff && waiting && (
-        <button type="button" className="quote-opening__changes" onClick={onSeeChanges}>
+        <button type="button" className={`quote-opening__changes${blocked ? ' quote-opening__changes--calm' : ''}`} onClick={onSeeChanges}>
           {wholeAmounts(totalDeltaText(versionDiff.totalDelta))}
           <span className="no-print">，看改了什麼</span>
         </button>

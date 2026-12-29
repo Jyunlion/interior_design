@@ -62,7 +62,7 @@ describe('DesignAgreementView', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderView({}, { canAsk: true, items: [answered] })
     expect(screen.getByText('設計師回覆：可以')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '先問設計師' }))
+    fireEvent.click(screen.getByRole('button', { name: '簽名前先問設計師' }))
     expect(screen.queryByLabelText('位置（選填）')).toBeNull()
     fireEvent.change(screen.getByLabelText('想問什麼'), { target: { value: '圖什麼時候好？' } })
     fireEvent.change(screen.getAllByLabelText('您的姓名')[0], { target: { value: '王太太' } })

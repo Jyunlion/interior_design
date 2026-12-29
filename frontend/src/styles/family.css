@@ -1,21 +1,5 @@
-.family {
-  display: grid;
-  gap: 8px;
-  padding-block: 8px 12px;
-}
-
-.family__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 8px;
-  margin-right: -12px;
-}
-
-.family__head h2 {
-  margin: 0;
-  font-size: 1.0625rem;
+.family .share-fold__title {
+  margin-right: auto;
 }
 
 .family__names {
@@ -136,6 +120,7 @@
   display: block;
   margin: -8px -12px -12px;
   padding: 8px 12px 12px;
+  cursor: pointer;
 }
 
 .selection-option > .family-like {

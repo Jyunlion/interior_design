@@ -96,7 +96,7 @@ type ChangeOrderViewProps = UpdateProps & {
 function ReplyElsewhere({ order }: { order: ChangeOrder }) {
   return (
     <div className="notice notice--action stack no-print">
-      <p>這份變更單還在等您回覆。請用設計師在 LINE 傳給您的「變更單簽認連結」同意或不同意。</p>
+      <p>這份變更單還在等您回覆{!order.shareToken && '，請用設計師在 LINE 傳給您的「變更單簽認連結」同意或不同意'}。</p>
       {order.shareToken && (
         <DocumentLink className="button button--primary button--small" token={order.shareToken}>
           前往回覆
