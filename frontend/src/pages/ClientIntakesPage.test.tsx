@@ -131,7 +131,7 @@ describe('ClientIntakesPage', () => {
     const calls = stubApi([{ ...emptyBoard, leads: [submittedLead] }], [submitted])
     renderPage('/intakes?open=4')
     fireEvent.click(await screen.findByRole('button', { name: '約好了，記時間' }))
-    fireEvent.change(screen.getByLabelText('見面日期'), { target: { value: '2026-12-28' } })
+    fireEvent.change(screen.getByLabelText(/^見面日期/), { target: { value: '2026-12-28' } })
     fireEvent.click(screen.getByRole('button', { name: '記下見面時間' }))
     await waitFor(() => expect(calls.find(({ method, url }) => method === 'PUT' && url.endsWith('/meeting'))?.body).toEqual({ meetingOn: '2026-12-28', meetingAt: '' }))
     expect(screen.queryByRole('button', { name: '儲存筆記' })).toBeNull()

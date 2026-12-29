@@ -84,7 +84,7 @@ describe('CaseListPage first day guide', () => {
   it('greets a brand-new account with a primary button and three linked steps', async () => {
     stubApi({})
     renderHome()
-    expect(await screen.findByRole('link', { name: '新增第一個案件' })).toHaveAttribute('href', '/cases/new')
+    expect(await screen.findByRole('link', { name: '新客人來了，先記下來' })).toHaveAttribute('href', '/cases/new')
     const [studio, newCase, quote] = stepRows()
     expect(studio).toHaveTextContent('填工作室資料與匯款帳號')
     expect(studio).toHaveTextContent('還沒做')
@@ -92,7 +92,7 @@ describe('CaseListPage first day guide', () => {
     expect(within(newCase).getByRole('link')).toHaveAttribute('href', '/cases/new')
     expect(quote).toHaveTextContent('新增案件後就能開始做報價')
     expect(within(quote).queryByRole('link')).toBeNull()
-    expect(screen.getByRole('link', { name: '還沒見過客戶？從新客需求調查開始' })).toHaveAttribute('href', '/intakes')
+    expect(screen.getByRole('link', { name: /^傳需求調查給新客/ })).toHaveAttribute('href', '/intakes')
     expect(screen.queryByText('還沒有案件，先新增一個吧。')).toBeNull()
     expect(screen.queryByText('先填工作室資料，業主連結才會有抬頭與匯款帳號。')).toBeNull()
   })
@@ -100,7 +100,7 @@ describe('CaseListPage first day guide', () => {
   it('marks the studio step done once contact and bank account are saved', async () => {
     stubApi({ studio: filledStudio })
     renderHome()
-    await screen.findByRole('link', { name: '新增第一個案件' })
+    await screen.findByRole('link', { name: '新客人來了，先記下來' })
     expect(stepRows()[0]).toHaveTextContent('已完成')
   })
 
@@ -108,7 +108,7 @@ describe('CaseListPage first day guide', () => {
     stubApi({ cases: [makeCase(7)], studio: filledStudio })
     renderHome()
     await screen.findByRole('list', { name: '第一天三步驟' })
-    expect(screen.queryByRole('link', { name: '新增第一個案件' })).toBeNull()
+    expect(screen.queryByRole('link', { name: '新客人來了，先記下來' })).toBeNull()
     const [, newCase, quote] = stepRows()
     expect(newCase).toHaveTextContent('已完成')
     expect(within(quote).getByRole('link')).toHaveAttribute('href', '/cases/7?tab=quotes')
@@ -150,7 +150,7 @@ describe('CaseListPage first day guide', () => {
     stubApi({ archived: [makeCase(3)] })
     renderHome()
     expect(await screen.findByText('還沒有案件，先新增一個吧。')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: '新增第一個案件' })).toBeNull()
+    expect(screen.queryByRole('link', { name: '新客人來了，先記下來' })).toBeNull()
   })
 
   it('opens a sample case from the guide with one request, however often it is tapped', async () => {
@@ -181,7 +181,7 @@ describe('CaseListPage first day guide', () => {
   it('still greets a new account that only has the sample case', async () => {
     stubApi({ cases: [{ ...makeCase(9, { confirmedQuoteTotal: 1_000_000 }), sample: true }] })
     renderHome()
-    expect(await screen.findByRole('link', { name: '新增第一個案件' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '新客人來了，先記下來' })).toBeInTheDocument()
     expect(stepRows()[1]).toHaveTextContent('還沒做')
     expect(screen.getByRole('link', { name: /案件9/ })).not.toHaveTextContent('等業主')
     expect(screen.queryByText(/所有案件/)).toBeNull()

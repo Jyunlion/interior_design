@@ -14,7 +14,7 @@ function entry(leads: Lead[] | null, failed = false) {
       <LeadsEntry leads={leads} failed={failed} today="2026-12-22" />
     </MemoryRouter>,
   )
-  const link = screen.getByRole('link', { name: /^洽談中的客人/ })
+  const link = screen.getByRole('link', { name: /^(洽談中的客人|傳需求調查給新客)/ })
   expect(link).toHaveAttribute('href', '/intakes')
   return link
 }
@@ -27,11 +27,11 @@ describe('LeadsEntry', () => {
   })
 
   it('says when everyone is waited for', () => {
-    expect(entry([{ ...lead, waitingFor: 'client' }])).toHaveTextContent('都在等對方回覆')
+    expect(entry([{ ...lead, waitingFor: 'client' }])).toHaveTextContent('都不用你處理')
   })
 
   it('invites to send the questionnaire when there is nobody', () => {
-    expect(entry([])).toHaveTextContent('洽談中的客人 傳需求調查給新客')
+    expect(entry([])).toHaveTextContent('傳需求調查給新客')
   })
 
   it('says that the progress did not load instead of looking empty', () => {

@@ -50,7 +50,7 @@ describe('App', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     render(<App />)
-    expect(await screen.findByRole('link', { name: '新增第一個案件' })).toHaveAttribute('href', '/cases/new')
+    expect(await screen.findByRole('link', { name: '新客人來了，先記下來' })).toHaveAttribute('href', '/cases/new')
   })
 
   it('opens a client share link through its lazily loaded page without a designer session check', async () => {
