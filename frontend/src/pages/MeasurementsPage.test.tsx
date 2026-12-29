@@ -50,7 +50,7 @@ describe('MeasurementsPage', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderPage()
 
-    expect(await screen.findByText(/現場量好各空間/)).toBeInTheDocument()
+    expect(await screen.findByText(/還沒有量好的空間/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '儲存丈量' })).toBeNull()
     pickRoom('客廳')
 

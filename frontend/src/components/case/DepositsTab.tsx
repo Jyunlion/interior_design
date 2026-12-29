@@ -4,6 +4,7 @@ import type { Case, Deposit, DepositInput } from '../../api/types.ts'
 import { depositExpenseDraft, depositPayees, depositTotals, depositWithheld } from '../../lib/deposits.ts'
 import { formatMoney, formatNearDate, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ActionBar from '../ActionBar.tsx'
+import EmptySketch, { type SketchRow } from '../EmptySketch.tsx'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import Money from '../Money.tsx'
@@ -20,6 +21,11 @@ import { expensesApi } from '../../api/expenses.ts'
 import { errorMessage } from '../../api/request.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
+
+const sampleRows: SketchRow[] = [
+  { name: '裝修保證金', detail: '付給管委會・5/20 前退回', end: 'NT$ 50,000', done: false },
+  { name: '電梯保護押金', detail: '4/2 已退回', end: 'NT$ 10,000', done: true },
+]
 
 function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () => void }) {
   const [deposits, setDeposits] = useState<Deposit[]>([])
@@ -87,7 +93,7 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
           />
         </OpenedForm>
       )}
-      {loaded && deposits.length === 0 && !adding && <p className="empty">還沒有押金。裝修保證金記在這裡，到期沒退會提醒你。</p>}
+      {loaded && deposits.length === 0 && !adding && <EmptySketch title="還沒有押金" rows={sampleRows} />}
       {deposits.length > 0 && (
         <ul className="group">
           {[...deposits].sort((a, b) => Number(Boolean(a.refundedOn)) - Number(Boolean(b.refundedOn))).map((deposit) => (

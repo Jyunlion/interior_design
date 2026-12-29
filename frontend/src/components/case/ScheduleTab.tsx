@@ -60,6 +60,7 @@ import { pendingWorkOrders, workOrderMessage } from '../../lib/workOrders.ts'
 import { sameTrade } from '../../lib/tradeKey.ts'
 import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
 import ActionBar from '../ActionBar.tsx'
+import ScheduleSketch from '../schedule/ScheduleSketch.tsx'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import NextTradeNotify from '../NextTradeNotify.tsx'
@@ -392,7 +393,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
           </Link>
         </p>
       )}
-      {assignments?.length === 0 && !showsForm && calledOff.length === 0 && <p className="empty">還沒有排程。排好各工種進場日，一鍵把日期和地址傳給師傅。</p>}
+      {assignments?.length === 0 && !showsForm && calledOff.length === 0 && <ScheduleSketch />}
       {assignments?.some(({ draftKey }) => draftKey) && (
         <Suspense fallback={null}>
           <DraftBatches caseId={caseData.id} visits={assignments} justCreated={newDraft} onRemoved={datesShifted} />

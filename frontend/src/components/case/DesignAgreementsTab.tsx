@@ -5,6 +5,7 @@ import type { Case, DesignAgreement } from '../../api/types.ts'
 import { formatNearDate, formatNearDateTime } from '../../lib/format.ts'
 import { openedLabel } from '../../lib/linkOpens.ts'
 import ActionBar from '../ActionBar.tsx'
+import EmptySketch, { type SketchRow } from '../EmptySketch.tsx'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -37,6 +38,12 @@ function statusLabel(agreement: DesignAgreement): string | undefined {
   return agreement.expired ? '已過期' : undefined
 }
 
+const sampleRows: SketchRow[] = [
+  { name: '簽約', detail: '3/2 已收', end: 'NT$ 45,000', done: true },
+  { name: '平面圖定稿', detail: '還沒請款', end: 'NT$ 60,000', done: false },
+  { name: '施工圖交付', detail: '還沒請款', end: 'NT$ 45,000', done: false },
+]
+
 function DesignAgreementsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [agreements, setAgreements] = useState<DesignAgreement[] | null>(null)
   const [error, setError] = useState('')
@@ -65,7 +72,7 @@ function DesignAgreementsTab({ caseData, onChanged }: { caseData: Case; onChange
   return (
     <section className="stack">
       <ErrorText message={error} />
-      {agreements?.length === 0 && <p className="empty">還沒有設計委託單。開始畫圖前先傳給業主簽，簽好後設計費各期會自動列進帳務。</p>}
+      {agreements?.length === 0 && <EmptySketch title="還沒有設計委託單" rows={sampleRows} />}
       {agreements && <DocumentQuestions caseId={caseData.id} clientName={caseData.clientName} kind="design_agreement" versions={agreements} onChanged={onChanged} />}
       {agreements && agreements.length > 0 && (
         <ul className="group">

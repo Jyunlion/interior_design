@@ -1,6 +1,7 @@
 .empty-sketch {
   display: grid;
   gap: 12px;
+  max-width: 608px;
 }
 
 .empty-sketch__title {

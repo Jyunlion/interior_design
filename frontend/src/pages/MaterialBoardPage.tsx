@@ -1,14 +1,16 @@
 import { useMemo } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { api } from '../api/client.ts'
 import { materialsApi } from '../api/materials.ts'
 import { spacesApi } from '../api/spaces.ts'
 import type { CaseSpaces, Material, Proposal, ProposalOption } from '../api/types.ts'
 import BoardEditor, { type BoardOwner } from '../components/board/BoardEditor.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import EmptySketch from '../components/EmptySketch.tsx'
+import SketchTiles, { type SketchTile } from '../components/SketchTiles.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { type BoardSource, caseSource, librarySource, schemeSource, spaceSource } from '../lib/materialBoard.ts'
-import { materialsPath } from '../lib/materials.ts'
+import { materialsPath, newMaterialPath } from '../lib/materials.ts'
 import { chosenOption } from '../lib/proposals.ts'
 import { spacePath, spacesPath } from '../lib/spacePaths.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
@@ -61,6 +63,20 @@ function backFrom(caseId: number, space: string, proposalId: number, from: strin
   return from === 'selections' ? `/cases/${caseId}?tab=selections` : spacesPath(caseId)
 }
 
+const sampleTiles: SketchTile[] = [
+  { fill: 'repeating-linear-gradient(90deg, #c89f72 0 22px, #b98e60 22px 24px)', name: '地板' },
+  { fill: 'conic-gradient(from 90deg at 2px 2px, #a5aaa8 25%, #8d9391 0) 0 0 / 30px 30px', name: '主浴壁磚' },
+  { fill: 'repeating-linear-gradient(90deg, #7a5539 0 22px, #6a472d 22px 24px)', name: '電視櫃' },
+  { fill: '#9cae9a', name: '主牆色' },
+]
+
+function whereToAdd(caseId: number, proposalId: number) {
+  if (proposalId) {
+    return { to: `/proposals/${proposalId}`, label: '去提案加照片' }
+  }
+  return caseId === 0 ? { to: newMaterialPath, label: '＋ 新增材料' } : { to: `/cases/${caseId}?tab=selections`, label: '去選材加照片' }
+}
+
 function MaterialBoardPage() {
   const caseId = Number(useParams().caseId ?? 0)
   const [params, setParams] = useSearchParams()
@@ -74,6 +90,7 @@ function MaterialBoardPage() {
   const source = board?.source
   const empty = source && source.pieces.length === 0 && source.colors.length === 0
   const error = found.error || owner.error
+  const start = whereToAdd(caseId, proposalId)
 
   return (
     <main className="page page--with-bar page--wide desk desk--right board-page">
@@ -81,7 +98,18 @@ function MaterialBoardPage() {
       {board?.caseName && <p className="sheet-case">{board.caseName}</p>}
       <ErrorText message={error} />
       {!error && (!board || !owner.value) && <p className="muted">載入中…</p>}
-      {empty && <p className="empty">還沒有照片或配色。在提案、選材或材料庫加上照片，這裡就會排成一張。</p>}
+      {empty && (
+        <EmptySketch
+          title="還沒有照片或配色"
+          action={
+            <Link className="button button--primary" to={start.to}>
+              {start.label}
+            </Link>
+          }
+        >
+          <SketchTiles tiles={sampleTiles} />
+        </EmptySketch>
+      )}
       {source && !empty && owner.value && (
         <BoardEditor key={source.scope} source={source} owner={owner.value}>
           {board.options.length > 1 && (

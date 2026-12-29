@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { QuoteBundle, QuoteBundleItems } from '../api/types.ts'
+import EmptySketch, { type SketchRow } from './EmptySketch.tsx'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import { catalogApi } from '../api/catalog.ts'
@@ -10,6 +11,11 @@ type Props = {
   onPick: (bundle: QuoteBundle, expanded: QuoteBundleItems) => void
   onClose: () => void
 }
+
+const sampleRows: SketchRow[] = [
+  { name: '浴室翻新', detail: '拆除、防水、貼磚、衛浴安裝…', end: 'NT$ 128,000' },
+  { name: '老屋換電線', detail: '配電箱、插座、開關…', end: 'NT$ 86,000' },
+]
 
 function BundlePicker({ known, onPick, onClose }: Props) {
   const [bundles, setBundles] = useState<QuoteBundle[] | null>(known)
@@ -52,7 +58,7 @@ function BundlePicker({ known, onPick, onClose }: Props) {
         <p className="hint">同名同規格的項目用項目庫最新的單價。</p>
         <ErrorText message={error} />
         {bundles !== null && bundles.length === 0 && !error && (
-          <p className="empty">還沒有套組。在報價裡選好常一起出現的項目，從項目右上的「⋯」存成套組就能下次一次加入。</p>
+          <EmptySketch title="還沒有套組，在報價的「⋯」存一組" rows={sampleRows} />
         )}
         {bundles && bundles.length > 0 && (
           <ul className="group">

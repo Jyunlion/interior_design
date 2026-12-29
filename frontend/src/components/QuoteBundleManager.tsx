@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { QuoteBundle } from '../api/types.ts'
 import { formatMoney, formatQuantity } from '../lib/format.ts'
+import EmptySketch, { type SketchRow } from './EmptySketch.tsx'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
@@ -89,6 +90,11 @@ function BundleDetail({ bundle, onRenamed, onDeleted }: BundleDetailProps) {
   )
 }
 
+const sampleRows: SketchRow[] = [
+  { name: '浴室翻新', detail: '拆除、防水、貼磚、衛浴安裝…', end: 'NT$ 128,000' },
+  { name: '老屋換電線', detail: '配電箱、插座、開關…', end: 'NT$ 86,000' },
+]
+
 function QuoteBundleManager() {
   const [bundles, setBundles] = useState<QuoteBundle[]>([])
   const rows = useRowEditors()
@@ -106,7 +112,7 @@ function QuoteBundleManager() {
       <summary>報價套組（{bundles.length}）</summary>
       <ErrorText message={error} />
       {bundles.length === 0 ? (
-        <p className="empty">還沒有套組。編輯報價或變更單時按「存成套組」，把常一起出現的項目（例如浴室翻新）存起來，下次按「加入套組」一次加入。</p>
+        <EmptySketch title="還沒有套組，在報價的「⋯」存一組" rows={sampleRows} />
       ) : (
         <ul className="group">
           {bundles.map((bundle) => {

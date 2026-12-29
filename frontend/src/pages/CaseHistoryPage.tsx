@@ -6,6 +6,7 @@ import HistoryPrint from '../components/history/HistoryPrint.tsx'
 import HistoryRow from '../components/history/HistoryRow.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import MissingCasePage from '../components/MissingCasePage.tsx'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { byDay, chosenFilter, type HistoryFilter, historyFilters, historyLimits, inFilter, searchedEvents } from '../lib/caseHistory.ts'
 import { fullDate } from '../lib/dateText.ts'
@@ -80,6 +81,12 @@ function HistoryList({ history, caseId, query, filter, onQuery, onFilter }: List
   )
 }
 
+const sampleRows: SketchRow[] = [
+  { name: '3/2 報價第 1 版', detail: '傳給業主' },
+  { name: '3/3 報價第 1 版', detail: '業主打開看' },
+  { name: '3/5 報價第 1 版', detail: '業主同意並簽名' },
+]
+
 function CaseHistoryPage() {
   const caseId = Number(useParams().caseId)
   const [params, setParams] = useSearchParams()
@@ -129,7 +136,7 @@ function CaseHistoryPage() {
         {history && <p className="sheet-case">{history.caseName}</p>}
         {phase === 'loading' && <p className="muted">載入中…</p>}
         {phase === 'failed' && <LoadRetryNotice text={`紀錄讀不到：${error}`} onRetry={reload} />}
-        {history && history.events.length === 0 && <p className="empty">還沒有紀錄。報價、圖面或選材傳給業主後，誰在哪天打開、確認都會記在這裡。</p>}
+        {history && history.events.length === 0 && <EmptySketch title="還沒有紀錄" rows={sampleRows} />}
         {history && history.events.length > 0 && <HistoryList key={filter} history={history} caseId={caseId} query={query} filter={filter} onQuery={(text) => change('q', text)} onFilter={(kind) => change('kind', kind)} />}
       </div>
       {history && printed.length > 0 && <HistoryPrint history={history} events={printed} narrowed={narrowed} printedAt={printedAt} />}

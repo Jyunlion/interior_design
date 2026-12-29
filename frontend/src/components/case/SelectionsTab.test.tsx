@@ -483,7 +483,7 @@ describe('SelectionsTab', () => {
   it('follows the item name until the designer picks a trade', async () => {
     stubCase([], [{ trade: '水電工程', doneAt: null }])
     render(<SelectionsTab caseData={caseData} />, { wrapper: MemoryRouter })
-    await screen.findByText(/還沒有選材紀錄/)
+    await screen.findByText(/還沒有選材/)
     fireEvent.click(screen.getByRole('button', { name: '新增選材' }))
     const field = screen.getByLabelText('給哪個工種看（選填）') as HTMLInputElement
     const item = screen.getByLabelText('項目')

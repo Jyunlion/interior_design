@@ -46,7 +46,7 @@ describe('CrewsPage', () => {
       </MemoryRouter>,
     )
     expect(await screen.findByText(/通訊錄還是空的/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '匯入師傅' }))
+    fireEvent.click(screen.getByRole('button', { name: '匯入排過工的' }))
     expect(await screen.findByText('已從排程匯入 2 位師傅')).toBeInTheDocument()
     expect(requests).toContain('POST /api/crew-contacts/import')
 
@@ -150,7 +150,7 @@ describe('CrewsPage', () => {
         <CrewsPage />
       </MemoryRouter>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: '匯入師傅' }))
+    fireEvent.click(await screen.findByRole('button', { name: '匯入排過工的' }))
     expect(await screen.findByText(/排程裡沒有新的師傅/)).toBeInTheDocument()
     const payees = screen.getByRole('region', { name: '支出裡的付款對象' })
     expect(within(payees).getByText('2 筆支出・水電')).toBeInTheDocument()
@@ -169,7 +169,7 @@ describe('CrewsPage', () => {
         <CrewsPage />
       </MemoryRouter>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: '匯入師傅' }))
+    fireEvent.click(await screen.findByRole('button', { name: '匯入排過工的' }))
     expect(await screen.findByText('排程和支出裡的付款對象都已經在通訊錄了')).toBeInTheDocument()
   })
 })

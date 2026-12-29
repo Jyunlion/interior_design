@@ -11,6 +11,7 @@ import { openedLabel } from '../../lib/linkOpens.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { longWaitDays } from '../../lib/waitingSince.ts'
 import ActionBar from '../ActionBar.tsx'
+import EmptySketch, { type SketchRow } from '../EmptySketch.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import CaseClientRequests from './CaseClientRequests.tsx'
@@ -119,6 +120,11 @@ function OrderFold({ title, orders, total }: { title: string; orders: ChangeOrde
   )
 }
 
+const sampleRows: SketchRow[] = [
+  { name: '廚房多 3 個插座', detail: '業主已簽，可以施作', end: '+NT$ 6,600' },
+  { name: '玄關鞋櫃不做', detail: '等業主簽', end: '−NT$ 22,000' },
+]
+
 function ChangeOrdersTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [orders, setOrders] = useState<ChangeOrder[] | null>(null)
   const [error, setError] = useState('')
@@ -149,7 +155,7 @@ function ChangeOrdersTab({ caseData, onChanged }: { caseData: Case; onChanged?: 
       <ErrorText message={error} />
       {caseData.summary && <ContractNow summary={caseData.summary} />}
       <CaseClientRequests caseId={caseData.id} clientName={caseData.clientName} orders={orders ?? []} onChanged={onChanged}>
-        {orders?.length === 0 && <p className="empty">目前沒有變更單。現場要追加或減項時，先開變更單讓業主在 LINE 點連結同意，再請師傅施作。</p>}
+        {orders?.length === 0 && <EmptySketch title="還沒有變更單" rows={sampleRows} />}
         <OrderGroup title="換你處理" count={yours.length}>
           {yours.map((order) => (
             <YourTurnRow key={order.id} order={order} crewWaits={crewWaitsFor(order, caseData.summary ?? {})} today={today} />

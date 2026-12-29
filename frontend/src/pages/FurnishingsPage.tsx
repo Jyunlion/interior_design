@@ -13,6 +13,7 @@ import FurnishingRow from '../components/furnishings/FurnishingRow.tsx'
 import PlacementCard from '../components/furnishings/PlacementCard.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import MissingCasePage from '../components/MissingCasePage.tsx'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import UndoNotice from '../components/UndoNotice.tsx'
@@ -171,7 +172,7 @@ function CaseFurnishingList({ caseId }: { caseId: number }) {
           }}
         />
       )}
-      {listed.length === 0 && !adding && <p className="empty">一間一間列出要買的家具、燈飾、窗簾和地毯，再找款式給業主選。</p>}
+      {listed.length === 0 && !adding && <EmptySketch title="還沒有要買的" rows={sampleRows} />}
       {adding && (
         <AddFurnishings
           list={list}
@@ -224,6 +225,12 @@ function CaseFurnishingList({ caseId }: { caseId: number }) {
     </main>
   )
 }
+
+const sampleRows: SketchRow[] = [
+  { name: '客廳 三人沙發', detail: '業主自己買・預算 4 萬', end: '3/20 到貨' },
+  { name: '餐廳 吊燈', detail: '2 款讓業主選', end: '等業主選' },
+  { name: '主臥 窗簾', detail: '你買', end: '已到貨' },
+]
 
 function FurnishingsPage() {
   const { caseId } = useParams()

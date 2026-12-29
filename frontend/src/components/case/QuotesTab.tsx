@@ -12,6 +12,7 @@ import { extendedValidUntil } from '../../lib/quoteValidity.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { useCaseNextStep } from '../../lib/useCaseNextStep.ts'
 import ActionBar from '../ActionBar.tsx'
+import EmptySketch, { type SketchRow } from '../EmptySketch.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import Money from '../Money.tsx'
@@ -32,6 +33,13 @@ import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 function estimateSummary({ version, total, taxRate }: Estimate): string {
   return `第 ${version} 版・${total.high > 0 ? `${rangeText(total)}${taxRate > 0 ? '（含稅）' : '（未稅）'}` : '還沒填金額'}`
 }
+
+const sampleRows: SketchRow[] = [
+  { name: '浴室地壁磚拆除', detail: '拆除 1 式', end: 'NT$ 18,000' },
+  { name: '浴室壁磚鋪貼', detail: '泥作 8 坪', end: 'NT$ 52,000' },
+  { name: '主臥系統衣櫃', detail: '木作 12 尺', end: 'NT$ 78,000' },
+  { name: '合計', end: 'NT$ 148,000' },
+]
 
 function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [quotes, setQuotes] = useState<Quote[] | null>(null)
@@ -155,7 +163,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
     <section className="stack">
       <ErrorText message={error} />
       {quotes?.length === 0 && estimateRow}
-      {quotes?.length === 0 && <p className="empty">還沒有報價。按「建立報價」，可以帶入類似的舊案並照這次的坪數換算，或從丈量、套組和項目庫開始。</p>}
+      {quotes?.length === 0 && <EmptySketch title="還沒有報價" rows={sampleRows} />}
       {caseData.summary && showsContract && <ContractNow summary={caseData.summary} />}
       {quotes && <DocumentQuestions caseId={caseData.id} clientName={caseData.clientName} kind="quote" versions={quotes} onChanged={onChanged} />}
       {shown && (

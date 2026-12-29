@@ -15,6 +15,7 @@ import { walkPath } from '../../lib/usePunchWalk.ts'
 import { useUnsavedDrafts } from '../../lib/useUnsavedDrafts.ts'
 import ActionBar from '../ActionBar.tsx'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
+import EmptySketch, { type SketchRow } from '../EmptySketch.tsx'
 import ErrorText from '../ErrorText.tsx'
 import OpenedForm from '../OpenedForm.tsx'
 import ShareActions from '../ShareActions.tsx'
@@ -32,6 +33,12 @@ import { punchApi } from '../../api/punch.ts'
 import { errorMessage } from '../../api/request.ts'
 
 type Props = { caseData: Case; onChanged: () => void }
+
+const sampleRows: SketchRow[] = [
+  { name: '主臥 門片刮傷', detail: '油漆・師傅已修好', done: true },
+  { name: '玄關 抽屜卡住', detail: '木作・等師傅處理', done: false },
+  { name: '客浴 矽利康沒收乾淨', detail: '泥作・等師傅處理', done: false },
+]
 
 function PunchTab({ caseData, onChanged }: Props) {
   const [items, setItems] = useState<PunchItem[]>([])
@@ -181,7 +188,7 @@ function PunchTab({ caseData, onChanged }: Props) {
           onClose={() => setDispatched(null)}
         />
       )}
-      {loaded && items.length === 0 && !adding && <p className="empty">還沒有缺失。按「走一圈」，一間一間拍下要改的地方。</p>}
+      {loaded && items.length === 0 && !adding && <EmptySketch title="還沒有缺失" rows={sampleRows} />}
       {items.length > 0 && (
         <PlanSpots caseId={caseData.id}>
           <PunchBoard caseId={caseData.id} items={items} rooms={rooms} tradeGroups={tradeGroups} run={run} error={error} onDispatch={handleDispatch} />

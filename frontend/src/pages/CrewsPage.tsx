@@ -8,6 +8,7 @@ import CrewProfile from '../components/crews/CrewProfile.tsx'
 import PayeeCandidates from '../components/crews/PayeeCandidates.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import ItemActionsMenu from '../components/ItemActionsMenu.tsx'
+import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { crewListings, crewSections } from '../lib/crewBook.ts'
 import { importNotice } from '../lib/crews.ts'
@@ -19,6 +20,11 @@ import '../styles/crew-book.css'
 import { casePageApi } from '../api/casePage.ts'
 import { crewsApi } from '../api/crews.ts'
 import { errorMessage } from '../api/request.ts'
+
+const sampleRows: SketchRow[] = [
+  { name: '水電師傅', detail: '水電・0900-000-000', end: '下次 3/5' },
+  { name: '木作師傅', detail: '木作・0900-000-000', end: '下次 3/16' },
+]
 
 function CrewsPage() {
   const { crewId } = useParams()
@@ -151,15 +157,18 @@ function CrewsPage() {
         )}
         {candidates.length > 0 && <PayeeCandidates candidates={candidates} busy={addingPayee} onAdd={addPayee} />}
         {empty && !adding && (
-          <>
-            <p className="empty">通訊錄還是空的。「匯入師傅」會把排過工、付過款的師傅一次帶進來。</p>
-            <div className="button-row button-row--split">
-              <button type="button" className="button button--secondary" disabled={importing} onClick={importFromSchedule}>
-                匯入師傅
-              </button>
-              {addButton}
-            </div>
-          </>
+          <EmptySketch
+            title="通訊錄還是空的"
+            rows={sampleRows}
+            action={
+              <div className="button-row button-row--split">
+                <button type="button" className="button button--secondary" disabled={importing} onClick={importFromSchedule}>
+                  匯入排過工的
+                </button>
+                {addButton}
+              </div>
+            }
+          />
         )}
         {bookError && <p className="muted">{bookError}</p>}
         {!contacts && !error && <p className="muted">載入中…</p>}

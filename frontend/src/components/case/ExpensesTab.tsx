@@ -12,6 +12,7 @@ import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
 import { formatNearDate, formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ActionBar from '../ActionBar.tsx'
 import CaseProfit from '../CaseProfit.tsx'
+import EmptySketch, { type SketchRow } from '../EmptySketch.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
 import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
@@ -55,6 +56,12 @@ import { netReceived } from '../../lib/refundText.ts'
 type Props = { caseData: Case; onChanged: () => void; prefill?: ExpensePrefill }
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
+
+const sampleRows: SketchRow[] = [
+  { name: '木作工資', detail: '工班款・3/12 已付', end: 'NT$ 45,000' },
+  { name: '浴室壁磚', detail: '材料款・3/18 已付', end: 'NT$ 23,800' },
+  { name: '五金把手', detail: '材料款・還沒付', end: 'NT$ 6,200' },
+]
 
 function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const [expenses, setExpenses] = useState<Expense[]>([])
@@ -249,7 +256,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
         </OpenedForm>
       )}
       {trades.length > 0 && <TradeCostVariance trades={trades} />}
-      {loaded && expenses.length === 0 && !adding && <p className="empty">還沒有支出紀錄。付工班款、材料款時順手記一筆，完工就知道賺多少。</p>}
+      {loaded && expenses.length === 0 && !adding && <EmptySketch title="還沒有支出" rows={sampleRows} />}
       {notice && <PaymentNotice batch={notice} title={`已付給${notice.payee}，傳付款通知`} doneLabel="先不用" onDone={() => setNotice(null)} />}
       {expenses.length > 0 && (
         <ExpenseList
