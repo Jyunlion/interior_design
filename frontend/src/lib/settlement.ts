@@ -47,6 +47,17 @@ export function refundedTotal(refunds: Pick<ClientRefund, 'amount'>[]): number {
   return refunds.reduce((sum, refund) => sum + refund.amount, 0)
 }
 
+export function amountDue(settlement: Pick<Settlement, 'dueNow'>, refunds: Pick<ClientRefund, 'amount'>[]): { label: string; amount: number } {
+  const after = settlement.dueNow + refundedTotal(refunds)
+  if (after < 0) {
+    return { label: refunds.length > 0 ? '尚未退還' : '溢收金額', amount: -after }
+  }
+  if (refunds.length === 0) {
+    return { label: '本次應付尾款', amount: after }
+  }
+  return { label: after === 0 ? '溢收已全數退還' : '退款後應付', amount: after }
+}
+
 export function refundMessage(
   caseData: Pick<Case, 'name' | 'clientName'>,
   refund: Pick<ClientRefund, 'refundedOn' | 'amount' | 'method' | 'accountLast5'>,

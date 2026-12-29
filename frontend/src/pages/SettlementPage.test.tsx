@@ -83,6 +83,13 @@ describe('SettlementPage', () => {
     expect(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href')).toContain(encodeURIComponent('/s/new'))
   })
 
+  it('shows the amount to pay and what the signature locks next to the button', async () => {
+    renderPage({ ready: true, current: settlement, latest: null }, () => confirmed)
+    const bar = (await screen.findByRole('button', { name: '產生結算單連結' })).closest('footer') as HTMLElement
+    expect(bar).toHaveTextContent('本次應付尾款NT$ 500,000')
+    expect(bar).toHaveTextContent('業主確認後就鎖定，再有變動要產生新版。')
+  })
+
   it('explains that a confirmed quote comes first', async () => {
     renderPage({ ready: false, current: settlement, latest: null }, () => confirmed)
     expect(await screen.findByText('業主確認報價後才能產生結算單。')).toBeInTheDocument()

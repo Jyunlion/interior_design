@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { ClientRefund, Settlement, SettlementPayment } from '../api/types.ts'
 import { slashDate } from '../lib/dateText.ts'
 import { formatMoney } from '../lib/format.ts'
-import { refundedTotal } from '../lib/settlement.ts'
+import { amountDue, refundedTotal } from '../lib/settlement.ts'
 import { refundHowText } from '../lib/refundText.ts'
 
 type RowProps = { label: ReactNode; note?: string; amount: number; signed?: boolean; tone?: 'total' | 'due' }
@@ -76,23 +76,17 @@ function Advances({ settlement }: { settlement: Settlement }) {
 const overpaidNote = '多收的款項會再與您確認退還或抵扣方式'
 
 function DueRows({ settlement, refunds }: { settlement: Settlement; refunds: ClientRefund[] }) {
+  const due = <Row {...amountDue(settlement, refunds)} note={settlement.dueNow + refundedTotal(refunds) < 0 ? overpaidNote : undefined} tone="due" />
   if (refunds.length === 0) {
-    return settlement.dueNow >= 0 ? (
-      <Row label="本次應付尾款" amount={settlement.dueNow} tone="due" />
-    ) : (
-      <Row label="溢收金額" note={overpaidNote} amount={-settlement.dueNow} tone="due" />
-    )
+    return due
   }
-  const after = settlement.dueNow + refundedTotal(refunds)
   return (
     <>
       {settlement.dueNow >= 0 ? <Row label="本次應付尾款" amount={settlement.dueNow} /> : <Row label="溢收金額" amount={-settlement.dueNow} />}
       {refunds.map((refund) => (
         <Row key={refund.id} label="已退款" note={`${slashDate(refund.refundedOn)} ${refundHowText(refund)}`} amount={refund.amount} />
       ))}
-      {after < 0 && <Row label="尚未退還" note={overpaidNote} amount={-after} tone="due" />}
-      {after === 0 && <Row label="溢收已全數退還" amount={0} tone="due" />}
-      {after > 0 && <Row label="退款後應付" amount={after} tone="due" />}
+      {due}
     </>
   )
 }
