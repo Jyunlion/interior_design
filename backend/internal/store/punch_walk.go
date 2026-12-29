@@ -43,6 +43,8 @@ type PunchRoom struct {
 	Kind      SpaceKind  `json:"kind"`
 	ItemIDs   []int64    `json:"itemIds"`
 	ClearedAt *time.Time `json:"clearedAt"`
+
+	FromDefects bool `json:"fromDefects,omitempty"`
 }
 
 func (mark *PunchMark) on(photoIDs []int64) (*PunchMark, error) {
@@ -165,15 +167,25 @@ func (s *Store) PunchRooms(ctx context.Context, caseID int64) ([]PunchRoom, erro
 	if err != nil {
 		return nil, err
 	}
+	planned := found.roomsWithoutDefects(c)
 	rooms := []PunchRoom{}
 	for _, sheet := range found.spacesOf(c).Spaces {
 		if sheet.Kind == SpaceUnplaced {
 			rooms = append(rooms, roomsByLocation(sheet.Punches)...)
 			continue
 		}
-		rooms = append(rooms, PunchRoom{Name: sheet.Name, Kind: sheet.Kind, ItemIDs: idsOfPunches(sheet.Punches), ClearedAt: latestClear(cleared, append(sheet.Names, sheet.Name))})
+		rooms = append(rooms, PunchRoom{Name: sheet.Name, Kind: sheet.Kind, ItemIDs: idsOfPunches(sheet.Punches), ClearedAt: latestClear(cleared, append(sheet.Names, sheet.Name)), FromDefects: !planned[sheet.Name]})
 	}
 	return withClearedRooms(rooms, cleared), nil
+}
+
+func (found spaceSources) roomsWithoutDefects(c Case) map[string]bool {
+	found.punches = byCase[PunchItem]{}
+	names := map[string]bool{}
+	for _, sheet := range found.spacesOf(c).Spaces {
+		names[sheet.Name] = true
+	}
+	return names
 }
 
 func idsOfPunches(items []PunchItem) []int64 {

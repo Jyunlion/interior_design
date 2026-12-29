@@ -82,7 +82,7 @@ func progressStage(c store.Case, assignments []store.CrewAssignment, scope store
 		}
 		return stage
 	}
-	if reported == 0 && len(stage.Current) == 0 && earliestStart(assignments) > today {
+	if reported == 0 && !scope.Began && len(stage.Current) == 0 && earliestStart(assignments) > today {
 		stage.Phase, stage.FirstEntryOn = stageNotStarted, nextStart
 		if c.StartOn > today {
 			stage.StartsOn = c.StartOn

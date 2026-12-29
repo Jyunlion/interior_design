@@ -114,6 +114,7 @@ describe('RecentActivity', () => {
   it('shows the client signing the handover and a crew filling insurance', async () => {
     const activities: Activity[] = [
       { kind: 'handover_signed', caseId: 3, caseName: '王宅', title: '交屋清單', by: '王太太', at: '2026-12-10T09:00:00Z', detail: '', nextTrade: null },
+      { kind: 'settlement_signed', caseId: 4, caseName: '李宅', title: '結算單 第 1 版', by: '李先生', at: '2026-12-10T08:00:00Z', detail: '', nextTrade: null },
       { kind: 'crew_insurance', caseId: 0, caseName: '師傅意外險', title: '意外險到 2027/3/1', by: '阿土', at: '2026-12-09T09:00:00Z', detail: '新國泰', nextTrade: null, crewContactId: 9 },
     ]
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(activities), { headers: { 'Content-Type': 'application/json' } }))))
@@ -123,6 +124,7 @@ describe('RecentActivity', () => {
       </MemoryRouter>,
     )
     expect((await screen.findByText('王太太 簽收了 交屋清單')).closest('a')).toHaveAttribute('href', '/cases/3?tab=punch')
+    expect(screen.getByText('李先生 確認了 結算單 第 1 版').closest('a')).toHaveAttribute('href', '/cases/4/settlement')
     expect(screen.getByText('阿土 填了 意外險到 2027/3/1').closest('a')).toHaveAttribute('href', '/crews/9')
   })
 

@@ -141,13 +141,13 @@ function SiteKeys({ caseData, visits, contacts, onChanged }: Props) {
           鑰匙在誰手上
         </h2>
         {!locked && !adding && listed.length > 0 && (
-          <button type="button" className="button button--secondary button--small" onClick={() => setAdding('door')}>
-            記一種
+          <button type="button" className="button button--secondary button--small" aria-label="新增鑰匙" onClick={() => setAdding('door')}>
+            ＋ 新增
           </button>
         )}
       </div>
       {listed.length === 0 && !adding && (
-        <div className="chip-row" role="group" aria-label="記一種鑰匙">
+        <div className="chip-row" role="group" aria-label="新增鑰匙">
           {keyKinds.map(({ kind, name }) => (
             <button key={kind} type="button" className="chip-link" onClick={() => setAdding(kind)}>
               ＋ {name}

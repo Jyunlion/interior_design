@@ -111,6 +111,12 @@ describe('ProgressView', () => {
       expect(screen.getByRole('link', { name: /這次要付\s*NT\$ 90,000/ })).toHaveAttribute('href', '/s/p1')
     })
 
+    it('leaves the site log out when nothing was ever logged', () => {
+      show({ ...finished, siteLogs: [] })
+      expect(screen.queryByText('尚無日誌。')).toBeNull()
+      expect(screen.queryByRole('heading', { name: '施工日誌' })).toBeNull()
+    })
+
     it('says nothing is asked when only the feedback is left', () => {
       show({ ...finished, todos: finished.todos!.slice(2) })
       expect(screen.queryByRole('region', { name: '待您處理' })).toBeNull()

@@ -27,7 +27,7 @@ test('designer records a material order that arrives after the crew, sees it on 
 
   await test.step('home gathers the order with what the tiler still lacks', async () => {
     await openHome(page)
-    await expect(homeTask(page, caseName, /進場前還缺東西.*還缺 .*1 項材料/)).toBeVisible()
+    await expect(homeTask(page, caseName, new RegExp(`進場前還缺東西.*還缺 .*${item}`))).toBeVisible()
     await expect(homeTask(page, caseName, '材料到貨要追')).toHaveCount(0)
   })
 

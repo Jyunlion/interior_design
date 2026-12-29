@@ -2,6 +2,8 @@ import { Fragment, type ReactNode, type RefObject, useContext, useEffect, useRef
 import { flushSync } from 'react-dom'
 import type { ShareCrew, ShareCrewIssue, ShareCrewLabor } from '../../api/types.ts'
 import { asksEveryDay } from '../../lib/leaveSite.ts'
+import { crewShareApi } from '../../api/crewShare.ts'
+import { taipeiDay } from '../../lib/dateText.ts'
 import { type CrewBlock, type CrewFocus, afterDoneClaim, crewDefectsFirst, crewFocus, crewLayout, doneWaitText, hasStarted, pastLastDay } from '../../lib/crewFocus.ts'
 import { crewDateChangeText } from '../../lib/crewDateChange.ts'
 import { crewHolds } from '../../lib/crewHolds.ts'
@@ -11,7 +13,7 @@ import { crewPayAckPending } from '../../lib/crewPay.ts'
 import { daysBetween } from '../../lib/todos.ts'
 import { openFold } from '../../lib/openFold.ts'
 import { revealHeading } from '../../lib/reveal.ts'
-import { formatDateTime, todayInTaipei } from '../../lib/format.ts'
+import { formatDateTime, timeInTaipei, todayInTaipei } from '../../lib/format.ts'
 import { SignerNameContext } from '../../lib/signerName.ts'
 import { useShareConfirm } from '../../lib/sharedPage.ts'
 import { offDaysBetween, offDaysText } from '../../lib/workCalendar.ts'
@@ -92,7 +94,9 @@ function crewBadge(crew: ShareCrew, today: string): CrewBadge {
 }
 
 function CrewSummary({ crew, address, settled, navigates, ref }: { crew: ShareCrew; address: string; settled: boolean; navigates: boolean; ref?: RefObject<HTMLElement | null> }) {
-  const stage = stageLabels[crewBadge(crew, todayInTaipei())]
+  const today = todayInTaipei()
+  const badge = crewBadge(crew, today)
+  const stage = badge === 'confirmed' && crew.arrivedAt ? { text: taipeiDay(crew.arrivedAt) === today ? `${timeInTaipei(crew.arrivedAt)} 到工地` : '施工中', badge: 'confirmed' } : stageLabels[badge]
   return (
     <section ref={ref} tabIndex={ref && -1} className={`crew-hero${settled ? ' crew-hero--settled' : ''}`} aria-label="進場資訊">
       <p className="crew-hero__trade">
@@ -211,8 +215,8 @@ function WorkRules({ crew, folded }: { crew: ShareCrew; folded: boolean }) {
   )
 }
 
-function finishTone(focus: CrewFocus, started: boolean): FinishTone {
-  if (focus === 'finish') {
+function finishTone(focus: CrewFocus, started: boolean, lastDay: boolean): FinishTone {
+  if (focus === 'finish' && lastDay) {
     return 'main'
   }
   return started ? 'second' : 'quiet'
@@ -344,9 +348,9 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
         <CrewDone {...page} onFinished={() => setClaimOffered(true)} onClose={closeReport} photos={photos} />
       </OpenedHere>
     ) : (
-      focus === 'confirm' && (
+      (focus === 'confirm' || focus === 'arrive') && (
         <button type="button" className="button button--quiet button--block no-print" onClick={() => startReport('finish')}>
-          已經做完了？回報完工
+          {focus === 'arrive' ? '做完了，回報完工' : '已經做完了？回報完工'}
         </button>
       )
     ),
@@ -397,7 +401,7 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
     calendar: !done && <AddToCalendarLink href={crewVisitCalendarUrl(token)} label="把進場日期加入行事曆" />,
   }
   const first: CrewBlock[] = defectsFirst ? crewDefectsFirst(nameKnown) : []
-  const finish = done || focus === 'confirm' ? null : finishTone(main, started)
+  const finish = done || focus === 'confirm' || focus === 'arrive' ? null : finishTone(main, started, crew.endsOn <= today)
   const startClaim = () => {
     forget()
     flushSync(() => setClaiming(true))
@@ -408,7 +412,7 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
     <section className="stack crew-share" ref={defectsFirst ? undefined : result} tabIndex={-1}>
       {first.map(show)}
       <CrewSummary ref={defectsFirst ? result : undefined} crew={crew} address={address} settled={done || started} navigates={!beenThere && !(going && tomorrow)} />
-      {reporting === null && <CrewBar told={told} confirmPlace={setConfirmPlace} finish={finish} onFinish={() => startReport('finish')} onIssue={() => startReport('issue')} onClaim={focus !== 'confirm' && offersClaim(crew) ? startClaim : undefined} />}
+      {reporting === null && <CrewBar told={told} confirmPlace={setConfirmPlace} onArrive={focus === 'arrive' ? async () => onUpdated(await crewShareApi.arrive(token), '✓ 已告訴設計師你到了') : undefined} finish={finish} onFinish={() => startReport('finish')} onIssue={() => startReport('issue')} onClaim={focus !== 'confirm' && offersClaim(crew) ? startClaim : undefined} />}
       {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew) || answeredPay, going, nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone, late: pastLastDay(crew, today), leaves: crew.leave !== undefined && !asksEveryDay(crew), takesOver: crew.takeOver !== undefined && crew.startsOn === today }).filter((block) => !first.includes(block)).map(show)}
     </section>
   )

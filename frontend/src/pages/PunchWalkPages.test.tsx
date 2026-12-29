@@ -154,7 +154,7 @@ describe('a walk through the home before handover', () => {
     press('沒問題')
     await screen.findByRole('heading', { name: '主臥' })
     rooms = [{ ...room('客廳'), clearedAt: new Date().toISOString() }, room('主臥'), room('客浴')]
-    press('先到這裡')
+    press('結束')
     expect(await screen.findByText('還有 2 間沒看：主臥、客浴')).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: '去看主臥' }))
     await screen.findByText('在 /cases/1/walk?room=主臥')
@@ -175,7 +175,7 @@ describe('a walk through the home before handover', () => {
     await screen.findByRole('button', { name: '客廳，記了 1 項' })
     expect(punches()).toMatchObject([{ description: '漏漆', trade: '油漆', photoIds: [31] }])
     items = [item(1), item(2, { trade: '系統櫃' })]
-    press('先到這裡')
+    press('結束')
     expect(await screen.findByRole('heading', { name: '還有 2 項要改' })).toBeTruthy()
     expect(screen.getByText('這次記下 1 項，之前記的 1 項')).toBeTruthy()
   })

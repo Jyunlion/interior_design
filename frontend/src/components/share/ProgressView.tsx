@@ -127,11 +127,11 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
   const news = scheduleNews(home, today)
   const weekly = progress.weekly ?? []
   const inStory = new Set(!accepted && weekly[0] && isFresh(weekly[0], today) ? weekly[0].photos.map(({ photoId }) => photoId) : [])
-  const stories = weekly.length > 0 && <WeeklyStories token={token} reports={weekly} today={today} accepted={accepted} onOpen={viewing.open} />
+  const stories = weekly.length > 0 && <WeeklyStories token={token} reports={weekly} schedule={progress.schedule} today={today} accepted={accepted} onOpen={viewing.open} />
   const photos = progressPhotos(progress.photo, progress.siteLogs, weekly)
   const viewed = photos.findIndex(({ item }) => item.id === viewing.viewed)
   const building = progress.stage?.phase !== 'not_started' && designSteps.length === 0
-  const logs = (building || progress.siteLogs.length > 0) && <ProgressSiteLogs token={token} logs={progress.siteLogs} shownAbove={inStory} onOpen={viewing.open} />
+  const logs = ((building && !accepted) || progress.siteLogs.length > 0) && <ProgressSiteLogs token={token} logs={progress.siteLogs} shownAbove={inStory} onOpen={viewing.open} />
   const visits = <OnsiteAppointments token={token} appointments={progress.appointments ?? []} onUpdated={onUpdated} />
   const album = <BeforeAfterAlbum token={token} pairs={progress.beforeAfter ?? []} />
   const feedback = <ClientFeedbackCard token={token} feedback={progress.feedback} onUpdated={onUpdated} />

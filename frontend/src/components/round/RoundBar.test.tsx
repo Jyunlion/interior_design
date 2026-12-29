@@ -142,7 +142,7 @@ describe('RoundBar', () => {
     start()
     await handle(2)
     expect(await screen.findByText('還有 2 件・下一件：王宅', {}, { timeout: 3000 })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '先到這裡' }))
+    fireEvent.click(screen.getByRole('button', { name: '結束' }))
     expect(screen.queryByRole('complementary', { name: '今天要做的事' })).not.toBeInTheDocument()
     expect(screen.getByText('案件 1，開啟時是 1')).toBeInTheDocument()
   })

@@ -1,5 +1,5 @@
 .take-over-line summary {
-  display: list-item;
+  display: block;
   min-height: 44px;
   align-content: center;
   cursor: pointer;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity, ActivityKind, CaseSummary, TaskSnoozeClearInput } from '../api/types.ts'
 import { freshReplies } from './freshReplies.ts'
+import { splitListed } from './recentActivity.ts'
 import type { HomeTask } from './homeTasks.ts'
 import type { TaskGroup } from './taskOrder.ts'
 
@@ -40,6 +41,13 @@ describe('replies that just came in', () => {
     const signed = reply('quote_confirmed', '第 2 版報價', '2026-12-20T00:30:00Z')
     const asked = reply('client_request', '想調整')
     expect(freshReplies({ waiting: [asked, signed], since: '2026-12-19T02:00:00Z', cases: [], atTop: [], snoozed: [] })).toEqual([signed, asked])
+  })
+
+  it('leads with the newest signature, acceptance and handover included', () => {
+    const day = [reply('quote_confirmed', '第 1 版報價', '2026-12-20T04:20:00Z'), reply('handover_signed', '點交', '2026-12-20T07:00:00Z'), reply('settlement_signed', '結算單 第 1 版', '2026-12-20T08:00:00Z'), reply('case_accepted', '驗收', '2026-12-20T06:00:00Z')]
+    const cases = [{ id: 3, summary: {} as CaseSummary }]
+    const { waiting } = splitListed({ activities: day, since }, cases, [])
+    expect(freshReplies({ waiting, since, cases, atTop: [], snoozed: [] }).map(({ title }) => title)).toEqual(['結算單 第 1 版', '點交', '驗收', '第 1 版報價'])
   })
 
   it('puts what the client chose right after the questions, above any number of claims and transfers', () => {

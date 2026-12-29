@@ -7,6 +7,8 @@ import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import BackupReminder from '../components/BackupReminder.tsx'
+import BackupWarning from '../components/BackupWarning.tsx'
+import { autoBackupWarningText } from '../lib/backup.ts'
 import StudioSetupCard from '../components/StudioSetupCard.tsx'
 import TodayTasks from '../components/TodayTasks.tsx'
 import RecentActivity from '../components/RecentActivity.tsx'
@@ -80,7 +82,6 @@ function CaseListPage() {
   const [query, setQuery] = useState('')
   const [stage, setStage] = useState<CaseStage | 'all'>('all')
   const [setupShown, setSetupShown] = useState(false)
-  const [backupShown, setBackupShown] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -112,12 +113,20 @@ function CaseListPage() {
   const today = todayInTaipei()
   const urgentFirst = (c: Case) => (c.sample ? 2 : caseCounts(c, today).urgent > 0 ? 0 : 1)
   const visible = listed.filter((c) => matchesQuery(c, query) && (archived || stage === 'all' || caseStage(c) === stage)).sort((a, b) => (archived ? 0 : urgentFirst(a) - urgentFirst(b)))
-  const notices = [setupShown && '填工作室資料', backupShown && '備份資料'].filter((name) => name !== false)
+  const backup = useLoaded(showHomeWidgets ? 'backup' : null, api.backupStatus).value
+  const backupWarning = backup ? autoBackupWarningText(backup) : ''
+  const notices = [setupShown && '填工作室資料', backupWarning !== '' && '備份資料'].filter((name) => name !== false)
   const waitingIntakes = useMemo(() => answeredIntakeIds(tasks.leads ?? []), [tasks.leads])
   const activity = useActivity(showHomeWidgets)
   const replies = useMemo(() => splitListed(activity, own, waitingIntakes), [activity, own, waitingIntakes])
   const visits = useLoaded(showHomeWidgets ? today : null, () => api.listAppointments(today, lastVisitDay(today)))
   const firstDay = useFirstDay(real, showHomeWidgets)
+  const noLeadsWhileWorking = own.length > 0 && tasks.leads?.length === 0
+  const leadsEntry = showHomeWidgets && cases && (
+    <Suspense fallback={<div className="home-fold home-entry" />}>
+      <LeadsEntry leads={tasks.leads} failed={tasks.leadsFailed} today={today} nextShown={nextVisit(visits.value ?? [], today)} />
+    </Suspense>
+  )
 
   return (
     <main className={`page page--with-bar${cases?.length === 0 ? '' : showHomeWidgets ? ' page--wide desk' : ' page--wide'}`}>
@@ -146,14 +155,10 @@ function CaseListPage() {
         {showHomeWidgets && (
           <TodayTasks cases={own} list={tasks} notices={notices} onReminded={markReminded} replies={{ waiting: replies.waiting, since: activity.since }}>
             {firstDay === null && <StudioSetupCard onShown={setSetupShown} />}
-            <BackupReminder onShown={setBackupShown} />
+            {backupWarning && <BackupWarning text={backupWarning} />}
           </TodayTasks>
         )}
-        {showHomeWidgets && cases && (
-          <Suspense fallback={<div className="home-fold home-entry" />}>
-            <LeadsEntry leads={tasks.leads} failed={tasks.leadsFailed} today={today} nextShown={nextVisit(visits.value ?? [], today)} />
-          </Suspense>
-        )}
+        {!noLeadsWhileWorking && leadsEntry}
         {showHomeWidgets && (
           <Suspense>
             <TomorrowReminders />
@@ -219,6 +224,8 @@ function CaseListPage() {
             </ul>
           </section>
         )}
+        {noLeadsWhileWorking && leadsEntry}
+        <BackupReminder status={showHomeWidgets ? backup : null} />
         <div className={`button-row button-row--split button-row--links home-links${cases === null && !error ? ' home-links--waiting' : ''}`}>
           {!archived && (
             <button type="button" className="button button--quiet" onClick={openArchive}>

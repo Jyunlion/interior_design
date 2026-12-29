@@ -26,7 +26,7 @@ import {
 import { agreedPayMessage, designerPayAckLine, designerPayLine, payTermsOf, payUnconfirmed } from '../../lib/crewPay.ts'
 import { changesSeenText, type CrewNews, crewNewsMessage, crewNewsTitle, datesUnseen, newsAfterSaving, unseenChangeText } from '../../lib/crewChanges.ts'
 import { crewDatesSeenLabel, sameDates } from '../../lib/crewDateChange.ts'
-import { canShiftLater, type ShiftTarget } from '../../lib/crewShift.ts'
+import { canShiftLater, endWithSameLength, runsInto, type ShiftTarget } from '../../lib/crewShift.ts'
 import { shiftNoticesFailed, unfinishedNotices } from '../../lib/shiftNotices.ts'
 import { DraftBatches, DraftSheet } from '../schedule/lazyDraft.ts'
 import { ShiftSheet } from '../schedule/lazyShift.ts'
@@ -556,6 +556,7 @@ function AssignmentForm({ startsAtPay, caseId, calendar, crews, contacts, photoL
   const [input, setInput] = useState<CrewAssignmentInput>(() => initial ?? { ...emptyInput(calendar), ...startWith })
   const initialAmount = initial?.dayRate ?? initial?.agreedPay
   const [opened, setOpened] = useState(input)
+  const [planned, setPlanned] = useState<CrewDates>(input)
   const [glance, setGlance] = useState({ text: '', about: input })
   const [payDecided, setPayDecided] = useState(false)
   const [sameCrew, setSameCrew] = useState(false)
@@ -574,6 +575,7 @@ function AssignmentForm({ startsAtPay, caseId, calendar, crews, contacts, photoL
   const offWarning = rangeOffDaysText(crewDays, input.startsOn, input.endsOn)
   const workDays = workingDaysHint(crewDays, input.startsOn, input.endsOn)
   const alongside = siteOverlapText(siteVisits, { ...input, id: editingId }, calendar)
+  const inTheWay = initial && editingId !== undefined && offersShift?.(input) ? runsInto(siteVisits, { id: editingId, startsOn: initial.startsOn, endsOn: initial.endsOn }, input).map((visit) => `${visit.trade} ${formatDay(visit.startsOn)}`).join('、') : ''
   const trade = input.trade
   const agreed = useAgreedPay({
     caseId: editingId === undefined ? caseId : undefined,
@@ -722,11 +724,14 @@ function AssignmentForm({ startsAtPay, caseId, calendar, crews, contacts, photoL
       <div className="grid-2">
         <label className="field">
           <span>進場日</span>
-          <input className="input" type="date" value={input.startsOn} onChange={(e) => set({ startsOn: e.target.value })} />
+          <input className="input" type="date" value={input.startsOn} onChange={(e) => set({ startsOn: e.target.value, ...(initial && { endsOn: endWithSameLength(crewDays, planned, e.target.value) }) })} />
         </label>
         <label className="field">
           <span>完成日（選填）</span>
-          <input className="input" type="date" min={input.startsOn} value={input.endsOn} onChange={(e) => set({ endsOn: e.target.value })} />
+          <input className="input" type="date" min={input.startsOn} value={input.endsOn} onChange={(e) => {
+            set({ endsOn: e.target.value })
+            setPlanned({ startsOn: input.startsOn, endsOn: e.target.value })
+          }} />
         </label>
       </div>
       {workDays && <p className="hint">{workDays}</p>}
@@ -735,11 +740,6 @@ function AssignmentForm({ startsAtPay, caseId, calendar, crews, contacts, photoL
         <p className="notice notice--warning" role="status">
           {offWarning}。{shiftedEntryText(calendar, input.startsOn, input.endsOn, input.sundayWork)}仍可儲存，記得跟師傅講好那幾天不進場。
         </p>
-      )}
-      {offersShift?.(input) && (
-        <button type="button" className="button button--secondary button--small" disabled={handling || amount === undefined || !input.trade.trim() || !allLoaded(needs)} onClick={(event) => amount !== undefined && onShift?.(toSave(amount), event.currentTarget)}>
-          後面的一起順延
-        </button>
       )}
       <label className="checkbox">
         <input type="checkbox" checked={input.sundayWork} onChange={(e) => set({ sundayWork: e.target.checked })} />
@@ -799,12 +799,20 @@ function AssignmentForm({ startsAtPay, caseId, calendar, crews, contacts, photoL
       {submission.failed && (
         <LoadRetryNotice text="資料沒載入完（施作規範、拍照清單、通訊錄、撞期或上次的工錢），現在存可能會漏，所以還沒儲存。" onRetry={submission.start} skipLabel="照樣儲存" onSkip={submission.skip} />
       )}
+      {offersShift?.(input) && (
+        <div className="stack">
+          {inTheWay && <p className="text-warning">和後面的{inTheWay}撞在一起</p>}
+          <button type="button" className={`button button--block ${inTheWay ? 'button--primary' : 'button--secondary'}`} disabled={handling || amount === undefined || !input.trade.trim() || !allLoaded(needs)} onClick={(event) => amount !== undefined && onShift?.(toSave(amount), event.currentTarget)}>
+            後面的一起順延
+          </button>
+        </div>
+      )}
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel ?? close}>
           {closeLabel}
         </button>
-        <button type="submit" className="button button--primary" disabled={handling || amount === undefined || !input.trade.trim() || !input.startsOn} aria-busy={handling}>
-          {handling ? '處理中…' : submitLabel}
+        <button type="submit" className={`button ${inTheWay ? 'button--secondary' : 'button--primary'}`} disabled={handling || amount === undefined || !input.trade.trim() || !input.startsOn} aria-busy={handling}>
+          {handling ? '處理中…' : inTheWay ? '只改這一組' : submitLabel}
         </button>
       </div>
     </form>
@@ -892,6 +900,9 @@ function crewStatus(assignment: CrewAssignment, findOpen: FindOpen, past: boolea
   }
   if (past) {
     return '過了預定完工日還沒回報'
+  }
+  if (assignment.arrivedAt) {
+    return `${formatShortDateTime(assignment.arrivedAt)} 到工地`
   }
   if (assignment.confirmedAt && assignment.confirmedByPhone) {
     return `${formatShortDateTime(assignment.confirmedAt)} 電話確認可以進場`
@@ -1284,19 +1295,15 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
           previewLabel="預覽師傅畫面"
           onClose={stopSharing}
           message={payOnly && pendingOrders.length > 0 ? workOrderMessage(assignment, pendingOrders, shareUrl(linkToken)) : payOnly ? agreedPayMessage(assignment, terms, shareUrl(linkToken)) : crewMessage(assignment, shareUrl(linkToken), linkWork, withPay, linkSelections, linkDrawings)}
-          extra={
-            <>
-              {!payOnly && (
-                <Suspense>
-                  <SentAlong assignment={assignment} onSave={(input) => run(() => visitsApi.updateCrewAssignment(assignment.id, input))} />
-                </Suspense>
-              )}
-              {payChoice}
-            </>
-          }
+          extra={payChoice}
           onShared={payOnly ? undefined : () => void run(() => rememberDatesTold(assignment))}
           undoable
         />
+      )}
+      {linkToken && !reply && !payOnly && (
+        <Suspense>
+          <SentAlong assignment={assignment} onSave={(input) => run(() => visitsApi.updateCrewAssignment(assignment.id, input))} />
+        </Suspense>
       )}
       {foot}
       {confirm}

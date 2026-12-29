@@ -45,6 +45,7 @@ export const crewShareApi = {
   submitCrewIssue: (token: string, input: CrewIssueInput) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-issues`, crewIssueInput(input)),
   takeOverSite: (token: string, input: TakeOverInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/take-over`, takeOverInput(input)),
+  arrive: (token: string) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/arrived`),
   leaveSite: (token: string, input: LeaveInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/leave`, leaveInput(input)),
   withdrawCrewIssue: (token: string, id: number) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/crew-issues/${id}/withdraw`),
