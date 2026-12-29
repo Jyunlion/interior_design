@@ -20,7 +20,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import SeenBy from '../components/SeenBy.tsx'
 import { askedFormPart, datesNow, invoiceNow, permitNow, siteNow } from '../lib/caseFormParts.ts'
 import { caseDraftFromIntake, meetingText } from '../lib/clientIntakes.ts'
-import { clientInCaseName, districtHome } from '../lib/crewCaseName.ts'
+import { autoCaseName, clientInCaseName, districtHome } from '../lib/crewCaseName.ts'
 import { firstMeetingPath } from '../lib/agendaPath.ts'
 import { formatBudget, parseBudget, wanFromBudget } from '../lib/intakeBudget.ts'
 import { emptyInvoiceInfo, invoiceInfoError, normalizeInvoiceInfo, sameInvoiceInfo } from '../lib/invoiceInfo.ts'
@@ -197,7 +197,9 @@ function CaseFormPage() {
     setOpened({ from: prefilledFrom, typed })
   }
 
-  const crewCaseName = clientInCaseName(form)
+  const autoName = autoCaseName(form)
+  const caseName = form.name.trim() || autoName
+  const crewCaseName = clientInCaseName({ ...form, name: form.name.trim() ? form.name : autoName })
   const budgetText = formatBudget(parseBudget(budget) ?? 0)
   const finishChanged = Boolean(existing?.finishOn) && form.finishOn !== existing?.finishOn
   const savedInvoiceInfo = existing?.invoiceInfo ?? emptyInvoiceInfo
@@ -235,8 +237,8 @@ function CaseFormPage() {
   }
 
   async function store(onStored?: (stored: Case) => void): Promise<boolean> {
-    if (!form.name.trim()) {
-      fields.fail('name', '請填寫案件名稱')
+    if (!caseName) {
+      fields.fail('name', '填業主姓名或地址，或取一個案件名稱')
       return false
     }
     const areaPing = area.trim() === '' ? 0 : Number(area)
@@ -276,7 +278,7 @@ function CaseFormPage() {
       if (id !== null) {
         await casesApi.replaceWarrantyItems(id, parsedItems.items)
       }
-      const input = { ...form, areaPing, budget: budgetAmount, warrantyMonths }
+      const input = { ...form, name: form.name.trim() ? form.name : caseName, areaPing, budget: budgetAmount, warrantyMonths }
       const stored =
         id !== null
           ? await casesApi.updateCase(id, input, finishChanged ? finishChangeReason : '')
@@ -463,7 +465,7 @@ function CaseFormPage() {
           <input
             className="input"
             value={form.name}
-            placeholder="例：信義區住宅"
+            placeholder={autoName ? `不填就叫「${autoName}」` : '例：信義區住宅'}
             {...fields.control('name')}
             onChange={(e) => {
               set('name', e.target.value)
