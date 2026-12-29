@@ -154,6 +154,10 @@
   display: none;
 }
 
+.lookback-trade > summary::after {
+  content: none;
+}
+
 .lookback-trade__head,
 .lookback-trade__figures {
   display: flex;

@@ -262,7 +262,7 @@ describe('MonthlyReportPage', () => {
     renderPage('/money/report')
 
     expect(await screen.findByRole('heading', { name: '2026 年 12 月 收支月報' })).toBeInTheDocument()
-    expect(screen.getByLabelText('月份')).toHaveAttribute('max', '2026-12')
+    expect(screen.getByRole('button', { name: '下一個月' })).toBeDisabled()
     fireEvent.change(screen.getByLabelText('月份'), { target: { value: '2026-10' } })
     expect(await screen.findByRole('heading', { name: '2026 年 10 月 收支月報' })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/money/report?month=2026-10')

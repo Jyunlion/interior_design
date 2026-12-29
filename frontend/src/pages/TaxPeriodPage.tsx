@@ -5,10 +5,12 @@ import ErrorText from '../components/ErrorText.tsx'
 import HelpFold from '../components/HelpFold.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PeriodStepper from '../components/PeriodStepper.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import { monthDay } from '../lib/dateText.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
-import { defaultTaxPeriod, isTaxPeriod, taxPeriodLabel, taxPeriodOptions } from '../lib/taxPeriod.ts'
+import { defaultTaxPeriod, isCurrentTaxPeriod, isTaxPeriod, taxPeriodLabel } from '../lib/taxPeriod.ts'
+import { taxPeriodChoices } from '../lib/reportPeriods.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 import { reportsApi } from '../api/reports.ts'
 import { taxPeriodExportUrl } from '../api/exportUrls.ts'
@@ -282,6 +284,7 @@ function ReportBody({ report }: { report: TaxPeriodReport }) {
         <h1 className="report__title">{taxPeriodLabel(report.period)} 營業稅期別</h1>
         <p className="muted">
           {formatDate(report.from)}–{formatDate(report.to)}
+          {isCurrentTaxPeriod(report.period, todayInTaipei()) && '・進行中'}
         </p>
       </header>
       <EstimatedTax report={report} />
@@ -311,7 +314,6 @@ function TaxPeriodPage() {
   const today = todayInTaipei()
   const requested = searchParams.get('period') ?? ''
   const period = isTaxPeriod(requested) ? requested : defaultTaxPeriod(today)
-  const options = taxPeriodOptions(today)
   const [report, setReport] = useState<TaxPeriodReport | null>(null)
   const [error, setError] = useState('')
 
@@ -337,17 +339,13 @@ function TaxPeriodPage() {
         </p>
       ) : (
         <>
-          <label className="field no-print">
-            <span>申報期別</span>
-            <select className="input" value={period} onChange={(e) => setSearchParams({ period: e.target.value }, { replace: true })}>
-              {!options.some((option) => option.period === period) && <option value={period}>{taxPeriodLabel(period)}</option>}
-              {options.map((option) => (
-                <option key={option.period} value={option.period}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <PeriodStepper
+            label="申報期別"
+            unit="期"
+            value={period}
+            newestFirst={taxPeriodChoices(today, period)}
+            onChange={(picked) => setSearchParams({ period: picked }, { replace: true })}
+          />
           {shown && <ReportBody report={shown} />}
         </>
       )}

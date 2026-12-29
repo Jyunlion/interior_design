@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultTaxPeriod, isTaxPeriod, taxPeriodLabel, taxPeriodOptions } from './taxPeriod.ts'
+import { defaultTaxPeriod, isCurrentTaxPeriod, isTaxPeriod, taxPeriodLabel, taxPeriodOptions } from './taxPeriod.ts'
 
 describe('tax periods', () => {
   it('defaults to the most recent completed two-month period', () => {
@@ -10,10 +10,11 @@ describe('tax periods', () => {
     expect(defaultTaxPeriod('2027-03-01')).toBe('2027-01')
   })
 
-  it('lists periods newest first with the current one marked', () => {
+  it('lists periods newest first and knows the current one', () => {
+    expect(['2027-01', '2026-11'].map((period) => isCurrentTaxPeriod(period, '2027-02-10'))).toEqual([true, false])
     const options = taxPeriodOptions('2027-02-10', 4)
     expect(options.map((option) => option.period)).toEqual(['2027-01', '2026-11', '2026-09', '2026-07'])
-    expect(options[0]).toEqual({ period: '2027-01', label: '2027 年 1–2 月（進行中）', current: true })
+    expect(options[0]).toEqual({ period: '2027-01', label: '2027 年 1–2 月' })
     expect(options[1].label).toBe('2026 年 11–12 月')
   })
 

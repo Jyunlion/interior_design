@@ -198,9 +198,7 @@ function PayeeAnnualPage() {
           </button>
         }
       />
-      <div className="stack no-print">
-        <ReportYearSelect year={year} today={today} />
-      </div>
+      <ReportYearSelect year={year} today={today} />
       <ErrorText message={error} />
       {shown && <PayeeBody payees={shown} onChanged={() => void load()} />}
     </main>

@@ -306,9 +306,7 @@ function AnnualSummaryPage() {
           </button>
         }
       />
-      <div className="stack no-print">
-        <ReportYearSelect year={year} today={today} />
-      </div>
+      <ReportYearSelect year={year} today={today} />
       <ErrorText message={error} />
       {shown && <SummaryBody summary={shown} />}
     </main>
