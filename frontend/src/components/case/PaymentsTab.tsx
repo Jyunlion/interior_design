@@ -327,6 +327,9 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     if (!nothingUnsaved()) {
       return
     }
+    if (combinedOpen) {
+      closeCombined()
+    }
     if (earlyRequestText(milestone, today) === '') {
       guardedRequest(milestone.id)
     } else if (lockRequests()) {
