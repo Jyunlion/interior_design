@@ -84,7 +84,7 @@ function ChoosePayees({ board, busy, notice, onStart, onCancel }: Props) {
         )}
       </section>
       {notice}
-      {board.payees.length === 0 && <p className="empty">沒有還沒付師傅的錢。</p>}
+      {board.payees.length === 0 && board.pendingClaims.length === 0 && <p className="empty">沒有還沒付師傅的錢。</p>}
       {now.length > 0 && (
         <section className="stack" aria-label="該付了">
           <h2 className="section-title">

@@ -15,6 +15,7 @@ import MonthResult from '../components/money/MonthResult.tsx'
 import RecordedNotice, { type Recorded } from '../components/money/RecordedNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PayablesList from '../components/PayablesList.tsx'
+import PendingClaims from '../components/payouts/PendingClaims.tsx'
 import PaymentNotice from '../components/PaymentNotice.tsx'
 import RecentPayouts from '../components/RecentPayouts.tsx'
 import UninvoicedPayments from '../components/UninvoicedPayments.tsx'
@@ -222,6 +223,7 @@ function ReceivablesPage() {
     }
   }, [loaded, overpaymentsShown, invoicesShown, anchor, visit])
   const today = todayInTaipei()
+  const pendingClaims = overview?.pendingClaims ?? []
   const notices = upcomingBillingNotices(stopNotices, today).filter((notice) => notice.billing.length > 0)
 
   function showPaid(receivable: Receivable, paid: PaymentMilestone) {
@@ -287,10 +289,11 @@ function ReceivablesPage() {
                   />
                 </section>
               )}
+              <PendingClaims claims={pendingClaims} />
               {overview.payables.length > 0 ? (
                 <PayablesList payables={overview.payables} payoutsLeft={overview.payoutsLeft} contacts={contacts} today={today} arrived={anchor === 'payables'} onPaid={markPaid} />
               ) : (
-                <p className="empty">沒有還沒付師傅的錢。</p>
+                pendingClaims.length === 0 && <p className="empty">沒有還沒付師傅的錢。</p>
               )}
               {overview.recentlyPaid.length > 0 && (
                 <section className="stack" aria-label="最近已付" id="paid">

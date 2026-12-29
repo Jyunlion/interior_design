@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { PendingCrewClaim } from '../../api/types.ts'
 import { crewClaimsAnchor } from '../../lib/casePlaces.ts'
 import { caseLabel, casesText, claimsByPerson, sumOfItems } from '../../lib/payouts.ts'
+import '../../styles/payout-claims.css'
 import Money from '../Money.tsx'
 
 const work = (claim: PendingCrewClaim) => [caseLabel(claim), claim.trade].filter(Boolean).join('・')

@@ -80,6 +80,7 @@ function Headline({ profit, unpaid }: { profit: Profit; unpaid: number }) {
   const since = sinceSigning(profit)
   const note = missingCostsText(profit) || overBudgetText(profit) || (since && signingText(since))
   const { level } = profit
+  const claimed = profit.trades.reduce((sum, { pendingClaims }) => sum + pendingClaims, 0)
   return (
     <span className="payment-story__now">
       <span className="payment-story__figure">
@@ -87,7 +88,8 @@ function Headline({ profit, unpaid }: { profit: Profit; unpaid: number }) {
           <span className="stage-swatch stage-swatch--billed" aria-hidden="true" />
           還沒付
         </span>{' '}
-        {unpaid > 0 ? <Money className="payment-story__amount" amount={unpaid} /> : <span className="muted">都付了</span>}
+        {unpaid > 0 ? <Money className="payment-story__amount" amount={unpaid} /> : <span className="muted">{claimed > 0 ? '' : '都付了'}</span>}
+        {claimed > 0 && <span className="text-warning">另有 {unbrokenMoney(claimed)} 請款待核對</span>}
       </span>
       <span className="payment-story__figure">
         <span className="payment-story__label">預估毛利</span>{' '}
