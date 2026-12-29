@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import SignatureImage from '../components/SignatureImage.tsx'
 import type { CatalogItem, Estimate, LeftOutItem, Measurement, Payments, Quote } from '../api/types.ts'
@@ -34,7 +34,7 @@ import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import QuoteTrialLink from '../components/QuoteTrialLink.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import QuoteValidity from '../components/QuoteValidity.tsx'
-import QuoteVersionDiff from '../components/QuoteVersionDiff.tsx'
+import { QuoteVersionDiff } from '../components/lazyVersionDiff.ts'
 import SentDesignCreditNote from '../components/SentDesignCreditNote.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import NoticeStack from '../components/sheet/NoticeStack.tsx'
@@ -736,7 +736,11 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
             </>
           )}
           <DocumentQuestions caseId={quote.caseId} clientName={caseData?.clientName} kind="quote" documentId={quote.id} replacedIds={quote.replacedIds} onWaiting={setWaitingQuestions} />
-          {quote.versionDiff && !dirty && <QuoteVersionDiff diff={quote.versionDiff} />}
+          {quote.versionDiff && !dirty && (
+            <Suspense>
+              <QuoteVersionDiff diff={quote.versionDiff} />
+            </Suspense>
+          )}
         </div>
         <div className="quote-desk">
           <div className="quote-desk__column">
