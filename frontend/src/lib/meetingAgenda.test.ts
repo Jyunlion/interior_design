@@ -23,7 +23,7 @@ describe('meeting agenda', () => {
   it('takes what the questionnaire left open to the screen that holds the answer', () => {
     const caseData = '/cases/7/edit?return=%2Fcases%2F7%2Fagenda%3Fview%3Drecord'
     const asked = (key: string) => line({ key: `intake:${key}`, kind: 'intake' })
-    expect(lineDetail(asked('budget'), today)).toBe('問卷')
+    expect(lineDetail(asked('budget'), today)).toBe('問卷要追問')
     expect(['budget', 'finish', 'house', 'spaces'].map((key) => lineScreen(7, asked(key))?.to)).toEqual([caseData, caseData, undefined, '/cases/7/needs?via=agenda'])
   })
 

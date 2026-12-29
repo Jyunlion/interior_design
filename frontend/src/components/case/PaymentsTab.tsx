@@ -581,7 +581,11 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           {feesLast && designFees}
         </div>
       )}
-      {payments && milestones.length === 0 && contractTotal === 0 && <p className="hint">先開報價，就能依報價金額設定工程款分期。</p>}
+      {payments && milestones.length === 0 && contractTotal === 0 && (
+        <Link className="button button--secondary button--block" to={`/cases/${caseData.id}?tab=quotes`}>
+          先開報價，再分工程款
+        </Link>
+      )}
       {payments && beforeConfirm && (milestones.length > 0 || contractTotal > 0) && (
         <p className="hint">報價還沒確認：金額改了，各期會照比例跟著調整；業主確認後才能請款。</p>
       )}
@@ -944,26 +948,38 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
   const nextFee = fees.find((fee) => fee.status === 'pending')
   const usedNames = new Set(fees.map((fee) => fee.name))
   const suggestion = designFeeNames.find((n) => !usedNames.has(n)) ?? ''
+  const startAdding = () => {
+    setName(suggestion)
+    setAdding(true)
+  }
   const { form, submit } = useKeepTyping({ value: adding && (amount.trim() !== '' || name !== suggestion), saved: false, what: name.trim() || '設計費', save: store })
 
   return (
     <section className="stages__part" aria-label="設計費與丈量費">
       <div className="stages__head">
-        <h2>設計費與丈量費</h2>
-        {!adding && (
+        <h2>
+          設計費與丈量費 {fees.length === 0 && <span className="stages__aside">不算進工程合約</span>}
+        </h2>
+        {fees.length > 0 && !adding && (
           <button
             type="button"
             className="button button--quiet button--small"
-            onClick={() => {
-              setName(suggestion)
-              setAdding(true)
-            }}
+            onClick={startAdding}
           >
             新增
           </button>
         )}
       </div>
-      {fees.length === 0 && !adding && <p className="hint stages__body">丈量費、設計費不算進工程合約。設計費可以先傳<Link to={`/cases/${caseData.id}?tab=design-agreement`}>設計委託單</Link>給業主簽，簽好會自動列出各期。</p>}
+      {fees.length === 0 && !adding && (
+        <div className="stages__body button-row button-row--split">
+          <Link className="button button--secondary" to={`/cases/${caseData.id}?tab=design-agreement`}>
+            傳設計委託單
+          </Link>
+          <button type="button" className="button button--secondary" onClick={startAdding}>
+            自己新增
+          </button>
+        </div>
+      )}
       {adding && (
         <form ref={form} className="stages__body stack" onSubmit={submit}>
           <div className="grid-2">

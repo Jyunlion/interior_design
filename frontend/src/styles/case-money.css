@@ -153,6 +153,13 @@
   font-size: 0.9375rem;
 }
 
+.stages__aside {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
 .stages__body {
   padding: 0 16px 14px;
 }

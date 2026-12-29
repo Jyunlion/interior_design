@@ -14,12 +14,15 @@ import { type RowKey, useRowEditors } from '../../lib/useRowEditors.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import RowEditor from '../RowEditor.tsx'
+import SeenBy from '../SeenBy.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import { casePageApi } from '../../api/casePage.ts'
 import { visitsApi } from '../../api/visits.ts'
 import { errorMessage } from '../../api/request.ts'
 import { addDays } from '../../lib/dateText.ts'
 import { appointmentDayLabel, upcomingAppointments } from '../../lib/appointmentDays.ts'
+
+const firstChoices = ['見面', '丈量', '選材', '驗收']
 
 function emptyInput(today: string, title: string): AppointmentInput {
   return { startsOn: today, startsAt: '', title, place: '', note: '', agreed: false }
@@ -96,8 +99,8 @@ function ClientAppointments({ caseData, bookMeeting = false, moveVisit, onChange
     })
   }
 
-  function openBlank() {
-    setFirstTitle('')
+  function openNew(title = '') {
+    setFirstTitle(title)
     rows.open('new')
   }
 
@@ -110,9 +113,10 @@ function ClientAppointments({ caseData, bookMeeting = false, moveVisit, onChange
       <div className="row">
         <h2 className="section-title">
           業主到場{upcoming.length > 0 && <span className="muted"> {upcoming.length} 個行程</span>}
+          <SeenBy who="client" />
         </h2>
         {!rows.isOpen('new') && (
-          <button type="button" className="button button--quiet button--small" onClick={openBlank}>
+          <button type="button" className="button button--quiet button--small" onClick={() => openNew()}>
             ＋ 新增
           </button>
         )}
@@ -126,7 +130,15 @@ function ClientAppointments({ caseData, bookMeeting = false, moveVisit, onChange
       <RowEditor rows={rows} row="new">
         <AppointmentForm today={today} initial={emptyInput(today, firstTitle)} submitLabel="加入行程" onSubmit={(input) => save('new', '已加入', () => visitsApi.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
       </RowEditor>
-      {upcoming.length === 0 && !rows.isOpen('new') && <p className="muted">見面、丈量、驗收等業主要親自到的日子；業主的進度連結看得到。</p>}
+      {upcoming.length === 0 && !rows.isOpen('new') && (
+        <div className="chip-row" role="group" aria-label="約業主到場">
+          {firstChoices.map((title) => (
+            <button key={title} type="button" className="chip-link" onClick={() => openNew(title)}>
+              ＋ {title}
+            </button>
+          ))}
+        </div>
+      )}
       {upcoming.length > 0 && (
         <ul className="group">
           {upcoming.map((appointment) =>

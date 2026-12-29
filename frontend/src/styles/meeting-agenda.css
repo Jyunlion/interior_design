@@ -96,6 +96,29 @@ li + li > .agenda-pick {
   background: var(--primary-soft);
 }
 
+.agenda-pick__box {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  font-weight: 700;
+  line-height: 1;
+  background: var(--surface);
+  border: 1.5px solid var(--muted);
+  border-radius: 6px;
+}
+
+.agenda-pick[aria-pressed='true'] > .agenda-pick__box {
+  color: #fff;
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.agenda-pick__reason {
+  color: var(--ink);
+}
+
 .agenda-pick__text {
   display: flex;
   flex: 1;

@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import type { CaseCrewAssignment, CaseKey, CaseKeyInput, CrewContact, KeyHolder } from '../../api/types.ts'
+import type { CaseCrewAssignment, CaseKey, CaseKeyInput, CrewContact, KeyHolder, KeyKind } from '../../api/types.ts'
 import { keyKinds, maxKeyNote, maxKeyQuantity, withMe } from '../../lib/siteKeys.ts'
 import { useGuardedClose, useKeepTyping } from '../../lib/unsavedEdits.ts'
 import CountStepper from '../CountStepper.tsx'
 import HolderPicker from './HolderPicker.tsx'
 
-type Props = { editing?: CaseKey; visits: CaseCrewAssignment[]; contacts: CrewContact[]; today: string; busy: boolean; onSave: (input: CaseKeyInput) => Promise<boolean>; onClose: () => void }
+type Props = { editing?: CaseKey; kind?: KeyKind; visits: CaseCrewAssignment[]; contacts: CrewContact[]; today: string; busy: boolean; onSave: (input: CaseKeyInput) => Promise<boolean>; onClose: () => void }
 
-function KeyForm({ editing, visits, contacts, today, busy, onSave, onClose }: Props) {
-  const [initial] = useState<CaseKeyInput>(() => ({ kind: editing?.kind ?? 'door', quantity: editing?.quantity ?? 1, note: editing?.note ?? '', holder: withMe }))
+function KeyForm({ editing, kind: chosen = 'door', visits, contacts, today, busy, onSave, onClose }: Props) {
+  const [initial] = useState<CaseKeyInput>(() => ({ kind: editing?.kind ?? chosen, quantity: editing?.quantity ?? 1, note: editing?.note ?? '', holder: withMe }))
   const [input, setInput] = useState(initial)
   const set = (change: Partial<CaseKeyInput>) => setInput((current) => ({ ...current, ...change }))
   const { form, submit } = useKeepTyping({ value: input, saved: initial, what: '鑰匙', save: () => onSave(input) })

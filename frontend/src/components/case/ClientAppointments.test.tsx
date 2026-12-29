@@ -57,6 +57,10 @@ describe('ClientAppointments', () => {
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     fireEvent.click(screen.getByRole('button', { name: '＋ 新增' }))
     expect(screen.getByRole('textbox', { name: '要業主到場做什麼' })).toHaveValue('')
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    fireEvent.click(screen.getByRole('button', { name: '＋ 選材' }))
+    expect(screen.getByRole('textbox', { name: '要業主到場做什麼' })).toHaveValue('選材')
+    expect(screen.queryByRole('group', { name: '約業主到場' })).not.toBeInTheDocument()
   })
 
   it('adds an appointment with a quick-pick title and creates the progress link before the LINE reminder', async () => {

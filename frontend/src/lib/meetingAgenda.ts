@@ -180,7 +180,7 @@ function lineStatus(line: AgendaLine): string {
     case 'design_agreement':
       return '業主還沒簽'
     case 'intake':
-      return '問卷'
+      return '問卷要追問'
     case 'promise':
       return '上次會議紀錄留下的'
     default:
@@ -188,10 +188,28 @@ function lineStatus(line: AgendaLine): string {
   }
 }
 
-export function lineDetail(line: AgendaLine, today: string): string {
+function detailParts(line: AgendaLine, today: string) {
   const due = line.dueOn && (line.kind === 'design_agreement' ? `有效至 ${formatDay(line.dueOn)}` : `${formatDay(line.dueOn)}前要決定`)
   const before = (line.deferred || line.talked) && [line.talked ? '上次談過' : '上次說下次再談', line.lastNote].filter(Boolean).join('：')
-  return [before, lineStatus(line), line.crew && neededText(line.crew, today), due].filter(Boolean).join('・')
+  return { before, status: lineStatus(line), crew: line.crew && neededText(line.crew, today), due }
+}
+
+type DetailPart = keyof ReturnType<typeof detailParts>
+
+function joinedParts(line: AgendaLine, today: string, shown: DetailPart[]): string {
+  const parts = detailParts(line, today)
+  return shown.map((part) => parts[part]).filter(Boolean).join('・')
+}
+
+const allParts: DetailPart[] = ['before', 'status', 'crew', 'due']
+
+export function lineDetail(line: AgendaLine, today: string): string {
+  return joinedParts(line, today, allParts)
+}
+
+export function pickReason(line: AgendaLine, today: string): { reason: string; rest: string } {
+  const because: DetailPart = line.deferred ? 'before' : line.kind === 'request' || line.kind === 'intake' ? 'status' : 'due'
+  return { reason: joinedParts(line, today, [because]), rest: joinedParts(line, today, allParts.filter((part) => part !== because)) }
 }
 
 export function lineInShort(line: AgendaLine, today: string): string {
