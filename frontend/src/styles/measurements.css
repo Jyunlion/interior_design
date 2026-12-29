@@ -81,17 +81,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.measure-row__area::after {
-  margin-left: 8px;
-  color: var(--muted);
-  font-weight: 400;
-  content: '▾' / '';
-}
-
-.measure-row--open .measure-row__area::after {
-  content: '▴' / '';
-}
-
 .measure-fields {
   display: flex;
   flex-direction: column;
