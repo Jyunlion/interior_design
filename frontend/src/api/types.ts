@@ -5856,7 +5856,11 @@ export type YearGoal = {
   nextYear: YearCase[]
   unsure: YearCase[]
   usual: { profit: number; cases: number; finished: boolean }
+  usualFrom?: UsualCaseSource[]
 }
+
+export type UsualCaseSource = { caseId: number; caseName: string; acceptedOn: string; completed: boolean; earned: number; designFees: number; atMost: boolean }
+
 export type SiteLeave = { by: string; at: string; last: boolean }
 
 export type VisitLeave = SiteLeave & { workOn: string; lines: string[] }

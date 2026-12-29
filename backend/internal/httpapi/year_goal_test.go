@@ -88,6 +88,9 @@ func TestYearGoalAgreesWithTheReports(t *testing.T) {
 	if year.Usual != (domain.UsualCase{Profit: 15500, Cases: 2, Finished: true}) {
 		t.Errorf("usual = %+v, want the middle of %d and %d", year.Usual, lastYear, done)
 	}
+	if len(year.UsualFrom) != 2 || year.UsualFrom[0].CaseID != done || year.UsualFrom[1].CaseID != lastYear {
+		t.Errorf("usual from = %+v, want %d and %d by name", year.UsualFrom, done, lastYear)
+	}
 	if year.Year != "2026" || year.NewCaseWeeks != domain.UsualCaseWeeks || year.NewCaseFinishOn != "2027-02-01" {
 		t.Errorf("a new case = %s, %d weeks to %s", year.Year, year.NewCaseWeeks, year.NewCaseFinishOn)
 	}

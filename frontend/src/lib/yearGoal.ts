@@ -1,4 +1,4 @@
-import type { YearCase, YearCaseUnsure, YearGoal } from '../api/types.ts'
+import type { UsualCaseSource, YearCase, YearCaseUnsure, YearGoal } from '../api/types.ts'
 import { caseMarginPath, caseFormPath } from './casePlaces.ts'
 import { fullDate, monthDay } from './dateText.ts'
 import { formatAmount } from './format.ts'
@@ -152,6 +152,19 @@ export function yearCaseLink({ caseId, completed, unsure }: YearCase): string {
 export function yearCaseNote({ completed, on, atMost }: YearCase, today: string): string {
   const day = completed ? `${monthDay(on)} 驗收` : on <= today ? '等驗收，先算今年' : `預計 ${on.slice(0, 4) === today.slice(0, 4) ? monthDay(on) : fullDate(on)} 做完`
   return atMost ? `${day}・成本還看不準` : day
+}
+
+export function usualCaseTitle({ profit }: YearGoal['usual']): string {
+  return profit < 0 ? `平常一案虧 ${wanText(-profit)}` : `平常一案賺 ${wanText(profit)}`
+}
+
+export function usualCaseNote({ acceptedOn, completed, designFees }: UsualCaseSource, today: string): string {
+  const day = acceptedOn === '' ? (completed ? '已封存' : '手上的，還沒驗收') : `${acceptedOn.slice(0, 4) === today.slice(0, 4) ? monthDay(acceptedOn) : fullDate(acceptedOn)} 驗收`
+  return designFees > 0 ? `${day}・含設計費 ${wanText(designFees)}` : day
+}
+
+export function isMiddle(index: number, count: number): boolean {
+  return index === Math.floor((count - 1) / 2) || index === Math.floor(count / 2)
 }
 
 export function nextCaseProfit({ total, costPercent }: Pick<NextCase, 'total' | 'costPercent'>, issuesInvoices: boolean): number {

@@ -61,6 +61,17 @@ describe('YearGoalPage', () => {
     expect(screen.getByRole('link', { name: '再接一案看看' })).toHaveAttribute('href', '/money/cash-flow?try=new')
   })
 
+  it('names the cases one usual case is worked out from, the middle ones marked', async () => {
+    const from = (caseId: number, caseName: string, earned: number, more = {}) => ({ caseId, caseName, acceptedOn: '2025-11-02', completed: true, earned, designFees: 0, atMost: false, ...more })
+    show(() => Response.json({ ...year, usual: { profit: 300_000, cases: 4, finished: false }, usualFrom: [from(5, '高宅', 500_000), from(1, '林宅', 320_000, { acceptedOn: '2026-03-02', designFees: 80_000 }), from(6, '何宅', 280_000, { acceptedOn: '', completed: false }), from(7, '江宅', 90_000, { atMost: true })] }))
+    const fold = (await screen.findByText(/平常一案賺 30\s萬/)).closest('details') as HTMLElement
+    expect(fold).not.toHaveAttribute('open')
+    expect(fold).toHaveTextContent('4 案')
+    const rows = within(fold).getAllByRole('listitem', { hidden: true }).map((row) => row.textContent?.replaceAll('\u00a0', ' '))
+    expect(rows).toEqual(['高宅2025/11/2 驗收約 50 萬›', '林宅3/2 驗收・含設計費 8 萬取中間約 32 萬›', '何宅手上的，還沒驗收取中間約 28 萬›', '江宅2025/11/2 驗收最多 9 萬›'])
+    expect(within(fold).getByRole('link', { name: /林宅/, hidden: true })).toHaveAttribute('href', '/cases/1/lookback')
+  })
+
   it('sets one number, changes it and clears it again', async () => {
     const fetchMock = show(saving)
     const field = await screen.findByLabelText('今年想留下多少')

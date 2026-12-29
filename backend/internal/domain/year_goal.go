@@ -46,26 +46,38 @@ type UsualCase struct {
 	Finished bool  `json:"finished"`
 }
 
+type UsualCaseSource struct {
+	CaseID     int64  `json:"caseId"`
+	CaseName   string `json:"caseName"`
+	AcceptedOn string `json:"acceptedOn"`
+	Completed  bool   `json:"completed"`
+	Earned     int64  `json:"earned"`
+	DesignFees int64  `json:"designFees"`
+	AtMost     bool   `json:"atMost"`
+}
+
 type YearCases struct {
 	Done     []YearCase `json:"done"`
 	InHand   []YearCase `json:"inHand"`
 	NextYear []YearCase `json:"nextYear"`
 	Unsure   []YearCase `json:"unsure"`
 	Usual    UsualCase  `json:"usual"`
+
+	UsualFrom []UsualCaseSource `json:"usualFrom"`
 }
 
 func YearCasesOf(cases []YearCaseInput, today string) YearCases {
 	year := YearCases{Done: []YearCase{}, InHand: []YearCase{}, NextYear: []YearCase{}, Unsure: []YearCase{}}
-	finished, open := []int64{}, []int64{}
+	finished, open := []UsualCaseSource{}, []UsualCaseSource{}
 	thisYear := today[:4]
 	for _, input := range cases {
 		found := input.read(today)
 		sized := found.Unsure == YearCaseCounted || found.Unsure == YearCaseNoFinish
 		if sized && input.Recent {
-			finished = append(finished, found.Profit+input.DesignFees)
+			finished = append(finished, input.usualSource(found))
 		}
 		if sized && !found.Completed && !found.AtMost {
-			open = append(open, found.Profit+input.DesignFees)
+			open = append(open, input.usualSource(found))
 		}
 		switch {
 		case input.AcceptedOn != "" && input.AcceptedOn[:4] != thisYear, !input.HasQuote && !input.missesQuote():
@@ -84,7 +96,7 @@ func YearCasesOf(cases []YearCaseInput, today string) YearCases {
 			return cmp.Or(cmp.Compare(a.On, b.On), cmp.Compare(a.CaseID, b.CaseID))
 		})
 	}
-	year.Usual = usualCaseOf(finished, open)
+	year.Usual, year.UsualFrom = usualCaseOf(finished, open)
 	return year
 }
 
@@ -141,16 +153,28 @@ func (p CaseProfit) stillOwes() bool {
 	})
 }
 
-func usualCaseOf(finished, open []int64) UsualCase {
+func (input YearCaseInput) usualSource(found YearCase) UsualCaseSource {
+	return UsualCaseSource{
+		CaseID: input.ID, CaseName: input.Name, AcceptedOn: input.AcceptedOn, Completed: found.Completed,
+		Earned: found.Profit + input.DesignFees, DesignFees: input.DesignFees, AtMost: found.AtMost,
+	}
+}
+
+func usualCaseOf(finished, open []UsualCaseSource) (UsualCase, []UsualCaseSource) {
 	from, usual := finished, UsualCase{Finished: true}
 	if len(finished) < habitCasesNeeded {
 		from, usual.Finished = append(finished, open...), false
 	}
 	if len(from) < habitCasesNeeded {
-		return UsualCase{}
+		return UsualCase{}, []UsualCaseSource{}
 	}
-	usual.Cases, usual.Profit = len(from), middleOf(from)
-	return usual
+	slices.SortStableFunc(from, func(a, b UsualCaseSource) int { return cmp.Compare(b.Earned, a.Earned) })
+	earned := make([]int64, 0, len(from))
+	for _, source := range from {
+		earned = append(earned, source.Earned)
+	}
+	usual.Cases, usual.Profit = len(from), middleOf(earned)
+	return usual, from
 }
 
 func FinishOfNewCase(today time.Time, weeks int) time.Time {
