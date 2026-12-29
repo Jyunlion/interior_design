@@ -111,7 +111,7 @@ describe('SearchPage', () => {
     expect(await screen.findByText('找不到符合「沒有」的紀錄。')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '清除' }))
-    expect(screen.getByText(/用空白分開/)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/王公館 主臥/)).toBeInTheDocument()
   })
 
   it('runs the search from the q parameter', async () => {

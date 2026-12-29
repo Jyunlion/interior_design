@@ -6,6 +6,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import MoreRows from '../components/MoreRows.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import SeenBy from '../components/SeenBy.tsx'
 import SavedLine from '../components/SavedLine.tsx'
 import StudioCostForm, { type EditedCost } from '../components/StudioCostForm.tsx'
 import StudioCostMonth from '../components/StudioCostMonth.tsx'
@@ -139,7 +140,10 @@ function StudioCostsPage() {
       {!listed && !error && <p className="muted">載入中…</p>}
       {listed && (
         <div className="stack">
-          <p className="hint">到了付款日，現金流和月報會自動扣掉。只有你看得到。</p>
+          <p className="hint">
+            付款日到了自動從現金流和月報扣掉
+            <SeenBy who="me" />
+          </p>
           <section className="stack" aria-label="固定開銷">
             <h2 className="section-title">
               固定開銷

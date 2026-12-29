@@ -28,8 +28,8 @@ function RecentList({ onSearch }: { onSearch: (query: string) => void }) {
             {cases.map(({ id, name, clientName }) => (
               <li key={id}>
                 <Link className="group__link" to={`/cases/${id}`}>
-                  <span className="group__title">
-                    {name}
+                  <span className="group__title search-recent__case">
+                    <span>{name}</span>
                     {clientName && !name.includes(clientName) && <span className="search-answers__client">{clientName}</span>}
                   </span>
                   <span className="chevron" aria-hidden="true">

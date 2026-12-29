@@ -70,7 +70,7 @@ function GoalForm({ year, onSaved, onCancel }: Props) {
       </div>
       <MoneyInput id={field} value={text} onChange={setText} autoFocus={onCancel !== undefined} aria-describedby={`${field}-means`} />
       <p className="hint year-goal-form__means" id={`${field}-means`}>
-        扣掉房租、薪水這些工作室開銷後，留給自己的。
+        扣掉工作室開銷後留給自己的
         <SeenBy who="me" />
       </p>
       <MoneyReading text={text} explained={problem !== ''} />

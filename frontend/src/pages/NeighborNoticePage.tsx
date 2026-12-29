@@ -135,7 +135,6 @@ function NoticeDesk({ caseId, notice: kept, onChange }: { caseId: number; notice
         {ready && (
           <section className="wall-options__part">
             <h2>LINE 文字</h2>
-            <p className="hint">傳給業主或管委會，對方可以直接轉到社區群組。</p>
             <p className="notice-message">{message}</p>
             <button type="button" className="button button--secondary" disabled={blocked} onClick={() => void copy()}>
               {copied ? '已複製' : '複製文字'}
@@ -154,7 +153,7 @@ function NoticeDesk({ caseId, notice: kept, onChange }: { caseId: number; notice
       </div>
       <ActionBar notice={<ErrorText message={error} />}>
         {!blocked && (
-          <LineShareLink className="button button--line" message={message} onShared={() => void given()}>
+          <LineShareLink className="button button--secondary" message={message} onShared={() => void given()}>
             傳到 LINE
           </LineShareLink>
         )}
