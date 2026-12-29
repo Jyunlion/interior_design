@@ -89,21 +89,23 @@ function OutletComposer({ outlets, spaces, space: opened, onAdd }: Props) {
           onAdd={addPresets}
         />
       )}
-      <form
-        ref={form}
-        className="stack"
-        aria-label="加一項"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void add()
-        }}
-      >
-        <OutletFields value={draft} purposeRef={purpose} onChange={change} />
-        <ErrorText message={error} />
-        <button type="submit" className="button button--secondary" disabled={busy}>
-          加入清單
-        </button>
-      </form>
+      {space !== null && (
+        <form
+          ref={form}
+          className="stack"
+          aria-label="加一項"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void add()
+          }}
+        >
+          <OutletFields value={draft} purposeRef={purpose} onChange={change} />
+          <ErrorText message={error} />
+          <button type="submit" className="button button--primary" disabled={busy}>
+            加入清單
+          </button>
+        </form>
+      )}
       <p role="status" className="list-added">
         {added}
       </p>

@@ -53,7 +53,6 @@ function NeedsPage() {
       name="需求清單"
       backTo={(id) => (params.get('from') === 'quotes' ? `/cases/${id}?tab=quotes` : listBackPath(params, id))}
       calls={needsApi}
-      empty="把業主說過的需求依空間記下來，傳給業主確認。之後做提案、圖面和報價時逐項核對，不會漏做。"
       itemsOf={(list) => list.needs}
       summary={needsProgressText}
       gaps={needGaps}

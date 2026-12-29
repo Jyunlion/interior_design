@@ -1,4 +1,5 @@
 import { type ReactNode, type Ref, useId, useState } from 'react'
+import SeenBy, { type Viewer } from './SeenBy.tsx'
 import '../styles/cabinets.css'
 
 export function Chip({ active, label, onPick, children }: { active: boolean; label?: string; onPick: () => void; children: ReactNode }) {
@@ -9,16 +10,19 @@ export function Chip({ active, label, onPick, children }: { active: boolean; lab
   )
 }
 
-export function Picks<T extends string>({ label, className = 'cabinet-picks', options, value, onPick }: { label: string; className?: string; options: T[]; value: string; onPick: (option: T) => void }) {
+type PicksProps<T> = { label: string; className?: string; options: T[]; value: string; picture?: (option: T) => ReactNode; onPick: (option: T) => void }
+
+export function Picks<T extends string>({ label, className = 'cabinet-picks', options, value, picture, onPick }: PicksProps<T>) {
   const id = useId()
   return (
     <>
       <p id={id} className="cabinet-label">
         {label}
       </p>
-      <div className={className} role="group" aria-labelledby={id}>
+      <div className={picture ? 'picture-picks' : className} role="group" aria-labelledby={id}>
         {options.map((option) => (
           <Chip key={option} active={value === option} onPick={() => onPick(option)}>
+            {picture?.(option)}
             {option}
           </Chip>
         ))}
@@ -58,12 +62,15 @@ export function KindPicker({ title, kinds, value, max, placeholder, onChange }: 
   )
 }
 
-type TextProps = { label: string; value: string; placeholder: string; max: number; inputRef?: Ref<HTMLInputElement>; onChange: (text: string) => void }
+type TextProps = { label: string; seenBy?: Viewer; value: string; placeholder: string; max: number; inputRef?: Ref<HTMLInputElement>; onChange: (text: string) => void }
 
-export function TextField({ label, value, placeholder, max, inputRef, onChange }: TextProps) {
+export function TextField({ label, seenBy, value, placeholder, max, inputRef, onChange }: TextProps) {
   return (
     <label className="field">
-      <span>{label}</span>
+      <span>
+        {label}
+        {seenBy && <SeenBy who={seenBy} />}
+      </span>
       <input ref={inputRef} className="input" maxLength={max} value={value} placeholder={placeholder} enterKeyHint="done" onChange={(event) => onChange(event.target.value)} />
     </label>
   )

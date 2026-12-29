@@ -53,7 +53,6 @@ type Props<S, I, L> = {
   name: string
   backTo: (caseId: number) => string
   calls: ListCalls<S>
-  empty: string
   itemsOf: (list: S) => I[]
   summary: (items: I[]) => string
   gaps: (items: I[]) => SheetGap[]
@@ -225,7 +224,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
         {any && !sends && <SheetActionItem label={sendLabel(list, decided)} order={1} onSelect={() => share()} />}
         <SheetBar name={name}>
           {(any || !adding) && (
-            <button type="button" className={`button ${sends ? 'button--secondary' : 'button--primary'}`} onClick={() => (adding ? stopAdding() : setAdding('tap'))}>
+            <button type="button" className={`button ${sends || adding ? 'button--secondary' : 'button--primary'}`} onClick={() => (adding ? stopAdding() : setAdding('tap'))}>
               {adding ? '完成' : `＋ ${props.addLabel}`}
             </button>
           )}
@@ -297,10 +296,7 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
     <>
       <div className="desk__side">
         {items.length === 0 && !edited ? (
-          <>
-            <p className="empty">{props.empty}</p>
-            {stack}
-          </>
+          stack
         ) : (
           <ClientListStatus list={list} decided={decided} summary={props.summary(items)} opened={props.opened}>
             {stack}

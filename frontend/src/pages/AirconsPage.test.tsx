@@ -62,7 +62,7 @@ describe('AirconsPage', () => {
     const sent = showPage()
     const { composer, press } = await openComposer()
     press('書房')
-    expect(within(composer).getByText('量了這個空間的長寬，這裡會估大概要多大。')).toBeInTheDocument()
+    expect(within(composer).getByText('量了長寬就會估要多大')).toBeInTheDocument()
     fireEvent.change(within(composer).getByLabelText('冷房能力（kW）'), { target: { value: '3100' } })
     expect(within(composer).getByText('單位是 kW。3100 kcal/h 約 3.6 kW')).toBeInTheDocument()
     fireEvent.change(within(composer).getByLabelText('冷房能力（kW）'), { target: { value: '2.8' } })

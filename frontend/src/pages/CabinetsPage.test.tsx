@@ -61,6 +61,7 @@ describe('CabinetsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '＋ 加櫃子' }))
     const composer = within(screen.getByRole('region', { name: '加櫃子' }))
     const pressed = (name: string) => composer.getByRole('button', { name }).getAttribute('aria-pressed')
+    fireEvent.click(composer.getByRole('button', { name: '主臥' }))
     fireEvent.change(composer.getByLabelText('櫃子名稱'), { target: { value: '衣櫃' } })
     fireEvent.change(composer.getByLabelText('寬（cm）'), { target: { value: '120' } })
     fireEvent.change(composer.getByLabelText('深（cm）'), { target: { value: '60' } })
@@ -147,7 +148,7 @@ describe('CabinetsPage', () => {
   it('does not ask again about a size that was saved on purpose', async () => {
     const sent = showPage({ ...list, cabinets: [{ ...shoes, widthCm: 700 }] })
     fireEvent.click(await screen.findByRole('button', { name: /鞋櫃/ }))
-    fireEvent.change(screen.getByLabelText('備註（選填，業主和師傅都看得到）'), { target: { value: '轉角' } })
+    fireEvent.change(screen.getByLabelText('備註（選填）業主、師傅看得到'), { target: { value: '轉角' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     await waitFor(() => expect(sent).toHaveLength(1))
   })

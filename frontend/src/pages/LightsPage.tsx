@@ -67,7 +67,6 @@ function LightsPage() {
       name="燈具表"
       backTo={(id) => listBackPath(params, id)}
       calls={lightsApi}
-      empty="把每個空間用哪些燈、幾盞、多少瓦、黃光還是白光排好，量過面積會順便估亮不亮。傳給業主確認後，水電和裝燈的師傅會在自己的連結看到。"
       itemsOf={(list) => list.lights}
       summary={lightsTotalText}
       gaps={lightGaps}

@@ -53,7 +53,6 @@ function AirconsPage() {
       name="冷氣配置表"
       backTo={(id) => listBackPath(params, id)}
       calls={airconsApi}
-      empty="把每台冷氣裝哪裡、多大、室外機放哪、水怎麼排、要不要專用迴路排好，量過面積會順便估要多大。傳給業主確認後，冷氣師傅和水電會在自己的連結看到。"
       itemsOf={(list) => list.aircons}
       summary={airconsTotalText}
       gaps={airconGaps}
