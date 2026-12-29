@@ -5,9 +5,9 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import type { Case, CaseProfit as Profit, CrewContact, Expense, ExpenseInput, LaborReceiptMark, TradeProfit } from '../../api/types.ts'
 import { bareAmount } from '../../lib/cashBalance.ts'
 import { caseLookbackPath } from '../../lib/caseLookbackPath.ts'
-import { missingMaterialsText, profitTrades } from '../../lib/caseProfit.ts'
+import { missingMaterialsText, profitTrades, tradeName } from '../../lib/caseProfit.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
-import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedMargin, expectedPayOnError, expensePayable, marginTitle, missingEstimateLabel, paidBatchOf, quotedMarginName, totalsByPayee, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
+import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedMargin, expectedPayOnError, expensePayable, finishedMargin, marginTitle, missingEstimateLabel, paidBatchOf, quotedMarginName, totalsByPayee, unfinishedMarginLabel, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
 import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
 import { formatNearDate, formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import ActionBar from '../ActionBar.tsx'
@@ -50,7 +50,6 @@ import { casePageApi } from '../../api/casePage.ts'
 import { expensesApi } from '../../api/expenses.ts'
 import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
-import { grossMargin } from '../../lib/profitDrop.ts'
 import { netReceived } from '../../lib/refundText.ts'
 
 type Props = { caseData: Case; onChanged: () => void; prefill?: ExpensePrefill }
@@ -295,7 +294,7 @@ function FinishedMargins({ revenue, spent, profit }: { revenue: number; spent: n
   const estimatedCost = (profit?.trades ?? []).reduce((sum, trade) => sum + trade.estimatedCost, 0)
   const missing = (profit?.trades ?? []).some((trade) => trade.missingCost > 0)
   const estimate = expectedMargin(revenue, estimatedCost, missing)
-  const actual = grossMargin(revenue, spent)
+  const { complete, margin } = finishedMargin(revenue, { ...profit, expenseTotal: spent })
   return (
     <>
       <div>
@@ -303,9 +302,10 @@ function FinishedMargins({ revenue, spent, profit }: { revenue: number; spent: n
         <dd>{estimate ? <Money amount={estimate.amount} /> : <span className="muted">{missingEstimateLabel}</span>}</dd>
       </div>
       <div className="figure-list__total">
-        <dt>{withPercent('實際毛利', actual)}</dt>
+        <dt>{complete ? withPercent('實際毛利', margin) : unfinishedMarginLabel}</dt>
         <dd>
-          <Money amount={actual.amount} />
+          {!complete && '約 '}
+          <Money amount={margin.amount} />
         </dd>
       </div>
     </>
@@ -315,15 +315,17 @@ function FinishedMargins({ revenue, spent, profit }: { revenue: number; spent: n
 function UnrecordedCosts({ profit }: { profit: Profit }) {
   const sum = (pick: (trade: TradeProfit) => number) => profit.trades.reduce((total, trade) => total + pick(trade), 0)
   const missing = sum((trade) => trade.missingCost)
-  const unrecorded = sum((trade) => trade.pendingClaims + trade.agreedLeft)
+  const waiting = sum((trade) => trade.pendingClaims + trade.agreedLeft)
   const materials = missingMaterialsText(profit)
+  const unrecorded = profit.unrecordedTrades ?? []
   return (
     <>
-      {materials && <p className="notice notice--warning">{materials}，實際毛利會再少一些。</p>}
+      {materials && <p className="notice notice--warning">{materials}。</p>}
+      {unrecorded.length > 0 && <p className="notice notice--warning">{unrecorded.map(tradeName).join('、')}還沒記支出，先照報價成本算。</p>}
       {missing > 0 && <p className="hint">報價還有 {missing} 項沒填成本。</p>}
-      {unrecorded > 0 && (
+      {waiting > 0 && (
         <p className="hint">
-          還有 <Money amount={unrecorded} /> 是師傅請款待核對或談好還沒請款，沒記進支出，實際毛利會再少一些。
+          師傅請款待核對或談好還沒請款的 <Money amount={waiting} />，已經先從毛利扣掉。
         </p>
       )}
     </>
@@ -337,8 +339,8 @@ function VarianceCells({ row }: { row: CostVarianceRow }) {
       <td className="num">{uncosted ? <span className="muted">沒填成本</span> : bareAmount(row.estimatedCost)}</td>
       <td className="num">{bareAmount(row.spent)}</td>
       <td className={`num${row.over ? ' text-danger' : ''}`}>
-        {uncosted ? (
-          <span className="muted">—</span>
+        {uncosted || row.waiting ? (
+          <span className="muted">{uncosted ? '—' : '還沒記齊'}</span>
         ) : (
           <>
             {row.difference > 0 ? '超支 ' : row.difference < 0 ? '省 ' : ''}

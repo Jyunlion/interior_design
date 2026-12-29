@@ -1702,7 +1702,7 @@ export type AdvanceDue = { caseId: number; caseName: string; count: number; amou
 
 export type Payable = { expenseId: number; caseId: number; caseName: string; payee: string; trade: string; amount: number; spentOn: string; paidOn: string; note: string; expectedPayOn?: string; claimRecordedOn?: string; dueOn?: string; laborReceipt?: LaborReceiptMark; mayWithhold?: boolean; sameDay?: SameDayPayments; caseArchived?: boolean; person?: PayablePerson }
 
-export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; contractTax?: number; expenseTotal: number; estimatedCost: number; expectedCost: number; unknownTrades: number; completed: boolean; atMost?: boolean; materialTrades?: string[]; missingCostItems?: number }
+export type CaseMargin = { caseId: number; caseName: string; contractTotal: number; contractTax?: number; expenseTotal: number; estimatedCost: number; expectedCost: number; unknownTrades: number; completed: boolean; atMost?: boolean; materialTrades?: string[]; missingCostItems?: number; finishedCost?: number; unrecordedTrades?: string[] }
 
 export type ProfitLevel = '' | 'below_target' | 'loss'
 
@@ -1742,6 +1742,8 @@ export type CaseProfit = {
   targetPercent: number
   level: ProfitLevel
   seenLevel: ProfitLevel
+  finishedCost?: number
+  unrecordedTrades?: string[]
 }
 
 export type MonthMoney = { month: string; received: number; spent: number }

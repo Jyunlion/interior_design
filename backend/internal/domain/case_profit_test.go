@@ -176,3 +176,24 @@ func TestProfitDropLevel(t *testing.T) {
 		t.Error("a loss is worse than below target, and nothing is worse than itself")
 	}
 }
+
+func TestAFinishedCaseCountsAgreedPayAndQuotedCostForWhatIsNotRecorded(t *testing.T) {
+	input := CaseProfitInput{
+		Completed: true,
+		Quote: ProfitContract{Revenue: 249_000, Items: []LineItem{
+			{Trade: "水電", Name: "配管", QuantityMilli: 1000, UnitPrice: 120_000, UnitCost: 91_000},
+			{Trade: "泥作", Name: "貼磚", QuantityMilli: 1000, UnitPrice: 60_000, UnitCost: 36_000},
+			{Trade: "油漆", Name: "批土", QuantityMilli: 1000, UnitPrice: 69_000, UnitCost: 40_000},
+		}},
+		Crews:    []ProfitCrew{{AssignmentID: 1, Trade: "水電", Crew: "阿明", Agreed: 91_000, HasAgreement: true, PendingClaims: 91_000}},
+		Expenses: []ProfitExpense{{ID: 1, Trade: "油漆", Payee: "阿德", Amount: 30_000}},
+	}
+	profit := CaseProfitOf(input)
+	if profit.FinishedCost != 91_000+36_000+30_000 || len(profit.UnrecordedTrades) != 1 || profit.UnrecordedTrades[0] != "泥作" {
+		t.Fatalf("finished cost = %d, unrecorded = %v", profit.FinishedCost, profit.UnrecordedTrades)
+	}
+	input.Completed = false
+	if running := CaseProfitOf(input); running.FinishedCost != 0 || running.UnrecordedTrades != nil {
+		t.Fatalf("running case = %+v", running)
+	}
+}

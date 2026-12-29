@@ -86,6 +86,9 @@ type CaseProfit struct {
 	UncostedDeductions int            `json:"uncostedDeductions"`
 	Signing            *SigningProfit `json:"signing"`
 	Trades             []TradeProfit  `json:"trades"`
+
+	FinishedCost     int64    `json:"finishedCost,omitempty"`
+	UnrecordedTrades []string `json:"unrecordedTrades,omitempty"`
 }
 
 func (p CaseProfit) TradesWithoutMaterials() []string {
@@ -96,6 +99,21 @@ func (p CaseProfit) TradesWithoutMaterials() []string {
 		}
 	}
 	return trades
+}
+
+func (t TradeProfit) known() int64 {
+	return t.Spent + t.PendingClaims + t.AgreedLeft
+}
+
+func (t TradeProfit) unrecorded() bool {
+	return t.EstimatedCost > 0 && t.known() == 0
+}
+
+func (t TradeProfit) finishedCost() int64 {
+	if t.unrecorded() || t.MaterialsMissing || t.OpenOrders > 0 {
+		return max(t.known(), t.EstimatedCost)
+	}
+	return t.known()
 }
 
 func (p CaseProfit) EstimatedCost() (cost int64, missing int) {
@@ -237,6 +255,12 @@ func CaseProfitOf(input CaseProfitInput) CaseProfit {
 			profit.UnknownTrades = append(profit.UnknownTrades, trade.Trade)
 		}
 		profit.Trades = append(profit.Trades, *trade)
+		if input.Completed {
+			profit.FinishedCost += trade.finishedCost()
+			if trade.unrecorded() {
+				profit.UnrecordedTrades = append(profit.UnrecordedTrades, trade.Trade)
+			}
+		}
 	}
 	profit.Profit = profit.Revenue - profit.Cost
 	if profit.Signing != nil {
@@ -411,7 +435,7 @@ func (t *TradeProfit) settle(completed bool) {
 		t.markOver()
 		return
 	}
-	known := t.Spent + t.PendingClaims + t.AgreedLeft
+	known := t.known()
 	priced := t.EstimatedCost != 0 || t.MissingCost > 0
 	allAgreed := t.agreed && !t.stillOpen && t.OpenOrders == 0
 	switch {
