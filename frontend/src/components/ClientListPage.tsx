@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { api } from '../api/client.ts'
-import type { Case, CaseClientTodo, LinkOpen, ListAsk, ListConfirmation } from '../api/types.ts'
+import type { Case, CaseClientTodo, LinkState, ListAsk, ListConfirmation } from '../api/types.ts'
 import { askedLines, editedSinceSent, groupBySpace, waitsForChange, type ListWording, sendLabel, type SharedListState } from '../lib/clientList.ts'
 import { openListMessage } from '../lib/openListMessage.ts'
 import type { OpenRow } from '../lib/openRows.ts'
@@ -32,11 +32,11 @@ import SpaceSection from './sheet/SpaceSection.tsx'
 import type { ListCrews } from './useListCrews.ts'
 import '../styles/needs.css'
 import { casePageApi } from '../api/casePage.ts'
-import { casesApi } from '../api/cases.ts'
 import { errorMessage } from '../api/request.ts'
 import type { MessageCase } from '../lib/myWords.ts'
 import type { ListKind } from '../lib/casePlaces.ts'
 import { useLinkOpens } from '../lib/useLinkOpens.ts'
+import { recordLinkSent } from '../lib/sentLinks.ts'
 
 const drawnKinds: Partial<Record<ListKind, 'outlet' | 'cabinet'>> = { outlets: 'outlet', cabinets: 'cabinet' }
 
@@ -168,7 +168,7 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
   const showNewVersion = useGuardedSend((token: string) => run(() => recordSent(token)))
 
   async function recordSent(token: string) {
-    await casesApi.recordShareLinkSent(token)
+    await recordLinkSent(token)
     return calls.list(caseId)
   }
 
@@ -244,7 +244,7 @@ type BodyProps<S, I, L> = Props<S, I, L> & {
   list: S
   messageCase: MessageCase
   waiting: CaseClientTodo | null
-  opened?: LinkOpen
+  opened?: LinkState
   sharing: boolean
   adding: 'start' | 'tap' | null
   composerArea: RefObject<HTMLDivElement | null>

@@ -151,7 +151,7 @@ func TestSharePreviewCostsOneQueryAndIsNotAnOpen(t *testing.T) {
 		t.Errorf("malformed token ran %d queries, want 0", got)
 	}
 	var opens []store.LinkOpen
-	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/link-opens", caseID), nil, http.StatusOK, &opens)
+	opens = tc.openedLinks(fmt.Sprintf("/api/cases/%d/link-opens", caseID))
 	if len(opens) != 0 {
 		t.Fatalf("fetching the HTML counted as an open: %+v", opens)
 	}

@@ -17,19 +17,19 @@ import { outletsMessage, openOutlets } from './outlets.ts'
 import { vendorDeliveryMessage } from './materialOrders.ts'
 import { shareUrl } from './share.ts'
 import { casePageApi } from '../api/casePage.ts'
-import { casesApi } from '../api/cases.ts'
 import { designApi } from '../api/design.ts'
 import { selectionsApi } from '../api/selections.ts'
 import { needsApi, outletsApi, cabinetsApi, lightsApi, doorsApi, airconsApi } from '../api/clientLists.ts'
 import type { Case, ReadinessGap } from '../api/types.ts'
 import { ApiError } from '../api/request.ts'
+import { recordLinkSent } from './sentLinks.ts'
 
 export type GapShare = { token?: string; title: string; message: string; previewLabel?: string; onShared?: () => Promise<unknown> }
 
 export async function selectionsShare(caseData: Case, sent: boolean): Promise<GapShare> {
   const { token } = await selectionsApi.selectionsLink(caseData.id)
   if (!sent) {
-    return { token, title: '選材確認連結', message: selectionsMessage(caseData), onShared: () => casesApi.recordShareLinkSent(token) }
+    return { token, title: '選材確認連結', message: selectionsMessage(caseData), onShared: () => recordLinkSent(token) }
   }
   const message = selectionsReminderMessage(caseData, caseData.summary.pendingSelections, shareUrl(token), caseData.summary.selectionDecisions)
   return { token, title: '提醒業主確認選材', message, onShared: () => api.recordSelectionsReminder(caseData.id) }
@@ -43,7 +43,7 @@ export async function drawingShare(caseData: Case, gap: ReadinessGap): Promise<G
     if (!latest) {
       throw new ApiError(404, 'not_found', '這份圖面已經刪除，請重新整理')
     }
-    return { token, title: '請業主簽圖面', message: drawingApprovalMessage(caseData, latest), onShared: () => casesApi.recordShareLinkSent(token) }
+    return { token, title: '請業主簽圖面', message: drawingApprovalMessage(caseData, latest), onShared: () => recordLinkSent(token) }
   }
   const message = drawingApprovalReminderMessage(caseData, gap.names?.[0] ?? '圖面', shareUrl(token))
   return { token, title: '提醒業主簽圖面', message, onShared: () => api.recordDocumentApprovalReminder(documentId) }
@@ -68,7 +68,7 @@ function sharesOf<S extends { shareToken: string; confirmations: unknown[] }>({ 
     }
     const { rows, total } = decided(list)
     const again = list.confirmations.length > 0
-    return { token, title: `傳${name}給業主`, message: rows.length > 0 ? openListMessage(caseData, name, rows, total, again) : message(caseData, again), onShared: () => casesApi.recordShareLinkSent(token) }
+    return { token, title: `傳${name}給業主`, message: rows.length > 0 ? openListMessage(caseData, name, rows, total, again) : message(caseData, again), onShared: () => recordLinkSent(token) }
   }
 }
 

@@ -2,7 +2,7 @@ import { fireEvent, render as renderPlain, screen, waitFor } from '@testing-libr
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Case, LinkOpen, PaymentMilestone, Payments } from '../../api/types.ts'
+import type { Case, LinkState, PaymentMilestone, Payments } from '../../api/types.ts'
 import PaymentsTab from './PaymentsTab.tsx'
 
 const now = '2026-12-23T02:00:00Z'
@@ -18,7 +18,7 @@ const requested = (requestedAt: string): Partial<PaymentMilestone> => ({ status:
 const woodwork = (extra: Partial<PaymentMilestone> = {}) => period(2, '木作完工', 475833, { label: '工程款（木作完工）', ...requested('2026-12-22T02:00:00Z'), ...extra })
 const designFee = (extra: Partial<PaymentMilestone> = {}) => period(9, '設計費', 50000, { kind: 'design', trigger: ready, ...extra })
 
-function stubPayments(initial: Partial<Payments>, { bankAccount = '012', opens = [] as LinkOpen[] } = {}) {
+function stubPayments(initial: Partial<Payments>, { bankAccount = '012', opens = [] as LinkState[] } = {}) {
   let payments = { milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [], triggerTrades: [], ...initial } as Payments
   const patch = (id: number, extra: Partial<PaymentMilestone>) => {
     const apply = (list: PaymentMilestone[]) => list.map((m) => (m.id === id ? { ...m, ...extra } : m))
@@ -121,7 +121,7 @@ describe('one send button after a payment request', () => {
   })
 
   it('leaves no green button for a period the client has opened, an older one or an overdue one', async () => {
-    const opens = [{ kind: 'payment', targetId: 9, firstOpenedAt: now, lastOpenedAt: now, openCount: 1 }] as LinkOpen[]
+    const opens = [{ kind: 'payment', targetId: 9, firstOpenedAt: now, lastOpenedAt: now, openCount: 1 }] as LinkState[]
     const partial = period(3, '油漆完工', 300000, { ...requested('2026-12-01T00:00:00Z'), status: 'overdue', paidAmount: 120000 })
     stubPayments({ milestones: [woodwork(), partial], designFees: [designFee({ ...requested(now), trigger: undefined })] }, { opens })
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)

@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../api/client.ts'
-import type { Case, ChangeOrder } from '../../api/types.ts'
+import type { Case, ChangeOrder, LinkState } from '../../api/types.ts'
 import { signedAmount } from '../../lib/budgetGap.ts'
 import { changeOrderReminderDue, changeOrderWaitedDays, crewWaitsFor, groupChangeOrders } from '../../lib/changeOrderGroups.ts'
 import { changeOrderReminderMessage, remindedOnText } from '../../lib/clientReminders.ts'
 import { monthDay, taipeiDay } from '../../lib/dateText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { openedLabel } from '../../lib/linkOpens.ts'
+import { openedLabel, sendPhase } from '../../lib/linkOpens.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { longWaitDays } from '../../lib/waitingSince.ts'
 import ActionBar from '../ActionBar.tsx'
@@ -46,14 +46,15 @@ function YourTurnRow({ order, crewWaits, today }: { order: ChangeOrder; crewWait
   )
 }
 
-type ClientTurnProps = { order: ChangeOrder; caseData: Case; opened: string; today: string; onReminded: () => void }
+type ClientTurnProps = { order: ChangeOrder; caseData: Case; link: LinkState | undefined; today: string; onReminded: () => void }
 
-function ClientTurnRow({ order, caseData, opened, today, onReminded }: ClientTurnProps) {
+function ClientTurnRow({ order, caseData, link, today, onReminded }: ClientTurnProps) {
+  const unsent = sendPhase(link) === 'unsent'
   const late = Boolean(order.replyBy) && order.replyBy < today
   const facts = (
     <>
-      <Waited days={changeOrderWaitedDays(order, today)} text="等了" none="今天傳出" />
-      <span>{opened}</span>
+      {unsent ? <span className="text-warning">還沒傳給業主</span> : <Waited days={changeOrderWaitedDays(order, today)} text="等了" none="今天傳出" />}
+      {!unsent && <span>{openedLabel(link)}</span>}
       {order.replyBy && <span className={late ? 'text-danger' : undefined}>{late ? `回覆期限 ${monthDay(order.replyBy)} 已過` : `請業主 ${monthDay(order.replyBy)} 前回覆`}</span>}
       {order.lastRemindedAt && <span>{remindedOnText(order.lastRemindedAt, order.remindCount)}</span>}
     </>
@@ -61,8 +62,14 @@ function ClientTurnRow({ order, caseData, opened, today, onReminded }: ClientTur
   const label = `#${order.number} ${order.title}`
   return (
     <ChangeOrderRow order={order} turn="client" facts={facts}>
-      {order.shareToken && !caseData.archivedAt && (
+      {unsent && !caseData.archivedAt && (
+        <Link className="button button--secondary button--small" to={`/change-orders/${order.id}`} aria-label={`去傳給業主：${label}`}>
+          去傳
+        </Link>
+      )}
+      {!unsent && order.shareToken && !caseData.archivedAt && (
         <LineShareLink
+          token={order.shareToken}
           className={`button button--small ${changeOrderReminderDue(order, today) ? 'button--line' : 'button--secondary'}`}
           label={`LINE 提醒業主：${label}`}
           message={changeOrderReminderMessage(caseData, { label, total: order.total, extraDays: order.extraDays }, shareUrl(order.shareToken))}
@@ -163,7 +170,7 @@ function ChangeOrdersTab({ caseData, onChanged }: { caseData: Case; onChanged?: 
         </OrderGroup>
         <OrderGroup title="等業主簽" count={client.length}>
           {client.map((order) => (
-            <ClientTurnRow key={order.id} order={order} caseData={caseData} opened={openedLabel(findOpen('change_order', order.id))} today={today} onReminded={() => void recordReminder(order.id)} />
+            <ClientTurnRow key={order.id} order={order} caseData={caseData} link={findOpen('change_order', order.id)} today={today} onReminded={() => void recordReminder(order.id)} />
           ))}
         </OrderGroup>
         <OrderFold title="業主已簽" orders={signed} total={signed.reduce((sum, { total }) => sum + total, 0)} />

@@ -13,10 +13,10 @@ const orders = [
   { ...base, id: 1, number: 1, title: '取消架高地板', status: 'approved', total: -5000, decidedAt: '2020-01-02T02:00:00Z', decidedBy: '林小姐' },
 ] as unknown as ChangeOrder[]
 
-function show(shownCase = caseData) {
+function show(shownCase = caseData, sentAt: string | null = '2020-01-02T02:05:00Z') {
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = String(input)
-    const body = url.endsWith('/change-orders') ? orders : url.endsWith('/reminded') ? { ...orders[1], lastRemindedAt: new Date().toISOString(), remindCount: 1 } : []
+    const body = url.endsWith('/change-orders') ? orders : url.endsWith('/reminded') ? { ...orders[1], lastRemindedAt: new Date().toISOString(), remindCount: 1 } : url.endsWith('/link-opens') ? [{ kind: 'change_order', targetId: 2, sentAt, openCount: 0 }] : []
     return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -45,6 +45,13 @@ describe('ChangeOrdersTab', () => {
     fireEvent.click(reminder)
     expect(await screen.findByText(/^上次提醒/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'LINE 提醒業主：#2 防水做到頂' })).toHaveClass('button--secondary')
+  })
+
+  it('says an order was never sent and leads to sending it', async () => {
+    show(caseData, null)
+    expect(await screen.findByRole('link', { name: '去傳給業主：#2 防水做到頂' })).toHaveAttribute('href', '/change-orders/2')
+    expect(screen.getByText('還沒傳給業主')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'LINE 提醒業主：#2 防水做到頂' })).toBeNull()
   })
 
   it('does not chase the client of an archived case', async () => {

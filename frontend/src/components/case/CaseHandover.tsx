@@ -33,11 +33,11 @@ import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import { casePageApi } from '../../api/casePage.ts'
-import { casesApi } from '../../api/cases.ts'
 import { punchApi } from '../../api/punch.ts'
 import { signatureUrl, photoUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
 import '../../styles/handover-steps.css'
+import { recordLinkSent } from '../../lib/sentLinks.ts'
 
 type Props = { caseData: Case }
 
@@ -378,7 +378,7 @@ function CaseHandover({ caseData }: Props) {
                 token={data.token}
                 title="點交連結"
                 message={handoverMessage(caseData, data.items)}
-                onShared={() => void run(() => casesApi.recordShareLinkSent(data.token))}
+                onShared={() => void run(() => recordLinkSent(data.token))}
               />
             ) : (
               <button type="button" className="button button--secondary" onClick={() => createLink()}>

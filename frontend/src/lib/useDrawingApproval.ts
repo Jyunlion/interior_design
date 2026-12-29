@@ -6,9 +6,9 @@ import { documentLabel, drawingApprovalMessage } from './documents.ts'
 import { type ApprovalStage, approvalStage, waitingDaysOf } from './drawingStatus.ts'
 import { todayInTaipei } from './format.ts'
 import { shareUrl } from './share.ts'
-import { casesApi } from '../api/cases.ts'
 import { designApi } from '../api/design.ts'
 import { errorMessage } from '../api/request.ts'
+import { recordLinkSent } from './sentLinks.ts'
 
 export type DrawingApprovalFlow = {
   stage: ApprovalStage
@@ -50,7 +50,7 @@ export function useDrawingApproval(caseData: Pick<Case, 'name' | 'clientName'>, 
     reminder: drawingApprovalReminderMessage(caseData, documentLabel(latest), shareUrl(token)),
     error,
     request: () => run(async () => setAsked({ documentId: latest.id, token: (await designApi.requestDocumentApproval(latest.id)).token })),
-    recordSent: () => run(() => casesApi.recordShareLinkSent(token)),
+    recordSent: () => run(() => recordLinkSent(token)),
     recordReminder: () => run(() => api.recordDocumentApprovalReminder(latest.id)),
   }
 }

@@ -78,14 +78,14 @@ func TestMarkPaidRecordsWhenPaymentWasEntered(t *testing.T) {
 	}
 
 	var opens []store.LinkOpen
-	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/link-opens", home.ID), nil, http.StatusOK, &opens)
+	opens = tc.openedLinks(fmt.Sprintf("/api/cases/%d/link-opens", home.ID))
 	if len(opens) != 1 || !opens[0].LastOpenedAt.Before(recordedAt) {
 		t.Fatalf("opens before receipt = %+v", opens)
 	}
 
 	*tc.clock = tc.clock.Add(time.Hour)
 	tc.anonymous().do(http.MethodGet, "/api/share/"+paid.ShareToken, nil, http.StatusOK, nil)
-	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/link-opens", home.ID), nil, http.StatusOK, &opens)
+	opens = tc.openedLinks(fmt.Sprintf("/api/cases/%d/link-opens", home.ID))
 	if len(opens) != 1 || !opens[0].LastOpenedAt.After(recordedAt) || opens[0].OpenCount != 2 {
 		t.Fatalf("opens after receipt = %+v", opens)
 	}

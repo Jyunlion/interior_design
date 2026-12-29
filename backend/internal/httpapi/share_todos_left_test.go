@@ -30,7 +30,7 @@ func TestTodosLeftAreReadWithoutCountingAsAVisit(t *testing.T) {
 	probe.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &selections)
 	opens := func() []store.LinkOpen {
 		var result []store.LinkOpen
-		probe.tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/link-opens", caseID), nil, http.StatusOK, &result)
+		result = probe.tc.openedLinks(fmt.Sprintf("/api/cases/%d/link-opens", caseID))
 		return result
 	}
 

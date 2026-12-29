@@ -28,9 +28,9 @@ import PunchForm from './PunchForm.tsx'
 import SignedAcceptance from './SignedAcceptance.tsx'
 import '../../styles/punch-board.css'
 import { casePageApi } from '../../api/casePage.ts'
-import { casesApi } from '../../api/cases.ts'
 import { punchApi } from '../../api/punch.ts'
 import { errorMessage } from '../../api/request.ts'
+import { recordLinkSent } from '../../lib/sentLinks.ts'
 
 type Props = { caseData: Case; onChanged: () => void }
 
@@ -208,7 +208,7 @@ function PunchTab({ caseData, onChanged }: Props) {
             setLink(next)
             refresh()
           }}
-          onShared={() => void run(() => casesApi.recordShareLinkSent(link.token))}
+          onShared={() => void run(() => recordLinkSent(link.token))}
           onClose={() => setLink(null)}
         />
       )}

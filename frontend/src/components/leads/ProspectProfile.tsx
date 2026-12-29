@@ -91,6 +91,7 @@ function SurveyLink({ intake, sentByMain, onChanged }: { intake: ClientIntake; s
         <ErrorText message={error} />
         <ShareActions
           token={intake.token}
+          tracked={false}
           title={intake.submittedAt ? '對方建案前都能再修改' : '傳給對方填寫'}
           message={intakeMessage(intake.label, shareUrl(intake.token), intake.portfolio && shareUrl(intake.portfolio.token))}
           previewLabel="預覽對方畫面"

@@ -202,6 +202,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/cases/{id}/client-todos":                 a.listClientTodos,
 		"DELETE /api/share-links/{token}":                  a.revokeShareLink,
 		"POST /api/share-links/{token}/sent":               a.recordShareLinkSent,
+		"DELETE /api/share-links/{token}/sent":             a.takeBackShareLinkSent,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -1123,6 +1124,14 @@ func (a *api) revokeShareLink(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) recordShareLinkSent(w http.ResponseWriter, r *http.Request) {
 	if err := a.store.RecordShareLinkSent(r.Context(), r.PathValue("token")); err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) takeBackShareLinkSent(w http.ResponseWriter, r *http.Request) {
+	if err := a.store.TakeBackShareLinkSent(r.Context(), r.PathValue("token")); err != nil {
 		writeStoreError(w, err)
 		return
 	}

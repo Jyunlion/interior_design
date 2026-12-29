@@ -7,7 +7,7 @@ import { contractPath } from '../../lib/contractStatus.ts'
 import { expiryNeedsReminder, daysWaitingSince, quoteReminderMessage, waitedTooLong } from '../../lib/clientReminders.ts'
 import { remindedRecently } from '../../lib/clientTodoReminders.ts'
 import { formatNearDateTime, todayInTaipei, wholeAmounts } from '../../lib/format.ts'
-import { openedLabel } from '../../lib/linkOpens.ts'
+import { openedLabel, sendPhase } from '../../lib/linkOpens.ts'
 import { extendedValidUntil } from '../../lib/quoteValidity.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { useCaseNextStep } from '../../lib/useCaseNextStep.ts'
@@ -101,6 +101,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
   const nextStep = useCaseNextStep(caseData, hasConfirmed)
   const billingFirst = hasConfirmed || nextStep !== null
   const blocked = Boolean(open && caseData.summary?.outdatedCreditQuotes?.includes(open.id))
+  const unsent = open !== undefined && sendPhase(findOpen('quote', open.id)) === 'unsent'
   const quoteAction = (style: string) => {
     if (open?.status !== 'sent' || !open.shareToken || blocked || caseData.archivedAt) {
       return null
@@ -112,10 +113,17 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
         </button>
       )
     }
+    if (unsent) {
+      return (
+        <Link className={`button ${style} button--${billingFirst ? 'secondary' : 'primary'}`} to={quotePath(open.id, caseData.id)}>
+          去傳給業主
+        </Link>
+      )
+    }
     const waited = open.sentAt ? daysWaitingSince(open.sentAt, today) : 0
     const due = open.id === extendedId || expiryNeedsReminder(open, today) || waitedTooLong(waited)
     return due && !remindedRecently(open, today) ? (
-      <LineShareLink className={`button ${style} button--line`} message={quoteReminderMessage(caseData, open, shareUrl(open.shareToken))} onShared={() => void update(api.recordQuoteReminder(open.id))}>
+      <LineShareLink className={`button ${style} button--line`} token={open.shareToken} message={quoteReminderMessage(caseData, open, shareUrl(open.shareToken))} onShared={() => void update(api.recordQuoteReminder(open.id))}>
         LINE 提醒業主
       </LineShareLink>
     ) : null
@@ -167,7 +175,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
       {caseData.summary && showsContract && <ContractNow summary={caseData.summary} />}
       {quotes && <DocumentQuestions caseId={caseData.id} clientName={caseData.clientName} kind="quote" versions={quotes} onChanged={onChanged} />}
       {shown && (
-        <QuoteCard quote={shown} caseData={caseData} replacedVersion={revisedVersion} blocked={blocked} opened={openedLabel(findOpen('quote', shown.id))} today={today}>
+        <QuoteCard quote={shown} caseData={caseData} replacedVersion={revisedVersion} blocked={blocked} link={findOpen('quote', shown.id)} today={today}>
           {canRevise ? (
             <button type="button" className="button button--secondary button--small" onClick={() => void handleCreate()}>
               建立新版本報價（複製已確認版）

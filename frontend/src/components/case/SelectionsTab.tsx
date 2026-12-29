@@ -49,9 +49,9 @@ import '../../styles/selections.css'
 import '../../styles/material-wall.css'
 import '../../styles/selection-swap.css'
 import { casePageApi } from '../../api/casePage.ts'
-import { casesApi } from '../../api/cases.ts'
 import { selectionsApi } from '../../api/selections.ts'
 import { errorMessage } from '../../api/request.ts'
+import { recordLinkSent } from '../../lib/sentLinks.ts'
 
 type Props = {
   caseData: Case
@@ -300,7 +300,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               token={linkToken}
               title="選材確認連結"
               message={selectionsMessage(caseData)}
-              onShared={() => void run(() => casesApi.recordShareLinkSent(linkToken))}
+              onShared={() => void run(() => recordLinkSent(linkToken))}
               onClose={() => setLinkToken('')}
               extra={<UndatedSelections groups={undated} onSet={(day) => run(() => Promise.all(undated.map((group) => selectionsApi.setSelectionDecideBy(group.options[0].id, day))))} />}
             />

@@ -7,6 +7,6 @@ func (a *api) listLinkOpens(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	opens, err := a.store.ListLinkOpens(r.Context(), id)
-	respond(w, http.StatusOK, opens, err)
+	states, err := a.store.ListLinkStates(r.Context(), id)
+	respond(w, http.StatusOK, states, err)
 }

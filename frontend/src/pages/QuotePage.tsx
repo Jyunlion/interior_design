@@ -7,7 +7,6 @@ import DocumentQuestions from '../components/case/DocumentQuestions.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import MoneyReading from '../components/MoneyReading.tsx'
 import ItemsTable from '../components/ItemsTable.tsx'
-import LineShareLink from '../components/LineShareLink.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
@@ -52,8 +51,6 @@ import { filledExclusions, maxExclusions, withExclusions } from '../lib/exclusio
 import { confirmLeftOut } from '../lib/leftOut.ts'
 import { estimateExplanation } from '../lib/estimateExplanation.ts'
 import { formatDateTime, formatShortDateTime, moneyExample, parseMoney, unbrokenMoney } from '../lib/format.ts'
-import { openedLabel } from '../lib/linkOpens.ts'
-import { messageWithLink } from '../lib/share.ts'
 import { draftAmount, itemsWithoutQuantity, toDraftItems, toLineItems, unpricedItems, withKeysOf, type DraftItem } from '../lib/items.ts'
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
 import type { SaveState } from '../lib/saveStatus.ts'
@@ -98,6 +95,7 @@ import { quoteXlsxUrl } from '../api/exportUrls.ts'
 import { signatureUrl } from '../api/fileUrls.ts'
 import { errorMessage } from '../api/request.ts'
 import { useLinkOpens } from '../lib/useLinkOpens.ts'
+import SendDocumentLink from '../components/SendDocumentLink.tsx'
 
 const noEstimates: Estimate[] = []
 
@@ -631,7 +629,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
             </div>
           )}
           {awaitingClient ? (
-            <SentShareCard token={quote.shareToken} message={message} needs={messageNeeds} opened={openedLabel(findOpen('quote', quote.id))} sentFromBar />
+            <SentShareCard token={quote.shareToken} message={message} needs={messageNeeds} link={findOpen('quote', quote.id)} sentFromBar />
           ) : (
             <p className="row">
               <StatusBadge status={quote.status} label={quote.newer?.status === 'draft' ? '改版中' : undefined} />
@@ -945,9 +943,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           </>
         )}
         {awaitingClient && !quote.designCreditOutdated && (
-          <LineShareLink className="button button--line" message={messageWithLink(message, quote.shareToken)} needs={messageNeeds}>
-            傳到 LINE
-          </LineShareLink>
+          <SendDocumentLink token={quote.shareToken} message={message} needs={messageNeeds} link={findOpen('quote', quote.id)} />
         )}
       </ActionBar>
     </main>

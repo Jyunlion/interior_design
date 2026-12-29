@@ -29,5 +29,4 @@ export const casesApi = {
   createPeerLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/peer-link`),
   renewPeerLink: (caseId: number) => request<{ token: string }>('POST', `/cases/${caseId}/peer-link/renew`),
   revokePeerLink: (caseId: number) => request<{ token: string }>('DELETE', `/cases/${caseId}/peer-link`),
-  recordShareLinkSent: (token: string) => request<void>('POST', `/share-links/${encodeURIComponent(token)}/sent`),
 }

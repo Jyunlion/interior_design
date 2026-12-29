@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { casesApi } from '../api/cases.ts'
 import { furnishingsApi } from '../api/furnishings.ts'
 import { moveInApi } from '../api/moveIn.ts'
 import { errorMessage } from '../api/request.ts'
@@ -25,6 +24,7 @@ import { useLoaded } from '../lib/useLoaded.ts'
 import { useRowEditors } from '../lib/useRowEditors.ts'
 import { useWhenRecorded } from '../lib/recorded.ts'
 import '../styles/furnishings.css'
+import { recordLinkSent } from '../lib/sentLinks.ts'
 
 type Undoable = { label: string; done: string; undo: () => Promise<unknown> }
 
@@ -154,7 +154,7 @@ function CaseFurnishingList({ caseId }: { caseId: number }) {
           token={token}
           title="選材確認連結"
           message={askClientMessage(list, todayInTaipei())}
-          onShared={() => void run(() => casesApi.recordShareLinkSent(token))}
+          onShared={() => void run(() => recordLinkSent(token))}
           onClose={() => setToken('')}
         />
       )}

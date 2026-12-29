@@ -22,7 +22,7 @@ func TestClientOpensAreRecordedButDesignerPreviewsAreNot(t *testing.T) {
 
 	tc.do(http.MethodGet, "/api/share/"+quote.ShareToken, nil, http.StatusOK, nil)
 	var opens []store.LinkOpen
-	tc.do(http.MethodGet, linkOpensPath, nil, http.StatusOK, &opens)
+	opens = tc.openedLinks(linkOpensPath)
 	if len(opens) != 0 {
 		t.Fatalf("designer preview recorded: %+v", opens)
 	}
@@ -32,7 +32,7 @@ func TestClientOpensAreRecordedButDesignerPreviewsAreNot(t *testing.T) {
 	*tc.clock = tc.clock.Add(store.LinkVisitWindow)
 	client.do(http.MethodGet, "/api/share/"+quote.ShareToken, nil, http.StatusOK, nil)
 	client.do(http.MethodGet, linkOpensPath, nil, http.StatusUnauthorized, nil)
-	tc.do(http.MethodGet, linkOpensPath, nil, http.StatusOK, &opens)
+	opens = tc.openedLinks(linkOpensPath)
 	if len(opens) != 1 || opens[0].Kind != store.ShareQuote || opens[0].TargetID != quote.ID || opens[0].OpenCount != 2 || opens[0].FirstOpenedAt.IsZero() {
 		t.Fatalf("opens: %+v", opens)
 	}

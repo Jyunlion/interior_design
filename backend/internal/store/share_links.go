@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"slices"
+	"time"
 )
 
 type ShareKind string
@@ -227,6 +228,33 @@ func (s *Store) RecordShareLinkSent(ctx context.Context, token string) error {
 			return err
 		}
 		return recordEstimateGiven(ctx, tx, kind, targetID, now)
+	})
+}
+
+const sendMarksApart = time.Minute
+
+func (s *Store) TakeBackShareLinkSent(ctx context.Context, token string) error {
+	return s.inTx(ctx, func(tx *Tx) error {
+		var kind ShareKind
+		var targetID int64
+		var opened bool
+		var sent sql.NullString
+		if err := tx.QueryRowContext(ctx, `SELECT kind, target_id, sent_at, first_opened_at IS NOT NULL FROM share_links WHERE token = ? AND revoked_at IS NULL FOR UPDATE`, token).Scan(&kind, &targetID, &sent, &opened); err != nil {
+			return notFoundIfNoRows(err)
+		}
+		sentAt := parseTime(sent)
+		if opened {
+			return fmt.Errorf("%w: the link has already been opened", ErrWrongState)
+		}
+		tx.later(`UPDATE share_links SET sent_at = NULL WHERE token = ?`, token)
+		if kind == ShareCrew && sentAt != nil {
+			tx.later(`DELETE FROM crew_date_sends WHERE crew_assignment_id = ? AND by_phone IS NOT TRUE AND sent_at BETWEEN ? AND ?`,
+				targetID, formatTime(sentAt.Add(-sendMarksApart)), formatTime(sentAt.Add(sendMarksApart)))
+		}
+		if kind == ShareEstimate {
+			tx.later(`UPDATE case_estimates SET given_at = NULL WHERE id = ?`, targetID)
+		}
+		return nil
 	})
 }
 

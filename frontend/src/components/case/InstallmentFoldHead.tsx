@@ -3,10 +3,13 @@ import { formatNearDate, unbrokenMoney } from '../../lib/format.ts'
 import { lateDaysOf } from '../../lib/paymentStory.ts'
 import { deadlineLabel, paymentBalanceText } from '../../lib/payments.ts'
 import Money from '../Money.tsx'
+import type { SendPhase } from '../../lib/linkOpens.ts'
 import { installmentLabel } from '../../lib/installments.ts'
 import { paymentShortfall } from '../../lib/paymentText.ts'
 
-type Props = { milestone: PaymentMilestone; open: boolean; due: boolean; today: string; note: string; missingInvoice: boolean; onToggle: () => void }
+const sentWords: Record<SendPhase, string> = { unknown: '已請款', unsent: '', sent: '已傳給業主', seen: '業主看過' }
+
+type Props = { milestone: PaymentMilestone; open: boolean; due: boolean; today: string; phase: SendPhase; note: string; missingInvoice: boolean; onToggle: () => void }
 
 function SettledNote({ milestone, missingInvoice }: Pick<Props, 'milestone' | 'missingInvoice'>) {
   const balance = paymentBalanceText(milestone)
@@ -20,7 +23,7 @@ function SettledNote({ milestone, missingInvoice }: Pick<Props, 'milestone' | 'm
   )
 }
 
-function StageStatus({ milestone, open, due, today, note, missingInvoice }: Omit<Props, 'onToggle'>) {
+function StageStatus({ milestone, open, due, today, phase, note, missingInvoice }: Omit<Props, 'onToggle'>) {
   const { status, dueOn, transferReports = [] } = milestone
   const deadline = dueOn ? `・${deadlineLabel(dueOn)}` : ''
   if (status === 'paid') {
@@ -48,7 +51,7 @@ function StageStatus({ milestone, open, due, today, note, missingInvoice }: Omit
   if (status === 'requested') {
     return (
       <>
-        <span>已請款</span>
+        {phase === 'unsent' ? <strong className="installment-fold__act">還沒傳給業主</strong> : <span>{sentWords[phase]}</span>}
         {deadline}
       </>
     )

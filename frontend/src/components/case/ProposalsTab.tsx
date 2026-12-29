@@ -28,6 +28,9 @@ function statusLine(proposal: Proposal, findOpen: FindOpen): string {
   if (decidedInPerson(proposal)) {
     return [chosenText(proposal), reactionSummary(proposal.options), formatNearDateTime(proposal.inPersonAt ?? null)].filter(Boolean).join('・')
   }
+  if (proposal.superseded && proposal.status === 'sent') {
+    return ''
+  }
   return proposal.status === 'sent' ? openedLabel(findOpen('proposal', proposal.id)) : `${formatNearDate(proposal.updatedAt)} 修改`
 }
 

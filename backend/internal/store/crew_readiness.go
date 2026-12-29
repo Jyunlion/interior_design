@@ -116,6 +116,7 @@ type upcomingWorkCrew struct {
 	Confirmed  bool         `json:"confirmed"`
 	ReworkOpen bool         `json:"reworkOpen"`
 	Linked     bool         `json:"linked"`
+	Asked      bool         `json:"asked"`
 }
 
 type upcomingSelection struct {
@@ -163,9 +164,11 @@ var upcomingWorkColumn = `
 		WHERE ka.case_id = cases.id AND ka.done_at IS NULL AND ka.ends_on >= ? AND ka.starts_on <= ?) THEN json_build_object(
 		'crews', (SELECT json_agg(json_build_object('id', ka.id, 'trade', ka.trade, 'crewName', ka.crew_name, 'startsOn', ` + crewEntryDayIn("cases", "ka") + `, 'endsOn', ka.ends_on,
 				'confirmed', ka.confirmed_at IS NOT NULL, 'reworkOpen', ka.done_at IS NOT NULL,
-				'linked', EXISTS (SELECT 1 FROM share_links l WHERE l.kind = ? AND l.target_id = ka.id AND l.revoked_at IS NULL))
+				'linked', link.made, 'asked', link.sent OR EXISTS (SELECT 1 FROM crew_date_sends told WHERE told.crew_assignment_id = ka.id))
 				ORDER BY ka.starts_on, ka.ends_on, ka.id)
-			FROM ` + siteVisits + ` ka WHERE ka.case_id = cases.id AND ka.starts_on <= ? AND ka.ends_on >= ?
+			FROM ` + siteVisits + ` ka CROSS JOIN LATERAL (SELECT COUNT(*) > 0 AS made, COALESCE(bool_or(l.sent_at IS NOT NULL OR NOT l.sends_tracked), FALSE) AS sent
+				FROM share_links l WHERE l.kind = ? AND l.target_id = ka.id AND l.revoked_at IS NULL) link
+			WHERE ka.case_id = cases.id AND ka.starts_on <= ? AND ka.ends_on >= ?
 				AND (ka.done_at IS NULL OR (ka.rework_requested_at IS NOT NULL AND ka.rework_done_at IS NULL AND ka.done_confirmed_at IS NULL))),
 		'selections', (SELECT json_agg(json_build_object('location', s.location, 'item', s.item, 'trade', s.trade, 'rejected', s.status = ?) ORDER BY s.id)
 			FROM material_selections s WHERE s.case_id = cases.id AND s.trade <> '' AND (s.status = ? OR (s.status = ? AND NOT EXISTS (
@@ -274,7 +277,7 @@ func crewReadiness(work upcomingWork, orders []MaterialOrder, drawings []CrewDra
 		gaps = append(gaps, photoGaps(crew, work.PhotosWaiting, today)...)
 		gaps = append(gaps, issueGaps(crew, work.Issues)...)
 		if !crew.Confirmed {
-			gaps = append(gaps, ReadinessGap{Kind: GapCrew, Sent: crew.Linked})
+			gaps = append(gaps, ReadinessGap{Kind: GapCrew, Sent: crew.Asked})
 		}
 		if len(gaps) > 0 {
 			readiness = append(readiness, CrewReadiness{AssignmentID: crew.ID, Trade: crew.Trade, CrewName: crew.CrewName, StartsOn: string(crew.StartsOn), Gaps: gaps})

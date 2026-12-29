@@ -25,9 +25,9 @@ import RowEditor from '../RowEditor.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import '../../styles/design-schedule.css'
 import { casePageApi } from '../../api/casePage.ts'
-import { casesApi } from '../../api/cases.ts'
 import { designStepsApi } from '../../api/designSteps.ts'
 import { errorMessage } from '../../api/request.ts'
+import { recordLinkSent } from '../../lib/sentLinks.ts'
 
 type Props = { caseData: Case; onChanged?: () => void }
 
@@ -171,7 +171,7 @@ function ShareSchedule({ caseData, schedule, today, onToken, onError }: { caseDa
           {pastEnd && schedule.agreedEnd && <p className="text-warning">{agreedEndText(pastEnd, schedule.agreedEnd)}</p>}
         </>
       }
-      onShared={() => void casesApi.recordShareLinkSent(schedule.progressToken).catch(() => undefined)}
+      onShared={() => void recordLinkSent(schedule.progressToken).catch(() => undefined)}
     />
   )
 }

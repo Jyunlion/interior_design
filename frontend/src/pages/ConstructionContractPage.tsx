@@ -8,7 +8,6 @@ import ContractEditor from '../components/ContractEditor.tsx'
 import ContractSheet from '../components/ContractSheet.tsx'
 import ContractSignatures from '../components/ContractSignatures.tsx'
 import ErrorText from '../components/ErrorText.tsx'
-import LineShareLink from '../components/LineShareLink.tsx'
 import OpenAgreementNotice from '../components/OpenAgreementNotice.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
@@ -22,15 +21,14 @@ import { contractPath, contractStatusLabel, isOpenContract } from '../lib/contra
 import { olderAfterDelete } from '../lib/designAgreements.ts'
 import { formatDateTime, todayInTaipei } from '../lib/format.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
-import { openedLabel } from '../lib/linkOpens.ts'
 import { openAllFolds } from '../lib/openFold.ts'
-import { messageWithLink } from '../lib/share.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { casePageApi } from '../api/casePage.ts'
 import { signatureUrl } from '../api/fileUrls.ts'
 import { errorMessage } from '../api/request.ts'
 import { formatDay } from '../lib/dateText.ts'
 import { useLinkOpens } from '../lib/useLinkOpens.ts'
+import SendDocumentLink from '../components/SendDocumentLink.tsx'
 
 function printContract() {
   openAllFolds()
@@ -141,7 +139,7 @@ function ConstructionContractPage() {
     <main className={`page${newerId ? '' : ' page--with-bar'}`}>
       <PageHeader title={title} backTo={backTo} />
       {awaiting && !contract.quoteOutdated ? (
-        <SentShareCard token={contract.shareToken ?? ''} message={message} needs={[caseInfo]} opened={openedLabel(findOpen('construction_contract', contract.id))} statusLabel="等業主簽名" />
+        <SentShareCard token={contract.shareToken ?? ''} message={message} needs={[caseInfo]} link={findOpen('construction_contract', contract.id)} statusLabel="等業主簽名" />
       ) : (
         <p className="row">
           <StatusBadge status={status} label={contractStatusLabel(contract)} />
@@ -181,9 +179,7 @@ function ConstructionContractPage() {
             改成第 {version + 1} 版
           </button>
           {awaiting && !contract.quoteOutdated && (
-            <LineShareLink className="button button--line" message={messageWithLink(message, contract.shareToken ?? '')} needs={[caseInfo]}>
-              傳到 LINE
-            </LineShareLink>
+            <SendDocumentLink token={contract.shareToken ?? ''} message={message} needs={[caseInfo]} link={findOpen('construction_contract', contract.id)} />
           )}
         </ActionBar>
       )}

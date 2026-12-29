@@ -9,7 +9,6 @@ import DocumentValidity from '../components/DocumentValidity.tsx'
 import DocumentQuestions from '../components/case/DocumentQuestions.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
-import LineShareLink from '../components/LineShareLink.tsx'
 import OpenAgreementNotice from '../components/OpenAgreementNotice.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
@@ -20,9 +19,8 @@ import WithdrawSent from '../components/WithdrawSent.tsx'
 import { caseTabBack, keepAgenda } from '../lib/agendaPath.ts'
 import { agreementMessage, isOpenAgreement, olderAfterDelete, sentAgreementLabel } from '../lib/designAgreements.ts'
 import { formatDateTime, formatMoney } from '../lib/format.ts'
-import { openedLabel } from '../lib/linkOpens.ts'
 import { designAgreementReminderMessage } from '../lib/clientReminders.ts'
-import { messageWithLink, shareUrl } from '../lib/share.ts'
+import { shareUrl } from '../lib/share.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
 import { casePageApi } from '../api/casePage.ts'
@@ -30,6 +28,7 @@ import { designApi } from '../api/design.ts'
 import { signatureUrl } from '../api/fileUrls.ts'
 import { errorMessage } from '../api/request.ts'
 import { useLinkOpens } from '../lib/useLinkOpens.ts'
+import SendDocumentLink from '../components/SendDocumentLink.tsx'
 
 function DesignAgreementPage() {
   const agreementId = Number(useParams().agreementId)
@@ -158,7 +157,7 @@ function DesignAgreementPage() {
     <main className={`page${newerId ? '' : ' page--with-bar'}`}>
       <PageHeader title={title} backTo={backTo} />
       {awaiting ? (
-        <SentShareCard token={agreement.shareToken ?? ''} message={message} needs={[caseInfo]} opened={openedLabel(findOpen('design_agreement', agreement.id))} />
+        <SentShareCard token={agreement.shareToken ?? ''} message={message} needs={[caseInfo]} link={findOpen('design_agreement', agreement.id)} />
       ) : (
         <p className="row">
           <StatusBadge status={status} label={sentAgreementLabel(agreement)} />
@@ -213,9 +212,7 @@ function DesignAgreementPage() {
             改成第 {version + 1} 版
           </button>
           {awaiting && (
-            <LineShareLink className="button button--line" message={messageWithLink(message, agreement.shareToken ?? '')} needs={[caseInfo]}>
-              傳到 LINE
-            </LineShareLink>
+            <SendDocumentLink token={agreement.shareToken ?? ''} message={message} needs={[caseInfo]} link={findOpen('design_agreement', agreement.id)} />
           )}
           {status === 'confirmed' && (
             <Link className="button button--primary" to={`/cases/${caseId}?tab=payments`}>

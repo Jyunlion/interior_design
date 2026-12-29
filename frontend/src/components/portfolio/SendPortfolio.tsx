@@ -194,6 +194,7 @@ function SendForm({ portfolio, prospects, to, onSent }: Loaded & Pick<Props, 'to
         <ShareActions
           key={link.token}
           token={link.token}
+          tracked={false}
           title={link.name ? `傳給${link.name}` : '這條連結誰都能看'}
           message={portfolioMessage(link.name ?? '', receiver !== 'everyone' && intakeWaits, sentBefore)}
           previewLabel="預覽對方畫面"

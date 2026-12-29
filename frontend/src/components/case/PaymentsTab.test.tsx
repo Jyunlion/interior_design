@@ -751,7 +751,7 @@ describe('PaymentsTab payment requests', () => {
     fireEvent.click(first)
     const line = await screen.findByRole('link', { name: '傳到 LINE：開工款 NT$ 30,000' })
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('/s/tok21')
-    expect(screen.getByText('已請款：開工款 NT$ 30,000')).toHaveAttribute('role', 'status')
+    expect(screen.getByText('開工款：還沒傳給業主')).toHaveAttribute('role', 'status')
     expect(screen.queryByRole('button', { name: /^請款：中期款/ })).toBeNull()
     const moveOn = screen.getByRole('button', { name: '下一期：中期款' })
     expect(moveOn).toBeDisabled()

@@ -47,6 +47,7 @@ function CreateIntake({ onCreated, onClose }: Props) {
         <ShareActions
           reveal
           token={created.token}
+          tracked={false}
           title={`${intakeTitle(created)}的連結已產生，傳給對方填寫`}
           message={intakeMessage(created.label, shareUrl(created.token))}
           previewLabel="預覽對方畫面"
