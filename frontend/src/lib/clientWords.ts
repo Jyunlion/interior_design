@@ -17,6 +17,12 @@ const amount = new RegExp(
   ].join('|'),
 )
 
+const notMoney = /[A-Za-z][A-Za-z\d]*\d[kK]|\d{4,}\s*[kK]|[48][kK]\s*(?:電視|螢幕|畫質|投影|攝影|監視)/g
+
+function amountAt(text: string): number {
+  return text.replace(notMoney, (word) => (/^NT/i.test(word) ? word : 'x'.repeat(word.length))).search(amount)
+}
+
 type Clause = { text: string; end: string }
 
 function clausesOf(line: string): Clause[] {
@@ -33,7 +39,7 @@ function lineWithoutAmounts(line: string): string {
   let kept = ''
   let dropped = false
   for (const clause of clausesOf(line)) {
-    const at = clause.text.search(amount)
+    const at = amountAt(clause.text)
     if (at < 0) {
       if (!dropped || !asks(clause)) {
         kept += clause.text + clause.end
@@ -51,7 +57,7 @@ function lineWithoutAmounts(line: string): string {
 }
 
 export function amountIn(text: string): string {
-  return text.split('\n').flatMap(clausesOf).find((clause) => amount.test(clause.text))?.text.trim() ?? ''
+  return text.split('\n').flatMap(clausesOf).find((clause) => amountAt(clause.text) >= 0)?.text.trim() ?? ''
 }
 
 export function withoutAmounts(text: string): string {
