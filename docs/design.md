@@ -113,7 +113,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 ### 視覺層次與 signifier
 
 - 每個畫面一個焦點：首頁是「今天要做的事」，清單頁是最急的那一列，報表是最前面那個大數字，表單是現在要答的那一題。
-- 主要按鈕（墨綠實底）一個畫面一顆，正在填的表單以「加入／儲存」為主，底部列的「完成」與帶入退成次要；綠色只給 LINE。
+- 主要按鈕（墨綠實底）一個畫面一顆，正在填的表單以「加入／儲存」為主，底部列的「完成」與帶入退成次要；加入一筆後表單收起來並寫「✓ 已加入」。綠色只給按下去真的會開 LINE 的那一顆，複製與預覽不用綠色。
 - 看得出能做什麼：›＝換到另一頁，▾＝在原地展開，虛線圓角 chip 加「＋」＝新增，⋯＝更多動作，左右還有內容的列露出下一個的一部分；只是資訊的列不放箭頭、不用按鈕外框。`details > summary` 和 `.sheet-row__main[aria-expanded]` 已由全域樣式加上 ▾／▴，不要自己再放一個；用滑鼠時能點的都有滑過效果。
 - 狀態不只靠顏色：選中＝實底，完成＝勾，換你處理＝黃色加粗體字，虛線＝還沒生效或範例，停用要看得出原因。
 - 只有一個數字最重要的頁面（報價、結算單），把它放進底部操作列的 `action-bar__total`，後果寫在按鈕上方一行。要列印的頁面以列印為主要按鈕，LINE 用白底。
@@ -151,9 +151,9 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 這裡只寫跨畫面要一致、或新增內容時要照著放的做法。單一畫面的版面與規則寫在各計畫，從 [plans 索引](plans/README.md) 找。
 
 **首頁**（[simpler-home](plans/2026-12-22-simpler-home.md)、[home-today-first](plans/2026-12-23-home-today-first.md)）
-- 區塊順序：第一天引導（`FirstDayGuide`，沒有任何報價與設計委託單時）→ 今天的行程（`TodayAgenda`：誰幾點來；沒有約人只寫兩週內的下一個約，[home-tomorrow](plans/2026-12-25-home-tomorrow.md)）→ 今天要做的事 → 洽談中的客人（`LeadsEntry`，固定一列：幾位、換你處理、下一步）→ 收合的列（`HomeFold`：明天、最近的回覆）→ 所有案件（搜尋與階段篩選在標題下，有事要先處理的在前）。第一個畫面只放今天的行程與最多三件事。
-- 「剛回你的」（`FreshReplies`，[round-36-screens](plans/2026-12-26-round-36-screens.md)）：在「今天要做的事」標題下方一行，只列 24 小時內進來、還等設計師處理的回覆，處理完就消失，不改 `taskRank` 的順序。先列剛簽名的，再列等你回答的、剛選好或維持原案的選材，最後才是回報與請款。新的回覆種類加進 `lib/recentActivity.ts` 的 `listedAbove` 與 `lib/freshReplies.ts` 的 `taskGroupsOf`。
-- 一件接一件（`RoundBar`，[one-after-another](plans/2026-12-26-one-after-another.md)）：只有從「今天要做的事」點進去才出現，放在頁首上方並佔自己的高度，不疊在底部；順序沿用首頁。黏在上方的東西一律用 `--header-height` 計算位置，不要寫死 56px。首頁要多讀一種待辦清單時加在 `lib/homeSources.ts` 的 `loads`，首頁與這一列共用。
+- 區塊順序：第一天引導（`FirstDayGuide`，沒有任何報價與設計委託單時）→ 今天的行程（`TodayAgenda`：誰幾點來；沒有約人只寫兩週內的下一個約，[home-tomorrow](plans/2026-12-25-home-tomorrow.md)）→ 今天要做的事 → 洽談中的客人（`LeadsEntry`，固定一列：幾位、換你處理、下一步）→ 收合的列（`HomeFold`：明天、最近的回覆）→ 所有案件（搜尋與階段篩選在標題下，有事要先處理的在前）→ 備份提醒與沒有洽談客人時的新增入口。第一個畫面只放今天的行程與最多三件事。
+- 「剛回你的」（`FreshReplies`，[round-36-screens](plans/2026-12-26-round-36-screens.md)）：在「今天要做的事」標題下方一行，只列 24 小時內進來、還等設計師處理的回覆，處理完就消失，不改 `taskRank` 的順序。先列剛簽名的（最新的在前，含驗收、點交、結算），再列等你回答的、剛選好或維持原案的選材，最後才是回報與請款。新的回覆種類加進 `lib/recentActivity.ts` 的 `listedAbove` 與 `lib/freshReplies.ts` 的 `taskGroupsOf`。
+- 一件接一件（`RoundBar`，[one-after-another](plans/2026-12-26-one-after-another.md)）：只有從「今天要做的事」點進去才出現，放在頁首上方並佔自己的高度，不疊在底部；順序沿用首頁。處理中分頁列不黏在上方，「結束」收掉這一列。黏在上方的東西一律用 `--header-height` 計算位置，不要寫死 56px。首頁要多讀一種待辦清單時加在 `lib/homeSources.ts` 的 `loads`，首頁與這一列共用。
 - 「今天要做的事」：先處理的列在左側 4px 捲尺黃邊的群組，先列三件，其餘收成最多五組，一組一行，原地展開。收合列的件數用灰字，不用紅色或色塊。首頁與案件頁的急迫順序只有一套：`lib/taskRank.ts`（停工等我 → 今天到後天工地會被卡住的（改期、日期沒告訴師傅、缺料、圖面沒看過、師傅要的東西）→ 到期的待辦 → 等我回答（含業主回報匯款、圈的缺失與師傅回覆能不能來；一週內進場的改期在前，其餘等越久越前）→ 已在場還缺的 → 今明天 → 錢 → 其他），不要在頁面裡另外排。一列有好幾案時標題寫總數、右邊寫「共 N 案」；標題講單獨一件事時寫「＋N 案」（[crew-reschedule-in-tasks](plans/2026-12-25-crew-reschedule-in-tasks.md)）。同一件事整頁只出現一次。
 - 「今天收尾」（[wrap-up-the-day](plans/2026-12-26-wrap-up-the-day.md)）：下午四點後在「今天的行程」最下面多一行文字連結，不是卡片、不寫件數、不進「今天要做的事」。收尾清單把會影響明天的排前面；處理完收成「✓ 做了什麼＋復原」；略過只到當天，收在「今天略過的 N 件」，結論也要寫略過幾件；有資料讀不到時不說收好了。
 - **新增提醒**：不要在首頁加新的一列或提醒卡。在 `taskPlaces`（`lib/homeTasks.ts`）指定它屬於先處理或哪一組，並在 `caseCountsAgree.test.tsx` 補一筆樣本，順序加在 `todayTaskOrder`（`lib/taskOrder.ts`；文字在 `lib/caseFocus.ts`；「先處理」的件數算種類不算筆數，首頁與案件頁共用 `lib/caseUrgency.ts`），有日期的加進 `lib/caseUrgency.ts` 的 `dueDay`，今明到期會自動移到先處理；會影響工地那一天的加進 `siteDay`；能不能延後見 [home-task-snooze](plans/2026-12-19-home-task-snooze.md)。同時登記在 `homeTaskAlerts`（`lib/caseSummaryAlerts.ts`），不列在案件頁就寫 `notOnCasePage` 原因；少寫會編譯失敗。只在案件頁出現的加到 `caseOnlyAlerts`。
@@ -165,7 +165,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 點了分頁或從 `?tab=` 連結進來，上方整段收進頁首（`CaseBar`：封面、案名、「N 件先處理」、電話、地圖），按一下回全貌；從案件卡、沒有 `?tab=` 的連結或提醒錨點進來先看全貌（[case-tabs-content-first](plans/2026-12-24-case-tabs-content-first.md)）。
 - 新增設計工作＝在 `lib/designOverview.ts` 加一行，不加分頁或入口卡。狀態圓圈四種：虛線＝還沒開始、綠框＝進行中、黃＝輪到你、綠底勾＝完成，右邊一定有文字說同一件事。
 - 每個階段都會用到的入口放在頁首聯絡列：電話、地圖、業主進度連結（`useProgressLink`，整頁共用一個面板）。分頁內要再給入口時用不同名稱的次要文字按鈕打開同一個面板，同一畫面不放兩顆一樣的按鈕。
-- 設計階段（[design-stage-checklist](plans/2026-12-24-design-stage-checklist.md)）：分頁列上方一張卡，只有進度條和下一步，不展開；「這案不用做的步驟」在設計總覽最下面；報價確認後消失，「要處理的事」已有的不重複。還沒傳給業主的見面就是下一步，傳了以後寫在第二行「已約：…」。簽約前的見面在設計分頁，簽約後在工班排程，連結一律用 `?tab=visits`；已開工但報價沒簽，同一張卡改寫「報價還沒簽：…」。
+- 設計階段（[design-stage-checklist](plans/2026-12-24-design-stage-checklist.md)）：分頁列上方一張卡，只有進度條和下一步，不展開；跳過的步驟用虛線，並寫「還沒做：…」，不用做的可以標「不需要」；「這案不用做的步驟」在設計總覽最下面；報價確認後消失，「要處理的事」已有的不重複。還沒傳給業主的見面就是下一步，傳了以後寫在第二行「已約：…」。簽約前的見面在設計分頁，簽約後在工班排程，連結一律用 `?tab=visits`；已開工但報價沒簽，同一張卡改寫「報價還沒簽：…」。
 - 邊問邊記的頁面（第一次見面要問的）：一題一張卡，點選優先、補充才打字；已知答案收成一列「問題（來源）：答案　改」；答的當下不收合，下次進來才收。
 - 同一件事只提醒一次：提醒寫在「要處理的事」（`CaseAlerts`，規則見 [case-page-alerts](plans/2026-12-22-case-page-alerts.md)），分頁內直接放處理它的內容，不再用提示框、標題或分頁上方的提醒卡重複；入口列與清單列可以標自己的狀態。360×640 下分頁列要在第一個畫面看到（`e2e/case-alerts.spec.ts`）。
 - 要另外載入資料的區塊呼叫 `onAlerts(source, alerts)`，載入前先用摘要的一列頂著（`until`）；同名或同類很多筆的給 `line`，會合併成一列。
@@ -192,13 +192,13 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 日期改了給師傅的訊息最多四行，只留最要緊的一件（`lib/crewChanges.ts` 的 `whatElseMatters`）；新舊日期一起寫。期限過了不寫「最好在…前」，寫「要先訂貨，麻煩您先選這項」。
 - 面板的關閉鈕一律寫「關閉」（`ShareActions onClose`）；「完成」只用在真的把一件事標成做完。
 - 帳務頁同一時間只有一顆綠色的傳送按鈕（`lib/activeSend`、`ShareActions lineTone`）：剛請款的那期、剛開的收據，或剛做的多期合併訊息；重新整理後是今天最後請款、業主還沒開的那期。其他期是白底的「再傳一次」「提醒」。每顆都寫期別與金額，或緊鄰著寫（`e2e/one-send-after-request.spec.ts`）。
-- 已送出等回覆的單據（`SentShareCard`＋`WithdrawSent`）：頁首下方綠邊小卡（狀態徽章、是否已讀、「複製連結」「預覽業主畫面」），底部主按鈕換成「傳到 LINE」。報價與變更單的小卡不再放「傳到 LINE」（`sentFromBar`），其他單據照舊。
+- 已送出等回覆的單據（`SentShareCard`＋`WithdrawSent`）：頁首下方綠邊小卡（狀態徽章、是否已讀、「複製文字」「預覽業主畫面」），底部主按鈕換成「傳到 LINE」。報價與變更單的小卡不再放「傳到 LINE」（`sentFromBar`），其他單據照舊。
 - 處理完的卡片（`CaseCrewRequests`、`CaseCrewIssues`、一筆匯款付多期等）：同一張卡變成確認狀態（`ShareActions` 傳到 LINE＋複製文字＋完成），不直接消失。清單列按完成後原地變狀態並可復原，重新整理才消失。
 - 同一位業主有兩件以上在等，用 `useCombinedReminder` 合成一則訊息，只附進度連結，並替每一件記一次提醒；間隔規則只有 `lib/combinedReminder.ts` 一套。
 - 訊息口氣（[my-own-wording](plans/2026-12-26-my-own-wording.md)）：設計師傳的訊息一律用 `toCaseClient`、`toClient`、`toCrew`、`toVendor` 組，不自己寫「您好」（有測試擋）；催款類傳 `'paymentReminder'`，固定用「您」。`ShareActions` 標題旁有「改我的口氣」。
 
 **清單、卡片與按鈕**
-- 列上的動作最多留主要動作、撥打與「更多」（`ItemActionsMenu text="更多"`）。撥打用次要按鈕，綠色只給 LINE。
+- 列上的動作最多留主要動作、撥打與「更多」（`ItemActionsMenu text="更多"`）。撥打用次要按鈕。
 - 清單在前（[lists-before-forms](plans/2026-12-24-lists-before-forms.md)）：分頁先列現況，新增是底部一顆按鈕，按了才在原地打開表單；連續記的表單按「完成」才關。
 - 卡片最多一顆主要、一顆次要按鈕，其他（含刪除）用 `useRowMenu` 收進「更多」；沒有外露按鈕時 ⋯ 放標題右邊。每段清單只有最該傳的一筆用綠色 LINE 按鈕。
 - 帶著目標打開的頁面直接到位，使用者碰過畫面以後才滑過去；一律用 `lib/reveal.ts` 的 `glideTo`，不用瀏覽器的 smooth，返回時才不會跑位。
@@ -259,7 +259,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 
 **金流**
 - 業主請款（[case-money-tab](plans/2026-12-24-case-money-tab.md)）：最上面 `PaymentStory` 一條捲尺畫出整份合約各期；每期一列（`InstallmentFoldHead`：期號、名稱、金額、一個狀態），只展開現在要處理的（`stageToOpen`），底部按鈕已有的動作列裡不重複，少用的放「更多」；連到某一期用 `installmentPath`（`#payment-<id>`），會打開並捲到那一期。
-- 收支頁（[who-owes-me](plans/2026-12-24-who-owes-me.md)）：最上面兩張卡「已請款未收」「還沒付師傅」切換兩邊並記住選擇；在列上處理，記完由下方深色列提供復原。合計一律連到明細；收到減付出不叫「淨收」或「賺」。
+- 收支頁（[who-owes-me](plans/2026-12-24-who-owes-me.md)）：最上面兩張卡「已請款未收」「還沒付師傅」切換兩邊並記住選擇，師傅請款還沒核對的寫「另有 NT$ X 待核對」；在列上處理，記完由下方深色列提供復原。合計一律連到明細；收到減付出不叫「淨收」或「賺」。
 - 數字卡（`.figures`）：兩欄並排，金額 18px、可在「NT$」後換行，360 寬下七位數也不被切掉；整列卡（`.figure--wide`）金額 22px。
 - 現金流（[cash-flow-picture](plans/2026-12-25-cash-flow-picture.md)、[cash-flow-same-basis](plans/2026-12-25-cash-flow-same-basis.md)）：先一句答案再一張圖；黃色只標收款日，含估計一律虛線；沒填帳上現金時不寫「不夠」；沒算進 60 天的每一筆都列出金額與原因。會受案件紀錄影響的收支頁面用 `useMoneyLoad` 載入。
 - 試算（[cash-flow-what-if](plans/2026-12-25-cash-flow-what-if.md)、[trial-whole-case](plans/2026-12-26-trial-whole-case.md)）：整張卡用虛線框，底部導覽換成試算操作列，灰實線是原本；超過 60 天的部分畫淡並標「以後只看大概」。
@@ -268,7 +268,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 材料行對帳單（[vendor-monthly-check](plans/2026-12-26-vendor-monthly-check.md)）：像一張紙本帳單，整列可點；底部固定列寫「勾了、帳單、差」，差額用黃底，不用紅色。
 - 支出清單（`ExpenseList`）：還沒付的在前，已付依月份分組、只展開最近一個月，6 筆以上可篩選；「標記已付」一點就記今天並可復原；收據是縮圖。
 - 師傅請款核對（`ClaimPay`、`ClaimAmountChoice`，[crew-agreed-pay](plans/2026-12-15-crew-agreed-pay.md)）：議定、已付、還剩三個數字放在按鈕上方，發包單有分期 % 時下面寫這筆是哪一期。超過議定時金額先留空，兩個選項一樣重，由設計師選要記多少，不預選也不擋。
-- 毛利名稱：照報價成本算的叫「報價毛利」（變更單頁叫「變更單毛利」），施工中的預期叫「預估毛利」，完工後扣已記支出叫「實際毛利」，收付差額叫「現金毛利」。成本沒填完一律寫「最多」並列出缺哪些工種（[margin-wording-match](plans/2026-12-24-margin-wording-match.md)），報價頁另寫「只算填了成本的 N 項」的毛利；單價還沒填時不算毛利。
+- 毛利名稱：照報價成本算的叫「報價毛利」（變更單頁叫「變更單毛利」），施工中的預期叫「預估毛利」，完工後扣已記支出叫「實際毛利」，收付差額叫「現金毛利」。成本或支出沒記齊時不寫百分比，只寫「約 NT$ X」與「還沒記齊」；報價成本沒填完寫「最多」並列出缺哪些工種（[margin-wording-match](plans/2026-12-24-margin-wording-match.md)），報價頁另寫「只算填了成本的 N 項」的毛利；單價還沒填時不算毛利。
 - 預估毛利（`CaseProfit`，[expected-case-profit](plans/2026-12-23-expected-case-profit.md)）：還有工種不知道成本或材料費時寫「最多」，並用一行列出是哪個工種、缺什麼，不寫成確定的數字。
 - 變更單依等誰分組（`lib/changeOrderGroups.ts`，[quote-change-tab](plans/2026-12-24-quote-change-tab.md)）；目前合約用 `ContractNow`，數字只取案件摘要，不另外算。
 

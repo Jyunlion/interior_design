@@ -147,6 +147,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
   - `crew_issues`（現場問題，可連到轉出的待辦與變更單；`fix_*` 指向請哪一次進場的師傅回來改，沿用補做流程）；`crew_take_overs`（接手前看過了沒，有問題就連到一筆現場問題，存當時看到的檢查項目），各工種要看什麼在 `studio_take_over_checks`。離場確認在 `site_leave_checks`（一次進場一天一筆，沒有進場的是設計師自己確認），要看什麼在 `studio_leave_checks`；日子用 `domain.ShiftDay`，清晨五點前算前一天。
   - `crew_photo_items`（封起來前要拍的項目，照片以 `photos.crew_photo_item_id` 相連；`missing_answer` 是師傅說明沒拍的原因，`missing_asked_at` 是設計師不同意、請他補拍；刪除排程時有照片的項目留在案件，工種與師傅名另存）。
   - `crew_shifts`（每案只留最近一次「後面的一起順延」改之前的日期，供復原；`notice` 是還沒傳完的通知清單）。順延的預覽與套用是同一個計算：`GET|POST /api/schedule/{id}/shift`，復原是 `POST /api/cases/{id}/shift-undo`。
+  - `crew_assignments.arrived_at` 是師傅在連結上按「我到了」的時間（`POST /api/share/{token}/arrived`）；`agreed_pay_set_at` 是最後一次改工錢的時間，用來判斷師傅知不知道新的工錢。
   - `crew_assignments.designer_memo` 是設計師私下記的一句話，不放進 `CrewAssignment`，因為分享頁也用那個結構。
   - `crew_date_sends` 記每則訊息寫的進場日期，和目前日期比對就知道有沒有改過；新增會把日期傳給師傅的地方要呼叫 `rememberDatesTold`。
   - 排程、撞期、提醒的查詢一律讀 `siteVisits`（排除 `called_off_at`，也就是「不用再進場」），錢與紀錄才讀 `crew_assignments`；師傅最後知道的日期只用 `crewLastHeard`。
