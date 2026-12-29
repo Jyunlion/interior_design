@@ -4,27 +4,28 @@ import { focusRegion } from '../lib/focus.ts'
 import { focusSearchField, searchField } from '../lib/openSearch.ts'
 import { useQuickPageCase } from '../lib/quickPageCase.ts'
 import { asksForSearch } from '../lib/searchShortcut.ts'
+import NavIcon, { type NavShape } from './NavIcon.tsx'
 import QuickButton from './quick/QuickButton.tsx'
 import '../styles/side-nav.css'
 
-type Place = { to: string; label: string; covers?: string[]; shortcuts?: string }
+type Place = { to: string; label: string; icon: NavShape; covers?: string[]; shortcuts?: string }
 
 const daily: Place[] = [
-  { to: '/', label: '案件', covers: ['/cases', '/quotes', '/proposals', '/change-orders', '/design-agreements', '/construction-contracts'] },
-  { to: '/money', label: '收支' },
-  { to: '/catalog', label: '素材庫' },
-  { to: '/search', label: '搜尋', shortcuts: '/ Control+K Meta+K' },
+  { to: '/', label: '案件', icon: 'cases', covers: ['/cases', '/quotes', '/proposals', '/change-orders', '/design-agreements', '/construction-contracts'] },
+  { to: '/money', label: '收支', icon: 'money' },
+  { to: '/catalog', label: '素材庫', icon: 'catalog' },
+  { to: '/search', label: '搜尋', icon: 'search', shortcuts: '/ Control+K Meta+K' },
 ]
 
 const people: Place[] = [
-  { to: '/schedule', label: '工班行程' },
-  { to: '/materials', label: '還沒到場的料' },
-  { to: '/intakes', label: '洽談中的客人' },
-  { to: '/design-board', label: '設計中的案件' },
-  { to: '/crews', label: '師傅通訊錄' },
+  { to: '/schedule', label: '工班行程', icon: 'schedule' },
+  { to: '/materials', label: '還沒到場的料', icon: 'materials' },
+  { to: '/intakes', label: '洽談中的客人', icon: 'intakes' },
+  { to: '/design-board', label: '設計中的案件', icon: 'designs' },
+  { to: '/crews', label: '師傅通訊錄', icon: 'crews' },
 ]
 
-const settings: Place[] = [{ to: '/studio', label: '工作室資料' }]
+const settings: Place[] = [{ to: '/studio', label: '工作室資料', icon: 'studio' }]
 
 function currentIn({ to, covers = [] }: Place, pathname: string): 'page' | 'true' | undefined {
   if (pathname === to) {
@@ -39,6 +40,7 @@ function PlaceLinks({ places, pathname }: { places: Place[]; pathname: string })
       {places.map((place) => (
         <li key={place.to}>
           <Link className="side-nav__link" to={place.to} aria-current={currentIn(place, pathname)} aria-keyshortcuts={place.shortcuts}>
+            <NavIcon shape={place.icon} />
             {place.label}
           </Link>
         </li>
