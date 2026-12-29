@@ -260,6 +260,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 **金流**
 - 業主請款（[case-money-tab](plans/2026-12-24-case-money-tab.md)）：最上面 `PaymentStory` 一條捲尺畫出整份合約各期；每期一列（`InstallmentFoldHead`：期號、名稱、金額、一個狀態），只展開現在要處理的（`stageToOpen`），底部按鈕已有的動作列裡不重複，少用的放「更多」；連到某一期用 `installmentPath`（`#payment-<id>`），會打開並捲到那一期。
 - 收支頁（[who-owes-me](plans/2026-12-24-who-owes-me.md)）：最上面兩張卡「已請款未收」「還沒付師傅」切換兩邊並記住選擇，師傅請款還沒核對的寫「另有 NT$ X 待核對」；在列上處理，記完由下方深色列提供復原。合計一律連到明細；收到減付出不叫「淨收」或「賺」。
+- 結算單簽名後（[settlement-transfer-report](plans/2026-12-13-settlement-transfer-report.md)）：業主頁最上面先說現在的狀態（綠底「已付清」、黃底「尾款還剩」），簽名的內容不改寫，付清後收合；簽名當時的應付金額不再用大字。
 - 數字卡（`.figures`）：兩欄並排，金額 18px、可在「NT$」後換行，360 寬下七位數也不被切掉；整列卡（`.figure--wide`）金額 22px。
 - 現金流（[cash-flow-picture](plans/2026-12-25-cash-flow-picture.md)、[cash-flow-same-basis](plans/2026-12-25-cash-flow-same-basis.md)）：先一句答案再一張圖；黃色只標收款日，含估計一律虛線；沒填帳上現金時不寫「不夠」；沒算進 60 天的每一筆都列出金額與原因。會受案件紀錄影響的收支頁面用 `useMoneyLoad` 載入。
 - 試算（[cash-flow-what-if](plans/2026-12-25-cash-flow-what-if.md)、[trial-whole-case](plans/2026-12-26-trial-whole-case.md)）：整張卡用虛線框，底部導覽換成試算操作列，灰實線是原本；超過 60 天的部分畫淡並標「以後只看大概」。

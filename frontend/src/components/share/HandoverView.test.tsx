@@ -98,4 +98,10 @@ describe('HandoverView', () => {
     rerender(<HandoverView token="tok" handover={{ ...open, signedAt: '2026-12-19T02:00:00Z', signedBy: '王小姐' }} onUpdated={() => undefined} />)
     expect(screen.queryByRole('link', { name: '查看保固卡與保養須知' })).not.toBeInTheDocument()
   })
+
+  it('says which retention is still to be paid once the client signed', () => {
+    const handover: Handover = { items: [item(1, '大門鑰匙', '2026-12-19T02:00:00Z')], signedAt: '2026-12-19T03:00:00Z', signedBy: '王小姐', signed: false }
+    render(<HandoverView token="tok" handover={handover} heldRetention={{ amount: 25000, months: 12, dueOn: '2027-12-19' }} onUpdated={vi.fn()} />)
+    expect(screen.getByText('保留款還沒付').closest('p')).toHaveTextContent('保留款還沒付2027/12/19 起再付NT$ 25,000')
+  })
 })

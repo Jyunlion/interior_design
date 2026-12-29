@@ -29,6 +29,8 @@ type SettlementRecord struct {
 
 	Refunds       []ClientRefund `json:"refunds"`
 	RefundedTotal int64          `json:"refundedTotal"`
+
+	Paid *domain.SettlementPaid `json:"paid,omitempty"`
 }
 
 type SettlementOverview struct {
@@ -210,6 +212,17 @@ func sameSettlement(snapshot string, current domain.Settlement) (bool, error) {
 	return a == b, nil
 }
 
+func stillStands(snapshot string, confirmed bool, current domain.Settlement) (bool, error) {
+	if !confirmed {
+		return sameSettlement(snapshot, current)
+	}
+	signed, err := decodeSettlement(snapshot)
+	if err != nil {
+		return false, err
+	}
+	return signed.StillHolds(current), nil
+}
+
 func (s *Store) latestSettlementID(ctx context.Context, caseID int64) (int64, error) {
 	var id int64
 	err := s.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT id FROM settlements WHERE case_id = ? ORDER BY version DESC LIMIT 1), 0)`, caseID).Scan(&id)
@@ -286,11 +299,14 @@ func (s *Store) GetSettlement(ctx context.Context, id int64) (SettlementRecord, 
 	if err != nil {
 		return SettlementRecord{}, err
 	}
-	same, err := sameSettlement(snapshot, current)
+	stands, err := stillStands(snapshot, record.ConfirmedAt != nil, current)
 	if err != nil {
 		return SettlementRecord{}, err
 	}
-	record.Changed = !same
+	record.Changed = !stands
+	if !record.Superseded {
+		record.Paid = record.Settlement.PaidSince(current)
+	}
 	record.Refunds = refunds.of(record.CaseID)
 	record.RefundedTotal = sumRefunds(record.Refunds)
 	return record, nil
@@ -355,11 +371,11 @@ func issueSettlementVersion(ctx context.Context, tx *Tx, caseID int64, snapshot 
 	}
 	version := int64(1)
 	if latest != nil {
-		same, err := sameSettlement(latest.snapshot, current)
+		stands, err := stillStands(latest.snapshot, latest.confirmed, current)
 		if err != nil {
 			return 0, err
 		}
-		if same {
+		if stands {
 			return latest.id, nil
 		}
 		if !latest.confirmed {

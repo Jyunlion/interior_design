@@ -122,4 +122,12 @@ describe('ClosingPackPage', () => {
     expect(await screen.findByText('這版改了：位置：廚房插座右移')).toBeInTheDocument()
     expect(screen.queryByText(/上次確認的是/)).toBeNull()
   })
+
+  it('states the retention that is not collected yet next to what was paid', async () => {
+    const money = view.progress?.money
+    const held = { name: '保固金', amount: 25000, status: 'pending', retention: true, retentionDueOn: '2027-12-10' }
+    const lines = [...(money?.construction.lines ?? []), held]
+    show({ ...view, progress: { ...view.progress, money: { ...money, retentionHeld: 25000, construction: { ...money?.construction, lines } } } } as ShareView, closing)
+    expect((await screen.findByText('保留款，日後再付')).closest('div')).toHaveTextContent('保留款，日後再付2027/12/10 起NT$ 25,000')
+  })
 })

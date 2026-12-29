@@ -1,0 +1,64 @@
+.settlement-paid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 14px;
+  background: var(--tape-soft);
+  border-radius: var(--radius-group);
+  break-inside: avoid;
+}
+
+.settlement-paid--settled {
+  background: var(--ok-soft);
+}
+
+.settlement-paid__title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.settlement-paid--settled .settlement-paid__title {
+  color: var(--ok);
+}
+
+.settlement-paid--settled .settlement-paid__title::before {
+  content: "✓ ";
+}
+
+.settlement-paid__amount {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.settlement-paid__rows {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.settlement-paid__rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0 0;
+}
+
+.settlement-paid__rows dt {
+  min-width: 0;
+}
+
+.settlement-paid__rows small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.settlement-paid__receipt {
+  display: inline-block;
+  margin-left: 0.75em;
+}
+
+.settlement-paid__rows dd {
+  margin: 0;
+}
