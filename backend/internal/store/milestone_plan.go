@@ -21,6 +21,7 @@ type MilestoneSplitBase struct {
 	Total         int64      `json:"total"`
 	Basis         SplitBasis `json:"basis"`
 	SignedVersion int64      `json:"signedVersion,omitempty"`
+	FinalPayment  int64      `json:"finalPayment,omitempty"`
 }
 
 type PlannedQuote struct {
@@ -59,6 +60,18 @@ func (q PlannedQuote) SplitBase() MilestoneSplitBase {
 		base.SignedVersion = q.Version
 	}
 	return base
+}
+
+const (
+	finalPaymentName  = "尾款"
+	finalPaymentLabel = "工程款（" + finalPaymentName + "）"
+)
+
+func (base MilestoneSplitBase) Suggested() []MilestoneInput {
+	if base.FinalPayment > 0 {
+		return []MilestoneInput{{Name: finalPaymentName, Amount: base.FinalPayment, PercentMilli: domain.WholeMilliPercent}}
+	}
+	return SuggestedPayments(base.Total)
 }
 
 func (q PlannedQuote) Reconcile(payments []PaymentMilestone) *domain.InstallmentReconciliation {

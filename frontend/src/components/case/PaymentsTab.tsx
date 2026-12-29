@@ -58,6 +58,8 @@ import BatchedReport from './BatchedReport.tsx'
 import LookupNote from '../LookupNote.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import '../../styles/billing-due.css'
+import '../../styles/final-payment.css'
+import Money from '../Money.tsx'
 import { casePageApi } from '../../api/casePage.ts'
 import { paymentsApi } from '../../api/payments.ts'
 import { photoUrl } from '../../api/fileUrls.ts'
@@ -118,6 +120,10 @@ function differenceText(difference: number, base: string): string {
     return `剛好等於${base}`
   }
   return difference > 0 ? `還差 ${formatMoney(difference)}` : `超過 ${formatMoney(-difference)}`
+}
+
+function isFinalPayment(drafts: DraftMilestone[], { finalPayment, suggested }: { finalPayment: number; suggested: MilestoneInput[] }): boolean {
+  return finalPayment > 0 && !splitChanged(drafts, suggested)
 }
 
 const requestCooldownMs = 800
@@ -204,6 +210,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const actingInBar = combinedOpen || confirmingEarly || justBilled ? undefined : owedInBar ? owed.id : billingReady.length === 1 ? billingReady[0].id : undefined
   const milestoneTotal = milestones.reduce((sum, m) => sum + m.amount, 0)
   const contractTotal = payments?.splitBase?.total ?? caseData.summary.contractTotal
+  const finalPayment = payments?.splitBase?.finalPayment ?? 0
+  const finalChosen = payments !== null && isFinalPayment(drafts, { finalPayment, suggested: payments.suggested })
   const baseLabel = beforeConfirm ? '報價' : '合約'
   const unbilled = contractTotal - milestoneTotal
   const shares = agreedBreakdowns(milestones.map((m) => ({ amount: m.amount, changes: (m.adjustments ?? []).map((a) => a.amount) })))
@@ -463,7 +471,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     updateDraft(last, { amount: String(contractTotal - othersTotal), percentMilli: remainingMilliPercent(drafts.slice(0, last)) })
   }
 
-  const termsWarning = termsMismatchWarning(quoteTerms, drafts.map((d) => parseMoney(d.amount) ?? 0), contractTotal)
+  const termsWarning = finalChosen ? '' : termsMismatchWarning(quoteTerms, drafts.map((d) => parseMoney(d.amount) ?? 0), contractTotal)
   const locked = requesting || studioGate.checking
 
   const presetChoice = useWhenLoaded([quoteInfo], () => {
@@ -475,6 +483,13 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   function applyPreset(preset: SplitPreset) {
     setDrafts(toDrafts(splitByPercents(contractTotal, stepsForQuoteTrades(preset.steps, quoteTradeItems).steps)))
     setPresetHint(presetHintText(preset, quoteTradeItems))
+  }
+
+  function pickFinalPayment() {
+    setPickedPreset(null)
+    setPresetHint('')
+    setSplitError('')
+    setDrafts(toDrafts(payments?.suggested ?? []))
   }
 
   function pickPreset(preset: SplitPreset) {
@@ -601,7 +616,14 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       {payments && !billingStarted && (milestones.length > 0 || contractTotal > 0) && (
         <details ref={splitForm} id={milestoneSplitAnchor} className="card stack" open={milestones.length === 0}>
           <summary>{milestones.length === 0 ? '設定付款節點' : '調整付款節點'}</summary>
-          <p className="hint">依{baseLabel} {formatMoney(contractTotal)} 計算，尾數算在最後一期。</p>
+          {finalPayment > 0 ? (
+            <button type="button" className="final-payment" aria-pressed={finalChosen} disabled={presetChoice.waiting} onClick={pickFinalPayment}>
+              <span>尾款一次請</span>
+              <Money amount={finalPayment} />
+            </button>
+          ) : (
+            <p className="hint">依{baseLabel} {formatMoney(contractTotal)} 計算，尾數算在最後一期。</p>
+          )}
           <div className="chip-row" role="group" aria-label="常用分期">
             {splitPresets.map((preset) => {
               const active = presetMatches(preset, drafts, contractTotal, quoteTradeItems)
@@ -632,7 +654,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
               {termsWarning}
             </p>
           )}
-          {drafts.map((draft, index) => (
+          {(finalChosen ? [] : drafts).map((draft, index) => (
             <div className="milestone-split" role="group" aria-label={`第 ${index + 1} 期`} key={draft.key} id={splitRowId(draft.key)}>
               <div className="milestone-split__title">
                 <span>
@@ -692,19 +714,23 @@ function PaymentsTab({ caseData, onChanged }: Props) {
             </div>
           ))}
           <UndoNotice removal={removal} />
-          <p className={draftTotal === contractTotal ? 'muted' : 'text-warning'}>
-            合計 {formatMoney(draftTotal)}／{baseLabel} {formatMoney(contractTotal)}，{differenceText(contractTotal - draftTotal, baseLabel)}
-          </p>
-          <div className="button-row">
-            <button type="button" className="button button--secondary button--small" onClick={() => insertDraft(drafts.length)}>
-              新增一期
-            </button>
-            {drafts.length > 0 && draftTotal !== contractTotal && balanceTarget >= 0 && (
-              <button type="button" className="button button--secondary button--small" onClick={balanceLastDraft}>
-                差額補到最後一期
-              </button>
-            )}
-          </div>
+          {!finalChosen && (
+            <>
+              <p className={draftTotal === contractTotal ? 'muted' : 'text-warning'}>
+                合計 {formatMoney(draftTotal)}／{baseLabel} {formatMoney(contractTotal)}，{differenceText(contractTotal - draftTotal, baseLabel)}
+              </p>
+              <div className="button-row">
+                <button type="button" className="button button--secondary button--small" onClick={() => insertDraft(drafts.length)}>
+                  新增一期
+                </button>
+                {drafts.length > 0 && draftTotal !== contractTotal && balanceTarget >= 0 && (
+                  <button type="button" className="button button--secondary button--small" onClick={balanceLastDraft}>
+                    差額補到最後一期
+                  </button>
+                )}
+              </div>
+            </>
+          )}
           {milestoneSave.failed && (
             <LoadRetryNotice text="報價沒載入，不確定分期和報價備註寫的一不一樣，所以還沒儲存。" onRetry={saveOnceTermsKnown} skipLabel="不檢查，照樣儲存" onSkip={milestoneSave.skip} />
           )}

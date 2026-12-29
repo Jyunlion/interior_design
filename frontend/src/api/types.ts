@@ -3055,7 +3055,7 @@ export type SelectionsReminder = { lastRemindedAt: string | null; remindCount: n
 
 export type CrewLastPay = { amount: number; trade: string; caseId: number; caseName: string; startsOn: string; perDay?: boolean; fromPriceQuote?: boolean }
 
-export type MilestoneSplitBase = { total: number; basis: '' | 'quote' | 'contract'; signedVersion?: number }
+export type MilestoneSplitBase = { total: number; basis: '' | 'quote' | 'contract'; signedVersion?: number; finalPayment?: number }
 
 export type ChangeOrderBillingPeriod = { number: number; name: string }
 
