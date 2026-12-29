@@ -286,7 +286,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 **給業主確認的清單**（需求清單、開關插座表、燈具表、室內門表、冷氣配置表、櫃體表；[unsent-list-edits](plans/2026-12-22-unsent-list-edits.md)）
 - 業主端一間一段（`ClientListRooms`，[shorter-client-checklists](plans/2026-12-25-shorter-client-checklists.md)）：第一版一間一間看，改版只開有改的；整列可點寫備註，不放每列按鈕；沒打開過的房間在確認鈕上方列名，不擋確認；列印時全部印出。
 - 改了還沒傳：狀態寫「有修改還沒傳」，黃框列出改了什麼，固定列一顆「把修改傳給業主」。設計師打開連結時寫明是預覽，不放確認表單。
-- 要業主確認的內容都要有不同意的出口：清單是「這份還要改，請設計師修改」，設計提案是「都不要，想再調整」，變更單是「我不同意」，選材是「不喜歡，請設計師再找」，報價是「簽名前先問設計師」，圖面寫明有要改的先不要簽。業主寫了備註時，按鈕要說清楚是照做還是修改，不把備註當成同意（[client-ask-for-change](plans/2026-12-23-client-ask-for-change.md)）。
+- 要業主確認的內容都要有不同意的出口：清單是「這份還要改，請設計師修改」，設計提案是「都不要，想再調整」，變更單是「我不同意」，選材是「不喜歡，請設計師再找」，報價是「簽名前先問設計師」，圖面與會議紀錄是「有疑問或要改，先問設計師」（`AskOrTell`；驗收後不收提問，改給 LINE 按鈕）。業主寫了備註時，按鈕要說清楚是照做還是修改，不把備註當成同意（[client-ask-for-change](plans/2026-12-23-client-ask-for-change.md)）。
 - 定案總覽（[final-design-summary](plans/2026-12-23-final-design-summary.md)）：新增一種「開工前要定」的內容時，加進 `store/final_design.go` 與進場準備，案件頁不再多一列；[開會前準備單](plans/2026-12-23-meeting-agenda.md)會自動帶到，只要在 `agendaLine` 給它一個業主看得懂的名稱；屬於新的一類時，在 `agendaGroupLabels` 加一組。
 - 從長清單挑幾件（`AgendaPicker`，[meeting-topic-picks](plans/2026-12-23-meeting-topic-picks.md)）：整列可點，右側寫「＋ 加入／✓ 要談」，不用意思不清的勾選框；同類放一組可整組加入，超過 5 件先收合並寫出已挑的；位置不因點選而移動。
 - 估算類的判斷（燈具表的亮度，[lighting-schedule](plans/2026-12-26-lighting-schedule.md)）：用「大概夠亮／可能偏暗」這種字，數字取整並寫「約」，算法收在「怎麼算的」，缺資料時說要補什麼；只給設計師看。

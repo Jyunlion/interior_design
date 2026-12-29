@@ -11,6 +11,7 @@ import { useCaseDrawings } from '../../lib/useCaseDrawings.ts'
 import { useDrawingSet } from '../../lib/useDrawingSet.ts'
 import { useRowEditors } from '../../lib/useRowEditors.ts'
 import ActionBar from '../ActionBar.tsx'
+import DocumentQuestions from './DocumentQuestions.tsx'
 import DrawingSetCheck from '../drawings/DrawingSetCheck.tsx'
 import FileRow from '../drawings/FileRow.tsx'
 import SheetTile from '../drawings/SheetTile.tsx'
@@ -105,6 +106,7 @@ function DocumentsTab({ caseData, anchor = '', onChanged }: Props) {
   return (
     <section className="stack">
       <ErrorText message={error || needed.error} />
+      <DocumentQuestions caseId={caseData.id} clientName={caseData.clientName} kind="drawing_approval" onChanged={onChanged} />
       {[undefined, ...revisable].map((revising) => {
         const row = revising?.groupId ?? 'new'
         return (

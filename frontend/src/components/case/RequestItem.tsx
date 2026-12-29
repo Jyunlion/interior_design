@@ -104,6 +104,22 @@ function ConvertedOutcome({ request, context }: { request: ClientRequest; contex
   )
 }
 
+function replyExample(request: ClientRequest): string {
+  if (isListQuestion(request)) {
+    return '例如：這裡有樑，只能這樣排；我到現場再跟您說明'
+  }
+  switch (request.sourceKind) {
+    case 'selections':
+      return '例如：這款是霧面的，好清也不滑'
+    case 'drawing_approval':
+      return '例如：可以，我加上去再傳新版給您'
+    case 'meeting':
+      return '例如：您說得對，我改好再傳給您'
+    default:
+      return request.sourceKind ? '例如：可以分四期，我改好再傳給您' : '例如：樑下高度不夠，下次到現場再討論'
+  }
+}
+
 function DeclineForm({ request, onDone, onCancel }: { request: ClientRequest; onDone: (progressToken: string) => void; onCancel: () => void }) {
   const [reply, setReply] = useState('')
   const [error, setError] = useState('')
@@ -136,7 +152,7 @@ function DeclineForm({ request, onDone, onCancel }: { request: ClientRequest; on
           value={reply}
           maxLength={maxReply}
           onChange={(e) => setReply(e.target.value)}
-          placeholder={isListQuestion(request) ? '例如：這裡有樑，只能這樣排；我到現場再跟您說明' : request.sourceKind === 'selections' ? '例如：這款是霧面的，好清也不滑' : request.sourceKind ? '例如：可以分四期，我改好再傳給您' : '例如：樑下高度不夠，下次到現場再討論'}
+          placeholder={replyExample(request)}
         />
       </label>
       <ErrorText message={error} />

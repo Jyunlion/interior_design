@@ -97,10 +97,11 @@ export function proposalState(overview: DesignOverview): RowState {
   return done(records.some(({ inPerson }) => inPerson) ? '當面選定' : '業主已選定')
 }
 
-export function agreementState({ agreement }: DesignOverview, questions: number): RowState {
-  if (questions > 0) {
-    return act(`業主有 ${questions} 則提問`)
-  }
+function unlessAsked(questions: number | undefined, state: RowState): RowState {
+  return questions ? act(`業主有 ${questions} 則提問`) : state
+}
+
+export function agreementState({ agreement }: DesignOverview): RowState {
   if (!agreement) {
     return notStarted
   }
@@ -281,9 +282,9 @@ export function designRows(caseData: Case, overview: DesignOverview | null, toda
       title: '見面與約定',
       rows: [
         ...askFirst,
-        { key: 'meetings', title: '見面與會議紀錄', opens: { tab: 'meetings' }, ...read(meetingsState) },
+        { key: 'meetings', title: '見面與會議紀錄', opens: { tab: 'meetings' }, ...read((loaded) => unlessAsked(summary.openMeetingQuestions, meetingsState(loaded))) },
         ...estimate,
-        { key: 'agreement', title: '設計委託', opens: { tab: 'design-agreement' }, ...read((loaded) => agreementState(loaded, summary.openAgreementQuestions ?? 0)) },
+        { key: 'agreement', title: '設計委託', opens: { tab: 'design-agreement' }, ...read((loaded) => unlessAsked(summary.openAgreementQuestions, agreementState(loaded))) },
         { key: 'steps', title: '設計時程', opens: { tab: 'design-steps' }, ...read((loaded) => stepsState(loaded, today)) },
       ],
     },
@@ -299,7 +300,7 @@ export function designRows(caseData: Case, overview: DesignOverview | null, toda
       title: '圖面與定案',
       rows: [
         { key: 'spaces', title: '空間總覽', opens: { to: spacesPath(id) }, ...read(spacesState) },
-        { key: 'drawings', title: '圖面', opens: { tab: 'documents' }, ...read(drawingsState) },
+        { key: 'drawings', title: '圖面', opens: { tab: 'documents' }, ...read((loaded) => unlessAsked(summary.openDrawingQuestions, drawingsState(loaded))) },
         { key: 'selections', title: '選材', opens: { tab: 'selections' }, ...read((loaded) => selectionsState(loaded, summary)) },
         { key: 'surfaces', title: '面材表', opens: { to: surfacesPath(id) }, ...read(surfacesState) },
         { key: 'furnishings', title: '軟裝採購', opens: { to: furnishingsPath(id) }, ...read(furnishingsState) },

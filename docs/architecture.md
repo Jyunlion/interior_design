@@ -179,6 +179,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 ### 業主與分享連結
 
 - **對外連結**：`share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。`sent_at` 是設計師傳到 LINE、複製或業主打開的時間，需求清單、開關插座表、櫃體表、燈具表、室內門表、冷氣配置表、選材、圖面簽名、驗收與點交從這裡起算等業主的天數，空的就是還沒傳（六張清單另看 `unsent`）；`sends_tracked` 為否的是記錄傳送以前的舊連結，畫面不寫「還沒傳」。`POST`／`DELETE /api/share-links/{token}/sent` 記下與撤回，見面用 `/api/appointments/{id}/sent`。`link-states` 列出所有有效連結的傳送狀態，`link-opens` 只列打開過的，給還沒更新的舊畫面。`content_baseline` 是連結建立時的內容指紋，給沒帶指紋的舊頁面比對。例外：需求調查與師傅的跨案連結把 token 存在自己的表。`sent_means_done` 為否的驗收連結，傳出不代表做完。
+- **業主提問**：都存 `client_requests`，`source_kind`＋`source_id` 記從哪個連結問的（空白＝進度連結），圖面與會議紀錄另把標題存在 `location`。新增可提問的連結時改 `clientRequestSource`、`shareQuestions` 與前端 `lib/clientRequestNames.ts`；圖面的問題跟著同一張圖的新版走。圖面與會議紀錄只暫停被問的那一份的提醒（`QuestionedDrawings`、`QuestionedMeetings`）。
 - **封面照片**：`cases.client_photo_id` 是業主進度頁最上面的照片（空白時自動挑），和設計師自己看的封面分開；`photos.source_document_id` 記從 3D 圖存成的照片。業主看到的文字存 `cases.client_title`、`cases.client_words`、`photos.client_caption`；日期調整那一行讀 `crew_shifts.created_at`。
 - **新家週報**：`weekly_reports`（`sent_at` 空白是草稿，傳出後是當下的快照）→ `weekly_report_photos`（刪照片就跟著消失）；`cases.weekly_report_off` 關提醒。進度連結的 `weekly` 與封面同一次查詢。
 - **報價連結的 `quoteBook`**（封面照片、各空間照片）由 `store/quote_book.go` 組出，照片能不能開也用它判斷；頁尾用 `adoptedStyleSheets` 加 `@page`，因為 CSP 不允許行內 `<style>`。

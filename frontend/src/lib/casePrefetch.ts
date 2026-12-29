@@ -24,6 +24,7 @@ function designRequests(caseId: number, view: DesignView): void {
     casePageApi.getDesignSchedule(caseId)
   } else if (view === 'meetings') {
     casePageApi.listMeetings(caseId)
+    casePageApi.listClientRequests(caseId)
     casePageApi.listCaseAppointments(caseId)
   } else if (view === 'selections') {
     casePageApi.listSelections(caseId)
@@ -37,6 +38,7 @@ function designRequests(caseId: number, view: DesignView): void {
     plansApi.spots(caseId)
   } else if (view === 'documents') {
     casePageApi.listDocuments(caseId)
+    casePageApi.listClientRequests(caseId)
     casePageApi.listDrawingReviews(caseId)
     casePageApi.listDrawingViews(caseId)
     casePageApi.drawingSet(caseId)
