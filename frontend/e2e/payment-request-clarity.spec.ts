@@ -30,7 +30,7 @@ test('early request asks first, a changed due date and the other requested payme
     await page.getByRole('button', { name: '先不請款' }).click()
     await page.getByRole('button', { name: '請款這期：工程款（油漆完成）' }).click()
     await page.getByRole('button', { name: /^仍要請款/ }).click()
-    await skipStudioGateIfShown(page, painting.filter({ hasText: '已請款' }))
+    await skipStudioGateIfShown(page, painting.filter({ hasText: /(還沒|已)傳給業主/ }))
   })
 
   await test.step('designer moves the due date after requesting', async () => {

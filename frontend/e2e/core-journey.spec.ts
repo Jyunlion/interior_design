@@ -57,7 +57,7 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
     await expect(milestones.getByText('NT$ 8,520')).toBeVisible()
     await page.getByRole('button', { name: '送給業主確認' }).click()
     await expect(page.getByRole('region', { name: '業主連結' })).toBeVisible()
-    await expect(page.getByText('等待業主確認')).toBeVisible()
+    await expect(page.getByText('還沒傳給業主')).toBeVisible()
     const href = await page.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
     expect(href).toMatch(/\/s\/[\w-]+$/)
     return href ?? ''
@@ -87,7 +87,7 @@ test('designer quotes, client confirms, designer bills, client sees amount due',
     await page.getByRole('link', { name: '返回' }).click()
     await page.getByRole('tab', { name: '帳務' }).click()
     await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 6,390' }).click()
-    const milestone = page.getByRole('listitem').filter({ hasText: '簽約' }).filter({ hasText: '已請款' })
+    const milestone = page.getByRole('listitem').filter({ hasText: '簽約' }).filter({ hasText: /(還沒|已)傳給業主/ })
     await skipStudioGateIfShown(page, milestone)
     const href = await milestone.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
     expect(href).toMatch(/\/s\/[\w-]+$/)

@@ -37,6 +37,21 @@ export async function openHomeFold(page: Page, name: '業主與師傅最近的�
   return fold
 }
 
+export async function freshReply(page: Page, reply: Locator): Promise<Locator> {
+  await page.goto('/')
+  const fold = page.getByRole('button', { name: /^剛回你的/ })
+  const more = page.getByRole('list', { name: '剛回你的' }).getByRole('button', { name: /^還有 \d+ 則/ })
+  await expect(reply.or(fold).first()).toBeVisible()
+  if (!(await reply.isVisible())) {
+    await fold.click()
+    await expect(reply.or(more).first()).toBeVisible()
+  }
+  if (!(await reply.isVisible())) {
+    await more.click()
+  }
+  return reply
+}
+
 export async function todayCrew(page: Page, crewName: string): Promise<Locator> {
   await page.goto('/')
   const agenda = page.getByRole('region', { name: '今天的行程' })

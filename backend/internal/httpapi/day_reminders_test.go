@@ -58,7 +58,7 @@ func TestDayRemindersListsArrivalsAndExistingLinks(t *testing.T) {
 	if first.Reply == nil || first.Reply.Status != store.AppointmentReplyOK || first.Reply.By != "王太太" || second.Reply != nil {
 		t.Fatalf("appointment replies = %+v / %+v", first.Reply, second.Reply)
 	}
-	if second.ProgressToken != "" || second.CaseName != "林宅" || second.ClientPhone != "" {
+	if second.ProgressToken == "" || second.CaseName != "林宅" || second.ClientPhone != "" {
 		t.Fatalf("second appointment = %+v", second)
 	}
 

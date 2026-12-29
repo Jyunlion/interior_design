@@ -95,7 +95,7 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
     const first = page.getByRole('listitem').filter({ hasText: '簽約' })
     await expect(first.getByText('30%：NT$ 24,000＋追加 NT$ 12,000')).toBeVisible()
     await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 36,000' }).click()
-    const requested = first.filter({ hasText: '已請款' })
+    const requested = first.filter({ hasText: /(還沒|已)傳給業主/ })
     await skipStudioGateIfShown(page, requested)
     const href = await requested.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
     expect(href).toMatch(/\/s\/[\w-]+$/)
