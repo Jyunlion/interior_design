@@ -32,6 +32,7 @@ test('a crew who takes over never sees the dates or pay of the previous crew, an
     await form.getByLabel('進場日').fill(taipeiDaysFromToday(4))
     await form.getByLabel('完成日（選填）').fill(taipeiDaysFromToday(4))
     await form.getByRole('button', { name: '儲存' }).click()
+    await expect(form).toHaveCount(0)
     await expect(row.getByText(second)).toBeVisible()
     await expect(row.getByText('日期改了，告訴師傅')).toHaveCount(0)
   })
