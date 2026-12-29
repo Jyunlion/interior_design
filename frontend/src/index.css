@@ -978,28 +978,6 @@ button.chip-link {
   gap: 8px;
 }
 
-.case-card__stage {
-  flex: none;
-  margin-left: auto;
-  padding: 1px 8px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 700;
-}
-
-.case-card__stage--building {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: #fff;
-}
-
-.case-card__stage--quoting {
-  border-style: dashed;
-  border-color: var(--muted);
-}
-
 .case-card__flags {
   display: flex;
   flex-wrap: wrap;
@@ -5240,12 +5218,6 @@ html.share-large .items-table tfoot tr {
   font-size: 1.125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.case-card__stage--designing {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary-strong);
 }
 
 .chip-field {

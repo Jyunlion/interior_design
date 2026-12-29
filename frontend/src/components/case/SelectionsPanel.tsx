@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import type { Case, MaterialOrder, SelectionOrders } from '../../api/types.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
-import CaseClientItems from './CaseClientItems.tsx'
 import CaseMaterialOrders from './CaseMaterialOrders.tsx'
 import SelectionsTab from './SelectionsTab.tsx'
 import SelectionsToOrder from './SelectionsToOrder.tsx'
+import { lazyPage } from '../../lib/lazyPage.ts'
 import { materialOrdersAnchor, selectionOrdersAnchor } from '../../lib/casePlaces.ts'
+
+const CaseClientItems = lazyPage(() => import('./CaseClientItems.tsx'))
 
 type Props = { caseData: Case; onChanged: () => void }
 
@@ -58,7 +60,9 @@ function SelectionsPanel({ caseData, onChanged }: Props) {
       orderPanel={<SelectionsToOrder caseId={caseData.id} refresh={selectionsVersion} open={ordering} onClose={() => setAsked(false)} onLoaded={toOrderLoaded} onChanged={ordersCreated} />}
     >
       <CaseMaterialOrders caseData={caseData} refresh={ordersVersion} onLoaded={setOrders} onChanged={selectionsChanged} />
-      <CaseClientItems caseData={caseData} onChanged={onChanged} />
+      <Suspense fallback={null}>
+        <CaseClientItems caseData={caseData} onChanged={onChanged} />
+      </Suspense>
     </SelectionsTab>
   )
 }

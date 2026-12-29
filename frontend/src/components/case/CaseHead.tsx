@@ -1,8 +1,8 @@
 import { Suspense, useState } from 'react'
 import type { Case } from '../../api/types.ts'
-import { caseStage, caseStageText } from '../../lib/attention.ts'
 import type { ProgressLink } from '../../lib/useProgressLink.ts'
 import CaseCover from '../CaseCover.tsx'
+import StageBadge from '../StageBadge.tsx'
 import { CallLink, MapLink } from './CaseContact.tsx'
 import { CoverSheet } from './lazyTabs.ts'
 
@@ -13,7 +13,6 @@ type Props = { caseData: Case; progressLink: ProgressLink; onChanged: (caseData:
 function CaseHead({ caseData, progressLink, onChanged }: Props) {
   const [choosing, setChoosing] = useState(false)
   const { address, clientName, clientPhone, coverPhotoId } = caseData
-  const stage = caseStage(caseData)
   return (
     <section className="case-head" aria-label="業主與地點">
       <div className="case-head__top">
@@ -24,7 +23,7 @@ function CaseHead({ caseData, progressLink, onChanged }: Props) {
         </button>
         <div className="case-head__who">
           <p className="case-head__where">
-            <span className={`case-card__stage case-card__stage--${stage}`}>{caseStageText(caseData)}</span>{' '}
+            <StageBadge of={caseData} />{' '}
             {clientName && <strong className="case-head__client">{clientName}</strong>} {address && <span className="muted">{address}</span>}
           </p>
           <div className="case-head__contact">

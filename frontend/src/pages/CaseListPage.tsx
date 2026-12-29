@@ -5,7 +5,10 @@ import type { Case } from '../api/types.ts'
 import CaseCover from '../components/CaseCover.tsx'
 import AppNav from '../components/AppNav.tsx'
 import ErrorText from '../components/ErrorText.tsx'
+import JumpToCases from '../components/JumpToCases.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PlanTile from '../components/PlanTile.tsx'
+import StageBadge from '../components/StageBadge.tsx'
 import BackupReminder from '../components/BackupReminder.tsx'
 import BackupWarning from '../components/BackupWarning.tsx'
 import { autoBackupWarningText } from '../lib/backup.ts'
@@ -16,7 +19,7 @@ import TapeMeasure from '../components/TapeMeasure.tsx'
 import TodayAgenda from '../components/TodayAgenda.tsx'
 import { lastVisitDay, nextVisit } from '../lib/todayAgenda.ts'
 import { useFirstDay } from '../lib/useFirstDay.ts'
-import { caseCardPath, caseStage, caseStages, caseStageText, matchesQuery, wholeCase, type CaseStage } from '../lib/attention.ts'
+import { caseCardPath, caseStage, caseStages, matchesQuery, wholeCase, type CaseStage } from '../lib/attention.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { caseCounts, type CaseCounts } from '../lib/homeTasks.ts'
 import { answeredIntakeIds } from '../lib/leads.ts'
@@ -41,19 +44,20 @@ const TomorrowReminders = lazyPage(() => import('../components/TomorrowReminders
 const LeadsEntry = lazyPage(() => import('../components/LeadsEntry.tsx'))
 
 function CaseCard({ c, counts: { urgent, waiting, later } }: { c: Case; counts: CaseCounts }) {
-  const stage = caseStage(c)
   return (
     <li>
       <Link className="case-card" to={caseCardPath(c)} state={wholeCase}>
         <span className="case-card__top">
           <CaseCover lazy photoId={c.coverPhotoId} size={56}>
-            <span aria-hidden="true">{(c.clientName || c.name).trim().charAt(0)}</span>
+            <PlanTile of={c} />
           </CaseCover>
-          <span className="group__main">
-            <span className="group__title">{c.name}</span>
+          <span className="group__main case-card__who">
+            <span className="case-card__title">
+              <span className="group__title">{c.name}</span>
+              <StageBadge of={c} />
+            </span>
             <span className="muted case-card__where">{[c.clientName, c.address].filter(Boolean).join('，')}</span>
           </span>
-          <span className={`case-card__stage case-card__stage--${stage}`}>{caseStageText(c)}</span>
           <span className="chevron" aria-hidden="true">
             ›
           </span>
@@ -83,6 +87,7 @@ function CaseListPage() {
   const [stage, setStage] = useState<CaseStage | 'all'>('all')
   const [setupShown, setSetupShown] = useState(false)
   const [error, setError] = useState('')
+  const [casesHeading, setCasesHeading] = useState<HTMLElement | null>(null)
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const archived = searchParams.get('archived') === 'true'
@@ -130,7 +135,7 @@ function CaseListPage() {
 
   return (
     <main className={`page page--with-bar${cases?.length === 0 ? '' : showHomeWidgets ? ' page--wide desk' : ' page--wide'}`}>
-      <PageHeader title={archived ? '已封存案件' : '案件'} backTo={archived ? '/' : undefined} />
+      <PageHeader title={archived ? '已封存案件' : '案件'} backTo={archived ? '/' : undefined} actions={showHomeWidgets && <JumpToCases heading={casesHeading} count={own.length} />} />
       <ErrorText message={error} />
       {real?.length === 0 && (archived || firstDay === null) && (
         <p className="empty">{archived ? '沒有已封存的案件。' : '還沒有案件，先新增一個吧。'}</p>
@@ -169,7 +174,7 @@ function CaseListPage() {
       <div className="desk__main home-cases">
         {showHomeWidgets && own.length > 0 && (
           <div className="all-cases__head">
-            <h2 className="section-title">
+            <h2 ref={setCasesHeading} tabIndex={-1} className="section-title">
               所有案件 <span className="muted">{realCases(visible).length} 案</span>
             </h2>
             <Link className="all-cases__new" to="/cases/new">

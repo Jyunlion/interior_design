@@ -4,10 +4,12 @@ type ModuleInfo = { importedIds: string[]; dynamicallyImportedIds: string[] }
 type ModuleGraph = { getModuleInfo: (id: string) => ModuleInfo | null }
 type Reach = Record<'entry' | 'routes' | 'share' | 'home' | 'case' | 'sharePage' | 'laterDesigner' | 'commonTools' | 'laterScreens', Set<string>>
 
-const chunkNames = ['core', 'routes', 'shared', 'shared-later', 'designer', 'home-tools', 'case-tools', 'case-tabs', 'case-parts', 'home', 'case', 'share', 'anywhere'] as const
+const chunkNames = ['core', 'routes', 'shared', 'shared-later', 'designer', 'stage-marks', 'home-tools', 'case-tools', 'case-tabs', 'case-parts', 'home', 'case', 'share', 'anywhere'] as const
 type ChunkName = (typeof chunkNames)[number]
 
 const photoSlides = ['components/PhotoMarks.tsx', 'components/present/PhotoViewer.tsx', 'components/present/SwipeTrack.tsx', 'lib/proposalCaptions.ts', 'lib/useWakeLock.ts']
+
+const caseMarks = ['components/PlanTile.tsx', 'components/StageBadge.tsx', 'lib/casePlace.ts']
 
 const photoLinks = 'components/PhotoLinks.tsx'
 
@@ -83,6 +85,9 @@ function chunkOf(id: string, reach: Reach): ChunkName | null {
   }
   if (reach.share.has(id)) {
     return onHome ? 'shared' : 'shared-later'
+  }
+  if (caseMarks.some((path) => sourceId(path) === id)) {
+    return 'stage-marks'
   }
   if (onHome && onCase) {
     return 'designer'

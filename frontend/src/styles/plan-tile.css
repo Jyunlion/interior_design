@@ -1,0 +1,40 @@
+.plan-tile {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--rule);
+  border-radius: inherit;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.plan-tile__plan {
+  flex: 1;
+  min-height: 0;
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.plan-tile__room {
+  fill: var(--primary);
+  fill-opacity: 0.22;
+  stroke: none;
+}
+
+.plan-tile::after {
+  content: attr(data-place);
+  overflow: hidden;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.case-bar .plan-tile::after {
+  content: none;
+}
