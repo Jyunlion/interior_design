@@ -9,6 +9,7 @@ type ChunkName = (typeof chunkNames)[number]
 
 const photoSlides = ['components/PhotoMarks.tsx', 'components/present/PhotoViewer.tsx', 'components/present/SwipeTrack.tsx', 'lib/proposalCaptions.ts', 'lib/useWakeLock.ts']
 
+const photoSizes = 'lib/photoSizes.ts'
 const dialogKeys = 'lib/useDialogKeys.ts'
 
 const homePage = 'pages/CaseListPage.tsx'
@@ -70,6 +71,9 @@ function chunkOf(id: string, reach: Reach): ChunkName | null {
   }
   if (reach.routes.has(id)) {
     return reach.share.has(id) ? 'core' : 'routes'
+  }
+  if (id === sourceId(photoSizes)) {
+    return 'shared'
   }
   if (id === sourceId(caseTabList)) {
     return 'case-tabs'

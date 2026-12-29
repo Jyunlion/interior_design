@@ -42,6 +42,9 @@ test('a case with many alerts keeps its tabs on the first screen, leads with wha
     await page.waitForLoadState('networkidle')
     await expect.poll(() => page.getByRole('tablist').evaluate((tabs) => tabs.getBoundingClientRect().bottom + window.scrollY)).toBeLessThan(640)
     await expectNoSidewaysScroll(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect.poll(() => page.getByRole('region', { name: '目前合約' }).locator('.money').first().evaluate((total) => total.getBoundingClientRect().bottom)).toBeLessThan(775)
+    await page.setViewportSize({ width: 360, height: 640 })
   })
 
   await test.step('one tap shows the rest by date, and a row opens where it is handled', async () => {

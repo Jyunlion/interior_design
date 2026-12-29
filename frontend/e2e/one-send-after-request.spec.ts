@@ -103,7 +103,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       const { caseId } = await seedSignedCase(page, `E2E 兩期一起 ${uniqueSuffix()}`, '開工款')
       await pretendBankAccount(page, '004-123')
       await page.goto(`/cases/${caseId}`)
-      await expect(page.getByRole('button', { name: '建立新版本報價（複製已確認版）' })).toHaveClass(/button--secondary/)
+      await expect(page.getByRole('button', { name: '照這份做第 2 版' })).toHaveClass(/button--secondary/)
       await page.getByRole('link', { name: /^去請款 2 期 NT\$ 525,833：/ }).click()
       await page.getByRole('button', { name: /一起請款（2 期）NT\$ 525,833$/ }).click()
       await page.getByRole('button', { name: '確定請款 2 期' }).click()

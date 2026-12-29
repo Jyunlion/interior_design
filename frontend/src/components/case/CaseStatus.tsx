@@ -18,9 +18,9 @@ import '../../styles/case-status.css'
 import { netReceived } from '../../lib/refundText.ts'
 import { caseFormPath } from '../../lib/casePlaces.ts'
 
-type Props = { caseData: Case; moneyShown: boolean; onShowChanges: () => void }
+type Props = { caseData: Case; moneyShown: boolean; contractShown: boolean; onShowChanges: () => void }
 
-function CaseStatus({ caseData, moneyShown, onShowChanges }: Props) {
+function CaseStatus({ caseData, moneyShown, contractShown, onShowChanges }: Props) {
   const [stops, setStops] = useState(noStopFacts)
   const justSaved = (useLocation().state as { finishChangeSaved?: boolean } | null)?.finishChangeSaved === true
   const { summary } = caseData
@@ -38,7 +38,7 @@ function CaseStatus({ caseData, moneyShown, onShowChanges }: Props) {
         </p>
       )}
       {caseData.handoverSignedAt && <p className="case-status__stage">{handoverSignedLine(caseData.handoverSignedAt)}</p>}
-      {summary.contractTotal > 0 && moneyShown && <TapeMeasure label="已收" total={summary.contractTotal} filled={netReceived(summary)} />}
+      {summary.contractTotal > 0 && moneyShown && <TapeMeasure label="已收" total={summary.contractTotal} filled={netReceived(summary)} totalShown={contractShown} />}
       {summary.contractTotal > 0 && moneyShown && <CaseRefundLine summary={summary} />}
       <details className="case-status__more" hidden={!line} open={justSaved || undefined}>
         <summary>
