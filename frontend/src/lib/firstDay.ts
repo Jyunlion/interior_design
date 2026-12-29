@@ -22,7 +22,7 @@ export function firstDaySteps(studio: Studio | null, cases: Case[]): FirstDaySte
       done: studio !== null && !studioIncomplete(studio),
       to: studioLink('/', 'payment'),
     },
-    { label: '新增案件', hint: '案名、業主、地址，之後都能改', done: Boolean(firstCase), to: firstCase ? `/cases/${firstCase.id}` : '/cases/new' },
+    { label: '新增案件', hint: '姓名、電話、坪數、預算，知道多少填多少', done: Boolean(firstCase), to: firstCase ? `/cases/${firstCase.id}` : '/cases/new' },
     {
       label: '做第一份報價',
       hint: firstCase ? '可從項目庫挑常用項目，很快就能完成' : '新增案件後就能開始做報價',

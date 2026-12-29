@@ -91,7 +91,11 @@ function ClientIntakesPage() {
         {empty && !creating && sendPortfolio}
         <ErrorText message={error} />
         {!board && !error && <p className="muted">載入中…</p>}
-        {empty && <p className="empty">目前沒有洽談中的客人。</p>}
+        {empty && (
+          <Link className="button button--quiet" to="/cases/new">
+            已經聊過的客人，直接建案件 ›
+          </Link>
+        )}
         {groups && <ProspectList groups={groups} opened={opened} beside={wide} onChanged={refresh} />}
         {board?.leads.some(({ kind }) => kind === 'case') && (
           <Link className="button button--quiet" to="/design-board" state={{ back: leadsPath }}>

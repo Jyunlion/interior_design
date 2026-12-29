@@ -38,7 +38,7 @@ function FirstDayGuide({ studio, cases, sampleListed }: { studio: Studio | null;
       </h2>
       {cases.length === 0 && (
         <Link className="button button--primary button--large button--block" to="/cases/new">
-          新增第一個案件
+          新客人來了，先記下來
         </Link>
       )}
       {cases.length === 0 && <SampleCaseButton />}
@@ -48,11 +48,6 @@ function FirstDayGuide({ studio, cases, sampleListed }: { studio: Studio | null;
         ))}
       </ol>
       {cases.length > 0 && !sampleListed && <SampleCaseButton />}
-      {cases.length === 0 && (
-        <Link className="button button--quiet" to="/intakes">
-          還沒見過客戶？從新客需求調查開始
-        </Link>
-      )}
     </section>
   )
 }
