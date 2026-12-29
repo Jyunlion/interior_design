@@ -3,6 +3,7 @@ package store
 type caseScope struct {
 	all      bool
 	realOnly bool
+	underway bool
 	id       int64
 	ids      []int64
 }
@@ -15,12 +16,18 @@ func someCases(ids []int64) caseScope {
 	return caseScope{ids: ids}
 }
 
+const caseUnderway = `archived_at IS NULL AND accepted_at IS NULL AND NOT is_sample`
+
 var (
 	everyCase     = caseScope{all: true}
 	everyRealCase = caseScope{all: true, realOnly: true}
+	casesUnderway = caseScope{all: true, underway: true}
 )
 
 func (c caseScope) filter(column string) (string, []any) {
+	if c.underway {
+		return column + ` IN (SELECT id FROM cases WHERE ` + caseUnderway + `)`, nil
+	}
 	if c.realOnly {
 		return notOfSample(column), nil
 	}

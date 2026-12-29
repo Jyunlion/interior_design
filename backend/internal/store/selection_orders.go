@@ -286,9 +286,13 @@ func (s *Store) withOrderingWork(ctx context.Context, scope caseScope, cases []C
 	if err != nil {
 		return nil, err
 	}
-	addMaterialOrderWarnings(cases, work.OpenOrders, s.today())
-	work.addSelectionsToOrder(cases, s.today())
+	work.addTo(cases, s.today())
 	return groupByCase(work.OpenOrders, func(order MaterialOrder) int64 { return order.CaseID }), nil
+}
+
+func (work orderingWork) addTo(cases []CaseWithSummary, today string) {
+	addMaterialOrderWarnings(cases, work.OpenOrders, today)
+	work.addSelectionsToOrder(cases, today)
 }
 
 func (work orderingWork) addSelectionsToOrder(cases []CaseWithSummary, today string) {
