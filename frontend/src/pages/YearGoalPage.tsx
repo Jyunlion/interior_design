@@ -21,7 +21,7 @@ function Goal({ year, onSaved }: { year: YearGoal; onSaved: (year: YearGoal) => 
   if (editing || year.goal === 0) {
     return (
       <GoalForm
-        goal={year.goal}
+        year={year}
         onSaved={(saved) => {
           onSaved(saved)
           setEditing(false)
@@ -57,7 +57,7 @@ function Answer({ year }: { year: YearGoal }) {
           </span>
         ))}
       </h2>
-      <YearPicture year={year} />
+      {year.goal > 0 && <YearPicture year={year} />}
       {notes.map((note) => (
         <p key={note} className="muted">
           {note}
@@ -79,8 +79,9 @@ function YearGoalPage() {
       {year && (
         <>
           <div className="desk__side year-goal__side">
-            <Answer year={year} />
+            {year.goal > 0 && <Answer year={year} />}
             <Goal key={year.goal} year={year} onSaved={set} />
+            {year.goal === 0 && <Answer year={year} />}
             <Link className="button button--secondary button--block" to={tryNextCasePath()}>
               再接一案看看
             </Link>

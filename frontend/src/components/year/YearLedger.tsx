@@ -5,13 +5,14 @@ import { foldRows } from '../../lib/foldRows.ts'
 import { studioCostsPath } from '../../lib/studioCosts.ts'
 import { isAtMost, unsureText, wanText, yearCaseLink, yearCaseNote } from '../../lib/yearGoal.ts'
 import Money from '../Money.tsx'
+import MoneyFold from '../MoneyFold.tsx'
 import MoreRows from '../MoreRows.tsx'
 
 const casesShown = 5
 
-function CaseRows({ cases, today }: { cases: YearCase[]; today: string }) {
+function CaseRows({ cases, today, shown = casesShown }: { cases: YearCase[]; today: string; shown?: number }) {
   const [open, setOpen] = useState(false)
-  const { first, hidden } = foldRows(cases, casesShown)
+  const { first, hidden } = foldRows(cases, shown)
   return (
     <>
       {(open ? cases : first).map((found) => (
@@ -82,9 +83,11 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 
 export function UnsureCases({ year }: { year: YearGoal }) {
   return year.unsure.length === 0 ? null : (
-    <Section title={`還看不準，沒算進去（${year.unsure.length} 案）`} note="補好就會算進來。">
-      <CaseRows cases={year.unsure} today={year.today} />
-    </Section>
+    <MoneyFold title="還看不準，沒算進去" count={year.unsure.length} unit="案" hint="補好就會算進來。">
+      <ul className="group">
+        <CaseRows cases={year.unsure} today={year.today} shown={year.unsure.length} />
+      </ul>
+    </MoneyFold>
   )
 }
 

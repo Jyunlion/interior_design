@@ -52,7 +52,10 @@ describe('YearGoalPage', () => {
 
     const open = within(screen.getByRole('region', { name: '手上的，今年會做完的' }))
     expect(open.getByRole('link', { name: /陳宅.*成本還看不準.*最多 38\s萬/ })).toHaveAttribute('href', '/cases/2?tab=expenses#profit')
-    expect(screen.getByRole('region', { name: '還看不準，沒算進去（1 案）' })).toHaveTextContent('王宅簽了，但還沒有成本')
+    const unsure = screen.getByText('還看不準，沒算進去').closest('details')
+    expect(unsure).not.toHaveAttribute('open')
+    expect(unsure).toHaveTextContent('還看不準，沒算進去1 案')
+    expect(unsure).toHaveTextContent('王宅簽了，但還沒有成本')
     expect(screen.queryByText(/90\s萬/)).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: '明年才做完，算明年的' })).toHaveTextContent(/周宅.*約 25\s萬/)
     expect(screen.getByRole('link', { name: '再接一案看看' })).toHaveAttribute('href', '/money/cash-flow?try=new')
@@ -73,6 +76,26 @@ describe('YearGoalPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '不設目標' }))
     expect(await screen.findByRole('heading', { name: /大概到 60\s萬。/ })).toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => init?.body)).toEqual(['{"amount":1200000}', '{"amount":0}'])
+  })
+
+  it('starts with an empty tape when nothing is known, and draws the goal as soon as one is picked', async () => {
+    const blank: YearGoal = { ...year, earned: 0, byYearEnd: 0, studioCostsPaid: 0, studioCostsAhead: 0, designFees: { received: 0, asked: 0, unasked: 0 }, done: [], inHand: [] }
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => Promise.resolve(Response.json(init?.method === 'PUT' ? { ...blank, goal: 1_000_000 } : blank)))
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <MemoryRouter initialEntries={['/money/goal']}>
+        <YearGoalPage />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('img', { name: '還沒設目標' })).toBeInTheDocument()
+    const choice = screen.getByRole('button', { name: '100 萬' })
+    fireEvent.click(choice)
+    expect(choice).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('今年想留下多少')).toHaveValue('100萬')
+    expect(screen.getByRole('img', { name: /目標 100\s萬/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByRole('button', { name: '改目標' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.at(-1)?.[1]?.body).toBe('{"amount":1000000}')
   })
 
   it('says when the numbers cannot be read, and keeps what was typed when saving fails', async () => {
