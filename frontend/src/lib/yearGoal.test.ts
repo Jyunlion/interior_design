@@ -45,9 +45,9 @@ describe('yearStory', () => {
   })
 
   it('does not call the earned part exact while finished cases still wait for costs', () => {
-    const done = [found(1, { completed: true, atMost: true })]
-    expect(text({ done })).toContain('今年到現在最多留下 52 萬，')
-    expect(text({ done, unsure: [found(3, { unsure: 'no_costs' })] })).toContain('今年到現在大約留下 52 萬，')
+    const done = [found(1, { completed: true, costsIncomplete: true })]
+    expect(text({ done })).toContain('今年到現在大約留下 52 萬，')
+    expect(text({ done, inHand: [found(2, { atMost: true })] })).toContain('今年到現在大約留下 52 萬，手上的案子做完大概到 80 萬，離目標還差 20 萬')
   })
 
   it('gives no number of cases without enough cases to go by', () => {
@@ -96,7 +96,8 @@ describe('the cases behind the year', () => {
     expect(yearCaseNote(found(1), year.today)).toBe('預計 9/30 做完')
     expect(yearCaseNote(found(1, { on: '2027-02-03' }), year.today)).toBe('預計 2027/2/3 做完')
     expect(yearCaseNote(found(1, { on: year.today }), year.today)).toBe('等驗收，先算今年')
-    expect(yearCaseNote(found(1, { completed: true, on: '2026-02-03', atMost: true }), year.today)).toBe('2/3 驗收・成本還看不準')
+    expect(yearCaseNote(found(1, { completed: true, on: '2026-02-03', costsIncomplete: true }), year.today)).toBe('2/3 驗收・支出還沒記齊')
+    expect(yearCaseNote(found(1, { atMost: true }), year.today)).toBe('預計 9/30 做完・成本還看不準')
   })
 
   it('rounds to what can be known', () => {
