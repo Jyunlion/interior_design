@@ -21,6 +21,7 @@ export const CoverSheet = lazyPage(() => import('./CoverSheet.tsx'))
 export const TodoTemplateSheet = lazyPage(() => import('./TodoTemplateSheet.tsx'))
 export const SpotStrip = lazyPage(() => import('../spots/SpotStrip.tsx'))
 export const SiteLogsTab = lazyPage(() => import('./SiteLogsTab.tsx'))
+export const SiteTools = lazyPage(() => import('./SiteTools.tsx'))
 export const SampleCaseStrip = lazyPage(() => import('./SampleCaseStrip.tsx'))
 export const DesignStageBlock = lazyPage(() => import('./DesignStageBlock.tsx'))
 
@@ -40,6 +41,7 @@ export function preloadCaseTab(param: string | null): void {
     void moneyTabs[moneyView].preload()
   } else if (tab === 'site') {
     void siteTabs[siteView].preload()
+    void SiteTools.preload()
   } else if (tab === 'punch') {
     void PunchPanel.preload()
   }
