@@ -1,132 +1,95 @@
-import { Suspense, type ReactNode } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import type { Case, ConcealedPhotoGroup } from '../../api/types.ts'
+import { casePageApi } from '../../api/casePage.ts'
+import type { Case } from '../../api/types.ts'
 import { weeklySentText } from '../../lib/caseSummaryAlerts.ts'
-import type { CaseTabTarget } from '../../lib/caseTabs.ts'
-import { finalPath } from '../../lib/listEntry.ts'
-import { neighborNoticePath } from '../../lib/neighborNoticePath.ts'
+import type { CaseTabTarget, SiteView } from '../../lib/caseTabs.ts'
 import { siteVisitPath } from '../../lib/siteVisitPath.ts'
-import { siteWallPath } from '../../lib/siteWallPath.ts'
 import type { ProgressLink } from '../../lib/useProgressLink.ts'
-import ConcealedPhotos from './ConcealedPhotos.tsx'
 import { SpotStrip } from './lazyTabs.ts'
-import { casePhotosUrl } from '../../api/exportUrls.ts'
+import SiteMore from './SiteMore.tsx'
+import '../../styles/site-tools.css'
 
-type Props = {
-  caseData: Case
-  progressLink: ProgressLink
-  concealed: ConcealedPhotoGroup[]
-  hasPhotos: boolean
-  pendingDigests: number
-  onShowTab: (tab: CaseTabTarget) => void
-}
+type Props = { caseData: Case; view: SiteView; progressLink: ProgressLink; onShowTab: (tab: CaseTabTarget) => void }
 
 type Panel = 'spots' | 'more'
+
+const shapes = {
+  visit: 'M8.5 5H5.5v16h13V5h-3M8.5 3h7v4h-7zM8.5 13.8l2.3 2.3 4.7-5',
+  drawings: 'M4 4h16v16H4zM4 13h7M11 4v5M11 13v3M15 20v-4M20 12h-5',
+  materials: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7zM4 11l7-7M13 20l7-7',
+  weekly: 'M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8M8 15.2h5M16 15.2h.1',
+  more: 'M5 12h.1M12 12h.1M19 12h.1',
+} as const
+
+function ToolIcon({ shape }: { shape: keyof typeof shapes }) {
+  return (
+    <svg className={`site-tools__icon${shape === 'more' ? ' site-tools__icon--dots' : ''}`} viewBox="0 0 24 24" aria-hidden="true">
+      <path d={shapes[shape]} />
+    </svg>
+  )
+}
 
 function openPanel(state: unknown): Panel | undefined {
   return (state as { siteTool?: Panel } | null)?.siteTool
 }
 
-function RowText({ title, detail }: { title: string; detail?: ReactNode }) {
-  return (
-    <>
-      <span className="group__title">{title}</span>
-      {detail && <span className="muted">{detail}</span>}
-      <span className="chevron" aria-hidden="true">
-        ›
-      </span>
-    </>
-  )
-}
-
-function SiteTools({ caseData, progressLink, concealed, hasPhotos, pendingDigests, onShowTab }: Props) {
+function SiteTools({ caseData, view, progressLink, onShowTab }: Props) {
   const { pathname, search, hash, state } = useLocation()
   const navigate = useNavigate()
+  const [pendingDigests, setPendingDigests] = useState(0)
   const shown = openPanel(state)
-  const caseId = caseData.id
+  const { id: caseId, archivedAt, acceptedAt } = caseData
   const lastWeekly = weeklySentText(caseData.summary)
   const waitingDigests = pendingDigests > 0 ? `${pendingDigests} 天待確認` : ''
 
-  function toggle(panel: Panel) {
-    void navigate({ pathname, search, hash }, { replace: true, state: { ...(state as object | null), siteTool: shown === panel ? undefined : panel } })
+  useEffect(() => {
+    casePageApi
+      .listLineDays(caseId)
+      .then((days) => setPendingDigests(days.filter((day) => day.digest?.status === 'draft').length))
+      .catch(() => undefined)
+  }, [caseId])
+
+  function show(panel: Panel | undefined) {
+    void navigate({ pathname, search, hash }, { replace: true, state: { ...(state as object | null), siteTool: panel } })
   }
 
   return (
     <div className="site-tools">
       <div className="site-tools__row" role="group" aria-label="工地工具">
-        {!caseData.archivedAt && !caseData.acceptedAt && <Link to={siteVisitPath(caseId)}>到場清單</Link>}
+        {!archivedAt && !acceptedAt && (
+          <Link to={siteVisitPath(caseId)}>
+            <ToolIcon shape="visit" />
+            到場清單
+          </Link>
+        )}
         <button type="button" onClick={() => onShowTab('documents')}>
+          <ToolIcon shape="drawings" />
           圖面
         </button>
-        <button type="button" aria-expanded={shown === 'spots'} onClick={() => toggle('spots')}>
-          同角度拍照
+        <button type="button" onClick={() => onShowTab('selections')}>
+          <ToolIcon shape="materials" />
+          選材叫料
         </button>
-        {!caseData.archivedAt && (
+        {!archivedAt && (
           <Link to={`/cases/${caseId}/weekly`} aria-label="準備本週進度">
+            <ToolIcon shape="weekly" />
             本週進度
           </Link>
         )}
-        <button type="button" aria-expanded={shown === 'more'} onClick={() => toggle('more')}>
+        <button type="button" aria-expanded={shown !== undefined} onClick={() => show(shown ? undefined : 'more')}>
+          <ToolIcon shape="more" />
           更多
           {waitingDigests && <span className="site-tools__dot" role="img" aria-label={`LINE 對話 ${waitingDigests}`} />}
         </button>
       </div>
-      {!caseData.archivedAt && lastWeekly && <p className="site-tools__note muted">本週進度{lastWeekly}</p>}
       {shown === 'spots' && (
         <Suspense>
           <SpotStrip caseData={caseData} />
         </Suspense>
       )}
-      {shown === 'more' && (
-        <>
-          <ul className="group site-tools__more">
-            {!caseData.archivedAt && !caseData.acceptedAt && (
-              <li>
-                <Link className="group__link" to={siteWallPath(caseId, 'logs')}>
-                  <RowText title="印施工單貼工地" />
-                </Link>
-              </li>
-            )}
-            {!caseData.archivedAt && !caseData.acceptedAt && (
-              <li>
-                <Link className="group__link" to={neighborNoticePath(caseId)}>
-                  <RowText title="給鄰居的施工公告" />
-                </Link>
-              </li>
-            )}
-            {!progressLink.shown && (
-              <li>
-                <button type="button" className="group__link" onClick={() => void progressLink.show()}>
-                  <RowText title="傳進度連結" />
-                </button>
-              </li>
-            )}
-            <li>
-              <Link className="group__link" to={`/cases/${caseId}/line`}>
-                <RowText title="LINE 對話整理" detail={waitingDigests} />
-              </Link>
-            </li>
-            <li>
-              <button type="button" className="group__link" onClick={() => onShowTab('selections')}>
-                <RowText title="選材叫料" />
-              </button>
-            </li>
-            <li>
-              <Link className="group__link" to={finalPath(caseId, 'logs')}>
-                <RowText title="定案總覽" />
-              </Link>
-            </li>
-            {hasPhotos && (
-              <li>
-                <a className="group__link" href={casePhotosUrl(caseId)} download>
-                  <RowText title="下載全部照片（zip）" />
-                </a>
-              </li>
-            )}
-          </ul>
-          <ConcealedPhotos groups={concealed} hint="封起來之前拍的，依項目分組。業主只看得到帶進日誌的照片。" />
-        </>
-      )}
+      {shown === 'more' && <SiteMore caseData={caseData} view={view} progressLink={progressLink} waitingDigests={waitingDigests} onShowSpots={() => show('spots')} />}
+      {view === 'logs' && !archivedAt && lastWeekly && <p className="site-tools__note muted">本週進度{lastWeekly}</p>}
     </div>
   )
 }

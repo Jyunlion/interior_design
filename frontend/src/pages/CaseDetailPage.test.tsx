@@ -139,7 +139,7 @@ describe('CaseDetailPage', () => {
   })
 
   it.each(['schedule', 'logs'])('leads from %s to the final design overview', async (view) => {
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/api/cases/1') ? caseData : String(input).endsWith('/appointments') ? { appointments: [], progressToken: '' } : []), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/api/cases/1') ? caseData : String(input).endsWith('/appointments') ? { appointments: [], progressToken: '' } : String(input).endsWith('/move-in') ? { shown: false, items: [], progressToken: '' } : []), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
     render(
       <MemoryRouter initialEntries={[`/cases/1?tab=${view}`]}>
         <Routes>
@@ -147,14 +147,12 @@ describe('CaseDetailPage', () => {
         </Routes>
       </MemoryRouter>,
     )
-    if (view === 'logs') {
-      fireEvent.click(await screen.findByRole('button', { name: /^更多/ }))
-    }
+    const tools = await screen.findByRole('group', { name: '工地工具' })
+    expect([...tools.children].map((tool) => tool.textContent)).toEqual(['到場清單', '圖面', '選材叫料', '本週進度', '更多'])
+    fireEvent.click(within(tools).getByRole('button', { name: '更多' }))
     expect(await screen.findByRole('link', { name: /^定案總覽/ })).toHaveAttribute('href', `/cases/1/final?from=${view}`)
     expect(screen.getByRole('link', { name: /^印施工單/ })).toHaveAttribute('href', `/cases/1/wall?from=${view}`)
-    if (view === 'schedule') {
-      expect(screen.getByRole('link', { name: '鄰居公告' })).toHaveAttribute('href', '/cases/1/notice')
-    }
+    expect(screen.getByRole('link', { name: /^給鄰居的施工公告/ })).toHaveAttribute('href', '/cases/1/notice')
   })
 
   it('compares the client budget with the latest quote and links to it', async () => {

@@ -2,7 +2,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import type { Case } from '../api/types.ts'
 import QuotesTab from '../components/case/QuotesTab.tsx'
-import { ChangeOrdersTab, DepositsTab, DesignAgreementsTab, DesignOverview, DesignScheduleTab, DesignStageBlock, DocumentsTab, ExpensesTab, MeetingsTab, PaymentsTab, preloadCaseTab, ProposalsTab, PunchPanel, SampleCaseStrip, ScheduleTab, SelectionsPanel, SiteLogsTab } from '../components/case/lazyTabs.ts'
+import { ChangeOrdersTab, DepositsTab, DesignAgreementsTab, DesignOverview, DesignScheduleTab, DesignStageBlock, DocumentsTab, ExpensesTab, MeetingsTab, PaymentsTab, preloadCaseTab, ProposalsTab, PunchPanel, SampleCaseStrip, ScheduleTab, SelectionsPanel, SiteLogsTab, SiteTools } from '../components/case/lazyTabs.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import CaseBar from '../components/case/CaseBar.tsx'
@@ -15,7 +15,6 @@ import CaseAlerts from '../components/case/CaseAlerts.tsx'
 import CaseTodos from '../components/case/CaseTodos.tsx'
 import DesignViewHead from '../components/case/DesignViewHead.tsx'
 import SettlementPrompt from '../components/case/SettlementPrompt.tsx'
-import SiteShortcuts from '../components/case/SiteShortcuts.tsx'
 import ViewBar from '../components/case/ViewBar.tsx'
 import NeverConfirmed from '../components/case/NeverConfirmed.tsx'
 import WaitingOnClient from '../components/case/WaitingOnClient.tsx'
@@ -305,7 +304,7 @@ function CaseDetailPage() {
               <>
                 <ViewBar label="工地" views={siteViews} shown={siteView} dot={dots.view} onShow={showTab} />
                 {siteView === 'logs' && <SiteLogsTab caseData={caseData} progressLink={progressLink} onShowTab={showTab} />}
-                {siteView === 'schedule' && <SiteShortcuts caseId={caseData.id} from={siteView} printable={!caseData.archivedAt && !caseData.acceptedAt} onShowTab={showTab} />}
+                {siteView === 'schedule' && <SiteTools caseData={caseData} view={siteView} progressLink={progressLink} onShowTab={showTab} />}
                 {siteView === 'schedule' && <ScheduleTab caseData={caseData} onChanged={reload} onTodosAdded={todosAdded} />}
               </>
             )}

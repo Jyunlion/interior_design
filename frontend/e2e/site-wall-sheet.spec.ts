@@ -79,7 +79,8 @@ test('the notice for the neighbours fits one A4, tells the client the noisy days
     await apiCall(page, 'POST', `/cases/${caseId}/schedule`, visit(trade, index * 5 + 6, index * 5 + 9))
   }
   await page.goto(`/cases/${caseId}?tab=schedule`)
-  await page.getByRole('link', { name: '鄰居公告' }).click()
+  await page.getByRole('group', { name: '工地工具' }).getByRole('button', { name: '更多' }).click()
+  await page.getByRole('link', { name: '給鄰居的施工公告' }).click()
   const gate = page.getByRole('region', { name: '還不能印，先補這些' })
   const paper = page.getByRole('article', { name: '給鄰居的施工公告' })
   await expect(paper.or(gate)).toBeVisible()

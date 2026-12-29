@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import type { Case } from '../../api/types.ts'
 import type { CaseTabTarget } from '../../lib/caseTabs.ts'
@@ -13,7 +12,6 @@ import SketchTiles, { type SketchTile } from '../SketchTiles.tsx'
 import ErrorText from '../ErrorText.tsx'
 import SiteDiary from './SiteDiary.tsx'
 import SiteTools from './SiteTools.tsx'
-import { useConcealedPhotos } from './useConcealedPhotos.ts'
 import '../../styles/site-diary.css'
 import { casePageApi } from '../../api/casePage.ts'
 
@@ -27,25 +25,16 @@ const sampleTiles: SketchTile[] = [
 
 function SiteLogsTab({ caseData, progressLink, onShowTab }: Props) {
   const caseId = caseData.id
-  const [pendingDigests, setPendingDigests] = useState(0)
-  const concealed = useConcealedPhotos(caseId)
   const written = useLoaded(`site-logs:${caseId}`, () => casePageApi.listSiteLogs(caseId))
   const schedule = useLoaded(`schedule:${caseId}`, () => casePageApi.listCaseSchedule(caseId))
   const progress = useLoaded(`progress-link:${caseId}:${progressLink.token}`, async () => (await casePageApi.listCaseAppointments(caseId)).progressToken ?? '')
   const waiting = useUnsavedDrafts().filter((draft) => draft.kind === 'log' && draft.caseId === caseId && sendsByItself(draft)).length
   useWhenRecorded(caseId, written.reload)
 
-  useEffect(() => {
-    casePageApi
-      .listLineDays(caseId)
-      .then((days) => setPendingDigests(days.filter((day) => day.digest?.status === 'draft').length))
-      .catch(() => undefined)
-  }, [caseId])
-
   const logs = written.value
   return (
     <section className="stack">
-      <SiteTools caseData={caseData} progressLink={progressLink} concealed={concealed} hasPhotos={concealed.length > 0 || (logs ?? []).some((log) => log.photoIds.length > 0)} pendingDigests={pendingDigests} onShowTab={onShowTab} />
+      <SiteTools caseData={caseData} view="logs" progressLink={progressLink} onShowTab={onShowTab} />
       <ErrorText message={written.error} />
       {waiting > 0 && (
         <p className="notice" role="status">
