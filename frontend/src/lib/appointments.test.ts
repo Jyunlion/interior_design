@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appointmentMessage, appointmentReplyMessage, appointmentReplyState, appointmentWhen, replyDateChips, replyStatusText, rescheduledTime } from './appointments.ts'
+import { appointmentMessage, appointmentReplyMessage, appointmentReplyState, appointmentWhen, lacksExactPlace, replyDateChips, replyStatusText, rescheduledTime } from './appointments.ts'
 import { appointmentDayLabel, upcomingAppointments } from './appointmentDays.ts'
 
 const base = { startsOn: '2026-12-19', startsAt: '', title: '丈量', place: '', note: '', agreed: false }
@@ -23,11 +23,11 @@ describe('appointments', () => {
 
   it('builds a LINE reminder with place falling back to the case address', () => {
     const caseData = { name: '王宅', clientName: '王小姐', address: '台北市信義路 1 號' }
-    expect(appointmentMessage(caseData, { ...base, startsAt: '09:30', note: '請帶鑰匙' }, 'https://x/s/abc')).toBe(
+    expect(appointmentMessage(caseData, { ...base, startsAt: '09:30', note: '請帶鑰匙', sentAt: '2026-12-10T02:00:00Z' }, 'https://x/s/abc')).toBe(
       '王小姐您好，提醒您「王宅」有一個需要您親自到場的行程：\n日期：12/19（六） 09:30\n事項：丈量\n地點：台北市信義路 1 號\n備註：請帶鑰匙\n所有到場行程與施工進度都在這裡：\nhttps://x/s/abc\n方便的話請在連結裡按「可以到」或「想改時間」回覆我，謝謝！',
     )
     expect(appointmentMessage({ ...caseData, address: '' }, { ...base, place: '冠軍建材' }, '')).toBe(
-      '王小姐您好，提醒您「王宅」有一個需要您親自到場的行程：\n日期：12/19（六）\n事項：丈量\n地點：冠軍建材',
+      '王小姐您好，想跟您約「王宅」丈量的時間：\n日期：12/19（六）\n事項：丈量\n地點：冠軍建材\n這個時間可以的話回我一聲，不方便我們再改，謝謝！',
     )
   })
 
@@ -40,10 +40,21 @@ describe('appointments', () => {
   })
 
   it('labels the reply state for the designer', () => {
-    expect(appointmentReplyState({ reply: null, agreed: false })).toEqual({ label: '業主還沒回覆', tone: 'none' })
+    const waiting = { reply: null, agreed: false }
+    expect(appointmentReplyState(waiting)).toEqual({ label: '還沒傳給業主', tone: 'none' })
+    expect(appointmentReplyState({ ...waiting, sentAt: '2026-12-10T06:05:00Z' }).label).toMatch(/^已傳 12\/10 14:05，還沒回覆$/)
+    expect(appointmentReplyState({ ...waiting, sentAt: '2026-12-10T06:05:00Z', seenAt: '2026-12-10T07:00:00Z' }).label).toBe('業主看過，還沒回覆')
+    expect(appointmentReplyState({ ...waiting, sendUnknown: true })).toEqual({ label: '業主還沒回覆', tone: 'none' })
     expect(appointmentReplyState({ reply: null, agreed: true })).toEqual({ label: '已約好', tone: 'ok' })
     expect(appointmentReplyState({ reply: { status: 'ok' }, agreed: false })).toEqual({ label: '業主可以到', tone: 'ok' })
     expect(appointmentReplyState({ reply: { status: 'reschedule' }, agreed: true })).toEqual({ label: '業主想改時間', tone: 'reschedule' })
+  })
+})
+
+describe('lacksExactPlace', () => {
+  it('asks only when there is nowhere to drive to', () => {
+    expect(['', '板橋', '新北市板橋區', ' 台中 '].map(lacksExactPlace)).toEqual([true, true, true, true])
+    expect(['台北市信義路 1 號', '板橋文化路', '板橋區遠雄大未來社區', '信義路三段'].map(lacksExactPlace)).toEqual([false, false, false, false])
   })
 })
 

@@ -3352,6 +3352,16 @@ html {
   gap: 8px;
 }
 
+.appointment__place {
+  display: flex;
+  gap: 8px;
+}
+
+.appointment__place .input {
+  flex: 1;
+  min-width: 0;
+}
+
 .appointment--past {
   opacity: 0.7;
 }
