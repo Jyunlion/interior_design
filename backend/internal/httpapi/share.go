@@ -842,7 +842,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		cover.ShiftedOn = ""
 		designSteps, openDesignSteps, designDateChanges = nil, nil, nil
 	}
-	return shareProgress{unseen: unseen, MoveIn: moveInForClient(c, cover.MoveIn, moveIn), Arrangements: arrangementsForClient(c, cover.MoveIn, arrangements), Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, Plans: store.ClientPlans(documents, planContent, selections), SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
+	return shareProgress{unseen: unseen, MoveIn: moveInForClient(c, cover.MoveIn, moveIn), Arrangements: arrangementsForClient(c, cover.MoveIn, arrangements), Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All, confirmedQuoteForClient(quotes)), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, Plans: store.ClientPlans(documents, planContent, selections), SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
 		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
 		Appointments: shareAppointments(appointments, cover.DaysAway), Stage: stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), Lights: confirmedList("燈具表", sources.LightsShare), Doors: confirmedList("室內門表", sources.DoorsShare), Aircons: confirmedList("冷氣配置表", sources.AirconsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), ConstructionContract: signedContract(sources.Contracts), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: designDateChanges, HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Photo: cover.Photo, Title: cover.Title, Words: cover.Words, ShiftedOn: cover.ShiftedOn, Weekly: cover.Weekly}, nil
 }
@@ -948,13 +948,18 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	return summary
 }
 
-func caseCareGuides(guides []store.CareGuide, warrantyItems []store.WarrantyItem, schedule []shareScheduleItem) []store.CareGuide {
+func caseCareGuides(guides []store.CareGuide, warrantyItems []store.WarrantyItem, schedule []shareScheduleItem, quote *store.Quote) []store.CareGuide {
 	trades := make([]string, 0, len(warrantyItems)+len(schedule))
 	for _, item := range warrantyItems {
 		trades = append(trades, item.Trade)
 	}
 	for _, item := range schedule {
 		trades = append(trades, item.Trade)
+	}
+	if quote != nil {
+		for _, item := range quote.Items {
+			trades = append(trades, item.Trade)
+		}
 	}
 	return store.CareGuidesForTrades(guides, trades)
 }

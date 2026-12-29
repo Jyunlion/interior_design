@@ -43,6 +43,7 @@ import ShareFold from './ShareFold.tsx'
 import { movingDay } from '../../lib/arrangements.ts'
 import { stageDates } from '../../lib/progressStage.ts'
 import StageCard from './StageCard.tsx'
+import { workedTrades } from '../../lib/warranty.ts'
 import type { UpdateProps } from './updateProps.ts'
 import WarrantyCard from './WarrantyCard.tsx'
 import WeekAhead from './WeekAhead.tsx'
@@ -140,7 +141,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
         <>
           <WarrantyCard
             warranty={progress.warranty}
-            trades={progress.schedule.map((item) => item.trade)}
+            trades={workedTrades(progress)}
             studio={studio}
             canRepair={progress.canRepair}
             onReport={startReport}
