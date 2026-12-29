@@ -39,6 +39,7 @@ const (
 	ActivityCrewPayAck          ActivityKind = "crew_pay_ack"
 	ActivityCrewLaborDay        ActivityKind = "crew_labor_day"
 	ActivityHandoverSigned      ActivityKind = "handover_signed"
+	ActivitySettlementSigned    ActivityKind = "settlement_signed"
 	ActivityCrewInsurance       ActivityKind = "crew_insurance"
 	ActivityCrewReworkDone      ActivityKind = "crew_rework_done"
 	ActivityProposalReplied     ActivityKind = "proposal_replied"
@@ -89,7 +90,7 @@ var clientActivityKinds = map[ActivityKind]bool{
 	ActivityQuoteConfirmed: true, ActivityChangeOrderApproved: true, ActivityChangeOrderRejected: true,
 	ActivityCaseAccepted: true, ActivitySelectionsConfirmed: true, ActivitySelectionsRejected: true, ActivitySelectionsKept: true, ActivityRepairReported: true, ActivityDefectReported: true,
 	ActivityMeetingConfirmed: true, ActivityClientRequest: true, ActivityTransferReported: true,
-	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true,
+	ActivityAppointmentOK: true, ActivityAppointmentChange: true, ActivityClientTodoDone: true, ActivityHandoverSigned: true, ActivitySettlementSigned: true,
 	ActivityProposalReplied: true, ActivityDesignAgreementSigned: true, ActivityContractSigned: true, ActivitySelectionTakenBack: true, ActivityNeedsConfirmed: true, ActivityOutletsConfirmed: true, ActivityItemSizesFilled: true,
 	ActivityCabinetsConfirmed: true, ActivityLightsConfirmed: true, ActivityDoorsConfirmed: true, ActivityAirconsConfirmed: true, ActivityProposalChangeAsked: true, ActivitySelectionOpinions: true, ActivityProposalOpinions: true,
 }
@@ -240,6 +241,10 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM cases c
 		   WHERE c.handover_signed_at > ? AND c.archived_at IS NULL
 		   UNION ALL
+		   SELECT CAST(? AS TEXT), c.id, c.name, '結算單 第 ' || st.version || ' 版', st.confirmed_by, st.confirmed_at, '', 0
+		   FROM settlements st JOIN cases c ON c.id = st.case_id
+		   WHERE st.confirmed_at > ? AND c.archived_at IS NULL
+		   UNION ALL
 		   SELECT CAST(? AS TEXT), CAST(0 AS BIGINT), '師傅意外險',
 		          CASE WHEN k.insurance_expires_on = '' THEN '意外險（沒填到期日）'
 		               ELSE '意外險到 ' || to_char(CAST(k.insurance_expires_on AS DATE), 'YYYY/FMMM/FMDD') END,
@@ -350,6 +355,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		ActivityCrewPayAck, since,
 		ActivityCrewLaborDay, since,
 		ActivityHandoverSigned, since,
+		ActivitySettlementSigned, since,
 		ActivityCrewInsurance, since, CrewInsuranceByCrew,
 		ActivityProposalReplied, since,
 		ActivityProposalChangeAsked, since,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PunchItem, PunchRoom } from '../api/types.ts'
 import { openGroups, punchStateOf } from './punchBoard.ts'
-import { leftToFix, nextRoom, notLookedAt, recheckResult, recheckResultText, sentBack, toRecheck, walkEndTitle, walkRooms } from './punchWalk.ts'
+import { leftToFix, lookedText, nextRoom, notLookedAt, recheckResult, recheckResultText, sentBack, toRecheck, walkEndTitle, walkRooms } from './punchWalk.ts'
 import { newQuickDraft, type QuickDraft } from './quickDrafts.ts'
 
 const now = Date.parse('2026-12-24T06:00:00Z')
@@ -39,6 +39,23 @@ describe('a walk through the rooms', () => {
     expect(seen[0].name).toBe('主臥')
     expect(seen.map(({ name }) => name)).toEqual(expect.arrayContaining(['客廳', '浴室', '儲藏室']))
     expect(notLookedAt(seen)).toEqual(['主臥'])
+  })
+
+  it('keeps the offered rooms and their order while defects turn some of them into rooms of the case', () => {
+    const names = (stored: PunchRoom[], items: PunchItem[] = []) => walkRooms({ rooms: stored, items, drafts: [], now }).map(({ name }) => name)
+    const before = names([])
+    const found = ['客廳', '浴室', '廚房'].map((name, index) => ({ ...room(name, [index + 1]), fromDefects: true }))
+    const recorded = found.map(({ name }, index) => item(index + 1, { location: name }))
+    expect(names(found, recorded)).toEqual(before)
+    const seen = walkRooms({ rooms: found, items: recorded, drafts: [], now })
+    expect(lookedText(seen)).toBe('看過 3 間')
+    expect(nextRoom(seen, '客廳')).toBe('餐廳')
+    expect(names([...found, { ...room('儲藏室', [4], null, 'unplaced') }], [...recorded, item(4, { location: '儲藏室' })])).toEqual([...before, '儲藏室'])
+    expect(names([...found, { ...room('儲藏室', [4], null, 'unplaced') }], recorded)).toEqual(before)
+  })
+
+  it('counts against the rooms of the case once it has enough of them', () => {
+    expect(lookedText(walkRooms({ rooms, items, drafts: [], now }))).toBe('看過 2／4')
   })
 
   it('rechecks only what a crew reported, room by room, and lists what was sent back', () => {

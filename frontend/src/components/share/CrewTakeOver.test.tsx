@@ -64,7 +64,7 @@ describe('CrewTakeOver', () => {
   })
 
   it('gives the main action back to the work once answered, and a wrong tap can still be corrected', () => {
-    show(answered())
+    show({ ...answered(), endsOn: '2026-12-15' })
     expect(document.querySelector('.crew-take-over__answer')).toHaveTextContent('✓ 08:10 阿彩看過木作做好的地方，都沒問題')
     expect(screen.queryByRole('button', { name: '都沒問題' })).toBeNull()
     expect(screen.getByRole('button', { name: '做完了，回報完工' })).toHaveClass('button--primary')
@@ -79,7 +79,7 @@ describe('CrewTakeOver', () => {
   })
 
   it('folds from the second day so the work comes first', () => {
-    show({ ...crew, startsOn: '2026-12-14' })
+    show({ ...crew, startsOn: '2026-12-14', endsOn: '2026-12-15' })
     expect(screen.getByText('還沒回覆')).toBeInTheDocument()
     expect(document.querySelector('.crew-take-over details')).not.toHaveAttribute('open')
     expect(screen.getByRole('button', { name: '做完了，回報完工' })).toHaveClass('button--primary')

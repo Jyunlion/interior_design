@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseCrewAssignment, FinishChange, ShiftedCrewVisit, ShiftNotice } from '../api/types.ts'
-import { appointmentName, canShiftLater, crewsToTell, deliveryNowText, tradeNowText, withCurrentVisits, workdaysLater } from './crewShift.ts'
+import { appointmentName, canShiftLater, crewsToTell, deliveryNowText, endWithSameLength, runsInto, tradeNowText, withCurrentVisits, workdaysLater } from './crewShift.ts'
 import { crewShiftMessage } from './shiftMessages.ts'
 import { clientKey, leftToTell, unfinishedNotices } from './shiftNotices.ts'
 
@@ -88,5 +88,22 @@ describe('who is left to tell', () => {
     const told = [notice(1), notice(2, { sent: ['crew-阿明'] }), notice(3, { visits: [] }), notice(4, { visits: [], finishChange: change })]
     expect(unfinishedNotices(told).map(({ caseId }) => caseId)).toEqual([1, 4])
     expect(unfinishedNotices(null)).toEqual([])
+  })
+})
+
+describe('moving the first day of a visit', () => {
+  it('keeps the working days it was planned for, and ignores a year that is still being typed', () => {
+    const calendar = { offWeekdays: [0], offDates: [] }
+    expect(endWithSameLength(calendar, { startsOn: '2026-12-29', endsOn: '2026-12-30' }, '2026-12-30')).toBe('2026-12-31')
+    expect(endWithSameLength(calendar, { startsOn: '2026-12-29', endsOn: '2026-12-30' }, '2027-01-02')).toBe('2027-01-04')
+    expect(endWithSameLength(calendar, { startsOn: '2026-12-29', endsOn: '2026-12-30' }, '0002-12-30')).toBe('2026-12-30')
+    expect(endWithSameLength(calendar, { startsOn: '2026-12-29', endsOn: '' }, '2026-12-30')).toBe('')
+  })
+
+  it('names only the crews it newly runs into', () => {
+    const at = (id: number, startsOn: string, doneAt: string | null = null) => ({ id, startsOn, doneAt })
+    const moved = { id: 1, startsOn: '2026-12-29', endsOn: '2026-12-30' }
+    const visits = [at(1, '2026-12-29'), at(2, '2026-12-30'), at(3, '2026-12-31'), at(4, '2027-01-02'), at(5, '2026-12-31', '2026-12-20T00:00:00Z')]
+    expect(runsInto(visits, moved, { startsOn: '2026-12-30', endsOn: '2026-12-31' }).map(({ id }) => id)).toEqual([3])
   })
 })

@@ -42,6 +42,7 @@ type CrewAssignment struct {
 	ConfirmedBy    string                 `json:"confirmedBy"`
 	ByPhone        bool                   `json:"confirmedByPhone,omitempty"`
 	CalledOffAt    *time.Time             `json:"calledOffAt,omitempty"`
+	ArrivedAt      *time.Time             `json:"arrivedAt,omitempty"`
 	DoneAt         *time.Time             `json:"doneAt"`
 	DoneBy         string                 `json:"doneBy"`
 	DoneNote       string                 `json:"doneNote"`
@@ -107,7 +108,7 @@ var crewAssignmentColumns = `a.id, a.case_id, c.name, c.address, c.site_rules, a
 	a.reschedule_requested_at, a.reschedule_by, a.reschedule_starts_on, a.reschedule_ends_on, a.reschedule_reason, a.agreed_pay, a.agreed_pay_set_at, a.pay_acked_at, a.pay_acked_by, a.pay_acked_amount, a.pay_acked_per_day, a.sunday_work, a.day_rate,
 	(SELECT COALESCE(SUM(k.amount), 0) FROM crew_claims k WHERE k.crew_assignment_id = a.id AND k.status NOT IN ('returned', 'withdrawn')), ` + crewChargedPay + `, ` + crewRecordedPayColumns + `, ` + crewDirectExpenses + `,
 	c.off_weekdays, c.work_on_holidays, c.extra_off_dates, c.work_hours, ` + crewStopNoticeOffColumn + `, CAST(` + coveredDaysOf("a") + ` AS TEXT), a.handoff_note, a.handoff_hidden_at,
-	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, a.work_standards, ` + crewContentColumn + `, ` + crewDateChangeColumns + `, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn + `, ` + casePhotosWaitingColumn + `, ` + crewDraftKeyColumn + `, a.called_off_at, ` + visitPhoneAgreements + `, ` + visitTakeOver + `, ` + visitLeaves + `, ` + crewWorkOrderColumns
+	a.done_confirmed_at, a.rework_requested_at, a.rework_note, a.rework_done_at, a.rework_done_by, a.rework_done_note, a.photo_missing_reason, a.work_standards, ` + crewContentColumn + `, ` + crewDateChangeColumns + `, ` + crewOpenPunchTradesColumn + `, ` + crewPhotoItemsColumn + `, ` + casePhotosWaitingColumn + `, ` + crewDraftKeyColumn + `, a.called_off_at, a.arrived_at, ` + visitPhoneAgreements + `, ` + visitTakeOver + `, ` + visitLeaves + `, ` + crewWorkOrderColumns
 
 const maxScheduleRangeDays = 62
 
@@ -173,7 +174,7 @@ func (input CrewAssignmentInput) agreedPayFor(workerDays int64) (int64, bool) {
 
 func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, error) {
 	var a CrewAssignment
-	var confirmedAt, doneAt, rescheduleAt, calledOffAt sql.NullString
+	var confirmedAt, doneAt, rescheduleAt, calledOffAt, arrivedAt sql.NullString
 	var reschedule CrewRescheduleRequest
 	var unfinished string
 	var agreedPay, payAckedAmount, dayRate sql.NullInt64
@@ -192,10 +193,11 @@ func scanCrewAssignment(row interface{ Scan(...any) error }) (CrewAssignment, er
 		&calendar.offWeekdays, &calendar.workOnHolidays, &calendar.extraOff, &a.WorkHours, &calendar.noticeOff, &calendar.covered, &a.handoffNote, &handoffHiddenAt,
 		&doneConfirmedAt, &a.rework.requestedAt, &a.rework.note, &a.rework.doneAt, &a.rework.doneBy, &a.rework.doneNote, &a.PhotosMissingReason, &standards, &content}
 	targets = append(targets, dates.targets()...)
-	targets = append(targets, &openPunchTrades, &photoItems, &photosWaiting, &a.DraftKey, &calledOffAt, &phoneAgreements, &takeOver, &leaves)
+	targets = append(targets, &openPunchTrades, &photoItems, &photosWaiting, &a.DraftKey, &calledOffAt, &arrivedAt, &phoneAgreements, &takeOver, &leaves)
 	err := row.Scan(append(targets, workOrders.targets()...)...)
 	workCalendar := calendar.workCalendar()
 	a.plannedStartsOn, a.StartsOn = a.StartsOn, workCalendar.CrewEntersOn(a.StartsOn, a.EndsOn, a.SundayWork)
+	a.ArrivedAt = arrivedSince(parseTime(arrivedAt), a.StartsOn)
 	a.CoveredDays = calendar.covered.offDays()
 	a.OffDays = workCalendar.CrewOffDaysBetween(a.StartsOn, a.EndsOn, a.SundayWork)
 	a.AgreedPay = nullableID(agreedPay)

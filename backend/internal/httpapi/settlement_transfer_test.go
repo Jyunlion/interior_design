@@ -25,6 +25,21 @@ func (tc *testClient) confirmedSettlementWithRequests() (int64, []store.PaymentM
 	return caseID, milestones, record.ShareToken
 }
 
+func TestSignedSettlementIsRecentActivity(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = tc.clock.Add(time.Hour)
+	caseID, _, token := tc.confirmedSettlementWithRequests()
+	*tc.clock = tc.clock.Add(time.Hour)
+	tc.anonymous().do(http.MethodPost, "/api/share/"+token+"/confirm", map[string]string{"name": "王小明"}, http.StatusOK, nil)
+	var activities []store.Activity
+	tc.do(http.MethodGet, "/api/activity", nil, http.StatusOK, &activities)
+	if len(activities) == 0 || activities[0].Kind != store.ActivitySettlementSigned || activities[0].CaseID != caseID || activities[0].By != "王小明" || activities[0].Title != "結算單 第 1 版" {
+		t.Fatalf("latest activity = %+v", activities)
+	}
+}
+
 func TestSettlementTransferNeedsConfirmedLatestStatement(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)

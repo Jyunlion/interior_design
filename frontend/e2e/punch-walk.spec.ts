@@ -47,7 +47,7 @@ test('the designer walks through the rooms without a connection, sends the crew 
   await test.step('everything is stored once the connection is back, and the crew gets one link', async () => {
     await context.setOffline(false)
     await expect.poll(async () => (await items()).length, { timeout: 30_000 }).toBe(2)
-    await page.getByRole('button', { name: /先到這裡|走完了/ }).click()
+    await page.getByRole('button', { name: /結束|走完了/ }).click()
     await expect(page.getByRole('heading', { name: '這次記下 2 項' })).toBeVisible()
     await accessibility.check('走一圈結果')
     await page.locator('.action-bar').getByRole('button', { name: '傳給油漆師傅（2）' }).click()

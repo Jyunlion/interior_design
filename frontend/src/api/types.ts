@@ -1167,6 +1167,7 @@ export type ShareCrew = {
   reschedule: CrewRescheduleRequest | null
   dateChange?: CrewDates
   calledOffAt?: string
+  arrivedAt?: string
   neighbors: CrewNeighbor[]
   work: CrewWork
   punchItems?: SharePunchItem[]
@@ -1582,6 +1583,7 @@ export type CrewAssignment = CrewAssignmentInput & {
   confirmedAt: string | null
   confirmedBy: string
   confirmedByPhone?: boolean
+  arrivedAt?: string
   doneAt: string | null
   doneBy: string
   doneNote: string
@@ -1633,7 +1635,7 @@ export type CaseCrewAssignment = ScheduledCrew & {
   drawingUpdates?: CrewDrawingStatus[]
 }
 
-export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'selections_kept' | 'repair_reported' | 'defect_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'construction_contract_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'lights_confirmed' | 'doors_confirmed' | 'aircons_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'lights_change_asked' | 'doors_change_asked' | 'aircons_change_asked' | 'proposal_change_asked' | 'item_sizes_filled' | 'visit_answered' | 'selection_opinions' | 'proposal_opinions'
+export type ActivityKind = 'quote_confirmed' | 'change_order_approved' | 'change_order_rejected' | 'case_accepted' | 'selections_confirmed' | 'selections_rejected' | 'selections_kept' | 'repair_reported' | 'defect_reported' | 'meeting_confirmed' | 'crew_done' | 'crew_leftover_done' | 'crew_reschedule' | 'client_request' | 'transfer_reported' | 'crew_statement_reply' | 'punch_fix_reported' | 'crew_request' | 'crew_issue' | 'appointment_ok' | 'appointment_reschedule' | 'crew_claim' | 'crew_claim_withdrawn' | 'intake_submitted' | 'client_todo_done' | 'crew_pay_ack' | 'crew_labor_day' | 'handover_signed' | 'settlement_signed' | 'crew_insurance' | 'crew_rework_done' | 'proposal_replied' | 'design_agreement_signed' | 'construction_contract_signed' | 'selection_taken_back' | 'needs_confirmed' | 'outlets_confirmed' | 'cabinets_confirmed' | 'lights_confirmed' | 'doors_confirmed' | 'aircons_confirmed' | 'needs_change_asked' | 'outlets_change_asked' | 'cabinets_change_asked' | 'lights_change_asked' | 'doors_change_asked' | 'aircons_change_asked' | 'proposal_change_asked' | 'item_sizes_filled' | 'visit_answered' | 'selection_opinions' | 'proposal_opinions'
 
 export type Activity = {
   kind: ActivityKind
@@ -4888,7 +4890,7 @@ export type PunchRoomInput = { room: string; clear: boolean }
 
 export type PunchRecheckInput = { itemId: number; passed: boolean; note: string; photoIds: number[]; mark?: PunchMark }
 
-export type PunchRoom = { name: string; kind: 'room' | 'whole' | 'unplaced'; itemIds: number[]; clearedAt: string | null }
+export type PunchRoom = { name: string; kind: 'room' | 'whole' | 'unplaced'; itemIds: number[]; clearedAt: string | null; fromDefects?: boolean }
 
 export type CrewBookVisit = Pick<CrewContactAssignment, 'id' | 'caseId' | 'caseName' | 'trade' | 'startsOn' | 'endsOn' | 'confirmed'>
 

@@ -52,7 +52,7 @@ describe('todayTasks readiness before a crew starts', () => {
       makeCase(8, '陳宅', {}),
     ]
     expect(todayTasks(one, [], '2026-12-21')).toEqual([
-      { key: 'crewReadiness', label: '林宅・進場前還缺東西', detail: '泥作 12/24（四）進場，還缺 1 項選材、1 項材料、1 份圖面簽名', to: '/cases/7?tab=schedule#schedule-41' },
+      { key: 'crewReadiness', label: '林宅・進場前還缺東西', detail: '泥作 12/24（四）進場，還缺 地磚、1 項選材、1 份圖面簽名', to: '/cases/7?tab=schedule#schedule-41' },
     ])
   })
 

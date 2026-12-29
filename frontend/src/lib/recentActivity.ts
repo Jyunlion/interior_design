@@ -52,7 +52,7 @@ export function answersSelections({ kind }: Activity): boolean {
   return answeredSelections.includes(kind)
 }
 
-const signatures: readonly ActivityKind[] = ['quote_confirmed', 'design_agreement_signed', 'construction_contract_signed']
+const signatures: readonly ActivityKind[] = ['quote_confirmed', 'design_agreement_signed', 'construction_contract_signed', 'case_accepted', 'handover_signed', 'settlement_signed']
 
 export function isSignature({ kind }: Activity): boolean {
   return signatures.includes(kind)

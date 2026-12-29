@@ -57,18 +57,25 @@ describe('readiness texts', () => {
     expect(readinessGapText(gaps[0], '2026-12-24', today)).toBe('還沒有圖：水電開關插座圖、天花燈具圖')
   })
 
+  it('names the late material of a later crew beside the drawings, so one gap never hides another', () => {
+    const wiring = crew('2026-12-21', [{ kind: 'drawing_missing', names: ['水電開關插座圖'] }])
+    const tiling = crew('2026-12-23', [{ kind: 'drawing_missing', names: ['地坪磁磚計畫圖'] }, { kind: 'material', id: 1, names: ['30×60 霧面灰壁磚'], dueOn: '2026-12-20' }], 6)
+    expect(readinessDetail([{ ...wiring, trade: '水電' }, tiling])).toBe('水電 12/21（一）進場，還缺 水電開關插座圖（泥作缺地坪磁磚計畫圖、30×60 霧面灰壁磚）')
+    expect(readinessDetail([crew('2026-12-23', [{ kind: 'material', id: 1, names: ['壁磚'] }, { kind: 'material', id: 2, names: ['地磚'] }])])).toContain('還缺 壁磚等 2 項材料')
+  })
+
   it('names the drawings every other crew misses in the same line', () => {
     const missing = (...names: string[]): ReadinessGap[] => [{ kind: 'drawing_missing', names }]
-    expect(readinessDetail([crew('2026-12-24', missing('A', 'B', 'C', 'D')), { ...crew('2026-12-25', missing('木作立面圖'), 6), trade: '木作' }, crew('2026-12-26', [{ kind: 'material', id: 1 }], 7)])).toBe('泥作 12/24（四）進場，還缺 A、B、C等 4 張圖（木作缺木作立面圖；另有 1 組）')
+    expect(readinessDetail([crew('2026-12-24', missing('A', 'B', 'C', 'D')), { ...crew('2026-12-25', missing('木作立面圖'), 6), trade: '木作' }, crew('2026-12-26', [{ kind: 'drawing', id: 1 }], 7)])).toBe('泥作 12/24（四）進場，還缺 A、B、C等 4 張圖（木作缺木作立面圖；另有 1 組）')
   })
 
   it('sums up the first crew and counts the others', () => {
     const gaps: ReadinessGap[] = [
-      { kind: 'selections', names: ['浴室 壁磚', '門檻'], sent: true }, { kind: 'material', id: 1 }, { kind: 'drawing', id: 2 },
+      { kind: 'selections', names: ['浴室 壁磚', '門檻'], sent: true }, { kind: 'material', id: 1, names: ['地磚'] }, { kind: 'drawing', id: 2 },
       { kind: 'rework', id: 3, trade: '水電' }, { kind: 'crew', sent: true },
     ]
-    expect(readinessDetail([crew('2026-12-24', gaps)])).toBe('泥作 12/24（四）進場，還缺 2 項選材、1 項材料、1 份圖面簽名、水電補做、師傅確認')
-    expect(readinessDetail([crew('2026-12-24', [gaps[1]]), crew('2026-12-28', gaps, 6)])).toBe('泥作 12/24（四）進場，還缺 1 項材料（另有 1 組）')
+    expect(readinessDetail([crew('2026-12-24', gaps)])).toBe('泥作 12/24（四）進場，還缺 地磚、2 項選材、1 份圖面簽名、水電補做、師傅確認')
+    expect(readinessDetail([crew('2026-12-24', [gaps[1]]), crew('2026-12-28', gaps, 6)])).toBe('泥作 12/24（四）進場，還缺 地磚（泥作缺地磚）')
   })
 
   it('lists the cases whose crews start first', () => {

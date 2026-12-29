@@ -63,7 +63,7 @@ describe('CrewLeave', () => {
   })
 
   it('gives the main action back once answered, and the last one can still say so later', () => {
-    show({ ...crew, leave: { ...leave, answer } })
+    show({ ...crew, endsOn: '2026-12-15', leave: { ...leave, answer } })
     expect(screen.getByText('✓ 17:20 阿德離開前看過，都好了')).toBeVisible()
     expect(screen.getByRole('button', { name: '做完了，回報完工' })).toHaveClass('button--primary')
     expect(screen.getByRole('button', { name: '後來是我最後走，大門鎖好' })).toBeEnabled()
@@ -73,7 +73,7 @@ describe('CrewLeave', () => {
     const onUpdated = show({ ...crew, labor: null })
     const fold = screen.getByRole('region', { name: '離開前看一眼' })
     expect(fold.querySelector('details')).not.toHaveAttribute('open')
-    expect(mainButtons()).toEqual(['做完了，回報完工'])
+    expect(mainButtons()).toEqual([])
     fireEvent.click(within(fold).getByText('都好了，我最後走'))
     await waitFor(() => expect(onUpdated).toHaveBeenCalled())
     expect(sent[0].body).toEqual({ name: '阿德', last: true, seen: 'abc123' })
@@ -87,7 +87,7 @@ describe('CrewLeave', () => {
 
   it('only reminds in the morning, so the answer is not given before the work', () => {
     vi.setSystemTime(new Date('2026-12-15T00:30:00Z'))
-    show(crew)
+    show({ ...crew, endsOn: '2026-12-15' })
     expect(screen.getByText('離開工地前，請再打開這一頁看一下水、電、門。')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '離開前看一眼' })).toBeNull()
     expect(screen.getByRole('button', { name: '做完了，回報完工' })).toHaveClass('button--primary')

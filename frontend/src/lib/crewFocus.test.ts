@@ -25,6 +25,9 @@ describe('crewFocus', () => {
     ['day labor not reported today', { ...crew, pay: null, labor: { dayRate: 3200, claimed: 0, days: [{ workOn: '2026-12-14', workers: 1, note: '' }] } }, 'labor'],
     ['day labor reported today', { ...crew, pay: null, labor: { dayRate: 3200, claimed: 0, days: [{ workOn: today, workers: 1, note: '' }] } }, 'finish'],
     ['day labor past the last day', { ...crew, endsOn: '2026-12-14', pay: null, labor: { dayRate: 3200, claimed: 0, days: [] } }, 'finish'],
+    ['the day the crew comes', { ...crew, startsOn: today }, 'arrive'],
+    ['once the crew said it is there', { ...crew, startsOn: today, arrivedAt: at }, 'finish'],
+    ['day labor says it by reporting the day', { ...crew, startsOn: today, pay: null, labor: { dayRate: 3200, claimed: 0, days: [] } }, 'labor'],
     ['working', crew, 'finish'],
     ['past the last day without ever confirming', { ...crew, confirmedAt: null, endsOn: '2026-12-14' }, 'finish'],
     ['the last day itself, not confirmed', { ...crew, confirmedAt: null, endsOn: today }, 'confirm'],
@@ -52,7 +55,7 @@ describe('crewFocus', () => {
 
 describe('crewLayout', () => {
   const options = { started: false, tomorrow: false, payPending: false, nameKnown: true }
-  const focuses: CrewFocus[] = ['confirm', 'drawing', 'pay', 'go', 'labor', 'finish', 'rework', 'leftover', 'punch', 'photos', 'returned', 'claim', 'wait']
+  const focuses: CrewFocus[] = ['confirm', 'drawing', 'pay', 'go', 'arrive', 'labor', 'finish', 'rework', 'leftover', 'punch', 'photos', 'returned', 'claim', 'wait']
 
   it.each(focuses)('puts holds first and lists every shared block once for %s', (focus) => {
     const layout = crewLayout(focus, options)

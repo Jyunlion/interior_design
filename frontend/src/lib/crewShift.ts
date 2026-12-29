@@ -1,5 +1,5 @@
 import type { CaseCrewAssignment, CrewAssignment, CrewAssignmentInput, CrewDates, ShiftedAppointment, ShiftedCrewVisit, ShiftedDelivery, ShiftedTrade, WorkCalendar } from '../api/types.ts'
-import { workingDaysBetween } from './workCalendar.ts'
+import { endAfterWorkingDays, workingDaysBetween } from './workCalendar.ts'
 import { formatDay, addDays } from './dateText.ts'
 
 export type ShiftTarget = {
@@ -8,6 +8,8 @@ export type ShiftTarget = {
   crewName?: string
   edited?: CrewAssignmentInput
 }
+
+const oldestStart = '2000-01-01'
 
 type Later = Pick<CrewAssignment, 'id' | 'startsOn' | 'endsOn' | 'doneAt' | 'reschedule'>
 
@@ -21,6 +23,17 @@ export function laterVisitsWait(visits: Later[], moved: Pick<CrewAssignment, 'id
 
 export function canShiftLater(visits: Later[], moved: Pick<CrewAssignment, 'id' | 'startsOn' | 'endsOn'>, dates: CrewDates, calendar: WorkCalendar | undefined, today: string): boolean {
   return dates.startsOn !== '' && workdaysLater(calendar, moved.endsOn, dates.endsOn || dates.startsOn) > 0 && laterVisitsWait(visits, moved, today)
+}
+
+export function endWithSameLength(calendar: WorkCalendar | undefined, { startsOn, endsOn }: CrewDates, movedTo: string): string {
+  if (!startsOn || endsOn < startsOn || movedTo < oldestStart) {
+    return endsOn
+  }
+  return endAfterWorkingDays(calendar, movedTo, workingDaysBetween(calendar, startsOn, endsOn))
+}
+
+export function runsInto<T extends Pick<Later, 'id' | 'startsOn' | 'doneAt'>>(visits: T[], moved: Pick<CrewAssignment, 'id' | 'startsOn' | 'endsOn'>, dates: CrewDates): T[] {
+  return visits.filter((visit) => visit.id !== moved.id && visit.doneAt === null && visit.startsOn > moved.endsOn && visit.startsOn <= dates.endsOn && visit.startsOn > moved.startsOn)
 }
 
 export function tradeNowText({ trade, startsOn, endsOn, working }: ShiftedTrade): string {

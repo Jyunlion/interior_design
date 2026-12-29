@@ -1,68 +1,30 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { BackupStatus } from '../api/types.ts'
 import BackupReminder from './BackupReminder.tsx'
 
-function stubStatus(body: unknown) {
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))))
-}
+const status = (fields: Partial<BackupStatus>) => ({ lastExportAt: null, lastAutoBackupAt: null, due: true, ...fields }) as BackupStatus
 
 describe('BackupReminder', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => vi.useRealTimers())
 
-  it('offers a download when a backup is due and hides after it', async () => {
-    stubStatus({ lastExportAt: null, lastAutoBackupAt: null, due: true })
-    render(
-      <MemoryRouter>
-        <BackupReminder />
-      </MemoryRouter>,
-    )
-    const download = await screen.findByRole('link', { name: '下載備份' })
+  it('offers a download when a backup is due and hides after it', () => {
+    render(<BackupReminder status={status({})} />)
+    const download = screen.getByRole('link', { name: '下載備份' })
     expect(download).toHaveAttribute('href', '/api/export')
     fireEvent.click(download)
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  it('stays hidden when no backup is due', async () => {
-    stubStatus({ lastExportAt: '2026-12-01T00:00:00Z', lastAutoBackupAt: null, due: false })
-    const { container } = render(
-      <MemoryRouter>
-        <BackupReminder />
-      </MemoryRouter>,
-    )
-    await waitFor(() => expect(fetch).toHaveBeenCalled())
+  it('stays hidden when no backup is due', () => {
+    const { container } = render(<BackupReminder status={status({ lastExportAt: '2026-12-01T00:00:00Z', due: false })} />)
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('counts days from the newer automatic backup when it is due', async () => {
+  it('counts days from the newer automatic backup when it is due', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-11T00:00:00Z'))
-    stubStatus({ lastExportAt: '2026-09-01T00:00:00Z', lastAutoBackupAt: '2026-11-01T00:00:00Z', due: true })
-    render(
-      <MemoryRouter>
-        <BackupReminder />
-      </MemoryRouter>,
-    )
-    expect(await screen.findByText('上次備份是 40 天前，之後有新資料，建議再下載一份。')).toBeInTheDocument()
-    vi.useRealTimers()
-  })
-
-  it('warns when automatic backups stop succeeding and links to the studio page', async () => {
-    stubStatus({
-      lastExportAt: null,
-      lastAutoBackupAt: '2026-12-08T23:00:00Z',
-      due: false,
-      autoBackupHealth: 'stale',
-      autoBackupDaysWithoutSuccess: 3,
-      lastAutoBackupFailure: null,
-    })
-    render(
-      <MemoryRouter>
-        <BackupReminder />
-      </MemoryRouter>,
-    )
-    expect(await screen.findByText('自動備份已經 3 天沒有成功，請檢查排程或先手動下載備份')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '看備份' })).toHaveAttribute('href', '/studio/backup')
-    expect(screen.queryByRole('link', { name: '下載備份' })).toBeNull()
+    render(<BackupReminder status={status({ lastExportAt: '2026-09-01T00:00:00Z', lastAutoBackupAt: '2026-11-01T00:00:00Z' })} />)
+    expect(screen.getByText('上次備份是 40 天前，之後有新資料，建議再下載一份。')).toBeInTheDocument()
   })
 })

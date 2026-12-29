@@ -59,15 +59,23 @@ function missingDrawings(gaps: ReadinessGap[]): string {
   return names.length > listedNames ? `${names.slice(0, listedNames).join('、')}等 ${names.length} 張圖` : names.join('、')
 }
 
+function lateMaterials(gaps: ReadinessGap[]): string {
+  const names = gaps.flatMap((gap) => (gap.kind === 'material' ? [gap.names?.[0] ?? '材料'] : []))
+  return names.length > 1 ? `${names[0]}等 ${names.length} 項材料` : names.join('')
+}
+
+function namedGaps(gaps: ReadinessGap[]): string {
+  return [missingDrawings(gaps), lateMaterials(gaps)].filter(Boolean).join('、')
+}
+
 function gapsInShort(gaps: ReadinessGap[]): string {
   const counted: [number, string][] = [
     [countOf(gaps, 'selections') + countOf(gaps, 'selection_options'), '項選材'],
-    [countOf(gaps, 'material'), '項材料'],
     [countOf(gaps, 'drawing'), '份圖面簽名'],
   ]
   return [
     ...gaps.filter((gap) => gap.kind === 'keys').map((gap) => `${(gap.names ?? []).join('、')}（${gap.arranged ? '約好了還沒拿到' : `在${keyPlace(gap.holder)}`}）`),
-    ...[missingDrawings(gaps)].filter(Boolean),
+    ...[namedGaps(gaps)].filter(Boolean),
     ...counted.filter(([count]) => count > 0).map(([count, unit]) => `${count} ${unit}`),
     ...gaps.filter((gap) => gap.kind === 'rework').map((gap) => `${gap.trade}補做`),
     ...gaps.filter((gap) => gap.kind === 'unreported').map((gap) => `${gap.trade}完工`),
@@ -80,9 +88,9 @@ function gapsInShort(gaps: ReadinessGap[]): string {
 export function readinessDetail(crews: CrewReadiness[]): string {
   const [first] = crews
   const others = crews.slice(1)
-  const undrawn = others.filter(({ gaps }) => missingDrawings(gaps))
-  const unnamed = others.length - undrawn.length
-  const rest = [...undrawn.map(({ trade, gaps }) => `${trade}缺${missingDrawings(gaps)}`), ...(unnamed > 0 ? [`另有 ${unnamed} 組`] : [])].join('；')
+  const named = others.filter(({ gaps }) => namedGaps(gaps))
+  const unnamed = others.length - named.length
+  const rest = [...named.map(({ trade, gaps }) => `${trade}缺${namedGaps(gaps)}`), ...(unnamed > 0 ? [`另有 ${unnamed} 組`] : [])].join('；')
   return `${first.trade} ${formatDay(first.startsOn)}進場，還缺 ${gapsInShort(first.gaps)}${rest && `（${rest}）`}`
 }
 

@@ -54,6 +54,25 @@ describe('CrewView finish and claim', () => {
     expect(await screen.findByText('要一起請款嗎？還可請 NT$ 45,000')).toBeInTheDocument()
   })
 
+  it('starts the first day with 我到了 and keeps 回報完工 for the last day', async () => {
+    const arriving = { ...base, startsOn: '2026-12-15' }
+    stubDone({ ...arriving, arrivedAt: '2026-12-15T00:12:00Z' })
+    const onUpdated = vi.fn()
+    const page = (crew: ShareCrew) => <CrewView token="abc" crew={crew} address="" onUpdated={onUpdated} />
+    const mainNames = () => [...document.querySelectorAll('.crew-share .button--primary')].map((button) => button.textContent)
+    const { rerender } = render(page(arriving))
+    expect(mainNames()).toEqual(['我到了'])
+    expect(screen.getByRole('button', { name: '做完了，回報完工' })).toHaveClass('button--quiet')
+    fireEvent.click(screen.getByRole('button', { name: '我到了' }))
+    expect(await screen.findByText('✓ 已告訴設計師你到了')).toBeInTheDocument()
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/share/abc/arrived')
+    rerender(page({ ...arriving, arrivedAt: '2026-12-15T00:12:00Z' }))
+    expect(screen.getByText('08:12 到工地')).toBeInTheDocument()
+    expect(mainNames()).toEqual([])
+    rerender(page({ ...arriving, endsOn: '2026-12-15', arrivedAt: '2026-12-15T00:12:00Z' }))
+    expect(mainNames()).toEqual(['做完了，回報完工'])
+  })
+
   it('moves to the result after reporting done, and not when the page opens', async () => {
     const scrolled = vi.fn()
     Element.prototype.scrollIntoView = scrolled

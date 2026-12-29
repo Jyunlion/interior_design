@@ -204,6 +204,7 @@ type shareCrew struct {
 	ConfirmedBy  string                       `json:"confirmedBy"`
 	ByPhone      bool                         `json:"confirmedByPhone,omitempty"`
 	CalledOffAt  *time.Time                   `json:"calledOffAt,omitempty"`
+	ArrivedAt    *time.Time                   `json:"arrivedAt,omitempty"`
 	DoneAt       *time.Time                   `json:"doneAt"`
 	DoneBy       string                       `json:"doneBy"`
 	DoneNote     string                       `json:"doneNote"`
@@ -710,7 +711,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 	shown := shareCrew{
 		Trade: assignment.Trade, CrewName: assignment.CrewName, StartsOn: assignment.StartsOn, EndsOn: assignment.EndsOn, SundayWork: assignment.SundayWork,
 		Note: assignment.Note, SiteRules: assignment.SiteRules, ConfirmedAt: assignment.ConfirmedAt, ConfirmedBy: assignment.ConfirmedBy, ByPhone: assignment.ByPhone,
-		CalledOffAt: assignment.CalledOffAt, DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, RemovablePhotoIDs: removableDonePhotos(assignment, undoablePhotos), Drawings: drawings,
+		CalledOffAt: assignment.CalledOffAt, ArrivedAt: assignment.ArrivedAt, DoneAt: assignment.DoneAt, DoneBy: assignment.DoneBy, DoneNote: assignment.DoneNote, Unfinished: assignment.Unfinished, PhotoIDs: assignment.PhotoIDs, RemovablePhotoIDs: removableDonePhotos(assignment, undoablePhotos), Drawings: drawings,
 		Updates: shareDrawingUpdates(drawingStatuses), DrawingViews: shareDrawingViews(drawingStatuses),
 		Reschedule: assignment.Reschedule, DateChange: assignment.DateChange, Neighbors: crewNeighbors(assignment, schedule), Work: work, PunchItems: punchItems,
 		Requests: requests, Issues: issues, Materials: materials, Selections: selections, Outlets: outlets, Cabinets: cabinets, Lights: lights, Doors: doors, Aircons: aircons, Claims: claims, Statement: statement, Pay: crewPay(assignment, c.AcceptedAt != nil), Labor: crewLabor(assignment), WorkOrders: shareWorkOrders(assignment),
