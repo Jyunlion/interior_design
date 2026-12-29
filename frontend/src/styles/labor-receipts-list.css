@@ -6,8 +6,25 @@
   flex: 1;
 }
 
-.payee-annual .group__main > .badge {
-  align-self: flex-start;
+.payee-annual__line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.payee-annual__line > :last-child {
+  flex: none;
+}
+
+.payee-annual__line > .muted:only-child {
+  flex: 1;
+}
+
+.payee-annual__paid {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .payee-annual > .list__button::after {
