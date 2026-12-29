@@ -55,7 +55,7 @@ function CabinetComposer({ cabinets, spaces, space: opened, onAdd }: Props) {
     if (saved) {
       keep()
       setAdded(`已加入：${cabinetTitle(cabinet)}`)
-      if (startNext(draft, { ...draft, name: '', widthCm: null, interior: '', note: '', holds: undefined })) {
+      if (startNext(draft, { ...blankCabinet(''), kind: draft.kind, door: draft.door, board: draft.board, hardware: draft.hardware })) {
         name.current?.focus()
       }
     }
@@ -63,7 +63,7 @@ function CabinetComposer({ cabinets, spaces, space: opened, onAdd }: Props) {
     return saved
   }
 
-  useUnsavedEdit({ dirty: draft.name.trim() !== '' || draft.widthCm !== null || draft.note.trim() !== '', what: `要加的${draft.name.trim() || '櫃子'}`, save: add, element: form })
+  useUnsavedEdit({ dirty: draft.name.trim() !== '' || draft.widthCm !== null || draft.depthCm !== null || draft.note.trim() !== '', what: `要加的${draft.name.trim() || '櫃子'}`, save: add, element: form })
 
   return (
     <section className="card stack" aria-label="加櫃子">

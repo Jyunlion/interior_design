@@ -17,6 +17,8 @@ describe('final design overview', () => {
     expect(finalHeadline(design({ open: [outlets, curtains], settled: [quote] }))).toBe('還有 2 件沒定')
     expect(finalHeadline(design({ settled: [quote] }))).toBe('都定案了')
     expect(finalHeadline(design({ settled: [quote], unsigned: [{ id: 1, title: '平面圖 第 1 版' }] }))).toBe('請業主確認的都定了')
+    expect(finalHeadline(design({ settled: [quote], absent: ['change_orders'] }))).toBe('都定案了')
+    expect(finalHeadline(design({ settled: [quote], absent: ['outlets'] }))).toBe('已開始的都定了')
     expect(finalHeadline(design({}))).toBe('還沒有要定案的內容')
   })
 

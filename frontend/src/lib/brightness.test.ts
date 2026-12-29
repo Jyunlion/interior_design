@@ -64,6 +64,7 @@ describe('wiring', () => {
     const spaces = [place({ names: ['客廳', '客 廳', '起居室'] })]
     const lights = [{ ...light({ quantity: 2 }, '起居室'), id: 1, clientNote: '', addedByClient: false, needsReview: false, createdAt: '' }]
     expect(wiringGaps({ spaces, lights, wiringListed: false })).toEqual([])
+    expect(wiringGaps({ spaces, lights: [], wiringListed: true })).toEqual([])
     expect(wiringGaps({ spaces, lights, wiringListed: true })).toEqual([{ space: '客廳', text: '要 2 處出線，開關插座表寫 6 處' }])
     expect(spaceOf(spaces, '起居室')?.name).toBe('客廳')
     expect(lightsIn(spaces[0], lights)).toHaveLength(1)

@@ -77,6 +77,30 @@
   font-variant-numeric: tabular-nums;
 }
 
+.final-undecided {
+  margin: 0 0 12px;
+  padding-left: 12px;
+  border-left: 2px dashed var(--rule);
+  font-size: 0.9375rem;
+}
+
+.final-undecided ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.final-undecided li {
+  padding: 3px 0;
+}
+
+.final-undecided summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+}
+
 .final-later > summary {
   display: flex;
   align-items: center;

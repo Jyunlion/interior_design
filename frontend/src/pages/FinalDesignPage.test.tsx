@@ -9,6 +9,9 @@ const signed = { at: '2026-12-20T02:00:00Z', by: '林小姐' }
 
 const waitingTodo = (kind: CaseClientTodo['kind'], targetId: number, title: string, change: Partial<CaseClientTodo> = {}): CaseClientTodo => ({ kind, targetId, title, overdue: false, token: `${kind}-token`, since: '2026-12-01T02:00:00Z', waitingDays: 20, ...change })
 
+const cabinet = { space: '玄關', name: '鞋櫃', kind: '系統櫃', form: '高櫃', widthCm: 120, depthCm: 35, heightCm: null, toCeiling: true, door: '', board: '', hardware: '', interior: '', note: '' }
+const undecidedCabinets = [cabinet, ...['衣櫃', '床頭櫃', '書櫃', '電視櫃', '餐櫃'].map((name) => ({ ...cabinet, name, widthCm: null }))]
+
 function show(design: Partial<FinalDesign>, todos: CaseClientTodo[] = []) {
   const posts: string[] = []
   vi.stubGlobal(
@@ -18,7 +21,7 @@ function show(design: Partial<FinalDesign>, todos: CaseClientTodo[] = []) {
       if (init?.method === 'POST') {
         posts.push(path)
       }
-      const body = path.endsWith('/final-design') ? { open: [], unsigned: [], settled: [], absent: [], ...design } : path.endsWith('/client-todos') ? todos : path.endsWith('/progress-link') ? { token: 'tok' } : caseData
+      const body = path.endsWith('/final-design') ? { open: [], unsigned: [], settled: [], absent: [], ...design } : path.endsWith('/client-todos') ? todos : path.endsWith('/cabinets') ? { cabinets: undecidedCabinets } : path.endsWith('/progress-link') ? { token: 'tok' } : caseData
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -92,6 +95,14 @@ describe('FinalDesignPage', () => {
     await waitFor(() => expect(posts.filter((path) => path !== '/api/cases/1/progress-link')).toHaveLength(2))
     fireEvent.click(line)
     expect(posts).toHaveLength(3)
+  })
+
+  it('names what a table still leaves undecided', async () => {
+    show({ open: [{ kind: 'cabinets', undecided: 5, leftOpen: true, crew: null }] })
+    const undecided = await screen.findByRole('list', { name: '還沒定的' })
+    expect(undecided).toHaveTextContent('玄關：衣櫃 尺寸')
+    expect(undecided).not.toHaveTextContent('鞋櫃')
+    expect(screen.getByText('其他 1 項').closest('details')).toHaveTextContent('玄關：餐櫃')
   })
 
   it('sends the client page behind the progress link', async () => {

@@ -66,6 +66,13 @@ describe('HandbookPage', () => {
     expect(screen.getByText('會印在最後一頁')).toBeDefined()
   })
 
+  it('does not call an empty book settled', async () => {
+    vi.mocked(spacesApi.get).mockResolvedValue({ ...spaces, spaces: [] })
+    open()
+    await screen.findByText(/還沒有定下來的內容/)
+    expect(screen.queryByText(/都定了/)).toBeNull()
+  })
+
   it('remembers the choices of each reader apart', async () => {
     open()
     await screen.findByRole('article', { name: '封面' })

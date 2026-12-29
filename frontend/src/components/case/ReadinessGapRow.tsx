@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
 import type { Case, ReadinessGap } from '../../api/types.ts'
 import { delayRiskAnchor } from '../../lib/delayRisk.ts'
@@ -83,9 +83,9 @@ function gapAction(caseData: Case, assignmentId: number, gap: ReadinessGap, scre
   }
 }
 
-type GapRowProps = { caseData: Case; assignmentId: number; gap: ReadinessGap; startsOn: string; screen?: string; row?: { title: string; note: string }; onChanged?: () => void; onRemindersOff?: () => Promise<unknown> }
+type GapRowProps = { caseData: Case; assignmentId: number; gap: ReadinessGap; startsOn: string; screen?: string; row?: { title: string; note: string }; children?: ReactNode; onChanged?: () => void; onRemindersOff?: () => Promise<unknown> }
 
-function ReadinessGapRow({ caseData, assignmentId, gap, startsOn, screen, row, onChanged, onRemindersOff }: GapRowProps) {
+function ReadinessGapRow({ caseData, assignmentId, gap, startsOn, screen, row, children, onChanged, onRemindersOff }: GapRowProps) {
   const [share, setShare] = useState<GapShare | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -145,6 +145,7 @@ function ReadinessGapRow({ caseData, assignmentId, gap, startsOn, screen, row, o
           </button>
         )}
       </div>
+      {children}
       {onRemindersOff && gap.kind === 'drawing_missing' && (
         <button type="button" className="button button--quiet button--small" disabled={busy} onClick={() => void attempt(async () => void (await onRemindersOff()))}>
           {drawingsOnLineLabel}

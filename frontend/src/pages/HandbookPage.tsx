@@ -127,7 +127,7 @@ function HandbookDesk({ desk: { caseData, sources, needs, book: opened, studio }
           ))}
         </div>
         {forCrew && <p className="hint">沒有業主姓名和價錢。</p>}
-        <HandbookOpenList open={open} printed={withOpen} />
+        <HandbookOpenList open={open} empty={rooms.length === 0} printed={withOpen} />
         {wide && rooms.length > 0 && <HandbookOptions {...options} />}
       </div>
       <div className="desk__main">

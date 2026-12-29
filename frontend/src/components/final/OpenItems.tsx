@@ -10,6 +10,7 @@ import ReadinessGapRow from '../case/ReadinessGapRow.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import { errorMessage } from '../../api/request.ts'
+import UndecidedRows from './UndecidedRows.tsx'
 
 type Around = { caseData: Case; todos: CaseClientTodo[]; from: ListEntry; onChanged: () => void }
 
@@ -42,6 +43,7 @@ function WaitingRow({ caseData, todo, gap, from, onChanged }: Around & { gap: Op
           提醒
         </LineShareLink>
       </div>
+      <UndecidedRows caseId={caseData.id} gap={gap} />
       <ErrorText message={error} />
     </li>
   )
@@ -69,7 +71,9 @@ function CrewSection({ owner, group: { crew, items }, ...around }: Around & { ow
               screen={gapScreen(caseData.id, gap, from)}
               row={designerRow(gap, todo, caseData.summary)}
               onChanged={onChanged}
-            />
+            >
+              <UndecidedRows caseId={caseData.id} gap={gap} />
+            </ReadinessGapRow>
           )
         })}
       </ul>
