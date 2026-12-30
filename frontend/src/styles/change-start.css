@@ -1,0 +1,21 @@
+.change-photos[hidden] {
+  display: none;
+}
+
+.change-start__more {
+  align-self: flex-start;
+  justify-self: start;
+}
+
+.change-reason {
+  max-height: 40dvh;
+  field-sizing: content;
+}
+
+.change-days {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
+  max-width: 640px;
+}

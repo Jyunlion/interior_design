@@ -36,6 +36,7 @@ type Props = {
   tiles?: ReactNode
   gridClass?: string
   camera?: boolean
+  startTiles?: (onFiles: (files: File[]) => void) => ReactNode
 }
 
 const noPhotos: number[] = []
@@ -97,6 +98,7 @@ function PhotoUploader({
   tiles,
   gridClass = 'photo-grid',
   camera = false,
+  startTiles,
 }: Props) {
   const { carry } = useContext(DimensionsContext)
   const send = upload ?? ((file: File) => photosApi.uploadPhoto(caseId ?? 0, file))
@@ -280,13 +282,17 @@ function PhotoUploader({
     }
   }
 
-  async function handleFiles(event: ChangeEvent<HTMLInputElement>) {
+  function handleFiles(event: ChangeEvent<HTMLInputElement>) {
     const chosen = Array.from(event.target.files ?? [])
     event.target.value = ''
     if (chosen.length > 0) {
-      forgetRemoved()
-      await add(chosen)
+      choose(chosen)
     }
+  }
+
+  function choose(chosen: File[]) {
+    forgetRemoved()
+    void add(chosen)
   }
 
   function add(chosen: File[]) {
@@ -349,11 +355,12 @@ function PhotoUploader({
   }
   const failed = pending.filter((item) => item.status === 'failed').length
   const busy = pending.length - failed
+  const starts = startTiles !== undefined && photoIds.length === 0 && waiting === 0
   const allKept = pending.every((item) => item.kept)
 
   return (
     <div className="stack">
-      <div className={gridClass}>
+      <div className={gridClass} hidden={starts}>
         {tiles}
         {!tiles && photoIds.map((id, index) => (
           <figure key={id} className="photo-grid__item">
@@ -390,7 +397,8 @@ function PhotoUploader({
         ))}
       </div>
       <UndoNotice removal={removal} />
-      {!disabled && !full && (
+      {!disabled && !full && starts && startTiles(choose)}
+      {!disabled && !full && !starts && (
         <div className={camera ? 'photo-sources' : 'stack'}>
           {camera && (
             <label className="button button--secondary photo-sources__camera">
