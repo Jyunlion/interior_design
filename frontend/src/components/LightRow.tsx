@@ -40,6 +40,7 @@ function LightRow({ light, others, spaces, confirmed, shared, rows, onSave, onRe
           undoable={!requested}
           fields={(draft, onChange) => <LightFields value={draft} onChange={onChange} />}
           incomplete={(draft) => !draft.kind.trim()}
+          missing="請選種類，或寫下種類名稱"
           problemOf={(draft) => (lightListed(others, draft) ? '這個空間已經有一樣的燈' : '')}
           onDone={() => rows.close(light.id)}
           onSave={onSave}

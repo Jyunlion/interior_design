@@ -153,7 +153,8 @@ function EstimateEditor({ estimate, budget, budgetText, onSent, onDeleted }: Pro
 
   const shown = clientEstimate(toEstimateInput(withoutUnreadable(draft)))
   const leftOut = leftOutText(draft.lines, edited)
-  const asking = !(areaMilli && houseType) && draft.lines.every((line) => !line.low.trim() && !line.high.trim())
+  const unpriced = draft.lines.every((line) => !line.low.trim() && !line.high.trim())
+  const asking = !(areaMilli && houseType) && unpriced
   const hasAmount = shown.total.high > 0
   const hasManual = draft.lines.some((line) => line.included && line.basis === 'manual')
 
@@ -258,11 +259,13 @@ function EstimateEditor({ estimate, budget, budgetText, onSent, onDeleted }: Pro
             {leftOut && <p className="action-bar__status action-bar__status--due">{leftOut}</p>}
           </>
         }>
-        <span className="action-bar__total estimate-bar">
-          概算{draft.taxRate > 0 ? '（含稅）' : '（未稅）'}
-          <span className="money">{shown.total.low.toLocaleString('en-US')}</span>
-          <span className="money">～{shown.total.high.toLocaleString('en-US')}</span>
-        </span>
+        {!unpriced && (
+          <span className="action-bar__total estimate-bar">
+            概算{draft.taxRate > 0 ? '（含稅）' : '（未稅）'}
+            <span className="money">{shown.total.low.toLocaleString('en-US')}</span>
+            <span className="money">～{shown.total.high.toLocaleString('en-US')}</span>
+          </span>
+        )}
         <button type="button" className="button button--secondary" onClick={togglePreview}>
           {preview ? '編輯' : '預覽'}
         </button>

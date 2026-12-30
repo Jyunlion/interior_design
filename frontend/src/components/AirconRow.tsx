@@ -38,6 +38,7 @@ function AirconRow({ aircon, others, areas, spaces, confirmed, shared, rows, onS
           undoable={!requested}
           fields={(draft, onChange) => <AirconFields value={draft} areas={areas} onChange={onChange} />}
           incomplete={(draft) => !draft.kind.trim()}
+          missing="請選種類，或寫下種類名稱"
           problemOf={(draft) => (airconListed(others, draft) ? '這個空間的同一個位置已經有一台，請換個位置' : '')}
           onDone={() => rows.close(aircon.id)}
           onSave={onSave}

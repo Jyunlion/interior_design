@@ -3,6 +3,7 @@ import type { CabinetInput } from '../api/types.ts'
 import { fitsText, holdsByName, holdsOptions } from '../lib/cabinetHolds.ts'
 import { cabinetDetails, cabinetForms, cabinetKinds, cabinetSizeRules, commonHardware, formByHeight, maxCabinetName, maxCabinetNote, maxCabinetText } from '../lib/cabinets.ts'
 import SizeQuestions from './SizeQuestions.tsx'
+import SpecPart from './SpecPart.tsx'
 import { CabinetFormPicture } from './SpecPictures.tsx'
 import { Chip, Picks, TextField } from './SpecPickers.tsx'
 import { useCmFields } from './useCmFields.ts'
@@ -46,19 +47,21 @@ function CabinetFields({ value, nameRef, onChange }: Props) {
         <input ref={nameRef} className="input" maxLength={maxCabinetName} value={value.name} placeholder="例：鞋櫃、電視櫃、衣櫃" enterKeyHint="done" onChange={(event) => rename(event.target.value)} />
       </label>
       <Picks label="做法" options={cabinetKinds} value={value.kind} onPick={(kind) => onChange({ ...value, kind })} />
-      <div className="cabinet-sizes">
-        {sides.map((side) => (
-          <label key={side} className="field">
-            <span>{cabinetSizeRules[side].label}（cm）</span>
-            <input className="input" {...sizes.inputProps(side)} placeholder={side === 'height' && value.toCeiling ? '到頂' : '未定'} />
-          </label>
-        ))}
-      </div>
-      <SizeQuestions {...sizes.questions} />
-      <label className="checkbox">
-        <input type="checkbox" checked={value.toCeiling} onChange={(event) => resize({ toCeiling: event.target.checked, heightCm: null })} />
-        做到天花板（到頂）
-      </label>
+      <SpecPart name="size">
+        <div className="cabinet-sizes">
+          {sides.map((side) => (
+            <label key={side} className="field">
+              <span>{cabinetSizeRules[side].label}（cm）</span>
+              <input className="input" {...sizes.inputProps(side)} placeholder={side === 'height' && value.toCeiling ? '到頂' : '未定'} />
+            </label>
+          ))}
+        </div>
+        <SizeQuestions {...sizes.questions} />
+        <label className="checkbox">
+          <input type="checkbox" checked={value.toCeiling} onChange={(event) => resize({ toCeiling: event.target.checked, heightCm: null })} />
+          做到天花板（到頂）
+        </label>
+      </SpecPart>
       <Picks label="櫃型" options={cabinetForms} value={value.form} picture={(form) => <CabinetFormPicture form={form} />} onPick={(form) => onChange({ ...value, form })} />
       <p id={holdsId} className="cabinet-label">
         主要放什麼（選填）

@@ -27,6 +27,33 @@ type Props = {
   onDone?: () => void
 }
 
+type SendProps = Pick<Props, 'caseName' | 'clientName' | 'owedBefore' | 'onDone'> & { requested: PaymentMilestone[]; error?: string; lineTone?: SendTone; reveal?: boolean; onSent?: () => void }
+
+export function CombinedPaymentSend({ caseName, clientName, requested, owedBefore = 0, error = '', lineTone, reveal = false, onSent, onDone }: SendProps) {
+  return (
+    <div className="stack">
+      <ErrorText message={error} />
+      <ShareActions
+        reveal={reveal}
+        message={combinedPaymentMessage({ name: caseName, clientName }, requested, owedBefore)}
+        title={`已請款 ${requested.length} 期，共 ${formatMoney(combinedPaymentTotal(requested))}，傳一則給業主`}
+        extra={<p className="muted">{requested.map(installmentLabel).join('、')}</p>}
+        lineLabel={`傳到 LINE：${requested.length} 期請款`}
+        lineTone={lineTone}
+        onShared={() => {
+          requested.forEach(({ shareToken }) => markLinkSent(shareToken))
+          onSent?.()
+        }}
+      />
+      {onDone && (
+        <button type="button" className="button button--quiet button--small" onClick={onDone}>
+          完成
+        </button>
+      )}
+    </div>
+  )
+}
+
 type FormProps = Omit<Props, 'gate'> & { onCancel: () => void; lineTone?: SendTone }
 
 export function CombinedPaymentForm({ caseName, clientName, items, owedBefore = 0, onRequested, onCancel, onDone, lineTone }: FormProps) {
@@ -61,25 +88,7 @@ export function CombinedPaymentForm({ caseName, clientName, items, owedBefore = 
   }
 
   if (requested.length > 0) {
-    return (
-      <div className="stack">
-        <ErrorText message={error} />
-        <ShareActions
-          reveal
-          message={combinedPaymentMessage({ name: caseName, clientName }, requested, owedThen)}
-          title={`已請款 ${requested.length} 期，共 ${formatMoney(combinedPaymentTotal(requested))}，傳一則給業主`}
-          extra={<p className="muted">{requested.map(installmentLabel).join('、')}</p>}
-          lineLabel={`傳到 LINE：${requested.length} 期請款`}
-          lineTone={lineTone}
-          onShared={() => requested.forEach(({ shareToken }) => markLinkSent(shareToken))}
-        />
-        {onDone && (
-          <button type="button" className="button button--quiet button--small" onClick={onDone}>
-            完成
-          </button>
-        )}
-      </div>
-    )
+    return <CombinedPaymentSend reveal caseName={caseName} clientName={clientName} requested={requested} owedBefore={owedThen} error={error} lineTone={lineTone} onDone={onDone} />
   }
 
   return (

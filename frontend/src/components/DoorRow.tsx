@@ -41,6 +41,7 @@ function DoorRow({ door, others, doorways, spaces, confirmed, shared, rows, onSa
           undoable={!requested}
           fields={(draft, onChange) => <DoorFields value={draft} doorways={doorways} listed={others} onChange={onChange} />}
           incomplete={(draft) => !draft.kind.trim()}
+          missing="請選門種，或寫下門種名稱"
           problemOf={(draft) => (doorListed(others, draft) ? '這個空間已經有一樣的門，請改那一項的樘數' : '')}
           onDone={() => rows.close(door.id)}
           onSave={onSave}

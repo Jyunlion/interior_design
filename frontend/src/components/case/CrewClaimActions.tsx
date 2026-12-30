@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { CrewClaim } from '../../api/types.ts'
 import { claimStanding } from '../../lib/claimPay.ts'
 import { crewClaimReply, shortfallReasons } from '../../lib/crewClaimReply.ts'
@@ -6,6 +6,7 @@ import { claimPayee, parseClaimAmount } from '../../lib/crewClaims.ts'
 import { claimExpectedPayHint, expectedPayOnError } from '../../lib/expenses.ts'
 import { todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import ActionBar from '../ActionBar.tsx'
 import ClaimAmountChoice from '../ClaimAmountChoice.tsx'
 import ClaimPay, { type CheckedClaim } from '../ClaimPay.tsx'
 import ErrorText from '../ErrorText.tsx'
@@ -24,10 +25,22 @@ type Mode = 'idle' | 'record' | 'return'
 
 export type ActionableClaim = CheckedClaim & Pick<CrewClaim, 'id' | 'description'>
 
-type ResolveProps = { claim: ActionableClaim; onDone: (updated: CrewClaim) => void; onCancel: () => void; onConflict: (message: string) => void }
+const claimSubject = ({ trade, crewName, claimant }: ActionableClaim) => [trade, claimPayee({ crewName, claimant })].filter(Boolean).join('・')
+
+type ResolveProps = { claim: ActionableClaim; inBar?: boolean; onDone: (updated: CrewClaim) => void; onCancel: () => void; onConflict: (message: string) => void }
 
 function isConflict(failure: unknown): boolean {
   return failure instanceof ApiError && failure.status === 409
+}
+
+function FormButtons({ inBar = false, what, children }: { inBar?: boolean; what: string; children: ReactNode }) {
+  return inBar ? (
+    <ActionBar alone notice={<p className="claim-bar__what">{what}</p>}>
+      {children}
+    </ActionBar>
+  ) : (
+    <div className="button-row">{children}</div>
+  )
 }
 
 function ShortfallReason({ value, onChange }: { value: string; onChange: (reason: string) => void }) {
@@ -51,7 +64,7 @@ function ShortfallReason({ value, onChange }: { value: string; onChange: (reason
   )
 }
 
-function RecordForm({ claim, onDone, onCancel, onConflict }: ResolveProps) {
+function RecordForm({ claim, inBar, onDone, onCancel, onConflict }: ResolveProps) {
   const standing = claimStanding(claim)
   const asksTooMuch = standing !== null && standing.over > 0
   const [amount, setAmount] = useState(asksTooMuch ? '' : String(claim.amount))
@@ -130,20 +143,20 @@ function RecordForm({ claim, onDone, onCancel, onConflict }: ResolveProps) {
       <p className="hint">
         會記成「{claim.trade}」{paid ? '已付款' : '未付款'}支出{over > 0 && `，比議定多 ${unbrokenMoney(over)}`}。
       </p>
-      <ErrorText message={error} />
-      <div className="button-row">
-        <button type="submit" className="button button--primary button--small" disabled={busy}>
-          確定記成支出
-        </button>
-        <button type="button" className="button button--quiet button--small" disabled={busy} onClick={onCancel}>
+      <ErrorText message={error} reveal={inBar} />
+      <FormButtons inBar={inBar} what={`${claimSubject(claim)}${recording === null ? '' : ` ${unbrokenMoney(recording)}`}`}>
+        <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>
           取消
         </button>
-      </div>
+        <button type="submit" className="button button--primary" disabled={busy}>
+          確定記成支出
+        </button>
+      </FormButtons>
     </form>
   )
 }
 
-function ReturnForm({ claim, onDone, onCancel, onConflict }: ResolveProps) {
+function ReturnForm({ claim, inBar, onDone, onCancel, onConflict }: ResolveProps) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -182,14 +195,14 @@ function ReturnForm({ claim, onDone, onCancel, onConflict }: ResolveProps) {
         />
       </label>
       <ErrorText message={error} />
-      <div className="button-row">
-        <button type="submit" className="button button--danger button--small" disabled={busy}>
-          確定退回
-        </button>
-        <button type="button" className="button button--quiet button--small" disabled={busy} onClick={onCancel}>
+      <FormButtons inBar={inBar} what={`退回 ${claimSubject(claim)} ${unbrokenMoney(claim.amount)}`}>
+        <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>
           取消
         </button>
-      </div>
+        <button type="submit" className="button button--danger" disabled={busy}>
+          確定退回
+        </button>
+      </FormButtons>
     </form>
   )
 }
@@ -216,30 +229,35 @@ function TellCrew({ claim, onDone }: { claim: CrewClaim; onDone: () => void }) {
   )
 }
 
-type ActionsProps = { claim: ActionableClaim; onResolved?: (claim: CrewClaim) => void; onChanged: () => void; onConflict: (message: string) => void }
+type ActionsProps = { claim: ActionableClaim; inBar?: boolean; waiting?: boolean; onWorking?: (working: boolean) => void; onResolved?: (claim: CrewClaim) => void; onChanged: () => void; onConflict: (message: string) => void }
 
-function CrewClaimActions({ claim, onResolved, onChanged, onConflict }: ActionsProps) {
+function CrewClaimActions({ claim, inBar, waiting = false, onWorking, onResolved, onChanged, onConflict }: ActionsProps) {
   const [mode, setMode] = useState<Mode>('idle')
+  const show = (next: Mode) => {
+    setMode(next)
+    onWorking?.(next !== 'idle')
+  }
   const [resolved, setResolved] = useState<CrewClaim | null>(null)
   const resolve = (updated: CrewClaim) => {
     setResolved(updated)
+    onWorking?.(false)
     onResolved?.(updated)
   }
   if (resolved) {
     return <TellCrew claim={resolved} onDone={onChanged} />
   }
-  const form = { claim, onDone: resolve, onCancel: () => setMode('idle'), onConflict }
+  const form = { claim, inBar, onDone: resolve, onCancel: () => show('idle'), onConflict }
   return (
     <>
       <ClaimPay claim={claim} />
       {mode === 'record' && <RecordForm {...form} />}
       {mode === 'return' && <ReturnForm {...form} />}
-      {mode === 'idle' && (
+      {mode === 'idle' && !waiting && (
         <div className="button-row">
-          <button type="button" className="button button--primary button--small" onClick={() => setMode('record')}>
+          <button type="button" className="button button--primary button--small" onClick={() => show('record')}>
             記成支出
           </button>
-          <button type="button" className="button button--quiet button--small" onClick={() => setMode('return')}>
+          <button type="button" className="button button--quiet button--small" onClick={() => show('return')}>
             退回
           </button>
         </div>

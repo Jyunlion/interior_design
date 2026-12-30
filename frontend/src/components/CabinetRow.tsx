@@ -40,6 +40,7 @@ function CabinetRow({ cabinet, others, spaces, confirmed, shared, rows, onSave, 
           undoable={!requested}
           fields={(draft, onChange) => <CabinetFields value={draft} onChange={onChange} />}
           incomplete={(draft) => !draft.name.trim()}
+          missing="請填櫃子名稱"
           problemOf={(draft) => (cabinetListed(others, draft) ? '這個空間已經有同名的櫃子' : '')}
           onDone={() => rows.close(cabinet.id)}
           onSave={onSave}

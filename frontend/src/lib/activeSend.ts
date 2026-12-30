@@ -6,7 +6,7 @@ import { paymentShortfall } from './paymentText.ts'
 
 export type SendTone = 'primary' | 'secondary'
 
-export type ActiveSend = { kind: 'request' | 'reply'; id: number } | { kind: 'batch' | 'combined' | 'reminder' }
+export type ActiveSend = { kind: 'request' | 'reply'; id: number } | { kind: 'combined'; ids: number[] } | { kind: 'batch' | 'reminder' }
 
 export function requestSubject(milestone: PaymentMilestone): string {
   return `${installmentLabel(milestone)} ${formatMoney(paymentShortfall(milestone))}`
@@ -19,7 +19,6 @@ export function requestLineLabel(milestone: PaymentMilestone, tone: SendTone): s
   return `${milestone.status === 'overdue' ? '提醒' : '再傳一次'}：${requestSubject(milestone)}`
 }
 
-export function latestUnsentId(milestones: PaymentMilestone[], alreadySent: (id: number) => boolean, today: string): number | undefined {
-  const waiting = milestones.filter(({ id, status, shareToken, requestedAt }) => status === 'requested' && shareToken !== '' && requestedAt !== null && taipeiDay(requestedAt) === today && !alreadySent(id))
-  return waiting.sort((a, b) => Date.parse(b.requestedAt ?? '') - Date.parse(a.requestedAt ?? ''))[0]?.id
+export function unsentToday(milestones: PaymentMilestone[], alreadySent: (id: number) => boolean, today: string): PaymentMilestone[] {
+  return milestones.filter(({ id, status, shareToken, requestedAt }) => status === 'requested' && shareToken !== '' && requestedAt !== null && taipeiDay(requestedAt) === today && !alreadySent(id))
 }

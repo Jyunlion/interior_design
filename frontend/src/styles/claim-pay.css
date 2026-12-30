@@ -31,3 +31,13 @@
 .claim-choice__amount {
   display: block;
 }
+
+.page:has(.case-overview:not([hidden]) .case-claims:not([hidden]) .action-bar--alone) .action-bar:not(.action-bar--alone) {
+  display: none;
+}
+
+.claim-bar__what {
+  max-width: var(--content-width);
+  margin: 0 auto 8px;
+  font-weight: 700;
+}

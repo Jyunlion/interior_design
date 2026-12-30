@@ -1,6 +1,6 @@
 import { casePageApi } from '../api/casePage.ts'
 import { quickApi } from '../api/quick.ts'
-import type { CrewContact } from '../api/types.ts'
+import type { CrewClaim, CrewContact } from '../api/types.ts'
 import { payeeOptions, payeeTrade, type PayeeOption } from './crews.ts'
 import { crewsOnDay } from './crewsOnDay.ts'
 import { quickPayees } from './quickPayees.ts'
@@ -13,6 +13,7 @@ export type PayeeChoices = {
   contacts: CrewContact[]
   onAliasAdded: (contact: CrewContact) => void
   suggested?: string[]
+  claims?: CrewClaim[]
 }
 
 type Known = { caseId: number; day: string; contacts: Loaded<CrewContact[]>; inCase: string[] | null }
@@ -20,6 +21,7 @@ type Known = { caseId: number; day: string; contacts: Loaded<CrewContact[]>; inC
 export function useUsualPayees({ caseId, day, contacts: contactsInfo, inCase }: Known): PayeeChoices {
   const usualInfo = useLoaded('expense-payees', quickApi.listPayees)
   const schedule = useLoaded(`schedule:${caseId}`, () => casePageApi.listCaseSchedule(caseId))
+  const claims = useLoaded(`crew-claims:${caseId}`, () => casePageApi.listCrewClaims(caseId))
   const contacts = contactsInfo.value ?? []
   const usual = usualInfo.value ?? []
   const settled = inCase !== null && [contactsInfo, usualInfo, schedule].every(({ phase }) => phase !== 'loading')
@@ -29,6 +31,7 @@ export function useUsualPayees({ caseId, day, contacts: contactsInfo, inCase }: 
     tradeOf: (payee, trade) => payeeTrade(contacts, payee, trade),
     needs: [contactsInfo],
     contacts,
+    claims: claims.value ?? [],
     onAliasAdded: (updated) => contactsInfo.set(contacts.map((contact) => (contact.id === updated.id ? updated : contact))),
     suggested: settled ? quickPayees({ onSite: crewsOnDay(schedule.value ?? [], day).map(({ crewName }) => crewName), inCase, usual, contacts }) : [],
   }

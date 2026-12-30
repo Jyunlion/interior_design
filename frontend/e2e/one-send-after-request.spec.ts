@@ -71,10 +71,9 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await expect(page.getByRole('link', { name: '傳到 LINE：工程款（木作完工） NT$ 475,833' })).toHaveClass(/button--secondary/)
 
       await page.reload()
-      await expect(page.getByRole('link', { name: feeSend })).toBeVisible()
       await expect(page.locator('a.button--line')).toHaveCount(1)
       await page.goto(`/cases/${caseId}?tab=payments`)
-      await openInLine(page.getByRole('link', { name: feeSend }))
+      await openInLine(page.getByRole('link', { name: '傳到 LINE：2 期請款' }))
       expect(failures).toEqual([])
     })
 
@@ -109,7 +108,7 @@ for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
       await page.getByRole('button', { name: '確定請款 2 期' }).click()
       await expect(page.getByText('設計費（簽約）、工程款（開工款）')).toBeInViewport()
       await expectOnlySend(page, '傳到 LINE：2 期請款')
-      await expect(page.getByRole('link', { name: feeSend })).toBeAttached()
+      await expect(page.getByRole('link', { name: feeSend })).toHaveCount(0)
     })
   })
 }

@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router'
 import type { Case, PaymentMilestone, Payments } from '../../api/types.ts'
-import { tapeRatio } from '../../lib/format.ts'
+import { filledPercent } from '../../lib/format.ts'
 import { whenBillableText } from '../../lib/installmentFold.ts'
 import { lateDaysOf, owedNow, sumAmounts, tapeStages } from '../../lib/paymentStory.ts'
 import InstallmentTape from '../InstallmentTape.tsx'
@@ -51,7 +51,7 @@ function StoryHead({ label, whole, received, total }: { label: string; whole: st
         <Money className="payment-story__received" amount={received} />
       </span>
       <span className="muted">
-        {Math.round(tapeRatio(received, total) * 100)}%／{whole} <Money amount={total} />
+        {filledPercent(received, total)}%／{whole} <Money amount={total} />
       </span>
     </p>
   )

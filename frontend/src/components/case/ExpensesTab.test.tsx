@@ -22,6 +22,28 @@ function jsonResponse(body: unknown, status = 200) {
 const originalScrollIntoView = Element.prototype.scrollIntoView
 
 describe('ExpensesTab', () => {
+  it('asks before recording by hand the pay a crew has already claimed', async () => {
+    const claim = { id: 4, caseId: 7, trade: '水電', crewName: '阿明師傅', claimant: '阿明', amount: 36000, status: 'pending' }
+    const contacts = [{ id: 1, name: '阿明師傅', aliases: ['小明'], trades: ['水電'] }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        return Promise.resolve(jsonResponse(url.endsWith('/crew-claims') ? [{ ...claim, id: 3, amount: 5000, status: 'recorded' }, claim] : url.endsWith('/crew-contacts') ? contacts : []))
+      }),
+    )
+    render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+    fireEvent.click(await screen.findByRole('button', { name: '記一筆支出' }))
+    fireEvent.change(screen.getByLabelText('付給誰'), { target: { value: '小明' } })
+    fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '5000' } })
+    expect(screen.getByRole('button', { name: '記下支出' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '3.6萬' } })
+    expect(await screen.findByRole('link', { name: '去記那筆請款' })).toHaveAttribute('href', '/cases/7?tab=expenses#crew-claims')
+    expect(screen.getByRole('button', { name: '不是同一筆，記下支出' })).toHaveClass('button--secondary')
+    fireEvent.click(screen.getByRole('link', { name: '去記那筆請款' }))
+    expect(screen.queryByLabelText('付給誰')).toBeNull()
+  })
+
   afterEach(() => {
     vi.unstubAllGlobals()
     Element.prototype.scrollIntoView = originalScrollIntoView

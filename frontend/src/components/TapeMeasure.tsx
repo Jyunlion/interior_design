@@ -1,4 +1,4 @@
-import { formatMoney, tapeRatio } from '../lib/format.ts'
+import { filledPercent, formatMoney, tapeRatio } from '../lib/format.ts'
 
 type Props = {
   total: number
@@ -10,7 +10,7 @@ type Props = {
 
 function TapeMeasure({ total, filled, marks = [], label = '已收工程款', totalShown = true }: Props) {
   const ratio = tapeRatio(filled, total)
-  const percent = Math.round(ratio * 100)
+  const percent = filledPercent(filled, total)
   const description = `${label} ${formatMoney(filled)}，合約 ${formatMoney(total)}，${percent}%`
   return (
     <div className="tape">

@@ -7,9 +7,9 @@ import { photoUrl } from '../../api/fileUrls.ts'
 import { designerClaimStatus, shortfallReason, claimStatusBadge, claimStatusLabel } from '../../lib/crewClaimStatus.ts'
 import CrewClaimActions from './CrewClaimActions.tsx'
 
-type ClaimItemProps = { claim: CrewClaim; before?: CrewClaim; resolved?: CrewClaim; onResolved: (claim: CrewClaim) => void; onChanged: () => void; onConflict: (message: string) => void }
+type ClaimItemProps = { claim: CrewClaim; waiting?: boolean; onWorking?: (working: boolean) => void; before?: CrewClaim; resolved?: CrewClaim; onResolved: (claim: CrewClaim) => void; onChanged: () => void; onConflict: (message: string) => void }
 
-function CrewClaimItem({ claim: listed, before, resolved, onResolved, onChanged, onConflict }: ClaimItemProps) {
+function CrewClaimItem({ claim: listed, waiting, onWorking, before, resolved, onResolved, onChanged, onConflict }: ClaimItemProps) {
   const claim = resolved ?? listed
   const status = designerClaimStatus(claim)
   const recorded = claim.expenseAmount ?? claim.amount
@@ -32,7 +32,7 @@ function CrewClaimItem({ claim: listed, before, resolved, onResolved, onChanged,
       {claim.status === 'returned' && claim.resubmitted && <span className="muted">師傅已修改後重送</span>}
       <PhotoLinks ids={claim.photoIds} srcFor={photoUrl} alt="師傅附的請款單據" className="photo-grid--whole" />
       {listed.status === 'pending' && (
-        <CrewClaimActions claim={listed} onResolved={onResolved} onChanged={onChanged} onConflict={onConflict} />
+        <CrewClaimActions inBar waiting={waiting} onWorking={onWorking} claim={listed} onResolved={onResolved} onChanged={onChanged} onConflict={onConflict} />
       )}
     </li>
   )
