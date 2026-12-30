@@ -92,7 +92,7 @@ export function outletPending(outlet: Pick<OutletInput, 'kind' | 'heightCm'> & {
   return Boolean(outlet.checking) || outletMissing(outlet).length > 0
 }
 
-type CountedOutlet = Pick<OutletInput, 'space' | 'kind' | 'quantity'>
+export type CountedOutlet = Pick<OutletInput, 'space' | 'kind' | 'quantity'>
 
 export function outletUnit(kind: string): string {
   return kind.includes('迴路') ? '迴' : '處'

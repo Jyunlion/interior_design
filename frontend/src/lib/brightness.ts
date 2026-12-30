@@ -31,6 +31,10 @@ export function luxRangeOf(space: string): LuxRange {
   return roomRanges.find(([pattern]) => pattern.test(space))?.[1] ?? anyRoom
 }
 
+function enoughBetween([least, most]: LuxRange): LuxRange {
+  return [least * dimMargin, most * brightMargin]
+}
+
 export type Brightness =
   | { state: 'noArea' }
   | { state: 'noWatts'; names: string[] }
@@ -69,7 +73,8 @@ export function brightnessOf(space: string, areaCm2: number, listed: LightInput[
   const useful = (directWatts * directShare + stripWatts * indirectShare) * lumensPerWatt
   const lux = rounded(useful / (areaCm2 / cm2PerSquareMetre), 10)
   const range = luxRangeOf(space)
-  const state = lux < range[0] * dimMargin ? 'dim' : lux > range[1] * brightMargin ? 'bright' : 'enough'
+  const [dimBelow, brightAbove] = enoughBetween(range)
+  const state = lux < dimBelow ? 'dim' : lux > brightAbove ? 'bright' : 'enough'
   return { state, lux, range, directWatts, stripWatts, lumens: rounded((directWatts + stripWatts) * lumensPerWatt, 100), areaCm2 }
 }
 
@@ -80,7 +85,7 @@ export function countForMiddle(space: string, areaCm2: number, watts: number, ot
   return Math.min(Math.max(Math.round((wanted - already) / (watts * directShare)), 1), 30)
 }
 
-export const brightnessLabels: Record<'dim' | 'enough' | 'bright', string> = { dim: '可能偏暗', enough: '大概夠亮', bright: '可能偏亮' }
+export const brightnessLabels: Record<'dim' | 'enough' | 'bright', string> = { dim: '偏暗', enough: '剛好', bright: '偏亮' }
 
 const count = new Intl.NumberFormat('en-US')
 
@@ -88,16 +93,23 @@ function wattsLine(directWatts: number, stripWatts: number): string {
   return [directWatts > 0 && `燈 ${Math.round(directWatts)}W`, stripWatts > 0 && `燈條 ${Math.round(stripWatts)}W`].filter(Boolean).join('、')
 }
 
-export function brightnessBasis(space: string, found: Extract<Brightness, { lux: number }>): string[] {
-  const { lux, range, directWatts, stripWatts, lumens, areaCm2 } = found
-  const share = [directWatts > 0 && '直接照下來的算一半', stripWatts > 0 && '燈條的間接光算四分之一'].filter(Boolean).join('、')
-  return [
-    `面積約 ${(areaCm2 / cm2PerPing).toFixed(1)} 坪（${(areaCm2 / cm2PerSquareMetre).toFixed(1)} 平方公尺），用丈量的長乘寬。`,
-    `${wattsLine(directWatts, stripWatts)}，每瓦約 ${lumensPerWatt} 流明，共約 ${count.format(lumens)} 流明。`,
-    `真正照到地面和桌面的，${share}，平均大約 ${lux} lux；${space}一般抓 ${range[0]} 到 ${range[1]} lux。`,
-    '只是估個大概：沒算自然光、天花高度、牆面顏色和燈的角度，看書、切菜的地方要另外補燈。',
-  ]
+type Judged = Extract<Brightness, { lux: number }>
+
+export function placeOnScale({ state, lux, range }: Pick<Judged, 'state' | 'lux' | 'range'>): number {
+  const [dimBelow, brightAbove] = enoughBetween(range)
+  const part = { dim: [0, dimBelow], enough: [dimBelow, brightAbove], bright: [brightAbove, brightAbove * 2] }[state]
+  const within = Math.min((lux - part[0]) / (part[1] - part[0]), 1)
+  return Math.round(((Object.keys(brightnessLabels).indexOf(state) + within) / 3) * 100)
 }
+
+export function brightnessBasis(space: string, { lux, range, directWatts, stripWatts, lumens, areaCm2 }: Judged): string {
+  return `${space} ${(areaCm2 / cm2PerPing).toFixed(1)} 坪，${wattsLine(directWatts, stripWatts)}，約 ${count.format(lumens)} 流明，平均約 ${lux} lux；${space}一般抓 ${range[0]} 到 ${range[1]} lux。`
+}
+
+export const brightnessMethod = [
+  `面積用丈量的長乘寬，每瓦約 ${lumensPerWatt} 流明；直接照下來的光算一半照到地面和桌面，燈條的間接光算四分之一。`,
+  '只是估個大概：沒算自然光、天花高度、牆面顏色和燈的角度，看書、切菜的地方要另外補燈。',
+]
 
 export function spaceOf(spaces: LightSpace[], written: string): LightSpace | undefined {
   return spaces.find(({ names, name }) => [name, ...names].some((known) => foldText(known) === foldText(written)))

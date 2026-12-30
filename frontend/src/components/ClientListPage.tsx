@@ -55,7 +55,7 @@ type Props<S, I, L> = {
   backTo: (caseId: number) => string
   calls: ListCalls<S>
   itemsOf: (list: S) => I[]
-  summary: (items: I[]) => string
+  summary: (items: I[]) => ReactNode
   gaps: (items: I[]) => SheetGap[]
   countOf: (items: I[]) => string
   shared?: (items: I[]) => SharedSpecs
@@ -75,6 +75,7 @@ type Props<S, I, L> = {
   crew?: { news: ListCrews; redo: string; held: boolean }
   quote?: (list: S) => ReactNode
   spaceNote?: (space: string, list: S) => ReactNode
+  footnote?: (list: S) => ReactNode
   extraNotices?: (list: S, run: RunChange<S>) => SheetNotice[]
 }
 
@@ -344,6 +345,7 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
             )}
           </SpaceSection>
         ))}
+        {props.footnote?.(list)}
         <ClientListConfirmations confirmations={list.confirmations} version={props.version} />
         {props.question}
       </div>
