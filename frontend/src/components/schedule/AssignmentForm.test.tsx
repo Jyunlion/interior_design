@@ -69,7 +69,7 @@ describe('AssignmentForm', () => {
     fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
     await vi.waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0]).toMatchObject({ trade: '水電', crewName: '阿明', crewPhone: '0912-345-678', startsOn: '2027-01-07', endsOn: '2027-01-09', agreedPay: null, dayRate: null })
-    expect(screen.getByRole('group', { name: '哪個工種' })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: '哪個工種' })).toBeInTheDocument()
   })
 
   it('shows on the calendar who else is on site, where the crew is booked and the days off', async () => {
