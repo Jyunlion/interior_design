@@ -122,6 +122,35 @@ describe('MeetingsTab', () => {
     await waitFor(() => expect(screen.getByText('還沒有會議紀錄')).toBeVisible())
   })
 
+  it('makes saving the visit the one button at the bottom until it is saved, and then offers a meeting note again', async () => {
+    const posted: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push(String(input))
+          return Promise.resolve(jsonResponse({ id: 1, caseId: 7, startsOn: '2099-01-02', startsAt: '', title: '見面', place: '', note: '', agreed: false, reply: null }, 201))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/appointments') ? { appointments: [], progressToken: '' } : []))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/7?tab=visits&visit=meet']}>
+        <MeetingsTab caseData={{ ...caseData, summary: { confirmedQuoteTotal: 0 } } as Case} />
+      </MemoryRouter>,
+    )
+    await screen.findByText('還沒有會議紀錄')
+    const primary = () => [...document.querySelectorAll('.button--primary')].map(({ textContent }) => textContent)
+    expect(primary()).toEqual(['加入行程'])
+    expect(document.querySelector('.action-bar')).toHaveTextContent('取消加入行程')
+    fireEvent.click(screen.getByRole('button', { name: '加入行程' }))
+    await waitFor(() => expect(primary()).toEqual(['新增會議紀錄']))
+    expect(posted).toEqual(['/api/cases/7/appointments'])
+
+    fireEvent.click(screen.getByRole('button', { name: '新增會議紀錄' }))
+    expect(primary()).toEqual(['儲存'])
+  })
+
   it('starts with the next meeting and reminds of several notes in one message', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))

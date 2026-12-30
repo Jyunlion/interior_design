@@ -125,12 +125,25 @@ export function hasUnstarted({ absent }: Pick<FinalDesign, 'absent'>): boolean {
   return absent.some((kind) => startableKinds.includes(kind))
 }
 
+const tablesInOrder: FinalKind[] = ['outlets', 'cabinets', 'selections', 'lights', 'doors', 'aircons']
+
+export function firstTableToDo({ absent }: Pick<FinalDesign, 'absent'>): FinalKind | undefined {
+  return tablesInOrder.find((kind) => absent.includes(kind))
+}
+
+function noTableStarted({ absent }: Pick<FinalDesign, 'absent'>): boolean {
+  return tablesInOrder.every((kind) => absent.includes(kind))
+}
+
 export function finalHeadline({ open, settled, unsigned, absent, needsLeft = [] }: FinalDesign): string {
   if (open.length > 0) {
     return `還有 ${open.length} 件沒定`
   }
   if (needsLeft.length > 0) {
     return `還有 ${needsLeft.length} 項需求沒著落`
+  }
+  if (noTableStarted({ absent })) {
+    return '插座、櫃體和選材還沒開始'
   }
   if (settled.length === 0) {
     return unsigned.length > 0 ? '還沒有業主確認過的內容' : '還沒有要定案的內容'

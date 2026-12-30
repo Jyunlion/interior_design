@@ -12,7 +12,7 @@ const waitingTodo = (kind: CaseClientTodo['kind'], targetId: number, title: stri
 const cabinet = { space: '玄關', name: '鞋櫃', kind: '系統櫃', form: '高櫃', widthCm: 120, depthCm: 35, heightCm: null, toCeiling: true, door: '', board: '', hardware: '', interior: '', note: '' }
 const undecidedCabinets = [cabinet, ...['衣櫃', '床頭櫃', '書櫃', '電視櫃', '餐櫃'].map((name) => ({ ...cabinet, name, widthCm: null }))]
 
-function show(design: Partial<FinalDesign>, todos: CaseClientTodo[] = []) {
+function show(design: Partial<FinalDesign>, todos: CaseClientTodo[] = [], change: object = {}) {
   const posts: string[] = []
   vi.stubGlobal(
     'fetch',
@@ -21,7 +21,7 @@ function show(design: Partial<FinalDesign>, todos: CaseClientTodo[] = []) {
       if (init?.method === 'POST') {
         posts.push(path)
       }
-      const body = path.endsWith('/final-design') ? { open: [], unsigned: [], settled: [], absent: [], ...design } : path.endsWith('/client-todos') ? todos : path.endsWith('/cabinets') ? { cabinets: undecidedCabinets } : path.endsWith('/progress-link') ? { token: 'tok' } : caseData
+      const body = path.endsWith('/final-design') ? { open: [], unsigned: [], settled: [], absent: [], ...design } : path.endsWith('/client-todos') ? todos : path.endsWith('/cabinets') ? { cabinets: undecidedCabinets } : path.endsWith('/progress-link') ? { token: 'tok' } : { ...caseData, ...change }
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -38,6 +38,27 @@ function show(design: Partial<FinalDesign>, todos: CaseClientTodo[] = []) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('FinalDesignPage', () => {
+  const choosing = { designStage: { next: 'choices', steps: [] } }
+  const quoteOnly = [{ kind: 'quote' as const, records: [{ id: 5, title: '報價單', version: 1, ...signed }] }]
+  const primary = () => [...document.querySelectorAll('.button--primary')].map(({ textContent }) => textContent)
+
+  it('puts the first table to do in front while the design stage is choosing, and names it only once', async () => {
+    show({ settled: quoteOnly, absent: ['needs', 'selections', 'outlets', 'lights', 'cabinets', 'doors', 'aircons'] }, [], choosing)
+    expect(await screen.findByRole('heading', { name: '插座、櫃體和選材還沒開始' })).toBeInTheDocument()
+    expect(primary()).toEqual(['先定開關插座表 ›'])
+    expect(screen.getByRole('link', { name: /開關插座表/ })).toHaveAttribute('href', '/cases/1/outlets?from=schedule&via=final')
+    expect(screen.getByRole('region', { name: '還沒開始' })).toHaveTextContent('還沒開始需求清單燈具表櫃體表室內門表冷氣配置表')
+  })
+
+  it.each([
+    ['a table is waiting for her', { open: [{ kind: 'outlets' as const, crew: null }], absent: ['cabinets' as const] }, choosing],
+    ['the design stage has moved on', { absent: ['cabinets' as const] }, {}],
+  ])('does not push another table when %s', async (_, design, change) => {
+    show({ settled: quoteOnly, ...design }, [], change)
+    expect(await screen.findByRole('link', { name: '櫃體表' })).toHaveClass('chip-link')
+    expect(primary()).not.toContain('先定櫃體表 ›')
+  })
+
   it('lists what the client must have that landed nowhere, without holding anything back', async () => {
     show({ settled: [{ kind: 'needs', records: [{ id: 0, title: '', ...signed }] }], needsLeft: [{ id: 4, space: '主臥', text: '衣服要掛得下', lost: true }], needsUnlinked: 2 })
     const section = within(await screen.findByRole('region', { name: /業主一定要的，還沒著落/ }))
