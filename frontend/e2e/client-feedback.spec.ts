@@ -48,16 +48,15 @@ test('client leaves completion feedback after acceptance and the designer sees t
     await clientPage.setViewportSize(viewport)
   })
 
-  await test.step('the client reports a repair by photo, room and one sentence', async () => {
+  await test.step('the client reports a repair by photo and room, without a word', async () => {
     await clientPage.getByRole('button', { name: '我要報修' }).click()
     await clientPage.getByLabel('拍照或選照片').setInputFiles({ name: 'leak.png', mimeType: 'image/png', buffer: await clientPage.screenshot() })
     await clientPage.getByRole('button', { name: '廚房', exact: true }).click()
-    await clientPage.getByLabel('發生什麼狀況').fill('水槽下方漏水')
+    await expect(clientPage.getByLabel('發生什麼狀況（選填）')).toHaveValue('')
     await expect(clientPage.getByText('署名 簡美玲')).toBeVisible()
     await clientPage.getByRole('button', { name: '送出報修' }).click()
-    const repairs = clientPage.locator('.group__item').filter({ hasText: '水槽下方漏水' })
-    await expect(repairs.getByText('廚房')).toBeVisible()
-    await expect(repairs.getByText('已收到')).toBeVisible()
+    const repairs = clientPage.locator('.group__item').filter({ hasText: '廚房' }).filter({ hasText: '已收到' })
+    await expect(repairs).toHaveCount(1)
     await expect(repairs.getByRole('img')).toBeVisible()
   })
 

@@ -445,12 +445,12 @@ describe('CaseDetailPage', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('業主已回報匯款，待確認（2 筆）')).toBeInTheDocument()
+    expect(await screen.findByText('業主已回報匯款，等你確認（2 筆）')).toBeInTheDocument()
     const paymentsTab = screen.getByRole('tab', { name: /帳務/ })
-    expect(paymentsTab).toContainElement(screen.getByLabelText('先處理：業主已回報匯款，待確認（2 筆）'))
+    expect(paymentsTab).toContainElement(screen.getByLabelText('先處理：業主已回報匯款，等你確認（2 筆）'))
     fireEvent.click(screen.getByRole('button', { name: /^業主已回報匯款/ }))
     expect(paymentsTab).toHaveAttribute('aria-selected', 'true')
-    expect(screen.queryByText('業主已回報匯款，待確認（2 筆）')).not.toBeInTheDocument()
+    expect(screen.queryByText('業主已回報匯款，等你確認（2 筆）')).not.toBeInTheDocument()
   })
 
   it('folds a busy case down to the three most urgent alerts, says how many of the rest are urgent, and opens them on demand', async () => {
@@ -500,7 +500,7 @@ describe('CaseDetailPage', () => {
 
       fireEvent.click(more)
       expect(titles()).toHaveLength(11)
-      expect(titles().slice(3)).toEqual(['業主已回報匯款，待確認', '等業主簽變更單', '請款逾期未付 1 筆', '溢收 NT$ 3,000 待退', '師傅請款 1 筆', '等業主確認報價', '此案需申請室內裝修許可，還沒送審。取得施工許可前不可開工。', '追加減已超過原報價 20%'])
+      expect(titles().slice(3)).toEqual(['業主已回報匯款，等你確認', '等業主簽變更單', '請款逾期未付 1 筆', '溢收 NT$ 3,000 待退', '師傅請款 1 筆', '等業主確認報價', '此案需申請室內裝修許可，還沒送審。取得施工許可前不可開工。', '追加減已超過原報價 20%'])
 
       fireEvent.click(within(alerts).getByRole('button', { name: /^PVC 管/ }))
       const requests = screen.getByRole('region', { name: '師傅要的東西' })

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import type { ConstructionContract, ConstructionContractInput, ContractFacts, ContractParty } from '../api/types.ts'
 import type { BlankSlot } from '../lib/contractChecks.ts'
-import { delayPenalty, installmentMoment, perMilleText, workDaysText } from '../lib/contracts.ts'
+import { delayPenalty, perMilleText, workDaysText } from '../lib/contracts.ts'
 import { fullDate } from '../lib/dateText.ts'
 import { formatDate } from '../lib/format.ts'
 import Money from './Money.tsx'
+import PaymentStages from './PaymentStages.tsx'
 import '../styles/contract.css'
 
 const notAgreed = '未約定'
@@ -113,22 +114,7 @@ function ContractSheet({ contract, quoteLink, draft }: Props) {
       <ContractKeyFacts facts={facts} terms={contract} draft={draft} />
       <section className="stack" aria-labelledby="contract-payments-title">
         <h2 id="contract-payments-title">付款方式</h2>
-        <ol className="group">
-          {facts.installments.map((installment, index) => {
-            const moment = installmentMoment(installment)
-            return (
-              <li key={`${installment.name}-${index}`} className="group__link">
-                <span className="group__main">
-                  <span className="group__title">{installment.name}</span>
-                  {moment && <span className="muted">{moment}</span>}
-                </span>
-                <span className="group__aside">
-                  <Money amount={installment.amount} />
-                </span>
-              </li>
-            )
-          })}
-        </ol>
+        <PaymentStages installments={facts.installments} />
         {draft?.blank('payments')}
         {draft ? draft.payDays : <p className="muted">設計師請款後 {payDays} 天內付款。</p>}
       </section>

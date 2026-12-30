@@ -11,7 +11,6 @@ const labels: Record<string, string> = {
   partial: '部分收款',
   overdue: '逾期未付',
   paid: '已收款',
-  open: '處理中',
   handled: '已處理',
   received: '已收到',
   converted: '已轉變更單',

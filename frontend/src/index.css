@@ -3228,10 +3228,6 @@ html {
   margin: 0;
 }
 
-.peer-margin--about {
-  grid-column: 1 / -1;
-}
-
 .peer-section {
   border-top: 1px solid var(--rule);
 }

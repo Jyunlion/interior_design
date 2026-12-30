@@ -23,6 +23,11 @@ const shapes = {
   issues: 'M3.5 4.5h17v12h-9l-4.3 4v-4H3.5zM12 7.8v3.4M12 13.4v.1',
   report: 'M5 5h14v16H5zM9 3h6v4H9zM8.8 14l2.3 2.3 4.3-4.8',
   order: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3',
+  change: 'M5 3.5h9.5L19 8v12.5H5zM14.5 3.5V8H19M9 10v4M7 12h4M12.5 17h4',
+  receipt: 'M5.5 3.5h13v17l-2.2-1.6-2.1 1.6-2.2-1.6-2.2 1.6-2.1-1.6-2.2 1.6zM9 8.5h6M9 12.5h6',
+  schedule: 'M3.8 5.5h16.4v14.7H3.8zM8 3v4M16 3v4M3.8 10h16.4M7.5 13.5h5M11.5 16.8h5',
+  designFee: 'M4 20l1-4.5L16.2 4.3l3.5 3.5L8.5 19zM14 6.5l3.5 3.5M13 20h7',
+  meeting: 'M3.5 4.5h12v8.5H8.3l-2.8 2.7V13h-2zM18 9h2.5v8h-2v2.7L15.7 17H10v-1.5',
 } as const
 
 export type CrewShape = keyof typeof shapes

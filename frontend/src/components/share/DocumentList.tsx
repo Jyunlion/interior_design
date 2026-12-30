@@ -12,6 +12,7 @@ function DocumentList({ token, documents, heading = '圖面與合約', showTrade
   if (documents.length === 0) {
     return null
   }
+  const opensInPage = !thumbs || revisions !== 'none'
   return (
     <>
       {heading && <h2>{heading}</h2>}
@@ -20,7 +21,7 @@ function DocumentList({ token, documents, heading = '圖面與合約', showTrade
           <li key={document.id} className={`group__item${thumbs ? ' drawing-with-thumb' : ''}`}>
             {thumbs && <DrawingPreview token={token} documentId={document.id} contentType={document.contentType} preview={document.preview} className="own-drawing__preview" />}
             <div className="row">
-              <DrawingLink token={token} documentId={document.id} contentType={thumbs ? undefined : document.contentType} title={document.title} />
+              <DrawingLink token={token} documentId={document.id} contentType={opensInPage ? document.contentType : undefined} title={document.title} />
               <span className="muted">
                 {categoryLabel(document.category)}・第 {document.version} 版
               </span>

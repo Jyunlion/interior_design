@@ -25,7 +25,7 @@ import { caseCounts, type CaseCounts } from '../lib/homeTasks.ts'
 import { answeredIntakeIds } from '../lib/leads.ts'
 import { lazyPage } from '../lib/lazyPage.ts'
 import { realCases } from '../lib/realCases.ts'
-import { splitListed } from '../lib/recentActivity.ts'
+import { recentReplies, splitListed } from '../lib/recentActivity.ts'
 import { endRound } from '../lib/taskRound.ts'
 import { useActivity } from '../lib/useActivity.ts'
 import { useHomeTasks } from '../lib/useHomeTasks.ts'
@@ -169,7 +169,7 @@ function CaseListPage() {
             <TomorrowReminders />
           </Suspense>
         )}
-        {showHomeWidgets && <RecentActivity activities={replies.others} />}
+        {showHomeWidgets && <RecentActivity activities={recentReplies(replies)} />}
       </div>
       <div className="desk__main home-cases">
         {showHomeWidgets && own.length > 0 && (

@@ -310,7 +310,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   designSteps: '設計步驟到期',
   selectionsToOrder: '選材該下訂',
   overduePayments: '請款逾期',
-  transferReports: '業主已回報匯款，待確認',
+  transferReports: '業主已回報匯款，等你確認',
   clientLate: '業主的期限到了',
   crewRequests: '師傅要的東西',
   crewReports: '師傅沒回報完工',

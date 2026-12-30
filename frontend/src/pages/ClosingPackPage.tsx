@@ -178,7 +178,7 @@ function ClosingPackPage() {
       {progress.documents.length > 0 && (
         <section className="stack closing-pack__section" aria-labelledby="closing-documents">
           <h2 id="closing-documents">最終圖面與合約</h2>
-          <DocumentList token={token} documents={progress.documents} heading="" revisions="note" />
+          <DocumentList token={token} documents={progress.documents} heading="" thumbs revisions="note" />
         </section>
       )}
       <section className="stack closing-pack__section" aria-labelledby="closing-payments">

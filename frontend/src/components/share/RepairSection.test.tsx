@@ -52,6 +52,25 @@ describe('repair form', () => {
     await waitFor(() => expect(report).toHaveBeenCalledWith('tok', { location: '後陽台', description: '排水孔堵住', name: '王先生', photoIds: [] }))
   })
 
+  it('sends a photo and a room without a word', async () => {
+    vi.spyOn(shareApi, 'uploadSharePhoto').mockResolvedValue({ id: 9 } as never)
+    const report = vi.spyOn(shareApi, 'reportRepair').mockResolvedValue({} as ShareView)
+    renderForm('王先生')
+    const send = () => screen.getByRole('button', { name: '送出報修' })
+    fireEvent.change(screen.getByLabelText('拍照或選照片'), { target: { files: [new File(['x'], 'leak.jpg', { type: 'image/jpeg' })] } })
+    await waitFor(() => expect(send()).toBeEnabled())
+    expect(await screen.findByAltText('報修照片')).toBeInTheDocument()
+    fireEvent.click(send())
+    expect(screen.getByLabelText('發生什麼狀況')).toHaveAccessibleDescription('請選哪個空間，或寫一句發生什麼狀況')
+    expect(report).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '廚房' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('發生什麼狀況（選填）')).toHaveValue('')
+    expect(send()).toHaveClass('button--primary')
+    fireEvent.click(send())
+    await waitFor(() => expect(report).toHaveBeenCalledWith('tok', { location: '廚房', description: '', name: '王先生', photoIds: [9] }))
+  })
+
   it('shrinks the tile to a small button after the first photo and stops at five', async () => {
     let next = 0
     vi.spyOn(shareApi, 'uploadSharePhoto').mockImplementation(() => Promise.resolve({ id: ++next }) as never)
@@ -82,7 +101,7 @@ describe('repair form', () => {
   it('says what is missing beside the field', () => {
     renderForm()
     fireEvent.click(screen.getByRole('button', { name: '送出報修' }))
-    expect(screen.getByLabelText('發生什麼狀況')).toHaveAccessibleDescription('請寫一句發生什麼狀況')
+    expect(screen.getByLabelText('發生什麼狀況')).toHaveAccessibleDescription('請寫一句發生什麼狀況，或拍照再選空間')
     write('漏水')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '送出報修' }))

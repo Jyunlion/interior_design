@@ -62,7 +62,6 @@ test('a hidden leak reported on site becomes a change order the client signs bef
   const signPath = await test.step('designer finds it on the home page and sends a change order', async () => {
     await openHome(page)
     await expect(homeTask(page, caseName, '師傅停下來等你回覆 1 件')).toBeVisible()
-    await expect(page.getByText(`${crewName} 回報 水電現場問題`)).toHaveCount(0)
     await page.goto(`/cases/${caseId}?tab=schedule#crew-issues`)
     await expect(reports.getByText('停下來等你', { exact: true })).toBeVisible()
     await reports.getByRole('button', { name: /^更多/ }).click()

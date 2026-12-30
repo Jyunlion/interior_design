@@ -85,7 +85,9 @@ func shownToClient(todos []clientTodo) []clientTodo {
 }
 
 func waitingForClient(todos []clientTodo) []clientTodo {
-	return slices.DeleteFunc(todos, func(todo clientTodo) bool { return todo.Asked || todo.Revising || todo.clientOnly })
+	return slices.DeleteFunc(todos, func(todo clientTodo) bool {
+		return todo.Asked || todo.Revising || todo.clientOnly || todo.TransferReported
+	})
 }
 
 func (view shareView) hasUnsentList() bool {

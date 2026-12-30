@@ -8,18 +8,21 @@ import ItemsTable from '../ItemsTable.tsx'
 import Money from '../Money.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import StatusBadge from '../StatusBadge.tsx'
+import CrewIcon, { type CrewShape } from './CrewIcon.tsx'
 import DocumentList from './DocumentList.tsx'
+import PeerMoneyTape from './PeerMoneyTape.tsx'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
 
 type Props = { token: string; peer: PeerCase }
 
-function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+function Section({ title, count, icon, children }: { title: string; count: number; icon: CrewShape; children: ReactNode }) {
   if (count === 0) {
     return null
   }
   return (
     <details className="peer-section">
-      <summary>
+      <summary className="peer-section__summary">
+        <CrewIcon shape={icon} />
         {title}（{count}）
       </summary>
       {children}
@@ -103,27 +106,9 @@ function PeerView({ token, peer }: Props) {
       </dl>
       {c.notes && <p className="pre-wrap">{c.notes}</p>}
       {c.siteRules && <p className="pre-wrap muted">工地規範：{c.siteRules}</p>}
-      <dl className="money-card__summary">
-        <div>
-          <dt>合約金額</dt>
-          <dd>
-            <Money amount={c.summary.contractTotal} />
-          </dd>
-        </div>
-        <div>
-          <dt>已收款</dt>
-          <dd>
-            <Money amount={c.summary.paidTotal} />
-          </dd>
-        </div>
-        <div>
-          <dt>支出</dt>
-          <dd>
-            <Money amount={expenseTotal} />
-          </dd>
-        </div>
+      <PeerMoneyTape contract={c.summary.contractTotal} received={c.summary.paidTotal} spent={expenseTotal}>
         {(c.acceptedAt || c.archivedAt) && (
-          <div className={complete ? undefined : 'peer-margin--about'}>
+          <div className="peer-tape__margin">
             <dt>{complete ? withPercent('實際毛利', margin) : unfinishedMarginLabel}</dt>
             <dd>
               {!complete && '約 '}
@@ -131,8 +116,8 @@ function PeerView({ token, peer }: Props) {
             </dd>
           </div>
         )}
-      </dl>
-      <Section title="報價單" count={peer.quotes.length}>
+      </PeerMoneyTape>
+      <Section icon="order" title="報價單" count={peer.quotes.length}>
         {peer.quotes.map((quote) => (
           <div key={quote.id} className="stack peer-doc">
             <div className="row">
@@ -144,7 +129,7 @@ function PeerView({ token, peer }: Props) {
           </div>
         ))}
       </Section>
-      <Section title="變更單" count={peer.changeOrders.length}>
+      <Section icon="change" title="變更單" count={peer.changeOrders.length}>
         {peer.changeOrders.map((order) => (
           <div key={order.id} className="stack peer-doc">
             <div className="row">
@@ -160,13 +145,13 @@ function PeerView({ token, peer }: Props) {
           </div>
         ))}
       </Section>
-      <Section title="工程請款" count={peer.payments.length}>
+      <Section icon="claims" title="工程請款" count={peer.payments.length}>
         <MilestoneList milestones={peer.payments} />
       </Section>
-      <Section title="設計費" count={peer.designFees.length}>
+      <Section icon="designFee" title="設計費" count={peer.designFees.length}>
         <MilestoneList milestones={peer.designFees} />
       </Section>
-      <Section title="支出" count={peer.expenses.length}>
+      <Section icon="receipt" title="支出" count={peer.expenses.length}>
         <ul className="group">
           {peer.expenses.map((expense) => (
             <li key={expense.id} className="group__item">
@@ -185,7 +170,7 @@ function PeerView({ token, peer }: Props) {
           ))}
         </ul>
       </Section>
-      <Section title="工班排程" count={peer.schedule.length}>
+      <Section icon="schedule" title="工班排程" count={peer.schedule.length}>
         <ul className="group">
           {peer.schedule.map((assignment) => (
             <li key={assignment.id} className="group__item">
@@ -204,7 +189,7 @@ function PeerView({ token, peer }: Props) {
           ))}
         </ul>
       </Section>
-      <Section title="施工日誌" count={peer.siteLogs.length}>
+      <Section icon="photos" title="施工日誌" count={peer.siteLogs.length}>
         <ul className="group">
           {peer.siteLogs.map((log) => (
             <li key={log.id} className="group__item">
@@ -215,7 +200,7 @@ function PeerView({ token, peer }: Props) {
           ))}
         </ul>
       </Section>
-      <Section title="選材" count={peer.selections.length}>
+      <Section icon="selections" title="選材" count={peer.selections.length}>
         <ul className="group">
           {peer.selections.map((selection) => (
             <li key={selection.id} className="group__item">
@@ -231,7 +216,7 @@ function PeerView({ token, peer }: Props) {
           ))}
         </ul>
       </Section>
-      <Section title="驗收缺失" count={peer.punchItems.length}>
+      <Section icon="punch" title="驗收缺失" count={peer.punchItems.length}>
         <ul className="group">
           {peer.punchItems.map((punch) => (
             <li key={punch.id} className="group__item">
@@ -247,7 +232,7 @@ function PeerView({ token, peer }: Props) {
           ))}
         </ul>
       </Section>
-      <Section title="會議紀錄" count={peer.meetings.length}>
+      <Section icon="meeting" title="會議紀錄" count={peer.meetings.length}>
         <ul className="group">
           {peer.meetings.map((meeting) => (
             <li key={meeting.id} className="group__item">
@@ -260,7 +245,7 @@ function PeerView({ token, peer }: Props) {
           ))}
         </ul>
       </Section>
-      {documents.length > 0 && <DocumentList token={token} documents={documents} revisions="note" />}
+      {documents.length > 0 && <DocumentList token={token} documents={documents} thumbs revisions="note" />}
     </section>
   )
 }
