@@ -157,7 +157,7 @@ test('5% business tax flows from quote through milestones and change order into 
     await expect(clientPage.getByRole('region', { name: '匯款帳號' })).toHaveCount(0)
     await expect(clientPage.locator('.statement')).toBeHidden()
     await page.reload()
-    await expect(page.locator('.settlement-summary__result')).toHaveText('業主已付清NT$ 96,600')
+    await expect(page.locator('.settlement-summary__result')).toHaveText('業主已付清，一共付了NT$ 96,600')
     await expect(page.getByRole('button', { name: /產生第/ })).toHaveCount(0)
   })
 

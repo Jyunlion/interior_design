@@ -229,11 +229,18 @@ function reportedTotal(money: ShareMoney): number {
   return dueNow(money).billed.reduce((sum, line) => sum + outstanding(line) - stillDue(line), 0)
 }
 
+function paidUpText({ contractReady, paidTotal, retentionHeld }: ShareMoney): string {
+  if (!contractReady || paidTotal <= 0) {
+    return ''
+  }
+  return retentionHeld > 0 ? `已付清，保留款 ${formatMoney(retentionHeld)} 之後再付` : '已付清'
+}
+
 function moneySummary(money: ShareMoney): string {
   const others = money.designFees.remaining + money.advances.remaining
   const remaining = others + (money.contractReady ? money.construction.remaining : 0)
   if (remaining === 0) {
-    return ''
+    return paidUpText(money)
   }
   const reported = reportedTotal(money)
   if (reported >= remaining) {

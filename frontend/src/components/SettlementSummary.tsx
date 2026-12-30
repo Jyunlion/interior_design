@@ -30,7 +30,7 @@ function SettlementSummary({ settlement, refunds = [], result, settled = false, 
     { label: '代墊款尚餘', amount: settlement.advanceBalance ?? 0 },
   ].filter(({ amount }) => amount > 0)
   return (
-    <section className={`card stack settlement-summary${settled ? ' settlement-summary--settled' : ''}`} aria-label="結算">
+    <section className={`card stack settlement-summary${settled ? ' settlement-summary--settled' : ''}`} aria-label={result.label}>
       <p className="settlement-summary__result">
         {result.label}
         <Money amount={result.amount} />

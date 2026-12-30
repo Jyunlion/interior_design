@@ -77,7 +77,7 @@ test('designer refunds an overpayment in two steps, both share views follow, and
     await expect(designerRows.filter({ hasText: '尚未退還' })).toHaveCount(0)
     await clientPage.reload()
     await expect(clientRows.filter({ hasText: '已退款' })).toHaveCount(2)
-    await expect(clientRows.filter({ hasText: '溢收已全數退還' })).toBeVisible()
+    await expect(clientPage.locator('.settlement-summary__result')).toContainText('溢收已全數退還')
     await expect(clientRows.filter({ hasText: '尚未退還' })).toHaveCount(0)
     await page.goto(`/cases/${caseId}`)
     await expect(page.locator('.case-status .tape__legend')).toContainText('已收 NT$ 90,000')
