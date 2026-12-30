@@ -25,7 +25,7 @@ const usualReason = ({ moved, workCalendar }: CrewShiftPlan) => shiftReason(move
 
 const whoOf = ({ trade, crewName }: Pick<CrewShiftVisit, 'trade' | 'crewName'>) => [trade, crewName].filter(Boolean).join('・')
 
-function ShiftPlan({ target: { visit, dates, crewName, edited }, today, typing, onShifted }: Props) {
+function ShiftPlan({ target: { visit, dates, crewName, edited, changeOrderId }, today, typing, onShifted }: Props) {
   const [picked, setPicked] = useState<number[]>()
   const [attempt, setAttempt] = useState(0)
   const [plan, setPlan] = useState<CrewShiftPlan | null>(null)
@@ -79,6 +79,7 @@ function ShiftPlan({ target: { visit, dates, crewName, edited }, today, typing, 
         finishReason: moving?.reason.trim() ?? '',
         reason: usualReason(current),
         visit: edited ?? null,
+        ...(changeOrderId !== undefined && { changeOrderId }),
       })
       onShifted(notice)
     } catch (failure) {

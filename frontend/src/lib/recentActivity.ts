@@ -43,7 +43,7 @@ const listedAbove: ListedKinds[] = [
   { kinds: ['selections_rejected'], waiting: (s) => (s.selectionsToRedo ?? 0) + optionsToRedo(s) },
   { kinds: ['needs_change_asked', 'outlets_change_asked', 'cabinets_change_asked', 'lights_change_asked', 'doors_change_asked', 'aircons_change_asked'], waiting: (s) => s.listsAsked?.length },
   { kinds: ['proposal_change_asked'], waiting: (s) => s.proposalsAsked?.length },
-  { kinds: ['change_order_approved', 'change_order_rejected'], waiting: (s) => s.crewResultsToTell?.length },
+  { kinds: ['change_order_approved', 'change_order_rejected'], waiting: (s) => (s.crewResultsToTell?.length ?? 0) + (s.changeOrdersToShift?.length ?? 0) },
 ]
 
 const answeredSelections: readonly ActivityKind[] = ['selections_confirmed', 'selections_kept']

@@ -28,6 +28,8 @@ type CrewShiftInput struct {
 	FinishReason string               `json:"finishReason"`
 	Reason       string               `json:"reason"`
 	Visit        *CrewAssignmentInput `json:"visit"`
+
+	ChangeOrderID int64 `json:"changeOrderId"`
 }
 
 type CrewShiftUndoInput struct {
@@ -325,6 +327,11 @@ func (s *Store) ShiftCrewVisits(ctx context.Context, id int64, input CrewShiftIn
 		plan.Appointments, plan.Deliveries = effects.Appointments, effects.Deliveries
 		if err := newKeptNotice(plan, input.Reason, finishChangeID != 0).save(ctx, tx, plan.CaseID); err != nil {
 			return err
+		}
+		if input.ChangeOrderID != 0 {
+			if err := settleChangeOrderShift(ctx, tx, plan.CaseID, input.ChangeOrderID, now); err != nil {
+				return err
+			}
 		}
 		return touchCase(ctx, tx, plan.CaseID, now)
 	})

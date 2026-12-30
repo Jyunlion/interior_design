@@ -388,6 +388,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   selectionsToRedo: countedAlert('selectionsToRedo'),
   selectionsToPrice: countedAlert('selectionsToPrice'),
   changeDrafts: countedAlert('changeDrafts'),
+  changeShifts: countedAlert('changeShifts'),
   quoteCredit: countedAlert('quoteCredit'),
   designSteps: designStepAlerts,
   leads: { notOnCasePage: '洽談多久沒動是整份名單的提醒，案件裡沒有對應要做的事' },

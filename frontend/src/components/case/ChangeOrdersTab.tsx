@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { api } from '../../api/client.ts'
 import type { Case, ChangeOrder, CrewIssue, LinkState } from '../../api/types.ts'
 import { signedAmount } from '../../lib/budgetGap.ts'
-import { changeOrderReminderDue, changeOrderWaitedDays, crewWaitsFor, groupChangeOrders } from '../../lib/changeOrderGroups.ts'
+import { changeOrderReminderDue, changeOrderWaitedDays, crewWaitsFor, groupChangeOrders, waitsForShift } from '../../lib/changeOrderGroups.ts'
 import { changeOrderReminderMessage, remindedOnText } from '../../lib/clientReminders.ts'
 import { extraAskText, extraPending } from '../../lib/crewExtras.ts'
 import { monthDay, taipeiDay } from '../../lib/dateText.ts'
@@ -30,21 +30,25 @@ function Waited({ days, text, none }: { days: number; text: string; none: string
   return <span className={days >= longWaitDays ? 'text-warning' : undefined}>{days > 0 ? `${text} ${days} 天` : none}</span>
 }
 
-function YourTurnRow({ order, crewWaits, today }: { order: ChangeOrder; crewWaits: boolean; today: string }) {
+function YourTurnRow({ order, crewWaits, toShift, today }: { order: ChangeOrder; crewWaits: boolean; toShift: boolean; today: string }) {
   const days = changeOrderWaitedDays(order, today)
   const draft = order.status === 'draft'
+  const action = draft ? '看過再傳' : crewWaits ? '去告訴師傅' : '去順延'
   const facts = draft ? (
     <>
       <Waited days={days} text="草稿放了" none="今天開的草稿" />
       {crewWaits && <span className="text-danger">師傅停工等這張</span>}
     </>
   ) : (
-    <span className="text-danger">業主{order.status === 'approved' ? '同意' : '退回'}了，還沒告訴師傅</span>
+    <>
+      {crewWaits && <span className="text-danger">業主{order.status === 'approved' ? '同意' : '退回'}了，還沒告訴師傅</span>}
+      {toShift && <span className="text-warning">業主同意加 {order.extraDays} 天，排程還沒順延</span>}
+    </>
   )
   return (
     <ChangeOrderRow order={order} turn="yours" facts={facts}>
-      <Link className="button button--secondary button--small" to={`/change-orders/${order.id}`} aria-label={`${draft ? '看過再傳' : '去告訴師傅'}：#${order.number} ${order.title}`}>
-        {draft ? '看過再傳' : '去告訴師傅'}
+      <Link className="button button--secondary button--small" to={`/change-orders/${order.id}`} aria-label={`${action}：#${order.number} ${order.title}`}>
+        {action}
       </Link>
     </ChangeOrderRow>
   )
@@ -235,7 +239,7 @@ function ChangeOrdersTab({ caseData, onChanged }: { caseData: Case; onChanged?: 
             <CrewExtraRow key={`crew-${issue.id}`} issue={issue} busy={busy} onOpen={() => void openOrderFor(issue)} onDecline={() => void declineExtra(issue)} />
           ))}
           {yours.map((order) => (
-            <YourTurnRow key={order.id} order={order} crewWaits={crewWaitsFor(order, caseData.summary ?? {})} today={today} />
+            <YourTurnRow key={order.id} order={order} crewWaits={crewWaitsFor(order, caseData.summary ?? {})} toShift={waitsForShift(order, caseData.summary ?? {})} today={today} />
           ))}
         </OrderGroup>
         <OrderGroup title="等業主簽" count={client.length}>

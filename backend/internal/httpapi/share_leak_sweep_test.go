@@ -183,7 +183,7 @@ var commonDeniedKeys = []string{
 	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "overBudget", "budgetText", "budgetQuote", "fromIntake", "pendingChangeCount", "designerNote", "sourceToken", "designSteps", "openDesignSteps", "designDateChanges", "designStepsDue", "unseenDrawings", "unseenCrewChanges", "contentChange", "contentSeenAt", "doneChange", "sentLines", "revisionTrades", "needsCrewCheck",
 	"leadDays", "orderBy", "selectionsToOrder", "selectionState", "selectionNow", "crewSupplied", "coverHolds",
 	"profitDrop", "profitLevelSeen", "unknownTrades", "materialsExcluded", "materialsMissing", "materialTrades", "crewPrices", "crewPricesBack", "crewPricesOpenIn", "usedTotal", "changedAfterUse",
-	"workOrderExtras", "workOrdersQuestioned", "crewReschedules", "standInAnswers", "visitAsks", "lastPay", "crewDatesUntold", "addedAfterDone", "noticeOutdated", "contactPhone", "sourceKey", "elsewhere", "unplaced", "unchecked",
+	"workOrderExtras", "workOrdersQuestioned", "crewReschedules", "standInAnswers", "visitAsks", "lastPay", "crewDatesUntold", "changeOrdersToShift", "addedAfterDone", "noticeOutdated", "contactPhone", "sourceKey", "elsewhere", "unplaced", "unchecked",
 	"inspirationId", "styles", "room", "favourite", "proposedCases", "likedByCases", "dislikedByCases", "withoutConsent",
 	"belongings", "adultHanging",
 }

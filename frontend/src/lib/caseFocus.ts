@@ -24,7 +24,7 @@ import { waitingCrewIssues, otherOpenCrewIssues, materialOrderAlertCount } from 
 import { openRequestTab } from './clientRequestNames.ts'
 import { caseVisitsPath } from './agendaPath.ts'
 
-export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'crewFixes' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop' | 'keysToCollect' | 'noticeOutdated'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'crewFixes' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'changeShifts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop' | 'keysToCollect' | 'noticeOutdated'
 
 export function clientReplyCount(summary: CaseSummary): number {
   return (summary.listsAsked?.length ?? 0) + (summary.proposalsAsked?.length ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0) + (summary.lightsToReview ?? 0) + (summary.doorsToReview ?? 0) + (summary.airconsToReview ?? 0) + (summary.sizesToReview ?? 0)
@@ -179,6 +179,7 @@ export const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   selectionsToRedo: (c) => `/cases/${c.id}?tab=selections`,
   selectionsToPrice: selectionPricesPath,
   changeDrafts: (c) => changeOrderPath(c.summary.changeDrafts, `/cases/${c.id}?tab=changes`),
+  changeShifts: (c) => changeOrderPath(c.summary.changeOrdersToShift, `/cases/${c.id}?tab=changes`),
   quoteCredit: (c) => (c.summary.outdatedCreditQuotes?.length === 1 ? quotePath(c.summary.outdatedCreditQuotes[0], c.id) : `/cases/${c.id}?tab=quotes`),
   delayRisk: (c) => `/cases/${c.id}?tab=schedule#${delayRiskAnchor}`,
   crewReadiness: (c) => readinessPath(c.id, homeReadiness(c.summary)),
@@ -233,6 +234,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary, today?: stri
   selectionsToRedo: (summary) => summary.selectionsToRedo ?? 0,
   selectionsToPrice: (summary) => summary.selectionsToPrice ?? 0,
   changeDrafts: (summary) => summary.changeDrafts?.length ?? 0,
+  changeShifts: (summary) => summary.changeOrdersToShift?.length ?? 0,
   quoteCredit: (summary) => summary.outdatedCreditQuotes?.length ?? 0,
   delayRisk: delayRiskCount,
   crewReadiness: (summary, today) => homeReadiness(summary, today).length,
@@ -283,6 +285,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   selectionsToRedo: '業主都不喜歡，要補新選項',
   selectionsToPrice: '業主選的有價差，還沒處理',
   changeDrafts: '變更單草稿還沒傳給業主',
+  changeShifts: '業主同意加工期，排程還沒順延',
   quoteCredit: '設計費折抵變了，報價要更新才能簽',
   delayRisk: '可能延誤',
   crewReadiness: '進場前還缺東西',
@@ -333,6 +336,7 @@ export const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness
   selectionsToRedo: '項',
   selectionsToPrice: '項',
   changeDrafts: '張',
+  changeShifts: '張',
   quoteCredit: '份',
   drawings: '份',
   crewClaims: '筆',

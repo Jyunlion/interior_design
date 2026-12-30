@@ -13,6 +13,7 @@ type pendingFollowUps struct {
 	CrewDrafts    []int64            `json:"crewDrafts"`
 	OtherDrafts   []int64            `json:"otherDrafts"`
 	CrewResults   []int64            `json:"crewResults"`
+	ToShift       []orderToShift     `json:"toShift"`
 	ToRedo        int                `json:"toRedo"`
 	ToPrice       []SelectionToPrice `json:"toPrice"`
 	NeedsReview   int                `json:"needsReview"`
@@ -48,8 +49,12 @@ type pendingFollowUps struct {
 	CrewFixes       []crewFixWaitScan    `json:"crewFixes"`
 }
 
-const crewResultUntold = `(o.status IN ('` + string(ChangeOrderApproved) + `', '` + string(ChangeOrderRejected) + `') AND i.status <> '` + string(CrewIssueWithdrawn) + `'
-	AND i.result_dismissed_at IS NULL AND (i.line_sent_at IS NULL OR i.line_sent_at < o.decided_at))`
+var crewResultUntold = `(o.status IN ('` + string(ChangeOrderApproved) + `', '` + string(ChangeOrderRejected) + `') AND i.status <> '` + string(CrewIssueWithdrawn) + `'
+	AND i.result_dismissed_at IS NULL AND (i.line_sent_at IS NULL OR i.line_sent_at < o.decided_at) AND NOT ` + crewLeftFor("i.crew_assignment_id") + `)`
+
+func crewLeftFor(assignmentID string) string {
+	return `EXISTS (SELECT 1 FROM crew_assignments gone WHERE gone.id = ` + assignmentID + ` AND gone.done_at IS NOT NULL AND (gone.rework_requested_at IS NULL OR gone.rework_done_at IS NOT NULL))`
+}
 
 const crewStoppedForOrder = `EXISTS (SELECT 1 FROM crew_issues i JOIN ` + siteVisits + ` ka ON ka.id = i.crew_assignment_id
 	WHERE i.change_order_id = o.id AND i.status = '` + string(CrewIssueHandled) + `' AND i.waiting AND ka.done_at IS NULL)`
@@ -77,6 +82,7 @@ var pendingFollowUpsColumn = `
 			AND ` + changeOrderHasSource + ` AND NOT ` + crewStoppedForOrder + `),
 		'crewResults', (SELECT json_agg(o.id ORDER BY o.id) FROM crew_issues i JOIN change_orders o ON o.id = i.change_order_id
 			WHERE i.case_id = cases.id AND ` + crewResultUntold + `),
+		'toShift', ` + ordersToShiftColumn + `,
 		'outdatedCreditQuotes', (SELECT json_agg(q.id ORDER BY q.id) FROM quotes q WHERE q.case_id = cases.id AND q.status = '` + string(QuoteSent) + `' AND ` + quoteCreditOutdated + `),
 		` + clientReplyFields("cases.id") + `,
 		'toPrice', (SELECT json_agg(json_build_object('id', s.id, 'owed', s.price_delta - ` + coveredPriceOf("s") + `) ORDER BY s.id) FROM material_selections s WHERE s.case_id = cases.id AND s.status = '` + string(SelectionConfirmed) + `' AND s.price_delta <> ` + coveredPriceOf("s") + `
@@ -112,6 +118,7 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString, today string
 	summary.CrewChangeDrafts = pending.CrewDrafts
 	summary.ChangeDrafts = pending.OtherDrafts
 	summary.CrewResultsToTell = pending.CrewResults
+	summary.ChangeOrdersToShift = ordersToShift(pending.ToShift, today)
 	summary.WorkOrdersQuestioned = pending.WorkOrdersQuestioned
 	summary.QuestionedDrawings, summary.OpenDrawingQuestions = pending.QuestionedDrawings, len(pending.QuestionedDrawings)
 	summary.QuestionedMeetings, summary.OpenMeetingQuestions = pending.QuestionedMeetings, len(pending.QuestionedMeetings)

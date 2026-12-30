@@ -65,7 +65,7 @@ function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix =
   return cases.length === 1 ? { key, label, detail, to: singleCasePaths[key](cases[0]) } : { key, label, detail }
 }
 
-const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts', 'quoteCredit', 'transferReports', 'crewPrices', 'workOrders', 'addedWork', 'crewReports', 'defectReports', 'repairs', 'punch', 'overdueDeposits', 'depositDates', 'noticeOutdated'] as const
+const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts', 'changeShifts', 'quoteCredit', 'transferReports', 'crewPrices', 'workOrders', 'addedWork', 'crewReports', 'defectReports', 'repairs', 'punch', 'overdueDeposits', 'depositDates', 'noticeOutdated'] as const
 
 function lateText(dueOn: string | undefined, today: string): string {
   const late = dueOn ? daysBetween(dueOn, today) : 0

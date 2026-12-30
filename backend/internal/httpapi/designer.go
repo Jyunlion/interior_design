@@ -169,6 +169,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/change-orders/{id}/change-order.xlsx":    a.exportChangeOrderXLSX,
 		"POST /api/change-orders/{id}/send":                a.sendChangeOrder,
 		"POST /api/change-orders/{id}/withdraw":            a.withdrawChangeOrder,
+		"POST /api/change-orders/{id}/shift-settled":       a.settleChangeOrderShift,
 		"POST /api/change-orders/{id}/park":                a.parkChangeOrder,
 		"POST /api/change-orders/{id}/reminded":            a.recordChangeOrderReminder,
 		"GET /api/cases/{id}/payments":                     a.listPayments,
@@ -648,7 +649,8 @@ func (a *api) createChangeOrder(w http.ResponseWriter, r *http.Request) {
 
 type designerChangeOrder struct {
 	store.ChangeOrder
-	CrewAsked *store.CrewCost `json:"crewAsked,omitempty"`
+	CrewAsked *store.CrewCost         `json:"crewAsked,omitempty"`
+	Shift     *store.ChangeOrderShift `json:"shift,omitempty"`
 }
 
 func (a *api) getChangeOrder(w http.ResponseWriter, r *http.Request) {
@@ -665,7 +667,19 @@ func (a *api) getChangeOrder(w http.ResponseWriter, r *http.Request) {
 	if order.Status == store.ChangeOrderDraft && len(order.Items) == 0 {
 		view.CrewAsked, err = a.store.CrewCostOfOrder(r.Context(), id)
 	}
+	if order.Status == store.ChangeOrderApproved && order.ExtraDays > 0 {
+		view.Shift, err = a.store.ChangeOrderShift(r.Context(), id)
+	}
 	respond(w, http.StatusOK, view, err)
+}
+
+func (a *api) settleChangeOrderShift(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	order, err := a.store.SettleChangeOrderShift(r.Context(), id)
+	respond(w, http.StatusOK, order, err)
 }
 
 func (a *api) recordChangeOrderReminder(w http.ResponseWriter, r *http.Request) {
