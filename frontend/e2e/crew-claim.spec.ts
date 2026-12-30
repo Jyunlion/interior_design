@@ -1,11 +1,6 @@
 import { expect, test } from './fixtures.ts'
-<<<<<<< HEAD
-import { homeTask, logIn, openCrewForm, openHome } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
-=======
 import { homeTask, logIn, openCrewForm, openHome, openPayAndNotes, typeTradeAndCrew } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
->>>>>>> origin/develop
+import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 
 const receipt = {
   name: 'claim-receipt.png',
