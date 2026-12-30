@@ -524,7 +524,7 @@ function ChangeOrderPage() {
           {takenBackToEdit && <TakenBackNotice resendLabel="送給業主簽認" />}
           <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} caseId={caseId} startWithLater={addsLater} allowDeduction spaces={spaces} needSpaces={needSpaces} deskNote={deskNote} Facts={ItemFacts} />
           {order?.crewAsked && (
-            <p className="hint">
+            <p className="hint no-print">
               成本填了師傅報的 {unbrokenMoney(order.crewAsked.amount)}
               {order.crewAsked.unit !== lumpSumUnit && `／${order.crewAsked.unit}`} <SeenBy who="me" />
             </p>
@@ -607,7 +607,7 @@ function ChangeOrderPage() {
               還沒有項目，加了才能送給業主
             </p>
           ) : (
-            editable && <UnpricedNotice wrong={wrongCells(drafts)} onJump={(cells) => editor.current?.revealCells(cells)} />
+            editable && <UnpricedNotice wrong={wrongCells(drafts)} onJump={(cells) => editor.current?.goFill(cells)} />
           )
         }>
         <span className="action-bar__total">

@@ -37,7 +37,7 @@ test('client leaves completion feedback after acceptance and the designer sees t
     const viewport = clientPage.viewportSize() ?? { width: 390, height: 844 }
     await clientPage.setViewportSize({ width: 360, height: 844 })
     await clientPage.getByRole('button', { name: '字放大' }).click()
-    const dates = clientPage.locator('.warranty-card__dates :is(dt, dd)')
+    const dates = clientPage.locator('.warranty-tape__dates :is(dt, dd)')
     await expect(dates).toHaveCount(6)
     expect(await dates.evaluateAll((cells) => cells.filter((cell) => cell.clientHeight > parseFloat(getComputedStyle(cell).fontSize) * 2).map((cell) => cell.textContent))).toEqual([])
     await clientPage.getByRole('button', { name: '我要報修' }).click()

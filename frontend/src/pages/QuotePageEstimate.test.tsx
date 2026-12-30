@@ -77,7 +77,8 @@ describe('QuotePage estimate comparison', () => {
     const scroll = vi.fn()
     const original = Element.prototype.scrollIntoView
     Element.prototype.scrollIntoView = scroll
-    fireEvent.click(await screen.findByRole('button', { name: '送給業主確認' }))
+    fireEvent.click(await screen.findByRole('button', { name: '↓ 傳之前對一次' }))
+    expect(screen.queryByRole('button', { name: '送給業主確認' })).toBeNull()
     await waitFor(() => expect(scroll).toHaveBeenCalled())
     Element.prototype.scrollIntoView = original
     fireEvent.click(screen.getByRole('button', { name: '照樣傳' }))

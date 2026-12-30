@@ -9,7 +9,7 @@ import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, 
 import { hasLinesFrom, missingFrom, type ListedForQuote, type QuoteList } from '../lib/listQuote.ts'
 import type { PasteUndo } from '../lib/pasteItems.ts'
 import { laterGroups } from '../lib/laterItems.ts'
-import { discountHint, type WrongCell } from '../lib/itemIssues.ts'
+import { discountHint, firstMissingField, type WrongCell } from '../lib/itemIssues.ts'
 import { tradeKey } from '../lib/tradeKey.ts'
 import { quickUnits } from '../lib/units.ts'
 import { quantitySource, startingQuantity } from '../lib/startingQuantity.ts'
@@ -42,6 +42,7 @@ import { listDetailText } from '../lib/tradeGroups.ts'
 export type LineItemsEditorHandle = {
   revealItem: (key: string, field: ItemField) => void
   revealCells: (cells: Pick<WrongCell, 'key' | 'field'>[]) => void
+  goFill: (cells: Pick<WrongCell, 'key' | 'field'>[]) => void
 }
 
 export type ListSource = { list: QuoteList; listed: ListedForQuote | null }
@@ -246,9 +247,13 @@ function LineItemsEditor({
     }
   }, [openKey, landed, nameFocus])
 
-  useImperativeHandle(editorRef, () => ({ revealItem: (key, field) => revealCells([{ key, field }]), revealCells }))
+  useImperativeHandle(editorRef, () => ({ revealItem: (key, field) => goFill([{ key, field }]), revealCells, goFill }))
 
-  function revealCells(cells: Pick<WrongCell, 'key' | 'field'>[]) {
+  function goFill(cells: Pick<WrongCell, 'key' | 'field'>[]) {
+    revealCells(cells, true)
+  }
+
+  function revealCells(cells: Pick<WrongCell, 'key' | 'field'>[], unanswered = false) {
     const [first] = cells
     if (!first) {
       return
@@ -256,17 +261,21 @@ function LineItemsEditor({
     const { key, field } = first
     if (desk) {
       search('')
-      goToCell(key, field, Object.fromEntries(cells.toReversed().map((cell) => [cell.key, cell.field])))
+      goToCell(key, field, Object.fromEntries(cells.toReversed().map((cell) => [cell.key, cell.field])), unanswered)
       return
     }
     if (openKey !== key) {
       show(key, settled())
     }
-    setFieldAlert((current) => ({ key, field, seq: (current?.seq ?? 0) + 1 }))
+    alertField(key, field, unanswered)
   }
 
-  function goToCell(key: string, field: ItemField, alerts: Record<string, ItemField> = {}) {
-    setCellRequest((current) => ({ key, field, alerts, seq: (current?.seq ?? 0) + 1 }))
+  function alertField(key: string, field: ItemField, unanswered: boolean) {
+    setFieldAlert((current) => ({ key, field, unanswered, seq: (current?.seq ?? 0) + 1 }))
+  }
+
+  function goToCell(key: string, field: ItemField, alerts: Record<string, ItemField> = {}, unanswered = false) {
+    setCellRequest((current) => ({ key, field, alerts, unanswered, seq: (current?.seq ?? 0) + 1 }))
   }
 
   function search(text: string) {
@@ -306,6 +315,14 @@ function LineItemsEditor({
     setLanded([])
     setNotice('')
     setFieldAlert((current) => current && { ...current, key: '' })
+  }
+
+  function showToFill(item: DraftItem, next: DraftItem[]) {
+    const missing = firstMissingField(item)
+    show(item.key, next, missing ? 'open' : 'summary', missing)
+    if (missing && !desk) {
+      alertField(item.key, missing, true)
+    }
   }
 
   function focusNameOf(key: string) {
@@ -413,7 +430,7 @@ function LineItemsEditor({
     const added = items.filter(({ key }) => session.keys.includes(key))
     const unfinished = groupItems(added).flatMap((group) => group.items).find((item) => isUnpriced(item) || lacksQuantity(item))
     if (unfinished) {
-      show(unfinished.key, items, 'open', isUnpriced(unfinished) ? 'unitPrice' : 'quantity')
+      showToFill(unfinished, items)
       setLanded(session.keys)
     } else {
       land(session.keys, items, `已加入 ${added.length} 項`)
@@ -614,7 +631,7 @@ function LineItemsEditor({
           完成這一項
         </button>
         {next ? (
-          <button type="button" className="button button--secondary" onClick={() => show(next.key, settled(), 'summary')}>
+          <button type="button" className="button button--secondary" onClick={() => showToFill(next, settled())}>
             下一項
           </button>
         ) : (

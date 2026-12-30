@@ -49,7 +49,7 @@ test('the agreed design fee credit goes from the agreement to the quote, install
     await page.getByRole('button', { name: '折抵設計費' }).click()
     await expect(page.getByText('設計費折抵 −NT$ 50,000')).toBeVisible()
     await expect(page.locator('.action-bar__total')).toContainText('NT$ 997,500')
-    await page.getByRole('button', { name: '送給業主確認' }).click()
+    await page.getByRole('alert', { name: '傳之前對一次' }).getByRole('button', { name: '傳給業主', exact: true }).click()
     await expect(page.getByText('已產生確認連結，傳給業主即可')).toBeVisible()
     const line = (await page.getByRole('link', { name: '傳到 LINE' }).first().getAttribute('href')) ?? ''
     const message = new URL(line).searchParams.get('text') ?? decodeURIComponent(line)

@@ -1478,8 +1478,13 @@ details:where([open]) > summary::after {
   }
 }
 
+.private-part {
+  display: contents;
+}
+
 @media print {
   .no-print,
+  .private-part,
   .action-bar,
   .app-nav {
     display: none !important;

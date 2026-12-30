@@ -14,7 +14,7 @@ function marginText(rows: DraftItem[]): { text: string; title: string; loss: boo
 function MarginCell({ rows }: { rows: DraftItem[] }) {
   const margin = marginText(rows)
   return (
-    <td className={margin?.loss ? 'items-grid__margin text-danger' : 'items-grid__margin'} title={margin?.title}>
+    <td className={margin?.loss ? 'items-grid__margin no-print text-danger' : 'items-grid__margin no-print'} title={margin?.title}>
       {margin?.text}
     </td>
   )

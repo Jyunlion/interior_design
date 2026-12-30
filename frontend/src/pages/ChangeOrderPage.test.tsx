@@ -5,6 +5,7 @@ import { forgetTargetMargin } from '../lib/targetMargin.ts'
 import ChangeOrderPage from './ChangeOrderPage.tsx'
 import { completeStudio } from '../test/studio.ts'
 import { settleEffects } from '../test/settle.ts'
+import { printedText } from '../test/printed.ts'
 
 const saved = {
   id: 9,
@@ -574,6 +575,7 @@ describe('ChangeOrderPage new order draft', () => {
     localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '追加壁磚', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
     renderNew()
     expect(screen.getByText('變更單毛利（15.6%）')).toBeInTheDocument()
+    expect(printedText()).not.toMatch(/成本|毛利/)
     expect(screen.getByText('變更單毛利低於 20%，送出前再確認一次單價。')).toBeInTheDocument()
   })
 

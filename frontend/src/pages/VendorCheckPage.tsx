@@ -6,7 +6,7 @@ import StatementCheck from '../components/vendors/StatementCheck.tsx'
 import VendorChooser from '../components/vendors/VendorChooser.tsx'
 import { todayInTaipei } from '../lib/format.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
-import { shiftMonth, statementMonth, validMonth, vendorPagePath } from '../lib/vendorCheck.ts'
+import { statementMonth, validMonth, vendorPagePath } from '../lib/vendorCheck.ts'
 import '../styles/vendor-check.css'
 
 function ChooseVendor({ month }: { month: string }) {
@@ -17,9 +17,9 @@ function ChooseVendor({ month }: { month: string }) {
       <PageHeader title="材料行月結對帳" backTo="/money#payables" />
       <VendorChooser
         month={month}
-        latest={todayInTaipei().slice(0, 7)}
+        today={todayInTaipei()}
         vendors={loaded.value?.vendors ?? null}
-        onMonth={(by) => setSearchParams({ month: shiftMonth(month, by) }, { replace: true })}
+        onMonth={(picked) => setSearchParams({ month: picked }, { replace: true })}
         onMerged={loaded.reload}
       >
         {loaded.phase === 'failed' && <LoadRetryNotice text={`材料行沒載入。${loaded.error}`} onRetry={loaded.reload} />}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 
 import type { CatalogItem, Measurement } from '../api/types.ts'
 import { withPercent } from '../lib/expenses.ts'
 import { formatMoney, parseMoney } from '../lib/format.ts'
-import { fieldIssue } from '../lib/itemIssues.ts'
+import { fieldIssue, isBlankCell } from '../lib/itemIssues.ts'
 import { draftMargin, lacksQuantity, usualPriceOf, type DraftItem, type ItemField } from '../lib/items.ts'
 import { itemSpaceChoices, measuredSpace } from '../lib/itemSpaces.ts'
 import { revealField } from '../lib/reveal.ts'
@@ -18,7 +18,7 @@ import MoneyReading from './MoneyReading.tsx'
 import { grossMargin } from '../lib/profitDrop.ts'
 import SeenBy from './SeenBy.tsx'
 
-export type FieldAlert = { key: string; field: ItemField; seq: number }
+export type FieldAlert = { key: string; field: ItemField; seq: number; unanswered?: boolean }
 
 type Props = {
   item: DraftItem
@@ -47,11 +47,13 @@ function extrasSummary(item: DraftItem): string {
   if (item.note.trim()) {
     parts.push(`備註：${item.note.trim()}`)
   }
-  const cost = parseMoney(item.unitCost ?? '')
-  if ((item.unitCost ?? '').trim()) {
-    parts.push(`成本 ${cost === null ? (item.unitCost ?? '').trim() : formatMoney(cost)}`)
-  }
   return parts.join('・')
+}
+
+function costSummary(item: DraftItem): string {
+  const typed = (item.unitCost ?? '').trim()
+  const cost = parseMoney(typed)
+  return typed && `成本 ${cost === null ? typed : formatMoney(cost)}`
 }
 
 function ItemMargin({ item }: { item: DraftItem }) {
@@ -61,7 +63,7 @@ function ItemMargin({ item }: { item: DraftItem }) {
   }
   const margin = grossMargin(revenue, cost)
   return (
-    <p className={margin.amount < 0 ? 'item-row__margin text-danger' : 'item-row__margin'}>
+    <p className={margin.amount < 0 ? 'item-row__margin no-print text-danger' : 'item-row__margin no-print'}>
       {withPercent('這項毛利', margin)} <Money amount={margin.amount} />
     </p>
   )
@@ -73,6 +75,7 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
   const revealedAlert = useRef(0)
   const moreOpen = moreOverride ?? alert?.field === 'unitCost'
   const extras = extrasSummary(item)
+  const cost = costSummary(item)
   const moreId = `item-more-${item.key}`
   const currentTrade = item.trade.trim()
   const tradeInherited = currentTrade !== '' && currentTrade === inheritedTrade
@@ -99,7 +102,7 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
   }
 
   function fieldError(field: ItemField): string {
-    return alert?.field === field ? fieldIssue(item, field, allowDeduction) : ''
+    return alert?.field === field && !(alert.unanswered && isBlankCell(item, field)) ? fieldIssue(item, field, allowDeduction) : ''
   }
 
   function errorProps(field: ItemField) {
@@ -188,8 +191,18 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
         </>
       )}
       <button type="button" className="item-row__more" aria-expanded={moreOpen} aria-controls={moreOpen ? moreId : undefined} onClick={() => setMoreOverride(!moreOpen)}>
-        <span className="item-row__more-label">更多（規格、備註、成本）</span>
-        {!moreOpen && extras && <span className="item-row__more-summary">{extras}</span>}
+        <span className="item-row__more-label">更多（規格、備註<span className="no-print">、成本</span>）</span>
+        {!moreOpen && (extras || cost) && (
+          <span className="item-row__more-summary">
+            {extras}
+            {cost && (
+              <span className="no-print">
+                {extras && '・'}
+                {cost}
+              </span>
+            )}
+          </span>
+        )}
       </button>
       {moreOpen && (
         <div id={moreId} className="item-row__extras">
@@ -201,21 +214,23 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
             <span>備註</span>
             <input className="input" value={item.note} onChange={(event) => onUpdate({ note: event.target.value })} />
           </label>
-          <MoneyField
-            label={
-              <>
-                成本單價（元）
-                <SeenBy who="me" />
-              </>
-            }
-            inputRef={bindField('unitCost')}
-            value={item.unitCost ?? ''}
-            placeholder="工班或材料報價"
-            {...errorProps('unitCost')}
-            onChange={(unitCost) => onUpdate({ unitCost })}
-          />
-          {fieldErrorText('unitCost')}
-          <MoneyReading text={item.unitCost ?? ''} explained={fieldError('unitCost') !== ''} />
+          <div className="private-part">
+            <MoneyField
+              label={
+                <>
+                  成本單價（元）
+                  <SeenBy who="me" />
+                </>
+              }
+              inputRef={bindField('unitCost')}
+              value={item.unitCost ?? ''}
+              placeholder="工班或材料報價"
+              {...errorProps('unitCost')}
+              onChange={(unitCost) => onUpdate({ unitCost })}
+            />
+            {fieldErrorText('unitCost')}
+            <MoneyReading text={item.unitCost ?? ''} explained={fieldError('unitCost') !== ''} />
+          </div>
         </div>
       )}
       <div className="item-row__finish">{footer}</div>
