@@ -23,11 +23,12 @@ describe('crewPicks', () => {
     const visit = { id: 1, caseId: 2, caseName: '王宅', trade: '水電', startsOn: '2027-01-04', endsOn: '2027-01-06', confirmed: false }
     const book: CrewBookEntry[] = [{ contactId: 5, visits: [visit], unpaid: 0, lastCase: '' }]
     const crews = [crew('阿明', '水電', '2026-10-01', '0911'), crew('阿水', '水電工程', '2026-12-01'), crew('小林', '油漆', '2026-12-20'), crew('阿明', '水電工', '2026-09-01')]
-    const picks = crewPicks('水電師傅', crews, [contact(5, '阿明', '0912')], book)
+    const picks = crewPicks('水電師傅', crews, [{ ...contact(5, '阿明', '0912'), track: { jobs: 2, kept: 2, asked: 0, reworks: 0, defects: 0, failedRechecks: 0, lastMemo: '會準時', lastMemoCase: '' } }], book)
     expect(picks.map(({ name, phone, inBook, visits }) => [name, phone, inBook, visits.length])).toEqual([
       ['阿水', '', false, 0],
       ['阿明', '0912', true, 1],
     ])
+    expect(picks.map(({ memo }) => memo)).toEqual(['', '會準時'])
   })
 })
 

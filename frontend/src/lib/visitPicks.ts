@@ -23,7 +23,7 @@ export function tradePicks(inQuote: string[], visits: { trade: string }[], crews
   return { needed, others: distinct([...booked, ...knownTrades(crews), ...commonTrades], needed) }
 }
 
-export type CrewPick = { name: string; phone: string; inBook: boolean; visits: CrewBookVisit[]; lastCase: string }
+export type CrewPick = { name: string; phone: string; inBook: boolean; memo: string; visits: CrewBookVisit[]; lastCase: string }
 
 export function crewPicks(trade: string, crews: Crew[], contacts: CrewContact[], book: CrewBookEntry[]): CrewPick[] {
   const names = new Map(
@@ -38,5 +38,5 @@ export function crewPicks(trade: string, crews: Crew[], contacts: CrewContact[],
 export function crewPickOf(name: string, phone: string, contacts: CrewContact[], book: CrewBookEntry[]): CrewPick {
   const contact = contactForPayee(contacts, name)
   const entry = contact && book.find(({ contactId }) => contactId === contact.id)
-  return { name, phone: contact?.phone || phone, inBook: contact !== undefined, visits: entry?.visits ?? [], lastCase: entry?.lastCase ?? '' }
+  return { name, phone: contact?.phone || phone, inBook: contact !== undefined, memo: contact?.track?.lastMemo ?? '', visits: entry?.visits ?? [], lastCase: entry?.lastCase ?? '' }
 }

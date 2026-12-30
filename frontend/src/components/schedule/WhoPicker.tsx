@@ -196,6 +196,7 @@ function CrewLines({ pick, today, known }: { pick: CrewPick; today: string; know
       <span className="crew-pick__who">
         <strong>{pick.name}</strong>
         <span className="muted">{pick.inBook ? known && crewWhereabouts(pick.visits, today, pick.lastCase) : '還沒在通訊錄'}</span>
+        {pick.memo && <span className="muted crew-pick__memo">「{pick.memo}」</span>}
       </span>
       {bookedSoon(pick, today) && <WeeksTape visits={pick.visits} today={today} />}
     </>
