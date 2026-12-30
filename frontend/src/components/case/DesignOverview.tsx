@@ -17,7 +17,7 @@ import { casePageApi } from '../../api/casePage.ts'
 import { casesApi } from '../../api/cases.ts'
 import { errorMessage } from '../../api/request.ts'
 
-type Props = { caseData: Case; onShowTab: (tab: CaseTabTarget) => void; onChanged: (caseData: Case) => void }
+type Props = { caseData: Case; onShowTab: (tab: CaseTabTarget) => void; onChanged: (caseData: Case) => void; nextAbove?: boolean }
 
 type OpenProps = { opens: DesignRow['opens'] | NextStep['opens']; className: string; onShowTab: Props['onShowTab']; children: ReactNode }
 
@@ -33,7 +33,7 @@ function Open({ opens, className, onShowTab, children }: OpenProps) {
   )
 }
 
-function OverviewRow({ row, onShowTab }: { row: DesignRow; onShowTab: Props['onShowTab'] }) {
+function OverviewRow({ row, nextAbove, onShowTab }: { row: DesignRow; nextAbove: boolean; onShowTab: Props['onShowTab'] }) {
   const { key, opens, title, text, mark, next } = row
   return (
     <li className={next && 'design-next'}>
@@ -45,7 +45,7 @@ function OverviewRow({ row, onShowTab }: { row: DesignRow; onShowTab: Props['onS
           ›
         </span>
       </Open>
-      {next && (
+      {next && !nextAbove && (
         <Open opens={next.opens} className="button button--primary button--block" onShowTab={onShowTab}>
           {next.text}
         </Open>
@@ -67,7 +67,7 @@ function LaterRow({ row, onShowTab }: { row: DesignRow; onShowTab: Props['onShow
   )
 }
 
-function RowGroup({ group: { title, rows }, onShowTab }: { group: DesignRowGroup; onShowTab: Props['onShowTab'] }) {
+function RowGroup({ group: { title, rows }, nextAbove, onShowTab }: { group: DesignRowGroup; nextAbove: boolean; onShowTab: Props['onShowTab'] }) {
   const isLater = ({ mark, next }: DesignRow) => mark === 'none' && !next
   const later = rows.filter(isLater)
   const now = rows.filter((row) => !isLater(row))
@@ -77,7 +77,7 @@ function RowGroup({ group: { title, rows }, onShowTab }: { group: DesignRowGroup
       {now.length > 0 && (
         <ul className="group">
           {now.map((row) => (
-            <OverviewRow key={row.key} row={row} onShowTab={onShowTab} />
+            <OverviewRow key={row.key} row={row} nextAbove={nextAbove} onShowTab={onShowTab} />
           ))}
         </ul>
       )}
@@ -168,7 +168,7 @@ function UnneededSteps({ caseId, steps, onChanged }: StepsProps) {
   )
 }
 
-function DesignOverview({ caseData, onShowTab, onChanged }: Props) {
+function DesignOverview({ caseData, onShowTab, onChanged, nextAbove = false }: Props) {
   const [overview, setOverview] = useState<Overview | null>(null)
   const [unsaved, setUnsaved] = useState(false)
   const [error, setError] = useState('')
@@ -193,7 +193,7 @@ function DesignOverview({ caseData, onShowTab, onChanged }: Props) {
     <div className="design-overview">
       <ErrorText message={error} />
       {!overview && !error && <p className="muted">載入中…</p>}
-      {(overview || error) && designRows(caseData, overview, todayInTaipei(), unsaved).map((group) => <RowGroup key={group.title} group={group} onShowTab={onShowTab} />)}
+      {(overview || error) && designRows(caseData, overview, todayInTaipei(), unsaved).map((group) => <RowGroup key={group.title} group={group} nextAbove={nextAbove} onShowTab={onShowTab} />)}
       {skippable.length > 0 && <UnneededSteps caseId={caseData.id} steps={skippable} onChanged={onChanged} />}
       {stage && !stage.dismissed && <QuoteBar caseId={caseData.id} stage={stage} />}
     </div>

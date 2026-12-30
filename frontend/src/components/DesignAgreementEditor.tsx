@@ -358,7 +358,7 @@ function DesignAgreementEditor({ agreement, onSent, onDeleted }: Props) {
         <button type="button" className="button button--secondary" onClick={() => setPreview(!preview)}>
           {preview ? '編輯' : '預覽'}
         </button>
-        <button type="button" className="button button--primary" disabled={handling} aria-busy={handling} onClick={requestSend}>
+        <button type="button" className={`button ${shown.total > 0 ? 'button--primary' : 'button--secondary'}`} disabled={handling} aria-busy={handling} onClick={requestSend}>
           {handling ? '處理中…' : '傳給業主'}
         </button>
       </ActionBar>

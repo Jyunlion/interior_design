@@ -85,3 +85,9 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
+.selection-form__picture {
+  align-self: start;
+  justify-self: start;
+  width: fit-content;
+}

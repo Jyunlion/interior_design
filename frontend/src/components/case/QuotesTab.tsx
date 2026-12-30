@@ -160,7 +160,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
     <Link className="group__link measure-link" to={estimatePath(caseData.id)}>
       <span className="group__main">
         <span className="group__title">概算{estimate && <> <StatusBadge {...estimateStatus(estimate)} /></>}</span>
-        <span className="muted">{estimate ? estimateSummary(estimate) : '第一次見面先給價格範圍，不是報價'}</span>
+        {estimate ? <span className="muted">{estimateSummary(estimate)}</span> : !shown && <span className="muted">第一次見面先給價格範圍，不是報價</span>}
         {estimate?.status === 'sent' && estimate.givenAt && <span className="muted">{openedLabel(findOpen('estimate', estimate.id))}</span>}
       </span>
       <span aria-hidden="true">›</span>

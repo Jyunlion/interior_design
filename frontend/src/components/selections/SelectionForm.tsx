@@ -269,8 +269,12 @@ function SelectionForm({ caseId, taxRate, signed, openItems = () => [], clientBu
           initialFiles={chosenFiles}
           camera
           addLabel="選照片"
+          startTiles={() => (
+            <button type="button" className="chip-link chip-link--add selection-form__picture" onClick={() => setStep('picture')}>
+              ＋ 加照片
+            </button>
+          )}
         />
-        {!withPicture && libraries}
         {!brandInFold && brandField}
         {!swap && !placing && (
           <div className="row">

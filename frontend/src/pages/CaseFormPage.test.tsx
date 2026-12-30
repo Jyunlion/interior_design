@@ -167,6 +167,8 @@ describe('CaseFormPage', () => {
     expect(budget).toHaveAttribute('aria-invalid', 'true')
     expect(bodies).toHaveLength(0)
 
+    fireEvent.change(budget, { target: { value: '120' } })
+    expect(budget.closest('.budget-field')).toHaveTextContent('萬')
     fireEvent.change(budget, { target: { value: '120萬' } })
     expect(screen.getByText('NT$ 1,200,000（120 萬）')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '建立案件' }))

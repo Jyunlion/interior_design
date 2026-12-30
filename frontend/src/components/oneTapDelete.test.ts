@@ -11,6 +11,7 @@ const undoable = /^(?:\(\) => )?\w*[rR]emoval\.remove\(/
 const opensConfirm = /^\(\) => (?:set[A-Z]\w*|deleting\.open)\((?:true|'\w+'|\w+(?:\.id)?)\)$/
 const offersUndoElsewhere: readonly string[] = [
   '../pages/PhotoSpotPage.tsx: () => void removeShown()',
+  './ContractClause.tsx: onRemove',
   './LineItemsEditor.tsx: () => remove(item)',
   './NeedLandings.tsx: onUnlink',
   './PhotoUploader.tsx: () => removePhoto(id, index)',

@@ -76,7 +76,8 @@ describe('QuotesTab', () => {
   it('keeps the contract next to the quote when nothing else is left, and says nothing after acceptance', async () => {
     stubCase(['confirmed'], { milestones: [requested] }, [{ id: 3 }])
     const { unmount } = render(<MemoryRouter><QuotesTab caseData={caseData} /></MemoryRouter>)
-    expect(await screen.findByRole('button', { name: /^工程合約書/ })).toBeInTheDocument()
+    expect((await screen.findByRole('button', { name: /^工程合約書/ })).textContent).toBe('工程合約書›')
+    expect(screen.queryByText(/先給價格範圍/)).toBeNull()
     unmount()
     render(<MemoryRouter><QuotesTab caseData={{ ...caseData, acceptedAt: '2026-12-01T00:00:00Z' }} /></MemoryRouter>)
     await screen.findByRole('button', { name: '照這份做第 2 版' })

@@ -1,78 +1,43 @@
 import { Link } from 'react-router'
 import type { ConstructionContractInput, ContractFacts } from '../api/types.ts'
-import { missingFacts, templateDifferences, type MissingPlace } from '../lib/contractChecks.ts'
-import { listPath, type CaseFormPart, caseFormPath } from '../lib/casePlaces.ts'
+import { templateDifferences, type ContractBlank } from '../lib/contractChecks.ts'
+import { listPath } from '../lib/casePlaces.ts'
 import { needTitle } from '../lib/needs.ts'
-import { studioLink } from '../lib/studioProfile.ts'
 import SeenBy from './SeenBy.tsx'
 import '../styles/contract.css'
 
-type Props = { caseId: number; input: ConstructionContractInput; facts: ContractFacts; onClientAddress: () => void }
+type Props = { caseId: number; input: ConstructionContractInput; facts: ContractFacts; blanks: ContractBlank[]; onNextBlank: () => void }
 
-const factParts: Record<string, CaseFormPart> = { 預計開工日: 'dates', 預計完工日: 'dates', 保固月數: 'warranty' }
-
-function placePath(place: Exclude<MissingPlace, 'clientAddress'>, caseId: number, [first]: string[]): string {
-  if (place === 'studio') {
-    return studioLink(window.location.pathname, 'contract')
-  }
-  if (place === 'payments') {
-    return `/cases/${caseId}?tab=payments`
-  }
-  const part = factParts[first]
-  return part ? caseFormPath(caseId, part, window.location.pathname) : `/cases/${caseId}/edit?return=${encodeURIComponent(window.location.pathname)}`
-}
-
-function ContractChecks({ caseId, input, facts, onClientAddress }: Props) {
-  const missing = missingFacts(input, facts)
+function ContractChecks({ caseId, input, facts, blanks, onNextBlank }: Props) {
   const differences = templateDifferences(input, facts)
   const { needsLeft = [] } = facts
-  if (missing.length + differences.length + needsLeft.length === 0) {
+  if (blanks.length + differences.length + needsLeft.length === 0) {
     return null
   }
+  const required = blanks.filter((blank) => blank.required).length
   return (
     <section className="card stack" aria-labelledby="contract-checks-title">
       <h2 id="contract-checks-title">
         傳送前看一下
         <SeenBy who="me" />
       </h2>
-      {missing.length > 0 && (
-        <ul className="contract-checks" aria-label="還沒填">
-          {missing.map(({ place, names, required }) => (
-            <li key={place}>
-              <span>
-                {required ? '要先填：' : '還沒填：'}
-                {names.join('、')}
-              </span>
-              {place === 'clientAddress' ? (
-                <button type="button" className="button button--secondary button--small" aria-label="去填業主通訊地址" onClick={onClientAddress}>
-                  去填
-                </button>
-              ) : (
-                <Link className="button button--secondary button--small" aria-label={`去填${names.join('、')}`} to={placePath(place, caseId, names)}>
-                  去填
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
+      {blanks.length > 0 && (
+        <button type="button" className="contract-check contract-check--blank" onClick={onNextBlank}>
+          <span className="contract-check__text">
+            還有 {blanks.length} 格沒填
+            {required > 0 && <span className="contract-check__detail">{required} 格要先填才能傳</span>}
+          </span>
+          <span aria-hidden="true">↓</span>
+        </button>
       )}
       {needsLeft.length > 0 && (
-        <>
-          <h3 className="contract-differences__title">業主一定要的，還有 {needsLeft.length} 項沒著落</h3>
-          <ul className="contract-checks">
-            {needsLeft.map((need) => (
-              <li key={need.id}>
-                <span>
-                  {needTitle(need)}
-                  {need.lost && '（接的東西刪掉了）'}
-                </span>
-                <Link className="button button--secondary button--small" aria-label={`去看${needTitle(need)}`} to={`${listPath('needs', caseId)}?item=${need.id}`}>
-                  去看
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
+        <Link className="contract-check" to={needsLeft.length === 1 ? `${listPath('needs', caseId)}?item=${needsLeft[0].id}` : listPath('needs', caseId)}>
+          <span className="contract-check__text">
+            業主一定要的，還有 {needsLeft.length} 項沒著落
+            <span className="contract-check__detail contract-check__names">{needsLeft.map((need) => `${needTitle(need)}${need.lost ? '（接的東西刪掉了）' : ''}`).join('、')}</span>
+          </span>
+          <span aria-hidden="true">›</span>
+        </Link>
       )}
       {differences.length > 0 && (
         <>

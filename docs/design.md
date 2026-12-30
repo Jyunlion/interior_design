@@ -228,7 +228,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 空間選項一律用 `lib/roomOffers.ts` 與 `useCaseRooms`，這案的空間在前。補寫以前的日誌不寫「今日」，只預先勾選當天有回報的師傅。
 - 快速新增（[quick-capture](plans/2026-12-24-quick-capture.md)）：儲存按鈕一定寫案名；表單用 `kept` 把草稿留在手機，不詢問就能關；新增一種可以記的內容時加進 `quickKinds`，顯示它的清單用 `useWhenRecorded` 重讀。按過儲存的草稿離線也會自動補存（[quick-capture-offline-send](plans/2026-12-24-quick-capture-offline-send.md)），結果用下方的 `QuickSender` 通知。
 - 離線（[open-offline](plans/2026-12-24-open-offline.md)）：離線資料一律在頂端標「12/24 14:05 的資料」，有網路時旁邊放「更新」；不能離線看的地方顯示「這裡要連線才看得到」（灰字，不是紅色錯誤）。
-- 範例案件（[sample-case](plans/2026-12-24-sample-case.md)）：首頁排最後、不計件數、不寫提醒；案件頁最上面是虛線框 `SampleCaseStrip`，分享頁最上面一行說明。設計師端的虛線框只用來表示「不是真的」（範例、試算）；列出可選案件用 `listRealCases`。入口：第一天引導（還沒報過價時）、搜尋「範例」、工作室資料；做過報價的首頁不放。
+- 範例案件（[sample-case](plans/2026-12-24-sample-case.md)）：首頁排最後、不計件數、不寫提醒；案件頁最上面是虛線框 `SampleCaseStrip`，手機上點過第一站就收成一行（看過的打勾，只寫下一站的名字），刪除在 ⋯；分享頁最上面一行說明。設計師端的虛線框只用來表示「不是真的」（範例、試算）；列出可選案件用 `listRealCases`。入口：第一天引導（還沒報過價時）、搜尋「範例」、工作室資料；做過報價的首頁不放。
 
 **電腦表格**
 - 電腦上的報價與變更單草稿（[desk-quote-table](plans/2026-12-24-desk-quote-table.md)）用 `components/desk/ItemsGrid`：一張表、標題固定、缺漏標黃、看不懂標紅；金額欄不寫 NT$，只有總計寫。鍵盤行為集中在 `lib/gridKeys.ts` 的 `gridAction`，新的表格沿用；照片或卡片格的方向鍵用 `lib/tileGrid.ts` 的 `useTileGrid`；處理按鍵前一律用 `lib/keyPress.ts` 的 `isComposing` 檢查輸入法。復原與重做用 `lib/itemHistory.ts`，格子裡的算式用 `lib/cellSum.ts`，要改的格子一律由 `lib/itemIssues.ts` 的 `wrongCells` 列出；短訊放底部操作列（`DeskNote`），不蓋住表格（[quote-table-fixes](plans/2026-12-24-quote-table-fixes.md)）。
@@ -246,7 +246,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 **設計與選材**
 - 設計表單（丈量、需求、開關插座、燈具、室內門、冷氣、櫃體、面材，[compact-design-sheets](plans/2026-12-24-compact-design-sheets.md)）用 `components/sheet/*`：依空間分組的摘要列加數量，點列在原地展開；超過一半的列相同的規格只在上方寫一次；先寫狀態，再用一張提醒卡（`SheetNotices`）：最急的一件附動作，其他一件一行，順序只定義在 `lib/sheetNotices.ts`；新增提醒加進去，不另開黃卡。底部列左邊是「更多」，次要動作用 `SheetActionItem` 登記；告訴師傅在提醒卡上。丈量底部是「下一格／下一個空間」，跟著鍵盤上移。
 - 定案總覽、空間總覽與會議紀錄（[final-and-spaces](plans/2026-12-24-final-and-spaces.md)）：沒定的分「等業主」「換你」；空間用照片認，沒有就用平面外框、再沒有用名稱色塊，完成度用小捲尺加「定了 N／M」（`SpaceTape`）；會議依時間排，決定在前。
-- 設計總覽（`DesignOverview`）的層次：下一步（`designStage.next`，不另立規則）在自己那一組變成大列，黃邊、實底圖示加一顆主要按鈕；要設計師處理的是黃底圖示加粗體字；等業主的圖示角落有時鐘；做完的打勾、字變淡；還沒輪到的收進該組下方虛線框，只留圖示與名稱，一點就開，有數量的（「7 間還沒選」）照寫。概算平常在「報價變更」，只有它是下一步時才列在這裡。每種表的圖示在 `lib/designShapes.ts`，用 `DesignIcon` 畫，全站同一張表用同一個，點進去的頁首（`PageHeader` 的 `icon`）也是它；單一空間的頁首不放。
+- 設計總覽（`DesignOverview`）的層次：下一步（`designStage.next`，不另立規則）在自己那一組變成大列，黃邊、實底圖示加一顆主要按鈕（同一頁上方的設計階段卡已經是主要按鈕時，這裡不再放）；要設計師處理的是黃底圖示加粗體字；等業主的圖示角落有時鐘；做完的打勾、字變淡；還沒輪到的收進該組下方虛線框，只留圖示與名稱，一點就開，有數量的（「7 間還沒選」）照寫。概算平常在「報價變更」，只有它是下一步時才列在這裡。每種表的圖示在 `lib/designShapes.ts`，用 `DesignIcon` 畫，全站同一張表用同一個，點進去的頁首（`PageHeader` 的 `icon`）也是它；單一空間的頁首不放。
 - 空間總覽（[one-page-per-space](plans/2026-12-24-one-page-per-space.md)）：設計分頁「圖面與定案」第一列，一間一頁集中所有清單；從空間頁點出去的網址帶 `space=`（`lib/spacePaths.ts`），返回回到那一間。還沒定的事用黃點加粗字（`.space-open`），已定的不標；沒照片的空間用照比例的平面外框（`RoomOutline`），不用捲尺刻度。
 - 選材頁（[material-wall](plans/2026-12-24-material-wall.md)）：照片牆在前，每格一個狀態；沒有照片的畫成樣品卡，不用虛線框；待處理收成一行。手機上選項蓋滿畫面並可切上下一項，1024px 以上開在牆的右邊。沒有照片用文字卡或一行，不留空位；新增時先問照片，再點位置與項目，其他收在「更多」；沒傳過的寫「還沒請業主選」，傳了才寫「業主還在選」。放進報價前先列出要改的行、前後金額與含稅總額（[selection-price-to-quote](plans/2026-12-26-selection-price-to-quote.md)）。今天去挑、面材表、軟裝採購是牆上方一排三格（`SelectionTools`，圖示加名稱，面材表另寫進度）；材料下訂、家電家具尺寸、業主自備品空著時各只留一列標題與「＋」，說明寫在打開的表單裡。
 - 材料庫與「從材料庫帶入」面板（[material-library-photos](plans/2026-12-25-material-library-photos.md)）：照片格在前，沒有照片畫成樣品卡；看完回到清單，搜尋、篩選與位置不變。素材庫各頁的搜尋與新增用 `.library-find` 放同一列，篩選用一列 `.chip-strip`。
@@ -312,7 +312,8 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 **輸入元件**
 - 公分尺寸一律走 `useCmFields`＋`SizeQuestions`（判斷在 `lib/sizeCheck.ts`）：超出常見範圍先問「是不是 180 公分？」，一鍵改正，也能按「沒錯」保留；只有存不進去的值才擋。不要悄悄截成上限。
 - 業主多選一（`.selection-option`）：每個選項一張可點的框，選中墨綠框線；不預選，只有一個選項也要業主自己點。沒有照片的選項用 `.text-warning` 說明。
-- 要簽名的長文件（工程合約書）：金額、日期與違約金等重點放最上面，條款可收合但預設全部展開；設計師的檢查清單只提醒不擋，並註明業主看不到。
+- 要簽名的長文件（工程合約書）：金額、日期與違約金等重點放最上面，條款可收合但預設全部展開。草稿就是合約本身：`ContractSheet` 的 `draft` 只在編輯時把空格（`ContractBlankField`，黃底虛線，要先填才能傳的是實線粗體）、數字和條款換成可填的，業主、簽名與列印版不帶 `draft`。上方檢查卡只留「還有 N 格沒填」「業主一定要的」各一列和範本差異，只提醒不擋，註明業主看不到。
+- 還沒有金額的概算、設計委託單、報價，傳給業主的按鈕是次要按鈕。概算先問坪數、屋況、等級，答完才列工種；已經填過金額的不收起。
 - 手寫簽名（`SignaturePad`）：白底虛線框、高 160px、`touch-action: none`，右上「清除重簽」；簽好後顯示簽名圖（`SignatureImage`），列印一起印出。
 
 **業主連結**

@@ -153,6 +153,8 @@ function EstimateEditor({ estimate, budget, budgetText, onSent, onDeleted }: Pro
 
   const shown = clientEstimate(toEstimateInput(withoutUnreadable(draft)))
   const leftOut = leftOutText(draft.lines, edited)
+  const asking = !(areaMilli && houseType) && draft.lines.every((line) => !line.low.trim() && !line.high.trim())
+  const hasAmount = shown.total.high > 0
   const hasManual = draft.lines.some((line) => line.included && line.basis === 'manual')
 
   return (
@@ -197,39 +199,41 @@ function EstimateEditor({ estimate, budget, budgetText, onSent, onDeleted }: Pro
             ))}
           </div>
         </div>
-        <EstimateBudget total={shown.total} taxRate={draft.taxRate} budget={budget} budgetText={budgetText} />
-        {suggestion && <p className="hint">{sourceText(suggestion.source, houseTypeLabel(houseType))}</p>}
-        {basisChanged && hasManual && <p className="notice">自己填的金額不會跟著坪數、屋況或等級改，請再看一次。</p>}
-        <HelpFold topic="建議金額怎麼算">
-          每個舊案的每個工種都換算成一坪多少錢（未稅，折讓按比例攤進各工種，不扣設計費折抵），再乘上這次的坪數。「基本」取舊案中比較便宜的一半，「中等」取中間的一半，「講究」取比較貴的一半。最低往下、最高往上取整數。
-        </HelpFold>
-        <EstimateLines
-          lines={draft.lines}
-          hasArea={Boolean(areaMilli)}
-          suggestion={suggestion}
-          field={field}
-          edited={edited}
-          onEdited={setEdited}
-          onChange={(lines, removedName) => {
-            if (removedName) {
-              removed.current = [...removed.current, removedName]
-            }
-            change({ lines }, 'lines')
-          }}
-        />
-        <label className="checkbox">
-          <input type="checkbox" checked={draft.taxRate > 0} onChange={(event) => change({ taxRate: event.target.checked ? BUSINESS_TAX_PERCENT : 0 })} />
-          <span>加 {BUSINESS_TAX_PERCENT}% 營業稅（開發票）</span>
-        </label>
-        <h2>什麼會讓費用改變</h2>
-        <label className="field">
-          <span>會變多（一行一點）</span>
-          <textarea className="input" rows={4} maxLength={maxEstimateTextLength} value={draft.raises} onChange={(event) => change({ raises: event.target.value })} />
-        </label>
-        <label className="field">
-          <span>會變少（一行一點）</span>
-          <textarea className="input" rows={3} maxLength={maxEstimateTextLength} value={draft.lowers} onChange={(event) => change({ lowers: event.target.value })} />
-        </label>
+        <div className="stack" hidden={asking}>
+          <EstimateBudget total={shown.total} taxRate={draft.taxRate} budget={budget} budgetText={budgetText} />
+          {suggestion && <p className="hint">{sourceText(suggestion.source, houseTypeLabel(houseType))}</p>}
+          {basisChanged && hasManual && <p className="notice">自己填的金額不會跟著坪數、屋況或等級改，請再看一次。</p>}
+          <HelpFold topic="建議金額怎麼算">
+            每個舊案的每個工種都換算成一坪多少錢（未稅，折讓按比例攤進各工種，不扣設計費折抵），再乘上這次的坪數。「基本」取舊案中比較便宜的一半，「中等」取中間的一半，「講究」取比較貴的一半。最低往下、最高往上取整數。
+          </HelpFold>
+          <EstimateLines
+            lines={draft.lines}
+            hasArea={Boolean(areaMilli)}
+            suggestion={suggestion}
+            field={field}
+            edited={edited}
+            onEdited={setEdited}
+            onChange={(lines, removedName) => {
+              if (removedName) {
+                removed.current = [...removed.current, removedName]
+              }
+              change({ lines }, 'lines')
+            }}
+          />
+          <label className="checkbox">
+            <input type="checkbox" checked={draft.taxRate > 0} onChange={(event) => change({ taxRate: event.target.checked ? BUSINESS_TAX_PERCENT : 0 })} />
+            <span>加 {BUSINESS_TAX_PERCENT}% 營業稅（開發票）</span>
+          </label>
+          <h2>什麼會讓費用改變</h2>
+          <label className="field">
+            <span>會變多（一行一點）</span>
+            <textarea className="input" rows={4} maxLength={maxEstimateTextLength} value={draft.raises} onChange={(event) => change({ raises: event.target.value })} />
+          </label>
+          <label className="field">
+            <span>會變少（一行一點）</span>
+            <textarea className="input" rows={3} maxLength={maxEstimateTextLength} value={draft.lowers} onChange={(event) => change({ lowers: event.target.value })} />
+          </label>
+        </div>
         <ProposalDelete label="概算" onDelete={remove} />
       </div>
       <StudioGateNotice gate={studioGate} />
@@ -262,7 +266,7 @@ function EstimateEditor({ estimate, budget, budgetText, onSent, onDeleted }: Pro
         <button type="button" className="button button--secondary" onClick={togglePreview}>
           {preview ? '編輯' : '預覽'}
         </button>
-        <button type="button" className="button button--primary" disabled={busy || studioGate.checking} aria-busy={busy || studioGate.checking} onClick={requestSend}>
+        <button type="button" className={`button ${hasAmount ? 'button--primary' : 'button--secondary'}`} disabled={busy || studioGate.checking} aria-busy={busy || studioGate.checking} onClick={requestSend}>
           {busy || studioGate.checking ? '處理中…' : '傳給業主'}
         </button>
       </ActionBar>
