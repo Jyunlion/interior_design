@@ -9,6 +9,7 @@ import '../../styles/leftover-visits.css'
 import { errorMessage } from '../../api/request.ts'
 import { formatDayRange } from '../../lib/dateText.ts'
 import { scheduleAnchor } from '../../lib/casePlaces.ts'
+import TradeIcon from '../TradeIcon.tsx'
 
 type Props = { caseId: number; visits: LeftoverVisit[]; onChanged: (visits: LeftoverVisits) => void; onBroughtBack: () => void }
 
@@ -67,6 +68,7 @@ function CalledOffVisits({ caseId, visits, onChanged, onBroughtBack }: Props) {
           <ul className="group">
             {visits.map((visit) => (
               <li key={visit.id} id={scheduleAnchor(visit.id)} tabIndex={-1} className="called-off__visit">
+                <TradeIcon trade={visit.trade} />
                 <span className="group__main">
                   <span className="group__title">{visitName(visit)}</span>
                   <span className="muted">原本 {formatDayRange(visit.startsOn, visit.endsOn)}</span>

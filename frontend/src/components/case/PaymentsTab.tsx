@@ -69,7 +69,7 @@ import { formatDay } from '../../lib/dateText.ts'
 import { billingDueAnchor, installmentAnchor } from '../../lib/casePlaces.ts'
 import { hasGreeting } from '../../lib/myWords.ts'
 import { installmentLabel, billingReadyMilestones } from '../../lib/installments.ts'
-import { paymentShortfall, latestPayment, paymentMethodText } from '../../lib/paymentText.ts'
+import { dueOnBill, paymentShortfall, latestPayment, paymentMethodText } from '../../lib/paymentText.ts'
 import type { FindOpen } from '../../lib/useLinkOpens.ts'
 import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 
@@ -206,7 +206,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const justSent = ['sent', 'seen'].includes(sendPhase(billedLink))
   const inBarId = combinedOpen || confirmingEarly ? undefined : justBilled?.id
   const unsentId = activeSend || combinedOpen ? undefined : latestUnsentId(allPayments, (id) => sentIds.includes(id) || sendPhase(findOpen('payment', id)) !== 'unsent', today)
-  const awaitingPayment = unpaidRequested(milestones)
+  const awaitingPayment = unpaidRequested(milestones).filter((m) => dueOnBill(m) > 0)
   const openId = stageToOpen({ justRequested, ready: billingReady, unsentId, next, stages: [...milestones, ...(payments?.designFees ?? []), ...(payments?.advances ?? [])] })?.id
   const dueTogether = totalBilledDue(allPayments)
   const owedInBar = owed !== undefined && owed.id !== passedOwedId
@@ -563,7 +563,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       {payments && <PaymentStory caseData={caseData} payments={payments} confirmed={!beforeConfirm} ready={billingReady} next={next ?? [...(beforeConfirm ? [] : milestones), ...payments.designFees].find(({ status }) => status === 'pending')} today={today} />}
       {allPayments.some(({ paidAmount }) => paidAmount > 0) && <LookupNote need={invoices} failed="工作室設定沒載入，看不到「複製開發票資料」。" />}
       {awaitingPayment.length >= 2 && (
-        <CombinedPaymentReminder key={awaitingPayment.map((m) => m.id).join('-')} caseName={caseData.name} clientName={caseData.clientName} milestones={awaitingPayment} onRecorded={refresh} onOpenChange={(open) => setActiveSend(open ? { kind: 'reminder' } : null)} lineTone={toneOf('reminder')} />
+        <CombinedPaymentReminder key={awaitingPayment.map((m) => m.id).join('-')} caseName={caseData.name} clientName={caseData.clientName} milestones={awaitingPayment} dueTogether={dueTogether} onRecorded={refresh} onOpenChange={(open) => setActiveSend(open ? { kind: 'reminder' } : null)} lineTone={toneOf('reminder')} />
       )}
       {payments && (
         <div ref={plannedDues} className="group stages">
@@ -1963,7 +1963,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
             </div>
           )}
           {received && receiptToken && (
-            <ShareActions reveal token={receiptToken} message={receiptMessage(caseData, milestone)} title="收款收據連結，傳給業主" previewLabel="預覽收據" lineTone={sending.reply} lineLabel={`傳收據到 LINE：${installmentLabel(milestone)} ${formatMoney(latestPayment(milestone)?.amount ?? milestone.paidAmount)}`} />
+            <ShareActions reveal token={receiptToken} message={receiptMessage(caseData, milestone, sending.dueTogether)} title="收款收據連結，傳給業主" previewLabel="預覽收據" lineTone={sending.reply} lineLabel={`傳收據到 LINE：${installmentLabel(milestone)} ${formatMoney(latestPayment(milestone)?.amount ?? milestone.paidAmount)}`} />
           )}
           <InstallmentSum amount={milestone.amount} share={share ?? ''} adjustments={milestone.adjustments} />
           {details}

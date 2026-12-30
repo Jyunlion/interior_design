@@ -33,6 +33,9 @@ describe('PreBreakBilling', () => {
         const url = String(input)
         calls.push(`${init?.method ?? 'GET'} ${url}`)
         const id = Number(url.split('/payments/')[1]?.split('/')[0])
+        if (url.endsWith('/receivables')) {
+          return json({ receivables: [{ milestoneId: 30, caseId: 1, amount: 45000, status: 'requested' }, { milestoneId: 40, caseId: 2, amount: 7000, status: 'requested' }] })
+        }
         if (!id) {
           return json(completeStudio)
         }
@@ -47,7 +50,7 @@ describe('PreBreakBilling', () => {
     )
 
     expect(screen.queryByRole('button', { name: /陳宅一起請款/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /^林宅一起請款（2 期）NT\$ [\d,]+$/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^林宅一起請款（2 期）NT\$ [\d,]+$/ }))
     fireEvent.click(await screen.findByRole('button', { name: '確定請款 2 期' }))
 
     expect(await screen.findByText('已請款 2 期，共 NT$ 500,000，傳一則給業主')).toBeInTheDocument()
@@ -57,8 +60,13 @@ describe('PreBreakBilling', () => {
     expect(screen.getByRole('button', { name: /^請款 NT\$ [\d,]+：陳宅第 1 期$/ })).toBeInTheDocument()
     const text = new URL(screen.getByRole('link', { name: '傳到 LINE：2 期請款' }).getAttribute('href') ?? '').searchParams.get('text') ?? ''
     expect(text).toContain('林小姐您好，「林宅」以下 2 期一起請款，共 NT$ 500,000：')
+    expect(text).toContain('連同其他還沒付的，這次共要付 NT$ 545,000。')
 
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
     expect(screen.queryByRole('link', { name: '傳到 LINE：2 期請款' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /^請款 NT\$ [\d,]+：陳宅第 1 期$/ }))
+    const single = await screen.findByRole('link', { name: /^傳到 LINE/ })
+    expect(new URL(single.getAttribute('href') ?? '').searchParams.get('text')).toContain('連同其他還沒付的，這次共要付 NT$ 107,000')
   })
 })

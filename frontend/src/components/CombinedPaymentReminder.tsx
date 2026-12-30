@@ -8,22 +8,23 @@ import ShareActions from './ShareActions.tsx'
 import { paymentsApi } from '../api/payments.ts'
 import { errorMessage } from '../api/request.ts'
 import { combinedPaymentTotal, installmentLabel } from '../lib/installments.ts'
-import { paymentShortfall } from '../lib/paymentText.ts'
+import { dueOnBill } from '../lib/paymentText.ts'
 
 type Props = {
   caseName: string
   clientName: string
   milestones: PaymentMilestone[]
+  dueTogether: number
   onRecorded: () => void
   onOpenChange: (open: boolean) => void
   lineTone: SendTone
 }
 
-function CombinedPaymentReminder({ caseName, clientName, milestones, onRecorded, onOpenChange, lineTone }: Props) {
+function CombinedPaymentReminder({ caseName, clientName, milestones, dueTogether, onRecorded, onOpenChange, lineTone }: Props) {
   const [open, setOpen] = useState(false)
   const [recorded, setRecorded] = useState(false)
   const [error, setError] = useState('')
-  const owed = milestones.map((m) => ({ ...m, amount: paymentShortfall(m) }))
+  const owed = milestones.map((m) => ({ amount: dueOnBill(m) }))
   const total = formatMoney(combinedPaymentTotal(owed))
 
   const openLabel = `一起提醒（${milestones.length} 期）${total}`
@@ -62,7 +63,7 @@ function CombinedPaymentReminder({ caseName, clientName, milestones, onRecorded,
       <ErrorText message={error} />
       <ShareActions
         reveal
-        message={combinedReminderMessage({ name: caseName, clientName }, milestones)}
+        message={combinedReminderMessage({ name: caseName, clientName }, milestones, dueTogether)}
         title={`一起提醒 ${milestones.length} 期，共 ${total}，傳一則給業主`}
         lineTone={lineTone}
         extra={<p className="muted">{milestones.map(installmentLabel).join('、')}</p>}

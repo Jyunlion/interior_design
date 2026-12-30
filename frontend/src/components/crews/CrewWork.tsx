@@ -4,6 +4,7 @@ import type { CrewContactAssignment } from '../../api/types.ts'
 import MoreRows from '../MoreRows.tsx'
 import { formatDayRange } from '../../lib/dateText.ts'
 import { schedulePath } from '../../lib/casePlaces.ts'
+import TradeIcon from '../TradeIcon.tsx'
 
 type Props = { visits: CrewContactAssignment[]; today: string }
 
@@ -12,6 +13,7 @@ const shownAhead = 3
 function VisitLink({ visit, days, state }: { visit: CrewContactAssignment; days: string; state: string }) {
   return (
     <Link className="group__link" to={schedulePath(visit.caseId, visit.id)}>
+      <TradeIcon trade={visit.trade} />
       <span className="group__main">
         <span className="group__title">{visit.caseName}</span>
         <span className="muted">
