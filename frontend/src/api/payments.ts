@@ -35,7 +35,8 @@ export const paymentsApi = {
     request<PaymentMilestone>('PUT', `/payments/${id}/retention`, retentionInput({ retentionMonths })),
   setMilestoneTrigger: (id: number, input: MilestoneTriggerInput) =>
     request<PaymentMilestone>('PUT', `/payments/${id}/trigger`, milestoneTriggerInput(input)),
-  issueSettlement: (caseId: number) => request<SettlementRecord>('POST', `/cases/${caseId}/settlement`),
+  issueSettlement: (caseId: number, leaveOutReported = false) => request<SettlementRecord>('POST', `/cases/${caseId}/settlement${leaveOutReported ? '?leaveOutReported=true' : ''}`),
+  addSettlementRest: (caseId: number) => request<PaymentMilestone>('POST', `/cases/${caseId}/settlement/rest`),
   createClientRefund: (caseId: number, input: ClientRefundInput) => request<ClientRefund>('POST', `/cases/${caseId}/refunds`, clientRefundInput(input)),
   updateClientRefundInvoice: (id: number, input: ClientRefundInvoiceInput) => request<ClientRefund>('PATCH', `/refunds/${id}`, clientRefundInvoiceInput(input)),
   deleteClientRefund: (id: number, reason: string) => request<void>('POST', `/refunds/${id}/delete`, clientRefundDeleteInput({ reason })),

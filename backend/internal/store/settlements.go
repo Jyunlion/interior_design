@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
@@ -43,6 +44,7 @@ type SettlementOverview struct {
 	RefundedTotal  int64                 `json:"refundedTotal"`
 	Refundable     int64                 `json:"refundable"`
 	InvoiceNumbers []string              `json:"invoiceNumbers"`
+	Uncovered      int64                 `json:"uncovered"`
 }
 
 var settlementColumns = `id, case_id, version, snapshot, issued_at, confirmed_at, confirmed_by, ` + signedExpr(SignSettlement, "settlements") +
@@ -233,24 +235,73 @@ func (s *Store) latestSettlementID(ctx context.Context, caseID int64) (int64, er
 }
 
 func (s *Store) SignedSettlementDue(ctx context.Context, caseID int64) (int64, error) {
-	var snapshot string
-	var confirmed bool
-	err := s.db.QueryRowContext(ctx, `SELECT snapshot, confirmed_at IS NOT NULL FROM settlements WHERE case_id = ? ORDER BY version DESC LIMIT 1`, caseID).Scan(&snapshot, &confirmed)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && !confirmed) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, fmt.Errorf("find signed settlement: %w", err)
-	}
-	signed, err := decodeSettlement(snapshot)
+	current, _, err := computeSettlement(ctx, s.db, caseID)
 	if err != nil {
 		return 0, err
 	}
-	current, _, err := computeSettlement(ctx, s.db, caseID)
-	if err != nil || !signed.StillHolds(current) {
+	signed, err := signedSettlementStands(ctx, s.db, caseID, current)
+	if err != nil || !signed {
 		return 0, err
 	}
 	return max(current.DueNow, 0), nil
+}
+
+func signedSettlementStands(ctx context.Context, q scopeQueryer, caseID int64, current domain.Settlement) (bool, error) {
+	var snapshot string
+	var confirmed bool
+	err := q.QueryRowContext(ctx, `SELECT snapshot, confirmed_at IS NOT NULL FROM settlements WHERE case_id = ? ORDER BY version DESC LIMIT 1`, caseID).Scan(&snapshot, &confirmed)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !confirmed) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("find signed settlement: %w", err)
+	}
+	signed, err := decodeSettlement(snapshot)
+	return err == nil && signed.StillHolds(current), err
+}
+
+const restName = "尾款"
+
+func (s *Store) AddSettlementRest(ctx context.Context, caseID int64) (PaymentMilestone, error) {
+	var id int64
+	err := s.inTx(ctx, func(tx *Tx) error {
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ? FOR UPDATE`, caseID).Scan(&caseID); err != nil {
+			return notFoundIfNoRows(err)
+		}
+		inputs, err := loadSettlementInputs(ctx, tx, []int64{caseID})
+		if err != nil {
+			return err
+		}
+		current, milestones := settleInputs(inputs)[caseID].settlement, inputs[caseID].milestones
+		signed, err := signedSettlementStands(ctx, tx, caseID, current)
+		if err != nil {
+			return err
+		}
+		rest := current.Uncovered(milestones)
+		if !signed || rest == 0 {
+			return fmt.Errorf("%w: the installments already cover the signed settlement", ErrWrongState)
+		}
+		err = tx.QueryRowContext(ctx,
+			`INSERT INTO payment_milestones (case_id, position, name, amount)
+			 VALUES (?, (SELECT COALESCE(MAX(position), -1) + 1 FROM payment_milestones WHERE case_id = ? AND kind = ?), ?, ?) RETURNING id`,
+			caseID, caseID, MilestoneConstruction, freeRestName(milestones), rest).Scan(&id)
+		if err != nil {
+			return fmt.Errorf("insert rest of settlement: %w", err)
+		}
+		return touchCase(ctx, tx, caseID, s.timestamp())
+	})
+	if err != nil {
+		return PaymentMilestone{}, err
+	}
+	return s.GetPayment(ctx, id)
+}
+
+func freeRestName(milestones []domain.SettlementPayment) string {
+	name := restName
+	for number := 2; slices.ContainsFunc(milestones, func(milestone domain.SettlementPayment) bool { return milestone.Name == name }); number++ {
+		name = fmt.Sprintf("%s %d", restName, number)
+	}
+	return name
 }
 
 func (s *Store) Settlement(ctx context.Context, caseID int64) (SettlementOverview, error) {
@@ -259,8 +310,14 @@ func (s *Store) Settlement(ctx context.Context, caseID int64) (SettlementOvervie
 	var latestID int64
 	err := s.Together(ctx,
 		func(ctx context.Context) (err error) {
-			overview.Current, overview.Ready, err = computeSettlement(ctx, s.db, caseID)
-			return err
+			inputs, err := loadSettlementInputs(ctx, s.db, []int64{caseID})
+			if err != nil {
+				return err
+			}
+			computed := settleInputs(inputs)[caseID]
+			overview.Current, overview.Ready = computed.settlement, computed.ready
+			overview.Uncovered = computed.settlement.Uncovered(inputs[caseID].milestones)
+			return nil
 		},
 		s.caseExists(caseID),
 		readInto(&refunds, func(ctx context.Context) (byCase[ClientRefund], error) {
@@ -354,7 +411,7 @@ func findLatestSettlement(ctx context.Context, tx *Tx, caseID int64) (*latestSet
 	return &latest, nil
 }
 
-func (s *Store) IssueSettlement(ctx context.Context, caseID int64) (SettlementRecord, error) {
+func (s *Store) IssueSettlement(ctx context.Context, caseID int64, leaveOutReported bool) (SettlementRecord, error) {
 	var id int64
 	err := s.inTx(ctx, func(tx *Tx) error {
 		if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ? FOR UPDATE`, caseID).Scan(&caseID); err != nil {
@@ -366,6 +423,11 @@ func (s *Store) IssueSettlement(ctx context.Context, caseID int64) (SettlementRe
 		}
 		if !ready {
 			return fmt.Errorf("%w: settlement needs a confirmed quote", ErrWrongState)
+		}
+		if !leaveOutReported {
+			if err := reportsConfirmed(ctx, tx, caseID); err != nil {
+				return err
+			}
 		}
 		snapshot, err := settlementJSON(current)
 		if err != nil {
@@ -383,6 +445,19 @@ func (s *Store) IssueSettlement(ctx context.Context, caseID int64) (SettlementRe
 		return SettlementRecord{}, err
 	}
 	return s.GetSettlement(ctx, id)
+}
+
+func reportsConfirmed(ctx context.Context, tx *Tx, caseID int64) error {
+	targets, err := settlementTargets(ctx, tx, caseID)
+	if err != nil {
+		return err
+	}
+	for _, target := range targets {
+		if target.pending > 0 {
+			return fmt.Errorf("%w: a reported transfer is not confirmed yet", ErrWrongState)
+		}
+	}
+	return nil
 }
 
 func issueSettlementVersion(ctx context.Context, tx *Tx, caseID int64, snapshot string, current domain.Settlement, now string) (int64, error) {

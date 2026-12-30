@@ -9,25 +9,8 @@
   padding-bottom: calc(var(--bar-height) + 56px + env(safe-area-inset-bottom));
 }
 
-.settlement-due {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 12px;
+.reported-transfers {
   margin: 0;
-  font-weight: 700;
-}
-
-.settlement-due .money {
-  color: var(--primary);
-  font-size: 1.5rem;
-}
-
-.settlement-due--paid {
-  color: var(--ok);
-}
-
-.settlement-due--paid .money {
-  color: inherit;
+  padding: 0;
+  list-style: none;
 }
