@@ -68,7 +68,7 @@
 }
 
 .design-row--act .design-icon {
-  background: var(--tape);
+  background: var(--due);
   color: var(--ink);
 }
 
@@ -79,7 +79,7 @@
 
 .design-next {
   padding: 4px 0 12px;
-  box-shadow: inset 4px 0 var(--tape);
+  box-shadow: inset 4px 0 var(--due);
 }
 
 .design-next .design-icon {
@@ -97,7 +97,7 @@
   grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
   margin: 0;
   padding: 4px;
-  border: 1px dashed var(--rule);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-group);
   list-style: none;
 }

@@ -18,7 +18,7 @@
 }
 
 .dimension-editor :focus-visible {
-  outline-color: var(--tape);
+  outline-color: var(--marker);
 }
 
 .dimension-editor__bar {
@@ -149,7 +149,7 @@
   position: absolute;
   inset: 0;
   fill: none;
-  stroke: var(--tape);
+  stroke: var(--marker);
   stroke-width: 3;
 }
 
@@ -249,7 +249,7 @@
 }
 
 .dimension-labels > button[aria-pressed='true'] {
-  background: var(--tape);
+  background: var(--marker);
   color: var(--ink);
   font-weight: 700;
 }

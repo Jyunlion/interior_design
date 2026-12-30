@@ -18,7 +18,7 @@
 .exclusions__list {
   margin: 0;
   padding: 0;
-  border: 1.5px dashed var(--muted);
+  border: 1.5px solid var(--rule);
   border-radius: var(--radius-control);
   background: var(--surface);
   list-style: none;
@@ -62,8 +62,8 @@
   gap: 0 8px;
   margin: 0;
   padding: 0 4px 0 12px;
-  border-left: 4px solid var(--tape);
-  background: var(--tape-soft);
+  border-left: 4px solid var(--due);
+  background: var(--due-soft);
   font-size: 0.875rem;
 }
 
@@ -137,7 +137,7 @@
 
 .unplaced__space {
   padding: 2px 12px;
-  border: 1px dashed var(--primary);
+  border: 1px solid var(--primary);
   border-radius: 999px;
   color: var(--primary);
   white-space: nowrap;
@@ -149,7 +149,7 @@
 
 .left-out {
   padding: 14px 16px 16px;
-  border: 1.5px dashed var(--muted);
+  border: 1.5px solid var(--rule);
   border-radius: var(--radius-control);
 }
 

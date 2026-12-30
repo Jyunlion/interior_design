@@ -102,12 +102,13 @@
 }
 
 .weeks-tape {
+  print-color-adjust: exact;
   position: relative;
   display: block;
   height: 14px;
   overflow: hidden;
   border-radius: 3px;
-  background: #e3e7e4;
+  background: var(--later);
 }
 
 .weeks-tape > span {
@@ -116,17 +117,20 @@
 }
 
 .weeks-tape__work {
-  background: var(--tape);
+  background: var(--amount);
+  box-shadow: var(--edge);
 }
 
 .weeks-tape__work--asked {
-  background: var(--tape-soft);
-  box-shadow: inset 0 0 0 2px var(--tape);
+  background: var(--tentative);
+  box-shadow: var(--edge);
 }
 
 .weeks-tape__days {
   inset-inline: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 14 - 1px), rgb(28 43 45 / 40%) calc(100% / 14 - 1px) calc(100% / 14)) top / 100% 45% no-repeat;
+  border-radius: inherit;
+  box-shadow: var(--edge);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 14 - 2px), var(--tick-on-done) calc(100% / 14 - 2px) calc(100% / 14 - 1px), var(--tick-ink) calc(100% / 14 - 1px) calc(100% / 14)) top / 100% 45% no-repeat;
 }
 
 .weeks-tape__week {

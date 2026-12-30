@@ -26,7 +26,7 @@
 
 .board-preview__picked {
   position: absolute;
-  outline: 4px solid var(--tape);
+  outline: 4px solid var(--marker);
   box-shadow: 0 0 0 6px var(--ink);
   pointer-events: none;
 }

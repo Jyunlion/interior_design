@@ -61,7 +61,7 @@
   height: 9px;
   border: 1px solid var(--ink);
   border-radius: 50%;
-  background: var(--tape);
+  background: var(--due);
 }
 
 .site-tools__note {

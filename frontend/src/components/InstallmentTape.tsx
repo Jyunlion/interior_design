@@ -16,18 +16,27 @@ function stageWord({ paid, reported = 0, state }: TapeStage, words: StageWords):
   return paid > 0 ? words.partlyPaid : words[state]
 }
 
+function stageLook({ paid, reported = 0, state }: TapeStage): string {
+  const part = paid >= 100 ? 'paid' : paid > 0 || reported > 0 ? 'split' : ''
+  return ['installment-tape__stage', `installment-tape__stage--${state}`, part && `installment-tape__stage--${part}`].filter(Boolean).join(' ')
+}
+
+function Stage({ stage }: { stage: TapeStage }) {
+  const { number, from, width, paid, reported = 0 } = stage
+  const style = { left: `${from}%`, width: `${width}%`, '--paid': `${paid}%`, '--reported': `${paid + reported}%` } as CSSProperties
+  return (
+    <span className={stageLook(stage)} style={style}>
+      {width >= narrowestNumbered && <span>{number}</span>}
+    </span>
+  )
+}
+
 function InstallmentTape({ stages, label, words }: { stages: TapeStage[]; label: string; words: StageWords }) {
   const facts = stages.map((stage) => `第 ${stage.number} 期${stageWord(stage, words)}`)
   return (
     <div className="installment-tape" role="img" aria-label={`${label}：${facts.join('、')}`}>
-      {stages.map(({ id, number, from, width, paid, reported = 0, state }) => (
-        <span
-          key={id}
-          className={`installment-tape__stage installment-tape__stage--${state}`}
-          style={{ left: `${from}%`, width: `${width}%`, '--paid': `${paid}%`, '--reported': `${paid + reported}%` } as CSSProperties}
-        >
-          {width >= narrowestNumbered && number}
-        </span>
+      {stages.map((stage) => (
+        <Stage key={stage.id} stage={stage} />
       ))}
     </div>
   )

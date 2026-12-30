@@ -33,11 +33,11 @@
 
   .paper-empty {
     padding: 2mm 4mm;
-    background: var(--tape-soft);
+    background: var(--due-soft);
   }
 
   .wall-visits__today {
-    background: var(--tape-soft);
+    background: var(--primary-soft);
   }
 
   .wall-visits tbody .wall-visits__today .wall-visits__track {

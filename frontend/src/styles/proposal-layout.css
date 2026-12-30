@@ -372,7 +372,7 @@
     left: -4px;
     z-index: 1;
     width: 6px;
-    background: var(--tape);
+    background: var(--primary);
   }
 
   .layout-tile--after::before {

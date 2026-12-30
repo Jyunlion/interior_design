@@ -56,7 +56,8 @@
 }
 
 .settlement-tape__piece--contract {
-  background: #cfd6d1;
+  background: var(--amount);
+  box-shadow: var(--edge);
 }
 
 .settlement-tape__piece--added {
@@ -75,15 +76,18 @@
 }
 
 .settlement-tape__piece--received {
-  background: var(--tape);
+  background: var(--done);
+  color: var(--on-done);
 }
 
 .settlement-tape__piece--held {
-  background: var(--tape-soft);
+  background: var(--later);
+  box-shadow: var(--edge);
 }
 
 .settlement-tape__piece--due {
-  background: repeating-linear-gradient(135deg, #fff 0 4px, var(--tape) 4px 7px);
+  background: var(--due);
+  box-shadow: var(--edge);
 }
 
 .settlement-tape__piece--overpaid {

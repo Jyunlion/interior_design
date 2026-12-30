@@ -141,7 +141,7 @@
   height: 14px;
   border: 1px solid var(--ink);
   border-top: 0;
-  background: var(--tape);
+  background: var(--done);
 }
 
 .cash-picture__receives--estimated {
@@ -200,7 +200,7 @@
 }
 
 .cash-picture__key--received::before {
-  background: var(--tape);
+  background: var(--done);
 }
 
 .cash-picture__key--estimated::before {

@@ -10,7 +10,7 @@
 }
 
 .equipment-symbol__body {
-  fill: var(--tape-soft);
+  fill: var(--primary-soft);
 }
 
 .equipment-symbol__key {
@@ -108,7 +108,7 @@
 }
 
 .symbol-picks .chip-link--active .equipment-symbol {
-  --tape-soft: transparent;
+  --primary-soft: transparent;
   --surface: transparent;
 }
 

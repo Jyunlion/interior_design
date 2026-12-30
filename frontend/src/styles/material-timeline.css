@@ -79,7 +79,7 @@
 }
 
 .material-step--open > .material-step__dot {
-  border: 2px dashed var(--muted);
+  border: 2px solid var(--muted);
 }
 
 .material-step--late > .material-step__dot {

@@ -28,8 +28,8 @@
 }
 
 .keep-photo--kept svg {
-  fill: var(--tape);
-  stroke: var(--tape);
+  fill: var(--marker);
+  stroke: var(--marker);
 }
 
 .keep-photo-notice {

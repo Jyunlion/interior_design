@@ -237,7 +237,7 @@ input:focus-visible + .pen-tick {
 
 .vendor-line__differs {
   padding-left: 12px;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
   font-size: 0.9375rem;
 }
 
@@ -460,7 +460,7 @@ input:focus-visible + .pen-tick {
 
 .vendor-bar [data-gap='some'] {
   padding: 0 6px;
-  background: var(--tape-soft);
+  background: var(--due-soft);
 }
 
 .vendor-bar [data-gap='none'] {

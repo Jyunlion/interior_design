@@ -117,7 +117,7 @@
 }
 
 .half-year__row--asked {
-  background: var(--tape-soft);
+  background: var(--primary-soft);
 }
 
 .half-year__row:last-child {

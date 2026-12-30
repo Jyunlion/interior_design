@@ -221,7 +221,7 @@
 }
 
 .crew-checklist__open {
-  background: var(--tape-soft);
+  background: var(--due-soft);
 }
 
 .crew-checklist__open .crew-checklist__state {
