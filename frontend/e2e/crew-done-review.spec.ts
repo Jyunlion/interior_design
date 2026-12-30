@@ -76,7 +76,7 @@ test('designer asks the crew for rework, the crew reports it done and the design
     const pay = review.getByRole('form', { name: `${crewName}的議定工錢` })
     await expect(pay).toBeVisible()
     await openHome(page)
-    await page.locator(`a[href^="/cases/${caseId}?tab=schedule#crew-pay-"]`).click()
+    await page.locator(`a[href^="/cases/${caseId}?tab=schedule#crew-pay-"]`).last().click()
     await expect(pay.getByRole('textbox')).toBeInViewport()
     await review.getByRole('button', { name: '取消確認' }).click()
     await confirmDone()
