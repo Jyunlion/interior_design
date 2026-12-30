@@ -1,0 +1,65 @@
+.pictured-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 12px;
+  break-inside: avoid;
+}
+
+.pictured-line__pictures {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.pictured-line__pictures > .spec-picture {
+  width: 64px;
+  height: 56px;
+}
+
+.pictured-line__pictures > .spec-picture--room {
+  width: 96px;
+}
+
+.pictured-line__text {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pictured-line__text > p {
+  margin: 0;
+}
+
+.spec-picture__line {
+  stroke-width: 1.5;
+}
+
+.spec-picture__box--hidden {
+  stroke-dasharray: 2 3;
+}
+
+.spec-picture__drop {
+  fill: var(--surface);
+  stroke-width: 1.5;
+}
+
+.spec-picture--undecided {
+  color: var(--muted);
+}
+
+.spec-picture__unknown {
+  fill: currentcolor;
+  stroke: none;
+  font-size: 16px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+@media print {
+  .spec-picture {
+    print-color-adjust: exact;
+  }
+}

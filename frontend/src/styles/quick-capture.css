@@ -232,24 +232,6 @@
   margin: 8px 0 0;
 }
 
-.quick-more > summary {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--primary);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.quick-more > summary::before {
-  content: '▾';
-  width: 20px;
-}
-
-.quick-more[open] > summary::before {
-  content: '▴';
-}
-
 .quick-done {
   display: flex;
   flex-direction: column;

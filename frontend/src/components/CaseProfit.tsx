@@ -7,6 +7,7 @@ import { tapeRatio, unbrokenMoney } from '../lib/format.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
 import '../styles/money-fold.css'
 import '../styles/case-money.css'
+import '../styles/installment-tape.css'
 import '../styles/case-profit.css'
 import Money from './Money.tsx'
 import { expensesApi } from '../api/expenses.ts'
@@ -68,8 +69,8 @@ function Spent({ profit: { cost, atMost }, spending: { spent, unpaidCost } }: { 
           {cost > 0 && `${Math.round((spent / cost) * 100)}%／`}預估成本{atMost && '至少'} <Money amount={cost} />
         </span>
       </span>
-      <span className="stage-tape spent-tape" aria-hidden="true">
-        <span className="stage-tape__stage stage-tape__stage--billed" style={{ width: `${whole}%`, '--paid': `${whole > 0 ? (paid / whole) * 100 : 0}%` } as CSSProperties} />
+      <span className="installment-tape spent-tape" aria-hidden="true">
+        <span className="installment-tape__stage installment-tape__stage--billed" style={{ width: `${whole}%`, '--paid': `${whole > 0 ? (paid / whole) * 100 : 0}%` } as CSSProperties} />
       </span>
     </span>
   )

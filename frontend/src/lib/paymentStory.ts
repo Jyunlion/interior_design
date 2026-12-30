@@ -1,25 +1,18 @@
 import type { PaymentMilestone } from '../api/types.ts'
+import { stageSpans, type TapeStage } from './installmentTape.ts'
 import { daysBetween } from './todos.ts'
 import { paymentShortfall } from './paymentText.ts'
 
-export type TapeStage = { id: number; number: number; from: number; width: number; paid: number; state: 'billed' | 'ready' | 'later' }
-
 export function tapeStages(milestones: PaymentMilestone[], total: number, ready: PaymentMilestone[]): TapeStage[] {
-  const scale = Math.max(total, sumAmounts(milestones))
-  if (scale <= 0) {
-    return []
-  }
-  let before = 0
-  return milestones.map((milestone, index) => {
+  const amounts = milestones.map(({ amount }) => amount)
+  return stageSpans(amounts, total).map((span, index) => {
+    const milestone = milestones[index]
     const { id, amount, paidAmount, status, requestedAt } = milestone
-    const from = (before / scale) * 100
-    before += amount
     const collected = status === 'paid' ? amount : Math.min(paidAmount, amount)
     return {
+      ...span,
       id,
       number: index + 1,
-      from,
-      width: (amount / scale) * 100,
       paid: amount > 0 ? (collected / amount) * 100 : 0,
       state: requestedAt ? 'billed' : ready.includes(milestone) ? 'ready' : 'later',
     }

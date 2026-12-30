@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, signOnPad, taipeiToday, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, openFold, signOnPad, taipeiToday, uniqueSuffix } from './journey.ts'
 
 test('5% business tax flows from quote through milestones and change order into the settlement', async ({ page, browser }) => {
   const caseName = `E2E 吳宅含稅 ${uniqueSuffix()}`
@@ -103,6 +103,7 @@ test('5% business tax flows from quote through milestones and change order into 
   await test.step('client payment link shows the tax-included amount due', async () => {
     await clientPage.goto(paymentLink)
     await expect(clientPage.getByText('請款通知')).toBeVisible()
+    await openFold(clientPage, '工程款分期')
     const rows = clientPage.getByRole('region', { name: '工程款分期' }).getByRole('listitem')
     await expect(rows.nth(0)).toContainText('NT$ 37,800')
     await expect(rows.nth(0).getByText('30%：NT$ 25,200＋追加 NT$ 12,600')).toBeVisible()

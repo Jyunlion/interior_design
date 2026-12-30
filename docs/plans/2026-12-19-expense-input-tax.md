@@ -27,7 +27,7 @@
 
 ## 技術設計
 - `store.ExpenseInput` 加 `InvoiceNo string json:"invoiceNo"`；`normalized()` 呼叫 `normalizeInputInvoiceNo`；insert／update／scan 帶上欄位。押金、師傅請款建立的支出預設空白。
-- 前端：`types.ts`（`ExpenseInput.invoiceNo`、`TaxPeriodReport` 新欄位）、`inputs.ts` 欄位清單、`receiptNo.ts`（目前是 `useInvoiceSetting`）、`ExpensesTab.tsx` 表單與明細、`deposits.ts` 預設值、`TaxPeriodPage.tsx` 進項區塊與估計應納。
+- 前端：`types.ts`（`ExpenseInput.invoiceNo`、`TaxPeriodReport` 新欄位）、`inputs.ts` 欄位清單、`receiptNo.ts`（目前是 `useInvoiceSetting`）、`ExpenseForm.tsx`、`ExpensesTab.tsx` 明細、`deposits.ts` 預設值、`TaxPeriodPage.tsx` 進項區塊與估計應納。
 
 ## 風險
 - 支出日期和發票日期不同時（先付訂金後拿發票），歸期可能和實際申報不同；畫面已註明以實際發票為準。

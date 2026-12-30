@@ -29,8 +29,9 @@ export function openPunchConfirmText(openPunchItems: number | undefined): string
 
 type Recipient = Pick<CrewAssignment, 'crewName' | 'caseName' | 'trade'>
 
-export function crewDoneConfirmedMessage(crew: Recipient, link: string): string {
-  return toCrew(crew.crewName, `「${crew.caseName}」${crew.trade}我看過了，確認完工，辛苦了！\n${link}`)
+export function crewDoneConfirmedMessage(crew: Recipient, link: string, pay = ''): string {
+  const claiming = pay ? `工錢 ${pay}，在連結裡就能請款：\n` : ''
+  return toCrew(crew.crewName, `「${crew.caseName}」${crew.trade}我看過了，確認完工，辛苦了！\n${claiming}${link}`)
 }
 
 export function crewReworkMessage(crew: Recipient, note: string, link: string, hasPhotos = true): string {
