@@ -907,6 +907,61 @@ describe('ChangeOrderPage default unit reminder', () => {
   })
 })
 
+describe('ChangeOrderPage items without a trade', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+    forgetTargetMargin()
+  })
+
+  function start(schedule: unknown[] = [{ trade: '水電工程', doneAt: null }, { trade: '拆除', doneAt: null }]) {
+    const created: { items: { name: string; trade: string }[] }[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        if (url.endsWith('/change-orders')) {
+          created.push(JSON.parse(String(init.body)))
+        }
+        return respond({ ...saved, status: url.endsWith('/send') ? 'sent' : 'draft', shareToken: url.endsWith('/send') ? 'tok' : '' }, 201)
+      }
+      if (url.endsWith('/studio')) {
+        return respond(completeStudio)
+      }
+      return respond(url.endsWith('/schedule') ? schedule : url.endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '王太太' } : [])
+    }))
+    const item = { key: 'x', trade: '', name: '更換給水管', unit: '組', quantity: '1', unitPrice: '9000', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '管線太舊', reason: '', drafts: [item, { ...item, key: 'y', name: '清運' }, { ...item, key: 'z', name: '補漆', trade: '油漆' }], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
+    return created
+  }
+
+  it('names them before sending and sets each trade in one tap', async () => {
+    const created = start()
+    const notice = await screen.findByRole('alert')
+    expect(notice).toHaveTextContent('2 項還沒選工種，師傅的「施工項目」看不到')
+    const pipes = await within(notice).findByRole('group', { name: '更換給水管的工種' })
+    expect(within(pipes).getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['水電工程', '別的工種'])
+    fireEvent.click(within(pipes).getByRole('button', { name: '水電工程' }))
+    fireEvent.click(within(within(notice).getByRole('group', { name: '清運的工種' })).getByRole('button', { name: '拆除' }))
+    expect(created).toEqual([])
+    expect(notice).toHaveTextContent('工種都選好了')
+    fireEvent.click(within(notice).getByRole('button', { name: '送出' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
+    expect(created[0].items.map(({ name, trade }) => [name, trade])).toEqual([['更換給水管', '水電工程'], ['清運', '拆除'], ['補漆', '油漆']])
+  })
+
+  it('offers every trade when the suggestion is wrong, and sends as is only when told to', async () => {
+    const created = start()
+    const pipes = await screen.findByRole('group', { name: '更換給水管的工種' })
+    fireEvent.click(within(pipes).getByRole('button', { name: '別的工種' }))
+    expect(within(pipes).getByRole('button', { name: '拆除' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '照樣送出' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
+    expect(created[0].items.map(({ trade }) => trade)).toEqual(['', '', '油漆'])
+  })
+})
+
 describe('ChangeOrderPage follow-ups', () => {
   afterEach(() => {
     vi.unstubAllGlobals()

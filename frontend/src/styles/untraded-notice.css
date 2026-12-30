@@ -1,0 +1,15 @@
+.untraded {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.untraded__picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.untraded__pick {
+  gap: 8px;
+}
