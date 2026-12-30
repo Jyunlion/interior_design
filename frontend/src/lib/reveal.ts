@@ -168,6 +168,23 @@ export function revealTabs(anchor: HTMLElement | null | undefined, headerHeight 
   glideTo(anchor, { block: 'start' })
 }
 
+function stayPutUntilTouched() {
+  const { style } = document.documentElement
+  style.setProperty('overflow-anchor', 'none')
+  userScrollEvents.forEach((name) => window.addEventListener(name, release, { passive: true }))
+  function release() {
+    style.removeProperty('overflow-anchor')
+    userScrollEvents.forEach((name) => window.removeEventListener(name, release))
+  }
+}
+
+export function startAtTabs(anchor: HTMLElement | null, headerHeight = 56) {
+  stayPutUntilTouched()
+  if (anchor && tabsOutOfView(anchor.getBoundingClientRect().top, window.innerHeight, headerHeight)) {
+    bringIntoView(anchor, 'start', 'auto')
+  }
+}
+
 let stopFollowing: () => void = () => undefined
 
 export function revealWhenSettled(element: HTMLElement, settleMs = 3000): () => void {

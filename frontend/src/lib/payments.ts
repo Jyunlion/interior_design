@@ -6,7 +6,7 @@ import { shareUrl } from './share.ts'
 import { daysBetween } from './todos.ts'
 import { toCaseClient } from './myWords.ts'
 import { combinedPaymentTotal, installmentLabel } from './installments.ts'
-import { paymentShortfall, latestPayment, paymentMethods } from './paymentText.ts'
+import { dueOnBill, paymentShortfall, latestPayment, paymentMethods } from './paymentText.ts'
 
 export function deadlineLabel(dueOn: string): string {
   return `期限 ${formatNearDate(dueOn)}`
@@ -42,19 +42,28 @@ export function newestPayment(milestone: Pick<PaymentMilestone, 'payments'>): Mi
   return (milestone.payments ?? []).reduce<MilestonePayment | undefined>((newest, payment) => (newest && newest.id > payment.id ? newest : payment), undefined)
 }
 
-export function paymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestone: AskedPayment): string {
+function detailsText(milestone: AskedPayment, dueTogether: number): string {
+  return dueTogether > paymentShortfall(milestone) ? `連同其他還沒付的，這次共要付 ${formatMoney(dueTogether)}，明細請看連結：` : '明細請看連結：'
+}
+
+export function totalBilledDue(milestones: PaymentMilestone[]): number {
+  return milestones.filter(({ requestedAt }) => requestedAt !== null).reduce((sum, milestone) => sum + dueOnBill(milestone), 0)
+}
+
+export function paymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestone: AskedPayment, dueTogether = 0): string {
+  const details = detailsText(milestone, dueTogether)
   if (milestone.paidAmount > 0) {
     const due = milestone.dueOn ? `，${shareDueText(milestone.dueOn, milestone.dueChangedFrom)}` : ''
     const late = milestone.status === 'overdue' ? `（付款期限${milestone.dueOn ? ` ${formatDay(milestone.dueOn)}` : '已過'}），方便的話再麻煩安排` : due
-    return toCaseClient(caseData, `「${caseData.name}」${installmentLabel(milestone)} ${formatMoney(milestone.amount)} 已收到 ${formatMoney(milestone.paidAmount)}，謝謝您！尚待付款 ${formatMoney(paymentShortfall(milestone))}${late}，明細請看連結：`, milestone.status === 'overdue' ? 'paymentReminder' : 'payment')
+    return toCaseClient(caseData, `「${caseData.name}」${installmentLabel(milestone)} ${formatMoney(milestone.amount)} 已收到 ${formatMoney(milestone.paidAmount)}，謝謝您！尚待付款 ${formatMoney(paymentShortfall(milestone))}${late}，${details}`, milestone.status === 'overdue' ? 'paymentReminder' : 'payment')
   }
   const subject = `「${caseData.name}」${installmentLabel(milestone)} ${formatMoney(milestone.amount)}`
   if (milestone.status === 'overdue' && milestone.requestedAt) {
     const due = milestone.dueOn ? `（付款期限 ${formatDay(milestone.dueOn)}）` : ''
-    return toCaseClient(caseData, `${subject} 已於 ${formatDate(milestone.requestedAt)} 請款${due}，目前還沒收到款項，想跟您確認一下，方便的話再麻煩安排，明細請看連結：`, 'paymentReminder')
+    return toCaseClient(caseData, `${subject} 已於 ${formatDate(milestone.requestedAt)} 請款${due}，目前還沒收到款項，想跟您確認一下，方便的話再麻煩安排，${details}`, 'paymentReminder')
   }
   const due = milestone.dueOn ? `，${shareDueText(milestone.dueOn, milestone.dueChangedFrom)}` : ''
-  return toCaseClient(caseData, `${subject} 請款通知${due}，明細請看連結：`, 'payment')
+  return toCaseClient(caseData, `${subject} 請款通知${due}，${details}`, 'payment')
 }
 
 export function receiptMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestone: PaymentMilestone): string {
@@ -86,10 +95,12 @@ function combinedPaymentLines(milestones: CombinedLine[]): string[] {
   })
 }
 
-export function combinedPaymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestones: CombinedLine[]): string {
-  const head = `「${caseData.name}」以下 ${milestones.length} 期一起請款，共 ${formatMoney(combinedPaymentTotal(milestones))}：`
+export function combinedPaymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestones: CombinedLine[], owedBefore = 0): string {
+  const total = combinedPaymentTotal(milestones)
+  const together = owedBefore > 0 ? [`連同之前還沒付的 ${formatMoney(owedBefore)}，這次共要付 ${formatMoney(total + owedBefore)}。`] : []
+  const head = `「${caseData.name}」以下 ${milestones.length} 期一起請款，共 ${formatMoney(total)}：`
   const howToPay = '可以一次匯總額，在其中一期的連結按「我已匯款」回報一次就好；分開付就每期各自回報，謝謝您！'
-  return toCaseClient(caseData, [head, ...combinedPaymentLines(milestones), howToPay].join('\n'), 'payment')
+  return toCaseClient(caseData, [head, ...combinedPaymentLines(milestones), ...together, howToPay].join('\n'), 'payment')
 }
 
 type UnpaidRequested = Pick<PaymentMilestone, 'status' | 'shareToken'>

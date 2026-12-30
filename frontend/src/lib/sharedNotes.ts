@@ -1,11 +1,11 @@
 import type { CaseCrewAssignment, CrewReadiness } from '../api/types.ts'
 import { crewReviewState } from './crewDoneReview.ts'
 import { assignmentInsuranceWarning } from './crewInsurance.ts'
-import { payAckState, payTermsOf } from './crewPay.ts'
+import { claimBlockedByPay, payAckState, payTermsOf } from './crewPay.ts'
 import { crewPayExpense } from './crewPayExpense.ts'
 import { formatDay } from './dateText.ts'
 
-export type CrewNote = 'overdue' | 'notAsked' | 'notConfirmed' | 'unseen' | 'insurance' | 'confirmed' | 'confirmedByPhone' | 'payNotAgreed' | 'done' | 'payOpen'
+export type CrewNote = 'overdue' | 'notAsked' | 'notConfirmed' | 'unseen' | 'insurance' | 'confirmed' | 'confirmedByPhone' | 'payNotAgreed' | 'done' | 'payOpen' | 'payUnset'
 
 export type SharedNotes = ReadonlySet<CrewNote>
 
@@ -23,6 +23,7 @@ const noteTexts: Partial<Record<CrewNote, { some: string; all?: string }>> = {
   confirmedByPhone: { some: '電話確認進場了' },
   payNotAgreed: { some: '還沒在連結同意工錢' },
   payOpen: { some: '工錢還沒記完' },
+  payUnset: { some: '還沒講好工錢' },
 }
 
 export type NotedVisit = { assignment: CaseCrewAssignment; waits?: CrewReadiness; unseen: string }
@@ -36,7 +37,7 @@ export function crewNotes({ assignment: crew, waits, unseen }: NotedVisit, today
   const payNotAgreed = everyCardOpen && terms !== null && !crew.workOrders?.length && payAckState(terms, crew.payAck).kind === 'none'
   if (crew.doneAt) {
     const confirmed = crewReviewState(crew) === 'confirmed'
-    return [...(confirmed ? (['done'] as const) : []), ...(confirmed && crewPayExpense(crew) !== null ? (['payOpen'] as const) : []), ...(payNotAgreed ? (['payNotAgreed'] as const) : [])]
+    return [...(confirmed ? (['done'] as const) : []), ...(confirmed && crewPayExpense(crew) !== null ? (['payOpen'] as const) : []), ...(confirmed && claimBlockedByPay(crew) ? (['payUnset'] as const) : []), ...(payNotAgreed ? (['payNotAgreed'] as const) : [])]
   }
   if (!everyCardOpen) {
     return []

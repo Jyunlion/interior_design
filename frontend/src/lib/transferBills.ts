@@ -1,14 +1,14 @@
 import type { PaymentMilestone, ShareOtherDue, TransferReport } from '../api/types.ts'
 import { unbrokenMoney } from './format.ts'
 import { installmentLabel } from './installments.ts'
-import { reportedTransferTotal, paymentShortfall } from './paymentText.ts'
+import { dueOnBill } from './paymentText.ts'
 
 export type TransferBill = { id: number; name: string; due: number }
 
 export type TransferPart = TransferBill & { amount: number; left: number }
 
 export function openTransferBills(payment: PaymentMilestone, otherDue: ShareOtherDue | undefined): TransferBill[] {
-  const due = paymentShortfall(payment) - reportedTransferTotal(payment)
+  const due = dueOnBill(payment)
   if (due <= 0) {
     return []
   }

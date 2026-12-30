@@ -1,6 +1,7 @@
 import type { CaseCrewAssignment, CrewReadiness } from '../api/types.ts'
 import { crewReviewState } from './crewDoneReview.ts'
 import { assignmentInsuranceWarning } from './crewInsurance.ts'
+import { claimBlockedByPay } from './crewPay.ts'
 import { crewPayExpense } from './crewPayExpense.ts'
 import { owedPhotoItems } from './photoLists.ts'
 import { cardsStayOpen, noSharedNotes, type SharedNotes } from './sharedNotes.ts'
@@ -40,7 +41,7 @@ export function crewFold(crew: CaseCrewAssignment, crews: CaseCrewAssignment[], 
     return null
   }
   if (settled(crew)) {
-    return { kind: 'done', note: joined([!shared.has('done') && '✓ 已確認完工', photosOf(crew) > 0 && `${photosOf(crew)} 張照片`, !shared.has('payOpen') && crewPayExpense(crew) !== null && '工錢還沒記完']) }
+    return { kind: 'done', note: joined([!shared.has('done') && '✓ 已確認完工', photosOf(crew) > 0 && `${photosOf(crew)} 張照片`, !shared.has('payOpen') && crewPayExpense(crew) !== null && '工錢還沒記完', !shared.has('payUnset') && claimBlockedByPay(crew) && '還沒講好工錢']) }
   }
   if (crew.doneAt || cardsStayOpen(crews)) {
     return null

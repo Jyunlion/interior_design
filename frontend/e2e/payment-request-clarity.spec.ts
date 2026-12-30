@@ -43,10 +43,9 @@ test('early request asks first, a changed due date and the other requested payme
   const { client, clientPage, clientFailures } = await openClient(browser)
   await test.step('client sees the total due and the changed date', async () => {
     await clientPage.goto(`/s/${first.shareToken}`)
-    await expect(clientPage.getByText('已付 NT$ 0、這次 NT$ 509,333、還沒請款 NT$ 475,835')).toBeVisible()
-    const other = clientPage.getByRole('region', { name: '另外還有已請款、還沒付的' })
-    await expect(other).toContainText('油漆完成')
-    await expect(other).toContainText('NT$ 985,166')
+    await expect(clientPage.locator('.share-page__amount')).toHaveText('NT$ 985,166')
+    await expect(clientPage.locator('.tape-legend > div')).toHaveText([/這次要付.*985,166/, /還沒請款.*475,835/])
+    await expect(clientPage.getByRole('list', { name: '這次要付的每一筆' }).getByRole('listitem')).toHaveText([/拆除完成.*509,333/, /油漆完成.*475,833/])
     const href = await painting.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
     await clientPage.goto(new URL(href ?? '', page.url()).pathname)
     await expect(clientPage.getByText(/^設計師已把付款期限從 .+改成 .+。$/)).toBeVisible()

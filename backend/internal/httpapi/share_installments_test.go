@@ -157,7 +157,7 @@ func TestPaymentLinkSeparatesOtherRequestedFromNotRequested(t *testing.T) {
 		t.Fatalf("other due = %+v, want %+v", view.OtherDue, want)
 	}
 	plan := view.Installments
-	if plan.Paid != 441000 || plan.ThisTime != 509333 || plan.After != 475835 || plan.Paid+plan.ThisTime+view.OtherDue.Lines[0].Amount+plan.After != 1902001 {
+	if plan.Paid != 441000 || plan.ThisTime != 985166 || plan.After != 475835 || plan.Paid+plan.ThisTime+plan.After != 1902001 {
 		t.Fatalf("plan %s", installmentSummary(plan))
 	}
 	if due := tc.dueOnProgressPage(progress.Token); due != 985166 {
@@ -192,6 +192,36 @@ func TestPaymentLinkSeparatesOtherRequestedFromNotRequested(t *testing.T) {
 	if got := tc.sharedView(second.ShareToken).OtherDue; got != nil {
 		t.Fatalf("nothing else is due: %+v", got)
 	}
+}
+
+func TestThisTimeCoversEveryBilledInstallment(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(1000000)
+	ms := tc.setMilestones(caseID, 200000, 300000, 250000, 150000, 100000)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/payments/%d/retention", ms[4].ID), map[string]any{"retentionMonths": 12}, http.StatusOK, nil)
+	var fee store.PaymentMilestone
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), map[string]any{"name": "設計費", "amount": 60000}, http.StatusCreated, &fee)
+	first, second, third := tc.requestPayment(ms[0].ID), tc.requestPayment(ms[1].ID), tc.requestPayment(ms[2].ID)
+	fee = tc.requestPayment(fee.ID)
+	check := func(name, token string, paid, thisTime, after int64) {
+		t.Helper()
+		if plan := tc.sharedView(token).Installments; plan.Paid != paid || plan.ThisTime != thisTime || plan.After != after {
+			t.Fatalf("%s: paid %d, this time %d, after %d; want %d, %d, %d", name, plan.Paid, plan.ThisTime, plan.After, paid, thisTime, after)
+		}
+	}
+	for _, bill := range []store.PaymentMilestone{first, second, third} {
+		check("billed together", bill.ShareToken, 0, 750000, 250000)
+	}
+	check("the design fee is counted apart", fee.ShareToken, 0, 60000, 0)
+
+	tc.recordPayment(ms[0].ID, 50000, "2026-12-02", "")
+	check("part paid", second.ShareToken, 50000, 700000, 250000)
+	tc.recordPayment(ms[0].ID, 150000, "2026-12-03", "")
+	check("paid bill leaves", first.ShareToken, 200000, 550000, 250000)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/withdraw", ms[2].ID), nil, http.StatusOK, nil)
+	check("withdrawn bill waits again", second.ShareToken, 200000, 300000, 500000)
 }
 
 func TestConfirmedQuoteTellsHowMuchSignedChangesAddToItsInstalments(t *testing.T) {
