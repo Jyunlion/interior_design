@@ -78,24 +78,115 @@
   padding: 0 16px 14px;
 }
 
-.contract-checks {
+.contract-clause__head {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  padding: 12px 8px 4px 16px;
 }
 
-.contract-checks li {
+.contract-clause__head h3 {
+  margin: 0;
+  padding-block: 8px;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.contract-clause__head .button {
+  flex: none;
+}
+
+.contract-clause__text {
+  field-sizing: content;
+  min-height: 9em;
+}
+
+.contract-blank {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 6px 12px;
+  background: var(--tape-soft);
+  border: 2px dashed var(--tape);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.contract-party .contract-blank {
+  margin-block: 4px;
+}
+
+.contract-blank--required {
+  border-style: solid;
+  font-weight: 700;
+}
+
+.contract-number {
+  display: block;
+}
+
+.contract-number__input {
+  display: inline-block;
+  width: 4.5em;
+  min-height: 44px;
+  margin-block: 2px;
+  padding-inline: 8px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.contract-number__input--blank {
+  background: var(--tape-soft);
+  border-color: var(--tape);
+}
+
+.contract-check {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
 }
 
-.contract-checks .button {
-  flex-shrink: 0;
+.contract-check--blank {
+  background: var(--tape-soft);
+  border: 2px dashed var(--tape);
+  font-weight: 700;
+}
+
+.contract-check__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.contract-check__detail {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.contract-check__names {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .contract-differences__title {

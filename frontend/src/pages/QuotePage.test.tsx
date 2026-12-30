@@ -291,6 +291,7 @@ describe('QuotePage studio profile reminder', () => {
     fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
     expect(within(screen.getByRole('button', { name: /天花板/ })).getByText('未定價')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '送給業主確認' })).toHaveClass('button--secondary')
 
     fireEvent.click(screen.getByRole('button', { name: /還有 1 項未填單價/ }))
     expect(screen.getByLabelText('單價（元）')).toHaveFocus()
