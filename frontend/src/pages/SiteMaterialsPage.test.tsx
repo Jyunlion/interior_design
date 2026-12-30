@@ -138,11 +138,13 @@ describe('SiteMaterialsPage', () => {
     expect(screen.getByText('之後要用').closest('details')).toHaveAttribute('open')
   })
 
-  it('keeps red and amber for the most urgent row only', async () => {
+  it('marks every late step on its timeline, and leads with the most urgent row only', async () => {
     stubApi([base, { ...base, id: 9, item: '角材', expectedOn: '2026-12-18' }])
     renderPage()
     await screen.findByText('角材')
-    expect(document.querySelectorAll('.text-danger, .text-warning')).toHaveLength(1)
+    expect([...document.querySelectorAll('.material-step--late')].map((step) => step.textContent)).toEqual(['!到貨12/17晚 2 天', '!到貨12/18晚 1 天'])
+    expect(document.querySelectorAll('.order-row--first')).toHaveLength(1)
+    expect(screen.getByText('逾期未到 2 天')).toBeInTheDocument()
   })
 
   it('keeps who was asked today for one order or a whole vendor, and undoes it', async () => {

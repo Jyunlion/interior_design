@@ -41,7 +41,7 @@ export function firstToDecide(groups: SelectionGroup[]): SelectionGroup[] {
 
 type Entry = Pick<SelectionDecision, 'trade' | 'placement'>
 
-const placementNames = { furniture: '擺場', curtain_install: '窗簾安裝' }
+export const placementNames = { furniture: '擺場', curtain_install: '窗簾安裝' }
 
 export function entryText({ trade, placement }: Entry, day: string): string {
   return placement ? `${placementNames[placement]} ${formatDay(day)}` : `${trade} ${formatDay(day)}進場`
