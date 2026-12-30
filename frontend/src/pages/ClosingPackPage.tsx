@@ -10,7 +10,7 @@ import DocumentList from '../components/share/DocumentList.tsx'
 import ShareLoading from '../components/share/ShareLoading.tsx'
 import ShareTopBar from '../components/share/ShareTopBar.tsx'
 import { slashDate } from '../lib/dateText.ts'
-import { formatDate } from '../lib/format.ts'
+import { formatDate, unbrokenMoney } from '../lib/format.ts'
 import { signedDueNote } from '../lib/settlementPaid.ts'
 import { useProgressExtra } from '../lib/useProgressExtra.ts'
 import { useSectionHash } from '../lib/useSectionHash.ts'
@@ -119,7 +119,7 @@ function Payments({ progress }: { progress: Progress }) {
                   <Money amount={line.amount} />
                   <span className="muted">
                     {' '}
-                    ・{line.status === 'paid' && line.paidOn ? `${slashDate(line.paidOn)} 已收款${line.receiptNo ? `・收據 ${line.receiptNo}` : ''}` : '尚未收款'}
+                    ・{receivedText(line)}
                   </span>
                 </span>
               </li>
@@ -129,6 +129,13 @@ function Payments({ progress }: { progress: Progress }) {
       ))}
     </>
   )
+}
+
+function receivedText({ status, amount, paidOn, paidAmount = 0, waivedAmount = 0, receiptNo }: ShareMoneyLine): string {
+  if (status === 'paid' && paidOn) {
+    return `${slashDate(paidOn)} 已收款${receiptNo ? `・收據 ${receiptNo}` : ''}`
+  }
+  return paidAmount > 0 ? `已收 ${unbrokenMoney(paidAmount)}，還差 ${unbrokenMoney(amount - paidAmount - waivedAmount)}` : '尚未收款'
 }
 
 function ClosingPackPage() {

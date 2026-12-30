@@ -759,21 +759,23 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
         </div>
         <div className="quote-desk">
           <div className="quote-desk__column">
-            <QuoteBudget
-              budget={caseData?.budget}
-              budgetText={caseData?.budgetQuote?.budgetText}
-              total={amounts.total}
-              quoteLabel={quote.status === 'draft' ? undefined : (quote.taxRate ?? 0) > 0 ? '目前報價（含稅）' : '目前報價'}
-              note={separateDesignFeeNote(caseData?.summary?.designPaidTotal)}
-              items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}
-              trialPath={quote.status === 'draft' || quote.status === 'sent' ? trialPath : undefined}
-            />
-            {quote.status === 'draft' && amounts.total > 0 && <QuoteTrialLink quoteId={quote.id} to={trialPath()} />}
-            {comparison && (
-              <div ref={estimateBox} tabIndex={-1}>
-                <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} shownTotal={quote.status === 'draft' ? amounts.total : undefined} />
-              </div>
-            )}
+            <div className="private-part">
+              <QuoteBudget
+                budget={caseData?.budget}
+                budgetText={caseData?.budgetQuote?.budgetText}
+                total={amounts.total}
+                quoteLabel={quote.status === 'draft' ? undefined : (quote.taxRate ?? 0) > 0 ? '目前報價（含稅）' : '目前報價'}
+                note={separateDesignFeeNote(caseData?.summary?.designPaidTotal)}
+                items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}
+                trialPath={quote.status === 'draft' || quote.status === 'sent' ? trialPath : undefined}
+              />
+              {quote.status === 'draft' && amounts.total > 0 && <QuoteTrialLink quoteId={quote.id} to={trialPath()} />}
+              {comparison && (
+                <div ref={estimateBox} tabIndex={-1}>
+                  <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} shownTotal={quote.status === 'draft' ? amounts.total : undefined} />
+                </div>
+              )}
+            </div>
             {!pricesFirst && crewPrices}
             <QuoteMargin
               drafts={quote.status === 'draft' ? drafts : toDraftItems(quote.items)}
@@ -886,7 +888,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
                 )}
               </QuoteMilestones>
             )}
-            <a ref={excelLink} className="button button--secondary button--block" href={quoteXlsxUrl(quote.id)} download onClick={saveBeforeExcel}>
+            <a ref={excelLink} className="button button--secondary button--block no-print" href={quoteXlsxUrl(quote.id)} download onClick={saveBeforeExcel}>
               下載 Excel
             </a>
             {quote.status === 'draft' && dirty && <p className="hint">會先儲存剛改的，再下載。</p>}
