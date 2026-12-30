@@ -6,9 +6,10 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { doorPending } from '../../lib/doors.ts'
 import { airconPending } from '../../lib/aircons.ts'
 import { lightPending } from '../../lib/lights.ts'
-import { closedDays, comingVisits, offDaysAhead, openLists } from '../../lib/siteWall.ts'
+import { closedDays, comingVisits, offDaysAhead, onSiteToday, openLists } from '../../lib/siteWall.ts'
 import { workTimes, workTimesLine } from '../../lib/workTimes.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
+import TradeIcon from '../TradeIcon.tsx'
 import DoorLineText from './DoorLineText.tsx'
 import { CabinetPicture, PicturedLine } from './ItemPictures.tsx'
 import AirconLineText from './AirconLineText.tsx'
@@ -45,11 +46,15 @@ function whenText({ visits }: SiteWallTrade): string {
   return coming.length > 0 ? coming.map(({ startsOn, endsOn }) => formatDayRange(startsOn, endsOn)).join('、') : '做完了'
 }
 
-function TradeFold({ trade, opened }: { trade: SiteWallTrade; opened: boolean }) {
+function TradeFold({ trade, opened, working }: { trade: SiteWallTrade; opened: boolean; working: boolean }) {
   const open = openLists(trade)
   const heading = (
     <>
-      <span className="wall-scan__trade">{trade.trade}</span>
+      <span className="wall-scan__trade trade-name">
+        <TradeIcon trade={trade.trade} />
+        {trade.trade}
+        {working && <span className="wall-scan__now">今天</span>}
+      </span>
       <span className="wall-scan__days">{whenText(trade)}</span>
     </>
   )
@@ -98,8 +103,9 @@ function SiteWallView({ wall }: { wall: ShareSiteWall }) {
   if (wall.ended) {
     return <p className="notice notice--done">這個工地已經完工，沒有要進場的工班了。</p>
   }
+  const today = todayInTaipei()
   const visits = comingVisits(wall.trades)
-  const ahead = offDaysAhead(wall.workCalendar, visits, todayInTaipei())
+  const ahead = offDaysAhead(wall.workCalendar, visits, today)
   const closed = [closedDays(wall.workCalendar), ahead.days.join('、')].filter(Boolean).join('；')
   const own = (trade: SiteWallTrade) => trade.visits.some(({ id }) => id === scanned)
   const trades = [...wall.trades].sort((a, b) => Number(own(b)) - Number(own(a)))
@@ -123,7 +129,7 @@ function SiteWallView({ wall }: { wall: ShareSiteWall }) {
         {trades.length > 0 ? (
           <ul className="wall-scan__list">
             {trades.map((trade) => (
-              <TradeFold key={trade.trade} trade={trade} opened={own(trade)} />
+              <TradeFold key={trade.trade} trade={trade} opened={own(trade)} working={onSiteToday(trade.visits, wall.workCalendar, today)} />
             ))}
           </ul>
         ) : (

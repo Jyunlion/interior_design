@@ -11,10 +11,12 @@ import MissingCasePage from '../components/MissingCasePage.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PrintAtStore from '../components/PrintAtStore.tsx'
 import NoticeNoise from '../components/wall/NoticeNoise.tsx'
-import NoticeSheet from '../components/wall/NoticeSheet.tsx'
+import NoticeSheet, { type NoticeEdits } from '../components/wall/NoticeSheet.tsx'
 import { GivenStatus, NoticeGaps } from '../components/wall/NoticeStatus.tsx'
 import NoticeWords from '../components/wall/NoticeWords.tsx'
 import PaperPreview from '../components/wall/PaperPreview.tsx'
+import { usePickedPart } from '../components/wall/usePickedPart.ts'
+import VisitSheet from '../components/schedule/VisitSheet.tsx'
 import { todayInTaipei } from '../lib/format.ts'
 import { noticeMessage, noticeText, tidied, type NoticeText } from '../lib/neighborNotice.ts'
 import { usePageTitle } from '../lib/pageTitle.ts'
@@ -24,6 +26,7 @@ import { openDays } from '../lib/siteWall.ts'
 import { differs } from '../lib/unsavedEdits.ts'
 import { useLatestCallback } from '../lib/useLatestCallback.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
+import { useWideScreen } from '../lib/useWideScreen.ts'
 import { workTimes } from '../lib/workTimes.ts'
 import { usePrintPage } from '../lib/usePrintPage.ts'
 import { caseFormPath } from '../lib/casePlaces.ts'
@@ -32,6 +35,11 @@ import '../styles/neighbor-notice.css'
 
 const title = '給鄰居的施工公告'
 const typingPause = 600
+const fillable: NoticeGap[] = ['contact', 'hours']
+
+type Part = 'place' | 'noisy' | 'contact'
+
+const partTitles: Record<Part, string> = { place: '公告上的地點', noisy: '會吵的日子', contact: '有事找誰' }
 
 const backTo = (caseId: number) => `/cases/${caseId}?tab=schedule`
 
@@ -44,6 +52,8 @@ function withPicked(notice: NeighborNotice, picked: NeighborNoticeNoise[]): Neig
 }
 
 function NoticeDesk({ caseId, notice: kept, onChange }: { caseId: number; notice: NeighborNotice; onChange: (notice: NeighborNotice) => void }) {
+  const wide = useWideScreen()
+  const { part, opener, pick, close } = usePickedPart<Part>()
   const [picked, setPicked] = useState<NeighborNoticeNoise[]>([])
   const notice = withPicked(kept, picked)
   const saved = noticeText(notice)
@@ -114,43 +124,70 @@ function NoticeDesk({ caseId, notice: kept, onChange }: { caseId: number; notice
 
   const message = ready ? noticeMessage(notice, typed) : ''
   const blocked = !ready || waiting > 0 || unsaved
+  const shown = ready || (wide ? false : complete.missing.every((gap) => fillable.includes(gap)))
+  const warnings = (
+    <>
+      {notice.ended && <p className="notice notice--warning">這個案子已經結束，日期改了不會再提醒你。</p>}
+      {!ready && <NoticeGaps caseId={caseId} missing={complete.missing} />}
+      {notice.given && notice.given.changes.length > 0 && !notice.ended && <GivenStatus given={notice.given} busy={waiting > 0} onKeep={() => void given(true)} />}
+      {saidDays && (
+        <p className="notice notice--warning">
+          案件的可施工時間寫的是{saidDays}，施工日卻是{openDays(notice.workCalendar) || '每天都不施工'}。{days && '紙上照施工日印。'}
+          <Link to={caseFormPath(caseId, 'site')}>去改成一樣的</Link>
+        </p>
+      )}
+      {notice.sundayTrades.length > 0 && (
+        <p className="notice notice--warning">{notice.sundayTrades.join('、')}有排週日施工，可是公告寫週日不施工。先問過管委會，或把那幾天改掉。</p>
+      )}
+    </>
+  )
+  const noise = notice.noise.length > 0 && <NoticeNoise noise={notice.noise} onChange={(choice) => void chooseNoise(choice)} />
+  const words = (parts?: (keyof NoticeText)[]) => <NoticeWords text={text} saved={saved} places={notice.places} parts={parts} onType={setText} onSave={() => choose(typed)} />
+  const sending = (
+    <>
+      {notice.given && notice.given.changes.length === 0 && !notice.ended && <GivenStatus given={notice.given} busy={waiting > 0} onKeep={() => void given(true)} />}
+      {ready && (
+        <section className="wall-options__part">
+          <h2>LINE 文字</h2>
+          <p className="notice-message">{message}</p>
+          <button type="button" className="button button--secondary" disabled={blocked} onClick={() => void copy()}>
+            {copied ? '已複製' : '複製文字'}
+          </button>
+          {copied === false && <p className="hint">這台裝置不讓網頁複製，請長按上面的文字複製。</p>}
+        </section>
+      )}
+      <PrintAtStore />
+    </>
+  )
+  const edits: NoticeEdits = { place: pick('place'), noisy: pick('noisy'), contact: pick('contact'), period: { to: `/cases/${caseId}?tab=schedule` }, times: { to: caseFormPath(caseId, 'site') } }
   return (
     <main className="page page--wide page--with-bar desk wall-page">
       <PageHeader title={title} backTo={backTo(caseId)} />
       <div className="desk__side wall-options">
-        {notice.ended && <p className="notice notice--warning">這個案子已經結束，日期改了不會再提醒你。</p>}
-        {!ready && <NoticeGaps caseId={caseId} missing={complete.missing} />}
-        {notice.given && !notice.ended && <GivenStatus given={notice.given} busy={waiting > 0} onKeep={() => void given(true)} />}
-        {saidDays && (
-          <p className="notice notice--warning">
-            案件的可施工時間寫的是{saidDays}，施工日卻是{openDays(notice.workCalendar) || '每天都不施工'}。{days && '紙上照施工日印。'}
-            <Link to={caseFormPath(caseId, 'site')}>去改成一樣的</Link>
-          </p>
+        {warnings}
+        {!shown && !wide && words()}
+        {wide && (
+          <>
+            {noise}
+            {words()}
+            {sending}
+          </>
         )}
-        {notice.sundayTrades.length > 0 && (
-          <p className="notice notice--warning">{notice.sundayTrades.join('、')}有排週日施工，可是公告寫週日不施工。先問過管委會，或把那幾天改掉。</p>
-        )}
-        {notice.noise.length > 0 && <NoticeNoise noise={notice.noise} onChange={(choice) => void chooseNoise(choice)} />}
-        <NoticeWords text={text} saved={saved} places={notice.places} onType={setText} onSave={() => choose(typed)} />
-        {ready && (
-          <section className="wall-options__part">
-            <h2>LINE 文字</h2>
-            <p className="notice-message">{message}</p>
-            <button type="button" className="button button--secondary" disabled={blocked} onClick={() => void copy()}>
-              {copied ? '已複製' : '複製文字'}
-            </button>
-            {copied === false && <p className="hint">這台裝置不讓網頁複製，請長按上面的文字複製。</p>}
-          </section>
-        )}
-        <PrintAtStore />
       </div>
       <div className="desk__main">
-        {ready && (
-          <PaperPreview>
-            <NoticeSheet notice={notice} text={typed} today={todayInTaipei()} />
+        {shown && (
+          <PaperPreview unfinished={!ready}>
+            <NoticeSheet notice={notice} text={typed} today={todayInTaipei()} edits={wide ? undefined : edits} />
           </PaperPreview>
         )}
       </div>
+      {!wide && <div className="wall-options">{sending}</div>}
+      {part && !wide && (
+        <VisitSheet title={partTitles[part]} opener={opener} onClose={close}>
+          <ErrorText message={error} />
+          {part === 'noisy' ? noise : words(part === 'place' ? ['place'] : ['contactName', 'contactPhone'])}
+        </VisitSheet>
+      )}
       <ActionBar notice={<ErrorText message={error} />}>
         {!blocked && (
           <LineShareLink className="button button--secondary" message={message} onShared={() => void given()}>

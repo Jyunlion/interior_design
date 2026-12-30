@@ -1,12 +1,10 @@
-import type { NeighborNotice, NeighborNoticeWords, NoisyTrade } from '../api/types.ts'
+import type { NeighborNotice, NeighborNoticeNoise, NeighborNoticeWords, NoisyTrade } from '../api/types.ts'
 import { formatDay, formatDayRange } from './dateText.ts'
 import { workTimes, workTimesLine } from './workTimes.ts'
 
 export type NoticeText = { [K in keyof NeighborNoticeWords]: string }
 
 export type NoisyLine = { trade: string; ranges: NoisyTrade['ranges'] }
-
-export const usualDays = [1, 2, 3, 5, 7, 10]
 
 export function noticeText({ place, contactName, contactPhone }: NeighborNotice): NoticeText {
   return { place, contactName, contactPhone }
@@ -24,8 +22,23 @@ export function noisyLines(noise: NoisyTrade[]): NoisyLine[] {
     .sort((a, b) => a.ranges[0].from.localeCompare(b.ranges[0].from))
 }
 
-export function dayChoices({ workDays, days }: NoisyTrade): number[] {
-  return [...new Set([...usualDays, days])].filter((count) => count > 0 && count < workDays).sort((a, b) => a - b)
+export function loudDays({ on, days, workDays }: NoisyTrade): number {
+  if (!on) {
+    return 0
+  }
+  return days > 0 && days < workDays ? days : workDays
+}
+
+export function loudChoice({ key, workDays }: NoisyTrade, loud: number): NeighborNoticeNoise {
+  return { trade: key, on: loud > 0, days: loud === workDays ? 0 : loud }
+}
+
+export function loudText(noisy: NoisyTrade): string {
+  const loud = loudDays(noisy)
+  if (loud === 0) {
+    return '不會吵'
+  }
+  return loud === noisy.workDays ? `${loud} 天都吵` : `前 ${loud} 天會吵`
 }
 
 function withYear(from: string, to: string): string {

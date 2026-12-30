@@ -37,6 +37,7 @@ type NoisyTrade struct {
 	WorkDays int    `json:"workDays"`
 	NoiseChoice
 	Ranges []DayRange `json:"ranges"`
+	Dates  []string   `json:"dates"`
 
 	announced []string
 	coming    []string
@@ -106,7 +107,7 @@ func (trade *NoisyTrade) fillDays(calendar WorkCalendar, visits []NoticeVisit, t
 		}
 	}
 	days := sortedDays(worked)
-	trade.WorkDays = len(days)
+	trade.WorkDays, trade.Dates = len(days), slices.Clone(days)
 	if trade.Days > 0 && trade.Days < len(days) {
 		days = days[:trade.Days]
 	}
