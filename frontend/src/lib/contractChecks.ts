@@ -4,7 +4,29 @@ import { formatMoney } from './format.ts'
 
 export type MissingPlace = 'studio' | 'case' | 'payments' | 'clientAddress'
 
-export type MissingFacts = { place: MissingPlace; names: string[]; required: boolean }
+export type BlankSlot =
+  | 'payments'
+  | 'clientName'
+  | 'clientPhone'
+  | 'siteAddress'
+  | 'startOn'
+  | 'finishOn'
+  | 'warranty'
+  | 'clientAddress'
+  | 'studioName'
+  | 'studioTaxId'
+  | 'studioPhone'
+  | 'studioAddress'
+
+export type ContractBlank = { slot: BlankSlot; place: MissingPlace; label: string; required: boolean }
+
+export function blankId(slot: BlankSlot): string {
+  return `contract-blank-${slot}`
+}
+
+export function clauseTextId(key: number): string {
+  return `contract-clause-${key}-text`
+}
 
 const recommendedReviewDays = 7
 const recommendedPayDays = 7
@@ -20,40 +42,40 @@ const riskyWords: [RegExp, string][] = [
   [/(放棄|拋棄|免除).{0,6}審閱/, '業主不能事先放棄審閱期'],
 ]
 
-function missingFrom(place: MissingPlace, fields: [string, unknown, boolean?][]): MissingFacts[] {
-  const missing = fields.filter(([, value]) => !value)
-  return missing.length === 0 ? [] : [{ place, names: missing.map(([name]) => name), required: missing.some(([, , required]) => required) }]
+function blanksOf(place: MissingPlace, fields: [BlankSlot, string, unknown, boolean?][]): ContractBlank[] {
+  return fields.filter(([, , value]) => !value).map(([slot, name, , required = false]) => ({ slot, place, label: `${required ? '先填' : '填'}${name}`, required }))
 }
 
-function installmentsMissing(facts: ContractFacts): MissingFacts[] {
+function paymentsBlank(facts: ContractFacts): ContractBlank[] {
+  const blank = (label: string, required: boolean): ContractBlank[] => [{ slot: 'payments', place: 'payments', label, required }]
   if (facts.installments.length === 0) {
-    return [{ place: 'payments', names: ['付款分期'], required: true }]
+    return blank('先填付款分期', true)
   }
   const gap = installmentGap(facts)
   if (gap !== 0) {
-    return [{ place: 'payments', names: [`付款分期${gap > 0 ? '比合約總價少' : '比合約總價多'} ${formatMoney(Math.abs(gap))}`], required: true }]
+    return blank(`先改付款分期：${gap > 0 ? '比合約總價少' : '比合約總價多'} ${formatMoney(Math.abs(gap))}`, true)
   }
   const undated = facts.installments.filter((installment) => !installment.after && !installment.retentionMonths && !momentNames.test(installment.name))
-  return undated.length === 0 ? [] : [{ place: 'payments', names: [`${undated.map((installment) => `「${installment.name}」`).join('')}什麼時候請款`], required: false }]
+  return undated.length === 0 ? [] : blank(`填${undated.map((installment) => `「${installment.name}」`).join('')}什麼時候請款`, false)
 }
 
-export function missingFacts(input: ConstructionContractInput, facts: ContractFacts): MissingFacts[] {
+export function contractBlanks(input: Pick<ConstructionContractInput, 'clientAddress'>, facts: ContractFacts): ContractBlank[] {
   return [
-    ...installmentsMissing(facts),
-    ...missingFrom('case', [
-      ['業主姓名', facts.client.name, true],
-      ['業主電話', facts.client.phone],
-      ['施工地址', facts.siteAddress],
-      ['預計開工日', facts.startOn],
-      ['預計完工日', facts.finishOn],
-      ['保固月數', facts.warrantyMonths],
+    ...paymentsBlank(facts),
+    ...blanksOf('case', [
+      ['clientName', '業主姓名', facts.client.name, true],
+      ['clientPhone', '業主電話', facts.client.phone],
+      ['siteAddress', '施工地址', facts.siteAddress],
+      ['startOn', '預計開工日', facts.startOn],
+      ['finishOn', '預計完工日', facts.finishOn],
+      ['warranty', '保固月數', facts.warrantyMonths],
     ]),
-    ...missingFrom('clientAddress', [['業主通訊地址', input.clientAddress.trim()]]),
-    ...missingFrom('studio', [
-      ['工作室名稱', facts.studio.name, true],
-      ['統一編號', facts.studio.taxId],
-      ['工作室電話', facts.studio.phone],
-      ['工作室地址', facts.studio.address],
+    ...blanksOf('clientAddress', [['clientAddress', '業主通訊地址', input.clientAddress.trim()]]),
+    ...blanksOf('studio', [
+      ['studioName', '工作室名稱', facts.studio.name, true],
+      ['studioTaxId', '統一編號', facts.studio.taxId],
+      ['studioPhone', '工作室電話', facts.studio.phone],
+      ['studioAddress', '工作室地址', facts.studio.address],
     ]),
   ].sort((a, b) => Number(b.required) - Number(a.required))
 }
