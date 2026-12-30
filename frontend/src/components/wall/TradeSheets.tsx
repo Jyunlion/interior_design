@@ -10,7 +10,7 @@ import { outletsTotalText } from '../../lib/outlets.ts'
 import { openLists, pinLabels, scanUrl } from '../../lib/siteWall.ts'
 import FittedSheet from './FittedSheet.tsx'
 import SheetHead from './SheetHead.tsx'
-import { SheetFoot, VisitDays, WorkTimes } from './SheetParts.tsx'
+import { SheetFoot, VisitDays, WorkTimes, type WallEdits } from './SheetParts.tsx'
 
 type LabelOf = ReturnType<typeof pinLabels>
 
@@ -243,7 +243,7 @@ function PlanSheet({ desk, trade, plan, order, place, url, today }: { desk: Site
   })
   return (
     <FittedSheet label={`${trade}的圖面 ${name}`} className="wall-sheet--plan">
-      <SheetHead title={trade} place={place} aside={<span>{[order, name].filter(Boolean).join(' ')}</span>} />
+      <SheetHead title={trade} place={place} icon aside={<span>{[order, name].filter(Boolean).join(' ')}</span>} />
       <div className="wall-plan">
         <div className="wall-plan__drawing">
           <img src={planImageUrl(plan.documentId, plan.image)} alt={`${name}，標了 ${plan.marks.length} 處`} />
@@ -269,9 +269,9 @@ function PlanSheet({ desk, trade, plan, order, place, url, today }: { desk: Site
   )
 }
 
-type Props = { desk: SiteWallDesk; trade: SiteWallTrade; place: string; withPlans: boolean; today: string }
+type Props = { desk: SiteWallDesk; trade: SiteWallTrade; place: string; withPlans: boolean; today: string; edits?: WallEdits }
 
-function TradeSheets({ desk, trade, place, withPlans, today }: Props) {
+function TradeSheets({ desk, trade, place, withPlans, today, edits }: Props) {
   const plans = withPlans ? (trade.plans ?? []) : []
   const labelOf = pinLabels(plans)
   const url = desk.link.token && scanUrl(desk.link.token, trade)
@@ -282,7 +282,7 @@ function TradeSheets({ desk, trade, place, withPlans, today }: Props) {
   return (
     <>
       <FittedSheet label={`${trade.trade}的施工單`}>
-        <SheetHead title={trade.trade} place={place} />
+        <SheetHead title={trade.trade} place={place} icon edit={edits?.place} />
         <ul className="wall-own-days">
           {trade.visits
             .filter(({ done }) => !done)
@@ -292,7 +292,7 @@ function TradeSheets({ desk, trade, place, withPlans, today }: Props) {
               </li>
             ))}
         </ul>
-        <WorkTimes desk={desk} today={today} />
+        <WorkTimes desk={desk} today={today} edit={edits?.times} />
         {trade.standards.length > 0 && (
           <section className="wall-notes">
             <h3>施工要求</h3>
@@ -309,7 +309,7 @@ function TradeSheets({ desk, trade, place, withPlans, today }: Props) {
         {doors.length > 0 && <DoorTable doors={doors} />}
         {aircons.length > 0 && <AirconTable aircons={aircons} />}
         {trade.cabinets.length > 0 && <CabinetTable cabinets={trade.cabinets} labelOf={labelOf} />}
-        <SheetFoot desk={desk} url={url} today={today} />
+        <SheetFoot desk={desk} url={url} today={today} edits={edits} />
       </FittedSheet>
       {plans.map((plan, index) => (
         <PlanSheet key={plan.documentId} desk={desk} trade={trade.trade} plan={plan} order={plans.length > 1 ? `圖 ${index + 1}` : ''} place={place} url={url} today={today} />
