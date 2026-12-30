@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { cutOffDates } from './unbroken.ts'
-import { logIn, openCrewForm, openHome } from './designer.ts'
+import { logIn, openCrewForm, openHome, typeTradeAndCrew } from './designer.ts'
 import { expectNoSidewaysScroll, failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
@@ -45,8 +45,7 @@ test('crew asks to reschedule from the crew link and the designer accepts the ne
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
     await openCrewForm(page)
-    await page.getByLabel('工種', { exact: true }).fill('泥作')
-    await page.getByLabel('師傅', { exact: true }).fill(crewName)
+    await typeTradeAndCrew(page, '泥作', crewName)
     await page.getByLabel('進場日').fill(plannedStart)
     await page.getByLabel('完成日（選填）').fill(plannedEnd)
     await page.getByRole('button', { name: '加入排程' }).click()

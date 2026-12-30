@@ -7,6 +7,7 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { heldServer } from '../../test/heldServer.ts'
 import { findRowMenu, openRowMenu } from '../../test/rowMenu.ts'
 import { addDays } from '../../lib/dateText.ts'
+import { typeCrew, typeTrade } from '../../test/crewForm.ts'
 
 vi.mock('./ClientAppointments.tsx', () => ({ default: () => null }))
 vi.mock('./lazyMoveIn.ts', () => ({ MoveInCard: () => null }))
@@ -152,7 +153,7 @@ describe('ScheduleTab', () => {
     ])
   })
 
-  it('fills trade and phone when a known crew is picked', async () => {
+  it('asks trade and crew by tapping and fills the phone in by itself', async () => {
     const posted: unknown[] = []
     vi.stubGlobal(
       'fetch',
@@ -171,12 +172,9 @@ describe('ScheduleTab', () => {
     )
     await screen.findByText(/還沒有排程/)
     fireEvent.click(screen.getByRole('button', { name: '排工班' }))
-    const crewInput = screen.getByLabelText('師傅')
-    await vi.waitFor(() => expect(document.querySelector(`#${CSS.escape(crewInput.getAttribute('list') ?? '')} option`)).toBeTruthy())
-
-    fireEvent.change(crewInput, { target: { value: '阿明' } })
-    expect((screen.getByLabelText('工種') as HTMLInputElement).value).toBe('水電')
-    expect((screen.getByLabelText('師傅電話（選填）') as HTMLInputElement).value).toBe('0912-345-678')
+    fireEvent.click(await screen.findByRole('button', { name: '水電' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^阿明/ }))
+    expect(screen.getByLabelText('師傅電話（選填）')).toHaveValue('0912-345-678')
 
     fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
     await vi.waitFor(() => expect(posted).toHaveLength(1))
@@ -196,6 +194,7 @@ describe('ScheduleTab', () => {
     expect(screen.queryByText(/先把/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     fireEvent.click(screen.getByRole('button', { name: '排工班' }))
+    typeTrade('水電')
     expect(screen.getByLabelText('進場日')).not.toHaveValue('2027-03-09')
   })
 
@@ -232,6 +231,7 @@ describe('ScheduleTab', () => {
     await screen.findByText(/還沒有排程/)
 
     fireEvent.click(screen.getByRole('button', { name: '排工班' }))
+    typeTrade('水電')
     expect(screen.getByLabelText('進場日')).toHaveValue(addDays(today, 2))
     expect(screen.queryByText(/不能施工的日子/)).toBeNull()
   })
@@ -256,7 +256,7 @@ describe('ScheduleTab', () => {
     )
     await screen.findByText(/還沒有排程/)
     fireEvent.click(screen.getByRole('button', { name: '排工班' }))
-    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '泥作' } })
+    typeTrade('泥作')
     fireEvent.change(screen.getByLabelText('進場日'), { target: { value: '2026-12-22' } })
     expect(screen.queryByText(/不能施工的日子/)).toBeNull()
     fireEvent.change(screen.getByLabelText('完成日（選填）'), { target: { value: '2026-12-28' } })
@@ -287,13 +287,10 @@ describe('ScheduleTab', () => {
       </MemoryRouter>,
     )
     fireEvent.click(await screen.findByRole('button', { name: '排工班' }))
-    const picker = await screen.findByLabelText('從師傅通訊錄選')
-    expect(screen.getAllByRole('option', { name: '小林・木作、油漆・0933-111-222' })).toHaveLength(2)
-    fireEvent.change(picker, { target: { value: '3|油漆' } })
-    expect(picker).toHaveValue('3|油漆')
-    expect((screen.getByLabelText('工種') as HTMLInputElement).value).toBe('油漆')
-    expect((screen.getByLabelText('師傅') as HTMLInputElement).value).toBe('小林')
-    expect((screen.getByLabelText('師傅電話（選填）') as HTMLInputElement).value).toBe('0933-111-222')
+    fireEvent.click(await screen.findByRole('button', { name: '油漆' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^小林/ }))
+    expect(screen.getByText('0933-111-222')).toBeInTheDocument()
+    expect(screen.getByLabelText('師傅電話（選填）')).toHaveValue('0933-111-222')
 
     fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
     await vi.waitFor(() => expect(posted).toHaveLength(1))
@@ -399,11 +396,12 @@ describe('ScheduleTab', () => {
     )
     await screen.findByText(/還沒有排程/)
     fireEvent.click(screen.getByRole('button', { name: '排工班' }))
+    typeTrade('水電')
     fireEvent.change(screen.getByLabelText('進場日'), { target: { value: '2026-12-12' } })
     expect(screen.queryByRole('status')).toBeNull()
-    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
+    typeCrew('阿明')
     expect((await screen.findByRole('status')).textContent).toContain('阿明這段時間也排在：林辦公室')
-    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿華' } })
+    typeCrew('阿華')
     await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })
 
@@ -607,7 +605,7 @@ describe('ScheduleTab', () => {
   async function renameCrew(name: string) {
     await chooseFromMenu('改期、編輯')
     const form = screen.getByRole('button', { name: '儲存' }).closest('form')!
-    fireEvent.change(within(form).getByLabelText('師傅'), { target: { value: name } })
+    typeCrew(name, form)
     return within(form)
   }
 
@@ -867,7 +865,7 @@ describe('ScheduleTab', () => {
     expect(screen.getAllByText(/議定工錢 NT/)).toHaveLength(2)
 
     fireEvent.click(screen.getByRole('button', { name: '排工班' }))
-    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '泥作' } })
+    typeTrade('泥作')
     const pay = screen.getByLabelText(/^議定工錢/)
     fireEvent.change(pay, { target: { value: '-5' } })
     expect(screen.getByRole('button', { name: '加入排程' })).toBeDisabled()
@@ -958,7 +956,7 @@ describe('ScheduleTab', () => {
     expect(calls[1]).toMatchObject({ method: 'DELETE', url: '/api/schedule/4/labor-days/2026-12-09' })
 
     fireEvent.click(screen.getByRole('button', { name: '排工班' }))
-    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '拆除' } })
+    typeTrade('拆除')
     fireEvent.click(screen.getByRole('button', { name: '點工（每工單價）' }))
     fireEvent.change(screen.getByLabelText(/^每工單價/), { target: { value: '200000' } })
     expect(screen.getByRole('button', { name: '加入排程' })).toBeDisabled()
@@ -1073,19 +1071,19 @@ describe('ScheduleTab', () => {
     )
     await screen.findByText(/還沒有排程/)
     fireEvent.click(screen.getByRole('button', { name: '排工班' }))
+    typeTrade('水電')
     const pay = screen.getByLabelText(/^議定工錢/) as HTMLInputElement
-    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '水電' } })
-    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
+    typeCrew('阿明')
     await vi.waitFor(() => expect(pay.value).toBe('65000'))
     expect(screen.getByText('上次 NT$ 65,000（王宅 11/3），已帶入，可以改')).toBeInTheDocument()
     expect(asked).toContain('阿明|水電')
 
-    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿華' } })
+    typeCrew('阿華')
     expect(await screen.findByText('上次做泥作 NT$ 30,000（陳宅 12/1），工種不同沒帶入')).toBeInTheDocument()
     expect(pay.value).toBe('')
 
     fireEvent.change(pay, { target: { value: '40000' } })
-    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
+    typeCrew('阿明')
     expect(await screen.findByText(/上次 NT\$ 65,000/)).toBeInTheDocument()
     expect(pay.value).toBe('40000')
 
@@ -1230,8 +1228,8 @@ describe('ScheduleTab', () => {
     )
     await screen.findByText(/還沒有排程/)
     fireEvent.click(screen.getByRole('button', { name: '排工班' }))
-    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '水電' } })
-    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
+    typeTrade('水電')
+    typeCrew('阿明')
     fireEvent.change(screen.getByLabelText('進場日'), { target: { value: '2026-12-16' } })
     fireEvent.change(screen.getByLabelText(/^議定工錢/), { target: { value: '12000' } })
     fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
@@ -1395,8 +1393,8 @@ describe('ScheduleTab', () => {
     )
     await screen.findByText(/還沒有排程/)
     fireEvent.click(screen.getByRole('button', { name: '排工班' }))
-    fireEvent.change(screen.getByLabelText('工種'), { target: { value: '泥作' } })
-    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿土' } })
+    typeTrade('泥作')
+    typeCrew('阿土')
     expect(await screen.findByText('上次點工每工 NT$ 2,500（王宅 11/3），算法不同沒帶入')).toBeInTheDocument()
     expect(screen.getByLabelText(/^議定工錢/)).toHaveValue('')
 
@@ -1450,7 +1448,8 @@ describe('ScheduleTab', () => {
       </MemoryRouter>,
     )
     fireEvent.click(await screen.findByRole('button', { name: '排工班' }))
-    fireEvent.change(await screen.findByLabelText('工種'), { target: { value: '泥作' } })
+    await screen.findByRole('group', { name: '哪個工種' })
+    typeTrade('泥作')
     const sunday = screen.getByRole('checkbox', { name: '週日也上工' })
     expect(sunday).not.toBeChecked()
     fireEvent.click(sunday)

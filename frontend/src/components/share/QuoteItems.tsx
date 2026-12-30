@@ -9,15 +9,15 @@ import SpaceSamples from './SpaceSamples.tsx'
 import TapeCut from './TapeCut.tsx'
 import { sectionNumber } from '../../lib/tradeGroups.ts'
 
-type Props = ItemsTotals & { token: string; items: LineItemView[]; samples: QuoteSample[]; onOpenPhoto: (photoId: number) => void; bySpace?: boolean }
+type Props = ItemsTotals & { token: string; items: LineItemView[]; samples: QuoteSample[]; onOpenPhoto: (photoId: number) => void; bySpace?: boolean; sharesFirst?: boolean }
 
-function QuoteItems({ token, items, samples, onOpenPhoto, bySpace, ...totals }: Props) {
+function QuoteItems({ token, items, samples, onOpenPhoto, bySpace, sharesFirst = false, ...totals }: Props) {
   const spaced = usesSpaces(items)
   const [view, setView] = useState<ItemsView>(() => firstView(items, bySpace))
   const groups = itemSections(items, view)
   const headed = groups.length > 1 || view === 'space'
-  const foldable = headed && items.length > itemsShownOpen
-  const [everyOpen, setEveryOpen] = useState(() => !foldable || isWideScreen())
+  const foldable = headed && (sharesFirst || items.length > itemsShownOpen)
+  const [everyOpen, setEveryOpen] = useState(() => !foldable || (!sharesFirst && isWideScreen()))
   const [turned, setTurned] = useState<ReadonlySet<string>>(new Set())
   const spaceColumn = spaced && view === 'trade'
   const shares = sharesOfWhole(groups.map(({ subtotal }) => subtotal))

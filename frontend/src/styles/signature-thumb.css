@@ -1,0 +1,29 @@
+.signature-thumb {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.signature-thumb img {
+  width: 84px;
+  height: 40px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--ink);
+  object-fit: contain;
+}
+
+.signature-large {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  margin: 0 auto;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+}
