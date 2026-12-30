@@ -2865,6 +2865,7 @@ export type ClientIntakeAnswers = {
   phone: string
   address: string
   areaPing: number
+  areaText?: string
   budget: number
   budgetText?: string
   houseType: IntakeHouseType
@@ -2874,6 +2875,7 @@ export type ClientIntakeAnswers = {
 }
 
 export type IntakeLifestyle = {
+  rooms?: string[]
   adults: number
   children: number
   elders: number
@@ -4477,7 +4479,7 @@ export type FirstMeetingApplyInput = FirstMeetingFields & { needs: NeedInput[] }
 
 export type FirstMeetingQuestion = { id: number; text: string; retired: boolean }
 
-export type FirstMeetingIntake = { budget: number; budgetText: string; houseType: string; finishBy: string; spaces: string; lifestyle: IntakeLifestyle }
+export type FirstMeetingIntake = { budget: number; budgetText: string; areaText?: string; houseType: string; finishBy: string; spaces: string; lifestyle: IntakeLifestyle }
 
 export type FirstMeeting = {
   case: FirstMeetingFields & { name: string; siteRules: string }

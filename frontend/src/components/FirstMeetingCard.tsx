@@ -1,9 +1,9 @@
 import { useId, useState } from 'react'
 import type { FirstMeetingAnswer } from '../api/types.ts'
 import {
-  answerText, budgetChoices, hasAnswer, type KnownAnswer, maxMeetingNote, type MeetingQuestion, peopleOf, questionId, readArea, toggledPick, withPeople,
+  answerText, hasAnswer, type KnownAnswer, maxMeetingNote, type MeetingQuestion, peopleOf, questionId, readArea, toggledPick, withPeople,
 } from '../lib/firstMeeting.ts'
-import { formatBudget, maxBudgetTextLength, readIntakeBudget } from '../lib/intakeBudget.ts'
+import { budgetChoices, formatBudget, maxBudgetTextLength, readIntakeBudget } from '../lib/intakeBudget.ts'
 import { householdOptions } from '../lib/intakeLifestyle.ts'
 import PeopleStepper from './PeopleStepper.tsx'
 

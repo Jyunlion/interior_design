@@ -9,6 +9,11 @@ var IntakeKeepLabels = map[string]string{
 	"appliances": "冰箱洗衣機", "sofa": "沙發", "dining": "餐桌椅", "bed": "床", "piano": "鋼琴",
 }
 
+var IntakeRoomLabels = map[string]string{
+	"living": "客廳", "dining": "餐廳", "kitchen": "廚房", "bath": "浴室", "master": "主臥", "second": "次臥", "kids": "小孩房",
+	"elder": "長輩房", "study": "書房", "closet": "更衣室", "store": "儲藏室", "balcony": "陽台", "whole": "全室",
+}
+
 func (answers ClientIntakeAnswers) agendaLines(listedAsNeeds bool) []AgendaLine {
 	lines := []AgendaLine{}
 	ask := func(topic, title string) {
@@ -33,8 +38,8 @@ func (answers ClientIntakeAnswers) agendaLines(listedAsNeeds bool) []AgendaLine 
 	if listedAsNeeds {
 		return lines
 	}
-	if answers.Spaces != "" {
-		ask("spaces", "想要的空間："+answers.Spaces)
+	if wanted := joinedAnswers(IntakeRoomLabels, answers.Lifestyle.Rooms, answers.Spaces); wanted != "" {
+		ask("spaces", "想要的空間："+wanted)
 	}
 	if kept := answers.Lifestyle.keptThings(); kept != "" {
 		ask("keep", "要保留或沿用的："+kept)
@@ -46,14 +51,18 @@ func (answers ClientIntakeAnswers) agendaLines(listedAsNeeds bool) []AgendaLine 
 }
 
 func (l IntakeLifestyle) keptThings() string {
-	kept := make([]string, 0, len(l.KeepItems)+1)
-	for _, key := range l.KeepItems {
-		kept = append(kept, IntakeKeepLabels[key])
+	return joinedAnswers(IntakeKeepLabels, l.KeepItems, l.KeepNote)
+}
+
+func joinedAnswers(labels map[string]string, picked []string, note string) string {
+	parts := make([]string, 0, len(picked)+1)
+	for _, key := range picked {
+		parts = append(parts, labels[key])
 	}
-	if l.KeepNote != "" {
-		kept = append(kept, l.KeepNote)
+	if note != "" {
+		parts = append(parts, note)
 	}
-	return strings.Join(kept, "、")
+	return strings.Join(parts, "、")
 }
 
 func (sources agendaSources) intakeLines() []AgendaLine {

@@ -2,11 +2,11 @@ import type { FirstMeeting, FirstMeetingAnswer, FirstMeetingFields, NeedInput, N
 import { wholeHome } from './clientList.ts'
 import {
   answerText, budgetAmount, buildingOptions, childCareOptions, elderCareOptions, hasAnswer, intakeWithout, noneOfThese, type MeetingAnswers, meetingQuestions, ownQuestion, peopleOf, pickedLabels, problemOptions, readArea,
-  spaceOptions, workHomeOptions,
+  workHomeOptions,
 } from './firstMeeting.ts'
 import { formatBudget } from './intakeBudget.ts'
-import { emptyLifestyle, type IntakeOption } from './intakeLifestyle.ts'
-import { knownSpaces, lifestyleNeeds, needFrom, needSuggestions, notListed, placed, sentences } from './needSuggestions.ts'
+import { emptyLifestyle, type IntakeOption, roomOptions } from './intakeLifestyle.ts'
+import { knownSpaces, lifestyleNeeds, needFrom, needSuggestions, notListed, placed, roomNeed, sentences } from './needSuggestions.ts'
 import { foldNeed, usualPriority } from './needs.ts'
 import { formatPlanDay } from './plannedDates.ts'
 
@@ -86,7 +86,7 @@ function meetingNeeds(meeting: FirstMeeting, answers: MeetingAnswers): NeedInput
     ...pickedNeeds(answers.problems, problemOptions, ({ key, label }) => needFrom('meeting', `problems:${key}`, wholeHome, `${label}，要處理`, comfortProblems.includes(key) ? 'want' : 'must')),
     ...written('problems', () => 'must'),
     ...(buildingRules ? [needFrom('meeting', 'building', wholeHome, `大樓規定：${buildingRules}`, 'fact')] : []),
-    ...pickedNeeds(answers.spaces, spaceOptions, ({ key, label }) => needFrom('meeting', `spaces:${key}`, label, '要重新規劃', 'want')),
+    ...pickedNeeds(answers.spaces, roomOptions, (room) => roomNeed(room, 'meeting')),
     ...written('spaces', usualPriority),
     ...written('cooking', fact, '廚房'),
     ...written('storage', () => 'want'),

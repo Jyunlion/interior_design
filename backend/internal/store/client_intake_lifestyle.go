@@ -19,10 +19,12 @@ var (
 	IntakeCookingOptions = []string{"daily", "sometimes", "rarely"}
 	IntakeStorageOptions = []string{"clothes", "books", "kitchenware", "collection", "bulky", "hidden", "open"}
 	IntakeKeepOptions    = []string{"floor", "kitchen", "cabinets", "bathroom", "aircon", "appliances", "sofa", "dining", "bed", "piano"}
+	IntakeRoomOptions    = []string{"living", "dining", "kitchen", "bath", "master", "second", "kids", "elder", "study", "closet", "store", "balcony", "whole"}
 	IntakeStyleOptions   = []string{"modern", "nordic", "japanese", "cream", "wabisabi", "industrial", "luxury", "american", "country", "chinese"}
 )
 
 type IntakeLifestyle struct {
+	Rooms          []string `json:"rooms,omitempty"`
 	Adults         int      `json:"adults"`
 	Children       int      `json:"children"`
 	Elders         int      `json:"elders"`
@@ -49,6 +51,7 @@ func (l IntakeLifestyle) normalized() (IntakeLifestyle, error) {
 		return l, fmt.Errorf("%w: intake choice is unknown", ErrInvalid)
 	}
 	for _, choice := range []struct{ picked, options []string }{
+		{l.Rooms, IntakeRoomOptions},
 		{l.Pets, IntakePetOptions},
 		{l.Storage, IntakeStorageOptions},
 		{l.KeepItems, IntakeKeepOptions},

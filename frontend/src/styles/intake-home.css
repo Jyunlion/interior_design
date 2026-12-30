@@ -1,0 +1,117 @@
+.intake-tiles {
+  display: grid;
+  gap: 8px;
+}
+
+.intake-tiles--houses {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.intake-tiles--rooms {
+  grid-template-columns: repeat(auto-fill, minmax(min(4.75rem, 30%), 1fr));
+}
+
+.intake-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 76px;
+  padding: 8px 4px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.intake-tiles--houses > .intake-tile {
+  padding: 6px 6px 10px;
+  font-weight: 700;
+}
+
+.intake-tile[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+  font-weight: 700;
+}
+
+.intake-tile__room {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.house-picture {
+  width: 100%;
+  max-width: 132px;
+  border-radius: 6px;
+  background: var(--surface);
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.house-picture__wall {
+  fill: #eef3f1;
+}
+
+.house-picture__wall--old {
+  fill: #e5dfd3;
+}
+
+.house-picture__floor {
+  fill: #dcc8a5;
+}
+
+.house-picture__glass {
+  fill: #cfe6f2;
+}
+
+.house-picture__shine {
+  fill: var(--primary);
+  stroke: none;
+}
+
+.house-picture__wood {
+  fill: #c79f6b;
+}
+
+.house-picture__cloth {
+  fill: #8fb5ae;
+}
+
+.house-picture__stain {
+  fill: #b9a98a;
+  stroke: none;
+}
+
+.house-picture__crack {
+  stroke-width: 2;
+}
+
+.intake-range__choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(6.75rem, 47%), 1fr));
+  gap: 8px;
+}
+
+.intake-range__choices > .chip-link {
+  justify-content: center;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  white-space: normal;
+}
+
+.intake-range__choices--four {
+  grid-template-columns: repeat(auto-fill, minmax(min(5rem, 47%), 1fr));
+}

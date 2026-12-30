@@ -2513,6 +2513,7 @@ ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS fix_done_at TEXT;
 CREATE INDEX IF NOT EXISTS crew_issues_fix ON crew_issues (fix_assignment_id) WHERE fix_assignment_id IS NOT NULL;
 ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS move_told_at TEXT;
 ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS meeting_move_told_at TEXT;
+ALTER TABLE client_intakes ADD COLUMN IF NOT EXISTS area_text TEXT NOT NULL DEFAULT '';
 ALTER TABLE share_links ADD COLUMN IF NOT EXISTS sends_tracked BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE share_links ALTER COLUMN sends_tracked SET DEFAULT TRUE;
 ALTER TABLE case_appointments ADD COLUMN IF NOT EXISTS sent_at TEXT;

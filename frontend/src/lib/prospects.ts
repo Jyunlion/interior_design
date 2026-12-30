@@ -1,5 +1,5 @@
 import type { ClientIntake, Lead, LeadBoard, PausedLead } from '../api/types.ts'
-import { daysAwaitingDesigner, houseTypeLabel, intakeTitle, openedUnfilled } from './clientIntakes.ts'
+import { daysAwaitingDesigner, houseTypeLabel, intakeAreaText, intakeTitle, openedUnfilled } from './clientIntakes.ts'
 import { districtOf } from './crewCaseName.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
@@ -71,11 +71,14 @@ function budgetWish(budget: number, budgetText = ''): string {
   return budget <= 0 ? '' : `預算 ${budget % 10000 === 0 ? `${budget / 10000} 萬` : formatMoney(budget)}`
 }
 
+function areaText({ lead, intake }: Pick<Prospect, 'lead' | 'intake'>): string {
+  return intakeAreaText({ areaPing: lead?.areaPing || intake?.areaPing || 0, areaText: intake?.areaText })
+}
+
 export function prospectWish({ lead, intake }: Pick<Prospect, 'lead' | 'intake'>): string {
   const address = lead?.address || intake?.address || ''
-  const area = lead?.areaPing || intake?.areaPing || 0
   const answered = [
-    area > 0 ? `${area} 坪` : '',
+    areaText({ lead, intake }),
     districtOf(address) || address,
     houseTypeLabel(intake?.houseType ?? ''),
     lead?.budget || lead?.budgetText ? budgetWish(lead.budget ?? 0, lead.budgetText) : budgetWish(intake?.budget ?? 0, intake?.budgetText),
@@ -95,14 +98,13 @@ export type ProfileGroup = { title: string; facts: IntakeFact[] }
 
 export function profileGroups({ lead, intake }: Pick<Prospect, 'lead' | 'intake'>): ProfileGroup[] {
   const lifestyle = intake && lifestyleFacts(intake.lifestyle)
-  const area = lead?.areaPing || intake?.areaPing || 0
   const money = lead?.budget || lead?.budgetText ? { budget: lead.budget ?? 0, budgetText: lead.budgetText } : { budget: intake?.budget ?? 0, budgetText: intake?.budgetText }
   const groups: ProfileGroup[] = [
     {
       title: '房子',
       facts: [
         { title: '地址', text: lead?.address || intake?.address || '' },
-        { title: '坪數', text: area > 0 ? `${area} 坪` : '' },
+        { title: '坪數', text: areaText({ lead, intake }) },
         { title: '屋況', text: houseTypeLabel(intake?.houseType ?? '') },
         ...(lifestyle ? [lifestyle.keep] : []),
       ],
@@ -114,7 +116,7 @@ export function profileGroups({ lead, intake }: Pick<Prospect, 'lead' | 'intake'
         { title: '希望完工', text: intake?.finishBy ? `${intake.finishBy.replace('-', ' 年 ')} 月` : '' },
       ],
     },
-    { title: '空間與生活', facts: [{ title: '空間需求', text: intake?.spaces ?? '' }, ...(lifestyle?.habits ?? [])] },
+    { title: '空間與生活', facts: [...(lifestyle ? [lifestyle.rooms] : []), { title: '空間需求', text: intake?.spaces ?? '' }, ...(lifestyle?.habits ?? [])] },
     { title: '風格', facts: lifestyle?.styles ?? [] },
   ]
   return groups.map(({ title, facts }) => ({ title, facts: facts.filter(({ text }) => text) })).filter(({ facts }) => facts.length > 0)

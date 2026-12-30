@@ -61,6 +61,7 @@ describe('ClientIntakeView', () => {
       phone: '',
       address: '',
       areaPing: 28,
+      areaText: '',
       budget: 1500000,
       budgetText: '',
       houseType: 'old',
@@ -71,6 +72,39 @@ describe('ClientIntakeView', () => {
       referencePhotoIds: [],
     })
     expect(await screen.findByText(/已送給設計師/)).toBeInTheDocument()
+  })
+
+  it('sends a tapped area and budget as ranges, the finish month and the wanted rooms', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-30T02:00:00Z'), toFake: ['Date'] })
+    const bodies: ClientIntakeInput[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return jsonResponse({ kind: 'client_intake', intake: { ...blank, submittedAt: '2026-12-02T01:00:00Z' } })
+      }),
+    )
+    render(<ClientIntakeView token="tok" intake={blank} onUpdated={vi.fn()} />)
+    for (const name of ['20-30 坪', '100-150 萬', '6 個月內', '主臥', '更衣室', '書房']) {
+      fireEvent.click(screen.getByRole('button', { name }))
+    }
+    fireEvent.click(screen.getByRole('button', { name: '書房' }))
+    expect(screen.getByRole('button', { name: '20-30 坪' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('室內坪數')).toHaveValue('')
+    expect(screen.getByLabelText('完工月份')).toHaveValue('2027-06')
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ areaPing: 0, areaText: '20-30 坪', budget: 1500000, budgetText: '100-150 萬', finishBy: '2027-06' })
+    expect(bodies[0].lifestyle.rooms).toEqual(['master', 'closet'])
+    vi.useRealTimers()
+  })
+
+  it('typing an exact area replaces the tapped range', () => {
+    render(<ClientIntakeView token="tok" intake={{ ...blank, areaText: '30-40 坪' }} onUpdated={vi.fn()} />)
+    expect(screen.getByRole('button', { name: '30-40 坪' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(screen.getByLabelText('室內坪數'), { target: { value: '32' } })
+    expect(screen.getByRole('button', { name: '30-40 坪' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByLabelText('室內坪數')).toHaveValue('32')
   })
 
   it('sends the tapped household, habits and styles from the optional part', async () => {
@@ -145,7 +179,7 @@ describe('ClientIntakeView', () => {
 
     expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
       '請填寫怎麼稱呼您',
-      '坪數請填數字，例如 28 或 28.5 坪',
+      '坪數請填數字，例如 28、28.5 或 25-30 坪',
       '這個金額太大了，請檢查有沒有多打 0',
     ])
     expect(name).toHaveAttribute('aria-invalid', 'true')
