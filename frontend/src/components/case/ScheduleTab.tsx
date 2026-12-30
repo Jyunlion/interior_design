@@ -665,6 +665,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
   const [saves, setSaves] = useState(0)
   const [undoKey, setUndoKey] = useState('')
   const [recordingCall, setRecordingCall] = useState(false)
+  const [tellingResult, setTellingResult] = useState(false)
   const item = useRef<HTMLLIElement>(null)
   const savedLine = useRef<HTMLParagraphElement>(null)
   const navigate = useNavigate()
@@ -692,7 +693,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
   const reviewing = crewReviewState(assignment) === 'pending'
   const payable = !reviewing && (past || assignment.doneAt !== null || Boolean(assignment.dayRate)) && crewPayExpense(assignment) !== null
   const who = crewWho(assignment)
-  const showsSend = sendsHere && !reviewing && (!payable || payWaiting || unseen !== '')
+  const showsSend = sendsHere && !reviewing && !tellingResult && (!payable || payWaiting || unseen !== '')
   const dial = assignment.crewPhone && telHref(assignment.crewPhone)
   const showsDial = dial !== '' && !(showsSend && payable)
   const payChoice = terms && !payOnly ? (
@@ -974,7 +975,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       />
       {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
       <PhotoLinks ids={assignment.photoIds} srcFor={photoUrl} alt={`${assignment.trade}完工照片`} />
-      <CrewDoneReview assignment={assignment} run={run} payArrival={payArrival} />
+      <CrewDoneReview assignment={assignment} run={run} payArrival={payArrival} onTelling={setTellingResult} />
       {assignment.nextTrade && <NextTradeNotify quiet={!assignment.doneConfirmedAt || payUnset(assignment)} key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
       {reply && (
         <ShareActions

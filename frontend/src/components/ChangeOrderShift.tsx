@@ -14,12 +14,12 @@ function ChangeOrderShift({ order, shift, quiet, onSettled }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const opener = useRef<HTMLButtonElement>(null)
-  const { visitId, caseName, startsOn, endsOn } = shift
+  const { visitId, caseName, startsOn, endsOn, orderIds, extraDays } = shift
 
   async function dismiss() {
     setBusy(true)
     try {
-      await quotesApi.settleChangeOrderShift(order.id)
+      await Promise.all(orderIds.map((id) => quotesApi.settleChangeOrderShift(id)))
       onSettled('已記下，排程不動')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -36,7 +36,7 @@ function ChangeOrderShift({ order, shift, quiet, onSettled }: Props) {
 
   return (
     <section className="notice notice--warning stack" aria-label="順延排程">
-      <strong>業主同意加 {order.extraDays} 天，後面的師傅還是原本的日期</strong>
+      <strong>業主同意{orderIds.length > 1 && ` ${orderIds.length} 張變更單共`}加 {extraDays} 天，後面的師傅還是原本的日期</strong>
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" disabled={busy || shifted} onClick={() => void dismiss()}>
           不用順延
@@ -49,7 +49,7 @@ function ChangeOrderShift({ order, shift, quiet, onSettled }: Props) {
       {open && (
         <Suspense fallback={null}>
           <ShiftSheet
-            start={{ target: { visit: { id: visitId, caseId: order.caseId, caseName }, dates: { startsOn, endsOn }, changeOrderId: order.id }, onShifted: () => setShifted(true) }}
+            start={{ target: { visit: { id: visitId, caseId: order.caseId, caseName }, dates: { startsOn, endsOn }, changeOrderIds: orderIds }, onShifted: () => setShifted(true), onUndone: () => setShifted(false) }}
             today={todayInTaipei()}
             opener={opener}
             onChanged={() => undefined}
