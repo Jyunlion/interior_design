@@ -55,6 +55,16 @@ describe('SurfacesPage', () => {
     expect(within(roomOf('主臥')).getByRole('button', { name: /^牆面/ })).toHaveTextContent('沒填天花高')
   })
 
+  it('shows ceiling, wall and floor of a room at a glance, and leaves the undecided ones empty', async () => {
+    showPage({ rooms: [living, bedroom], choices: [{ ...wood, photoId: 31 }, tv], finishes: [finish(1, '客廳', 'floor', { selectionId: 1 }), finish(2, '客廳', 'wall', { material: '百合白乳膠漆' }), finish(3, '客廳', 'ceiling', { selectionId: 2 })] })
+    await screen.findByRole('heading', { name: '客廳' })
+    const [ceiling, wall, floor] = roomOf('客廳').querySelector('.surface-section')!.children
+    expect(ceiling).toHaveClass('surface-swatch--open')
+    expect(wall).toHaveStyle({ background: '#f6f4ef' })
+    expect(floor).toHaveAttribute('src', expect.stringContaining('/photos/31'))
+    expect(roomOf('主臥').querySelectorAll('.surface-section > .surface-swatch--open')).toHaveLength(3)
+  })
+
   it('saves a wall with a feature wall, waste and the same paint in another room', async () => {
     const sent = showPage(measured)
     await screen.findByRole('heading', { name: '客廳' })

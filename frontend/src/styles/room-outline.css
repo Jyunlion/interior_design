@@ -1,0 +1,24 @@
+.room-outline {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.room-outline rect {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.room-outline path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+
+.room-outline text {
+  fill: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

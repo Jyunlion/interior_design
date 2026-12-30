@@ -1,14 +1,21 @@
 import { Link } from 'react-router'
-import type { SurfaceInput, SurfaceSchedule } from '../api/types.ts'
+import type { SurfaceInput, SurfaceKey, SurfaceSchedule } from '../api/types.ts'
 import { finishText, type FinishView, gapsOf, gapsText, type RoomView, sizeText, stateLabels, surfaceLabels, surfaceRowKey, type SurfaceView, quoteText } from '../lib/surfaces.ts'
 import { hiddenFromCrew } from '../lib/surfaceVisibility.ts'
 import type { Spec } from '../lib/sharedSpecs.ts'
 import type { RowEditors } from '../lib/useRowEditors.ts'
 import RowEditor from './RowEditor.tsx'
 import SeenBy from './SeenBy.tsx'
+import SurfaceSwatch from './SurfaceSwatch.tsx'
 import SurfaceEditor from './SurfaceEditor.tsx'
 
 type Props = { caseId: number; room: RoomView; schedule: SurfaceSchedule; rows: RowEditors; shared: Spec[]; startsOpen: boolean; onSave: (surfaces: SurfaceInput[]) => Promise<boolean> }
+
+const sectionOrder: SurfaceKey[] = ['ceiling', 'wall', 'floor']
+
+function shownFinish({ main, parts }: SurfaceView): FinishView {
+  return main.state === 'covered' ? (parts[0] ?? main) : main
+}
 
 function StateBadge({ state }: Pick<FinishView, 'state'>) {
   if (state === 'own') {
@@ -33,6 +40,7 @@ function FinishLine({ surface, view, shared }: { surface: SurfaceView; view: Fin
   const amount = amountText(surface, view)
   return (
     <span className={`surface-line${view.part ? ' surface-line--part' : ''}`}>
+      <SurfaceSwatch view={view} className="surface-line__swatch" />
       <span className="surface-line__head">
         <span className="surface-line__what">
           <span className="group__title">{view.part || surfaceLabels[surface.surface]}</span>
@@ -74,6 +82,12 @@ function SurfaceRoom({ caseId, room, schedule, rows, shared, startsOpen, onSave 
   return (
     <details id={`surfaces-${room.space}`} className="surface-room" open={startsOpen}>
       <summary>
+        <span className="surface-section" aria-hidden="true">
+          {sectionOrder.map((key) => {
+            const surface = room.surfaces.find((each) => each.surface === key)
+            return surface && <SurfaceSwatch key={key} view={shownFinish(surface)} className={`surface-section__${key}`} />
+          })}
+        </span>
         <span className="surface-room__name">
           <h2>{room.space}</h2>
           <span className={gaps ? 'surface-room__gaps text-warning' : 'surface-room__gaps muted'}>{gaps || '都定了'}</span>

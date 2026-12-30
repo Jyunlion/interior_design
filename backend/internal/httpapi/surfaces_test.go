@@ -106,6 +106,22 @@ func TestSurfacesRejectWhatCannotBeBuilt(t *testing.T) {
 	}
 }
 
+func TestSurfaceChoiceShowsThePhotoOnceTheClientHasChosen(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("陳宅")
+	photo := tc.uploadPhoto(caseID)
+	tc.addSelection(caseID, store.SelectionInput{Location: "客廳", Item: "木地板", Spec: "橡木", Trade: "木作", PhotoIDs: []int64{photo.ID}})
+	if waiting := tc.surfaces(caseID).Choices[0]; waiting.PhotoID != 0 {
+		t.Fatalf("an undecided surface already shows a sample: %+v", waiting)
+	}
+	tc.confirmSelections(caseID)
+	if chosen := tc.surfaces(caseID).Choices[0]; chosen.PhotoID != photo.ID {
+		t.Fatalf("chosen surface shows photo %d, want %d", chosen.PhotoID, photo.ID)
+	}
+}
+
 func TestSurfaceChoicesFollowTheSelectionPlace(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
