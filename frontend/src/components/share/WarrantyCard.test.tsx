@@ -133,6 +133,15 @@ describe('ProgressView warranty card', () => {
     warranty: active,
   }
 
+  it('puts the client name of the case on one line of the repair form', () => {
+    localStorage.clear()
+    render(<ProgressView masthead={{ caseName: '林宅', address: '', period: '' }} token="abc" progress={progress} studio={studio} clientName="林先生" onUpdated={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: '我要報修' }))
+    expect(screen.queryByLabelText('您的姓名')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '不是我，改名' }))
+    expect(screen.getByLabelText('您的姓名')).toHaveValue('林先生')
+  })
+
   it('opens the repair form from the warranty card', () => {
     render(<ProgressView masthead={{ caseName: '林宅', address: '', period: '' }} token="abc" progress={progress} studio={studio} onUpdated={() => {}} />)
     expect(screen.getByText('本案施作工種：').parentElement).toHaveTextContent('泥作')

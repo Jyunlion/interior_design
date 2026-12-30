@@ -1067,6 +1067,7 @@ export type ShareView = {
     selections: Selection[]
     finishChanges: FinishChange[]
     canRepair: boolean
+    rooms?: string[]
     repairs: RepairRequest[]
     canRequest: boolean
     requests: ClientRequest[]
