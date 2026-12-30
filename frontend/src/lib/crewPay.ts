@@ -57,6 +57,14 @@ function lastTerms(last: CrewLastPay): PayTerms {
   return { amount: last.amount, perDay: Boolean(last.perDay) }
 }
 
+export function payUnset(crew: Pick<CrewAssignment, 'agreedPay' | 'dayRate' | 'workOrders'>): boolean {
+  return payTermsOf(crew) === null && !crew.workOrders?.length
+}
+
+export function claimBlockedByPay(crew: Pick<CrewAssignment, 'agreedPay' | 'dayRate' | 'workOrders' | 'claimedPay' | 'chargedPay' | 'directPay'>): boolean {
+  return payUnset(crew) && countedPay({ claimed: crew.chargedPay ?? crew.claimedPay, direct: crew.directPay }) === 0
+}
+
 export type LastPayHint = { text: string; prefill: number | null }
 
 export function contactLastPayLine(last: CrewLastPay): string {

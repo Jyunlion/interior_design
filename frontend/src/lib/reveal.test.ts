@@ -1,7 +1,7 @@
 import { fireEvent } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stubScreenWidth } from '../test/wideScreen.ts'
-import { bringIntoView, glideTo, revealField, revealTabs, revealWhenSettled, scrollBehavior, tabsOutOfView } from './reveal.ts'
+import { bringIntoView, glideTo, revealField, revealTabs, revealWhenSettled, startAtTabs, scrollBehavior, tabsOutOfView } from './reveal.ts'
 
 function stubReducedMotion(reduced: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduced && query.includes('reduce') }))
@@ -254,6 +254,31 @@ describe('revealTabs', () => {
     fireEvent.pointerDown(document.body)
     revealTabs(anchor)
     expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' })
+  })
+})
+
+describe('startAtTabs', () => {
+  it('jumps to the tab bar at once and lets nothing that loads later push the page along until a touch', () => {
+    stubReducedMotion(false)
+    fireEvent.pointerDown(document.body)
+    const anchor = document.createElement('div')
+    const scroll = vi.fn()
+    anchor.scrollIntoView = scroll
+    let top = -400
+    anchor.getBoundingClientRect = () => ({ top }) as DOMRect
+    const pushed = () => document.documentElement.style.getPropertyValue('overflow-anchor')
+
+    startAtTabs(anchor)
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'start', behavior: 'auto' })
+    expect(pushed()).toBe('none')
+    fireEvent.touchStart(document.body)
+    expect(pushed()).toBe('')
+
+    top = 120
+    startAtTabs(anchor)
+    expect(scroll).toHaveBeenCalledOnce()
+    fireEvent.wheel(document.body)
+    vi.unstubAllGlobals()
   })
 })
 

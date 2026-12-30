@@ -1190,6 +1190,7 @@ export type ShareCrew = {
   claims?: ShareCrewClaim[]
   statementLink?: string
   pay?: ShareCrewPay | null
+  awaitsPay?: boolean
   labor?: ShareCrewLabor | null
   handoff?: CrewOwnHandoff | null
   previousHandoffs?: ShareCrewHandoff[]

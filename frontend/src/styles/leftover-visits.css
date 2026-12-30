@@ -1,3 +1,7 @@
+.leftover-fold > summary {
+  font-weight: 400;
+}
+
 .leftover-picker {
   display: flex;
   flex-direction: column;

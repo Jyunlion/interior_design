@@ -43,6 +43,9 @@ test('the door schedule takes its sizes from the measurements, goes to the clien
     const { shareToken } = (await (await page.request.get(`/api/cases/${caseId}/doors`)).json()) as { shareToken: string }
     await clientPage.goto(`/s/${shareToken}`)
     await expect(clientPage.getByText('單開，往內推，鉸鏈在左').first()).toBeVisible()
+    const pictures = clientPage.locator('.pictured-line__pictures')
+    await expect(pictures).toHaveCount(2)
+    await expect(pictures.first().locator('svg:not([data-undecided])')).toHaveCount(2)
     await clientPage.getByLabel('您的姓名').fill('林小姐')
     await clientPage.getByRole('button', { name: /^確認/ }).click()
     await expect(clientPage.getByRole('heading', { name: '室內門表（第 1 版）' })).toBeVisible()

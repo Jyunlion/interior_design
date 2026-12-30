@@ -162,3 +162,7 @@ type CrewPayStanding struct {
 func (a CrewAssignment) PayStanding() CrewPayStanding {
 	return CrewPayStanding{Recorded: a.recordedPay, Paid: a.paidPay}
 }
+
+func (a CrewAssignment) AwaitsPay() bool {
+	return a.DoneAt != nil && a.CalledOffAt == nil && a.AgreedPay == nil && a.DayRate == nil && len(a.WorkOrders) == 0 && a.ChargedPay+a.DirectPay == 0
+}
