@@ -1,4 +1,5 @@
 import { fittingScale, type OutlineBox, outlineEdge } from '../../lib/roomOutline.ts'
+import '../../styles/room-outline.css'
 
 type Props = { lengthCm: number; widthCm: number; box: OutlineBox; scale?: number; labelled?: boolean }
 

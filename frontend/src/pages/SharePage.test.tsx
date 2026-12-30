@@ -1348,7 +1348,7 @@ describe('SharePage', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(view))))
     renderShare()
 
-    expect(await screen.findByText('共 4 項，已改善 1 項，1 項師傅說改好了，等設計師檢查')).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: '共 4 項' })).toHaveTextContent('已改善1 項師傅說改好了1 項待改善2 項')
     const bedroom = within(screen.getByRole('region', { name: '主臥' }))
     expect(bedroom.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['油漆師傅說改好了缺失1', '油漆已改善缺失4'])
     expect(screen.getByRole('region', { name: '客廳' })).toHaveTextContent('待改善')

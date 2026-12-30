@@ -2,8 +2,10 @@ import type { ReactNode } from 'react'
 import { draftMeasurement, formatTenths, measurementMetrics, metricsText, type MeasurementDraft, type OpeningDraft, type OpeningKind, openingsProblem, typedHeight } from '../lib/measurements.ts'
 import { measuredSizeText } from '../lib/measureEntry.ts'
 import type { UndoableRemoval } from '../lib/useUndoableRemoval.ts'
+import { rowOutline } from '../lib/roomOutline.ts'
 import ErrorText from './ErrorText.tsx'
 import MeasurementOpenings, { type InputBinding } from './MeasurementOpenings.tsx'
+import RoomOutline from './spaces/RoomOutline.tsx'
 import '../styles/measurements.css'
 import '../styles/sheets.css'
 
@@ -17,6 +19,7 @@ type Props = {
   onAddOpening: (kind: OpeningKind) => void
   onUpdateOpening: (key: string, patch: Partial<OpeningDraft>) => void
   removal: UndoableRemoval<MeasurementDraft>
+  scale: number
   photoCount?: number
   photos?: ReactNode
 }
@@ -31,12 +34,15 @@ function removedName(draft: MeasurementDraft): string {
   return draft.name.trim() || (draft.length || draft.width || typedHeight(draft) ? '沒有名稱的空間' : '')
 }
 
-function MeasurementRow({ draft, open, error, bind, onToggle, onUpdate, onAddOpening, onUpdateOpening, removal, photoCount = 0, photos }: Props) {
+function MeasurementRow({ draft, open, error, bind, onToggle, onUpdate, onAddOpening, onUpdateOpening, removal, scale, photoCount = 0, photos }: Props) {
   const measured = draftMeasurement(draft)
   const warning = measured ? openingsProblem(measured) : ''
   return (
     <li id={`space-${draft.key}`} className={open ? 'measure-row measure-row--open' : 'measure-row'}>
       <button type="button" className="sheet-row__main measure-row__summary" aria-expanded={open} onClick={onToggle}>
+        <span className={measured ? 'measure-row__outline' : 'measure-row__outline measure-row__outline--open'} aria-hidden="true">
+          {measured && <RoomOutline lengthCm={measured.lengthCm} widthCm={measured.widthCm} box={rowOutline} scale={scale} />}
+        </span>
         <span className="sheet-row__line">
           <span className="sheet-row__title">{draft.name.trim() || '未命名空間'}</span>
           <span className="measure-row__area">{measured && `${formatTenths(measurementMetrics(measured).pingTenths)} 坪`}</span>

@@ -52,6 +52,16 @@ describe('FurnishingsPage', () => {
     await waitFor(() => expect(sent).toEqual([{ path: 'POST /api/cases/7/furnishings', body: { space: '客廳', names: ['沙發', '地毯', '展示架'], clientBuys: true } }]))
   })
 
+  it('draws a thing without a photo with its size, and lists no totals before anything has an amount', async () => {
+    stub({ ...empty, rooms: [{ name: '客廳', items: [thing('三人沙發', { size: '寬 220 cm 深 90 cm 高 80 cm' }), thing('單椅', { clientBuys: true })] }] })
+    open()
+    const room = await screen.findByRole('region', { name: '客廳' })
+    expect(room.querySelector('[data-kind="sofa"]')).toHaveTextContent('寬 220深 90高 80')
+    expect(room.querySelector('[data-kind="chair"]')).toHaveTextContent(/^$/)
+    expect(document.body).not.toHaveTextContent('還沒有金額')
+    expect(screen.queryByText('向業主收')).toBeNull()
+  })
+
   it('puts the placement day and what blocks it above the rooms, and opens the first blocked item', async () => {
     stub({ ...empty, rooms: [{ name: '客廳', items: [thing('沙發', { blocks: true }), thing('地毯', { state: 'arrived', price: { min: 5000, max: 5000 } })] }] })
     open()

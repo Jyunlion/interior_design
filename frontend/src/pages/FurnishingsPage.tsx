@@ -18,7 +18,7 @@ import PageHeader from '../components/PageHeader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import UndoNotice from '../components/UndoNotice.tsx'
 import { todayInTaipei } from '../lib/format.ts'
-import { askClientMessage, furnishingTitle, keyedRooms, needsClientDates, placementBlocks, placementSummary, totalNotes, totals, totalText } from '../lib/furnishings.ts'
+import { hasAmounts, askClientMessage, furnishingTitle, keyedRooms, needsClientDates, placementBlocks, placementSummary, totalNotes, totals, totalText } from '../lib/furnishings.ts'
 import { glideTo } from '../lib/reveal.ts'
 import { useGuardedSend } from '../lib/unsavedEdits.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
@@ -32,7 +32,11 @@ type Undoable = { label: string; done: string; undo: () => Promise<unknown> }
 const title = '軟裝採購'
 
 function Totals({ list }: { list: CaseFurnishings }) {
-  const { studio, client } = totals(list.rooms)
+  const sums = totals(list.rooms)
+  const { studio, client } = sums
+  if (!hasAmounts(sums)) {
+    return null
+  }
   const lines = [
     { label: '向業主收', total: studio, own: false },
     { label: '業主自己買', total: client, own: true },

@@ -24,17 +24,25 @@ function show(agreed: AgreedDesign) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('AgreedDesignPage', () => {
-  it('folds the rooms with a count so the page is its own index, and opens them all to print', async () => {
-    const room = (space: string) => ({ space, selections: [{ item: '壁磚', spec: '米白', photoIds: [] }], cabinets: [], lights: [], doors: [], aircons: [], outlets: [{ id: 1, addedByClient: false, space, kind: '單插', quantity: 1, heightCm: 110, purpose: '', note: '', clientNote: '靠左' }] })
-    show({ spaces: [room('主浴'), room('客浴')], sizes: [], documents: [] })
+  it('shows the rooms as pictures with a count, opens the one tapped, and prints them all', async () => {
+    const room = (space: string, photoIds: number[] = []) => ({ space, selections: [{ item: '壁磚', spec: '米白', photoIds }], cabinets: [], lights: [], doors: [], aircons: [], outlets: [{ id: 1, addedByClient: false, space, kind: '單插', quantity: 1, heightCm: 110, purpose: '', note: '', clientNote: '靠左' }] })
+    show({ spaces: [room('主浴', [12]), room('客浴')], sizes: [], documents: [] })
     const bathroom = await screen.findByRole('region', { name: '主浴' })
-    expect(bathroom).toHaveTextContent('選材 1・開關插座 1')
-    expect(bathroom).toHaveTextContent('您的備註：靠左')
-    expect(document.querySelectorAll('.agreed-space details[open]')).toHaveLength(0)
-    await waitFor(() => {
-      window.dispatchEvent(new Event('beforeprint'))
-      expect(document.querySelectorAll('.agreed-space details[open]')).toHaveLength(2)
-    })
+    const tile = within(bathroom).getByRole('button', { name: /^主浴/ })
+    expect(tile).toHaveTextContent('選材 1・開關插座 1')
+    expect(tile.querySelector('img')).toHaveAttribute('src', '/api/share/tok/photos/12?size=thumb')
+    expect(within(screen.getByRole('region', { name: '客浴' })).getByRole('button', { name: /^客浴/ }).querySelector('svg')).not.toBeNull()
+    expect(screen.getAllByText('您的備註：靠左').filter((note) => note.closest('[hidden]') === null)).toHaveLength(0)
+
+    fireEvent.click(tile)
+    expect(tile).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getAllByText('您的備註：靠左').filter((note) => note.closest('[hidden]') === null)).toHaveLength(1)
+    fireEvent.click(tile)
+
+    window.dispatchEvent(new Event('beforeprint'))
+    expect(document.querySelectorAll('.agreed-space [hidden]')).toHaveLength(0)
+    fireEvent(window, new Event('afterprint'))
+    expect(document.querySelectorAll('.agreed-space [hidden]')).toHaveLength(2)
   })
 
   it('enlarges the photos of a settled selection in the page and leaves a PDF as a link', async () => {

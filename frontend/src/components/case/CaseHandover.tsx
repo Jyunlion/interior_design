@@ -26,9 +26,9 @@ import { differs, useGuardedClose, useGuardedSend, useUnsavedEdit } from '../../
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
+import { HandoverIcon, HandoverPhoto } from '../HandoverPicture.tsx'
 import HeldRetentionLine from '../HeldRetentionLine.tsx'
 import OpenedForm from '../OpenedForm.tsx'
-import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
@@ -177,14 +177,14 @@ function HandoverRow({ caseId, item, locked, run }: RowProps) {
   }
 
   return (
-    <li className="group__item handover-item">
-      <div className="card-head">
+    <li className="group__item handover-row handover-row--listed">
+      {item.photoId ? <HandoverPhoto item={item} srcFor={photoUrl} /> : <HandoverIcon name={item.name} />}
+      <span className="handover-row__text">
         <span className="group__title">{label}</span>
-        <span className={`badge ${item.receivedAt ? 'badge--paid' : ''}`}>{item.receivedAt ? '業主已收到' : '業主未勾'}</span>
-        {!locked && menu}
-      </div>
-      {item.note && <p className="pre-wrap muted">{item.note}</p>}
-      {item.photoId && <PhotoLinks ids={[item.photoId]} srcFor={photoUrl} alt={`${item.name} 照片`} />}
+        {item.note && <span className="pre-wrap muted">{item.note}</span>}
+        {item.receivedAt && <span className="handover-row__received">✓ 業主已收到</span>}
+      </span>
+      {!locked && menu}
       {confirm}
     </li>
   )
@@ -364,7 +364,7 @@ function CaseHandover({ caseData, shown = true, leads = true, onLoaded }: Props)
               <div className="chip-row">
                 {keysToAdd.map(({ name, quantity }) => (
                   <button key={name} type="button" className="chip-link" disabled={adding !== ''} onClick={() => void quickAdd(name, quantity)}>
-                    ＋ {handoverItemLabel({ name, quantity })}
+                    <HandoverIcon name={name} small />＋ {handoverItemLabel({ name, quantity })}
                   </button>
                 ))}
               </div>
@@ -376,7 +376,7 @@ function CaseHandover({ caseData, shown = true, leads = true, onLoaded }: Props)
               <div className="chip-row">
                 {choices.map((name) => (
                   <button key={name} type="button" className="chip-link" disabled={adding !== ''} onClick={() => void quickAdd(name)}>
-                    ＋ {name}
+                    <HandoverIcon name={name} small />＋ {name}
                   </button>
                 ))}
               </div>

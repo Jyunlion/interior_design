@@ -85,9 +85,68 @@
 }
 
 .surface-line {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 12px;
+}
+
+.surface-line__swatch {
+  grid-row: span 2;
+  width: 44px;
+  height: 44px;
+}
+
+.surface-line > :nth-child(3) {
+  grid-column: 2;
+}
+
+.surface-line__head:last-child {
+  grid-row: span 2;
+}
+
+.surface-swatch {
+  display: block;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.surface-swatch--open {
+  border: 1.5px dashed var(--muted);
+}
+
+.surface-swatch--none {
+  background: linear-gradient(to top right, transparent calc(50% - 0.75px), var(--rule) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px));
+}
+
+.surface-swatch--plain {
+  background: var(--surface);
+}
+
+.surface-section {
+  display: grid;
+  flex: none;
+  grid-template-rows: 12px 24px 16px;
+  width: 56px;
+}
+
+.surface-section > .surface-swatch {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.surface-section > :first-child {
+  border-radius: 6px 6px 0 0;
+}
+
+.surface-section > :last-child {
+  border-radius: 0 0 6px 6px;
+}
+
+.surface-section > * + * {
+  margin-top: -1px;
 }
 
 .surface-line--part {

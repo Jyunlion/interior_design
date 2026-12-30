@@ -5,10 +5,12 @@ import type { Furnishing } from '../../api/types.ts'
 import { clientItemsAnchor, materialOrderCasePath, selectionOrdersAnchor } from '../../lib/casePlaces.ts'
 import { parseMoney } from '../../lib/format.ts'
 import { addStylePath, optionsPath, overBudgetLines, priceParts, stateText } from '../../lib/furnishings.ts'
+import { furnitureSize } from '../../lib/furnitureShape.ts'
 import { kelvinText } from '../../lib/lights.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import type { RowEditors } from '../../lib/useRowEditors.ts'
 import MoneyField from '../MoneyField.tsx'
+import FurniturePicture from './FurniturePicture.tsx'
 import RowEditor from '../RowEditor.tsx'
 import Segmented from '../Segmented.tsx'
 
@@ -139,7 +141,7 @@ function FurnishingRow({ rowKey, rows, archived, ...editor }: Props) {
   return (
     <li id={`furnishing-${rowKey}`} className="furnishing">
       <button type="button" className="furnishing__line" aria-expanded={archived ? undefined : open} disabled={archived} onClick={() => rows.toggle(rowKey)}>
-        {item.photoId ? <img className="furnishing__photo" src={thumbUrl(photoUrl(item.photoId))} alt="" loading="lazy" decoding="async" /> : <span className="furnishing__photo furnishing__photo--none" aria-hidden="true" />}
+        {item.photoId ? <img className="furnishing__photo" src={thumbUrl(photoUrl(item.photoId))} alt="" loading="lazy" decoding="async" /> : <FurniturePicture name={item.name} size={furnitureSize(item)} />}
         <span className="group__main">
           <span className="furnishing__head">
             <span className="group__title">

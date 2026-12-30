@@ -4177,6 +4177,7 @@ export type SurfaceChoice = {
   trade: string
   options: number
   status: 'waiting' | 'rejected' | 'unsigned' | 'confirmed'
+  photoId?: number
 }
 
 export type SurfaceSchedule = { rooms: Measurement[]; choices: SurfaceChoice[]; finishes: SurfaceFinish[] }
@@ -5131,6 +5132,7 @@ export type UndecidedMaterial = {
   trade: string
   crewStartsOn: string
   decideBy: string
+  orderBy?: string
   placement?: PlacementKind
   redo: boolean
   due: boolean

@@ -45,16 +45,16 @@ test('client ticks every handover item and signs, then the designer sees it sign
 
   await test.step('client cannot sign before ticking everything', async () => {
     await clientPage.goto(handoverUrl)
-    await expect(clientPage.getByText('共 2 項，已確認收到 0 項')).toBeVisible()
+    await expect(clientPage.getByRole('region', { name: '共 2 項，已收到 0 項' })).toBeVisible()
     await expect(clientPage.getByRole('button', { name: '我確認都收到了' })).toHaveCount(0)
     await clientPage.getByRole('checkbox', { name: '大門鑰匙 ×1' }).click()
-    await expect(clientPage.getByText('共 2 項，已確認收到 1 項')).toBeVisible()
+    await expect(clientPage.getByRole('region', { name: '共 2 項，已收到 1 項' })).toBeVisible()
     await expect(clientPage.getByRole('button', { name: '我確認都收到了' })).toHaveCount(0)
   })
 
   await test.step('client ticks the rest and signs', async () => {
     await clientPage.getByRole('checkbox', { name: '陽台門遙控器 ×2' }).click()
-    await expect(clientPage.getByText('共 2 項，已確認收到 2 項')).toBeVisible()
+    await expect(clientPage.getByRole('region', { name: '共 2 項，已收到 2 項' })).toBeVisible()
     await clientPage.getByLabel('您的姓名').fill('林美華')
     await signOnPad(clientPage)
     await clientPage.getByRole('button', { name: '我確認都收到了' }).click()
