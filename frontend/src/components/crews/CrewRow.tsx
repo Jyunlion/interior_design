@@ -5,6 +5,7 @@ import { pastDay } from '../../lib/crews.ts'
 import CopyLineId from '../CopyLineId.tsx'
 import Money from '../Money.tsx'
 import { WeeksTape } from './WeeksTape.tsx'
+import TradeIcon from '../TradeIcon.tsx'
 
 type Props = { crew: CrewListing; booked: boolean; opened: boolean; today: string }
 
@@ -26,7 +27,16 @@ function CrewRow({ crew: { contact, visits, unpaid, lastCase }, booked, opened, 
         <Link className="crew-entry__name" to={`/crews/${contact.id}`} aria-current={opened || undefined}>
           {contact.name}
         </Link>
-        <span className="crew-entry__trades">{contact.trades.join('・')}</span>
+        {contact.trades.length > 0 && (
+          <span className="crew-entry__trades">
+            {contact.trades.map((trade) => (
+              <span key={trade} className="trade-name">
+                <TradeIcon trade={trade} size="small" />
+                {trade}
+              </span>
+            ))}
+          </span>
+        )}
         <Unpaid amount={unpaid} />
         <span className="crew-entry__where">{neverBooked ? '還沒排過工' : booked ? crewWhereabouts(visits, today, lastCase) : lastWorked}</span>
       </div>
