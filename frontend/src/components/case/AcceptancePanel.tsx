@@ -51,14 +51,16 @@ function AcceptancePanel({ of, link, onLink, onShared, onClose, onChanged }: Pro
     <>
       {calledOff.length > 0 && <CalledOffVisits caseId={of.id} visits={cancelled} onChanged={leftovers.set} onBroughtBack={() => void refreshLink()} />}
       {workLeft && !progressOnly ? (
-        <WorkLeftNotice caseId={of.id} link={link} workLeft={coming.length > 0 ? { ...workLeft, visits: workLeft.visits?.filter((visit) => !visit.coming) } : workLeft} onLink={onLink} onProgressOnly={() => setProgressOnly(true)} onClose={onClose}>
+        <WorkLeftNotice
+          caseId={of.id}
+          link={link}
+          workLeft={workLeft}
+          onLink={onLink}
+          onProgressOnly={() => setProgressOnly(true)}
+          onClose={onClose}
+          leftoverPicker={coming.length > 0 && <LeftoverPicker visits={coming} onCallOff={callOff} />}
+        >
           {leftovers.phase === 'failed' && <LoadRetryNotice text="還沒進場的師傅沒載入。" onRetry={leftovers.reload} />}
-          {!link.canClose && workLeft.notStarted && (
-            <p>
-              不會來的師傅，到<Link to={`/cases/${of.id}?tab=schedule`}>工地排程</Link>選「不用再進場」。
-            </p>
-          )}
-          {coming.length > 0 && <LeftoverPicker visits={coming} onCallOff={callOff} />}
         </WorkLeftNotice>
       ) : (
         <ShareActions
@@ -74,12 +76,13 @@ function AcceptancePanel({ of, link, onLink, onShared, onClose, onChanged }: Pro
   )
 }
 
-type NoticeProps = { caseId: number; link: AcceptanceLink; workLeft: WorkLeft; onLink: (link: AcceptanceLink) => void; onProgressOnly: () => void; onClose: () => void; children: ReactNode }
+type NoticeProps = { caseId: number; link: AcceptanceLink; workLeft: WorkLeft; onLink: (link: AcceptanceLink) => void; onProgressOnly: () => void; onClose: () => void; leftoverPicker: ReactNode; children: ReactNode }
 
-function WorkLeftNotice({ caseId, link, workLeft, onLink, onProgressOnly, onClose, children }: NoticeProps) {
+function WorkLeftNotice({ caseId, link, workLeft, onLink, onProgressOnly, onClose, leftoverPicker, children }: NoticeProps) {
   const box = useRef<HTMLDivElement>(null)
   const [error, setError] = useState('')
   const { busy, run } = useSingleRun()
+  const waitsOnCrews = !link.canClose && Boolean(workLeft.visits?.length || workLeft.trades?.length)
 
   useEffect(() => revealMessage(box.current), [])
 
@@ -109,6 +112,11 @@ function WorkLeftNotice({ caseId, link, workLeft, onLink, onProgressOnly, onClos
       {children}
       <ErrorText message={error} />
       <div className="work-left__actions">
+        {waitsOnCrews && (
+          <Link className="button button--primary" to={`/cases/${caseId}?tab=schedule`}>
+            看工地排程
+          </Link>
+        )}
         {link.canClose && (
           <button type="button" className="button button--secondary" disabled={busy} onClick={declareDone}>
             都做完了，讓業主簽
@@ -121,6 +129,7 @@ function WorkLeftNotice({ caseId, link, workLeft, onLink, onProgressOnly, onClos
           先不傳
         </button>
       </div>
+      {leftoverPicker}
     </div>
   )
 }
