@@ -1,4 +1,4 @@
-import CameraTiles from '../CameraTiles.tsx'
+import CameraTile from '../CameraTile.tsx'
 import PhotoUploader, { type PhotoIdsChange } from '../PhotoUploader.tsx'
 import SeenBy from '../SeenBy.tsx'
 
@@ -16,16 +16,7 @@ function ChangePhotos(props: Props) {
       <span className="row">
         現場照片 <SeenBy who="client" />
       </span>
-      <PhotoUploader
-        camera
-        gridClass="photo-grid change-photos"
-        startTiles={(onFiles) => (
-          <div className="picture-tiles picture-tiles--pair">
-            <CameraTiles onFiles={onFiles} />
-          </div>
-        )}
-        {...props}
-      />
+      <PhotoUploader camera firstTile={<CameraTile label="拍照" />} albumTile={<CameraTile label="從相簿選" shape="album" />} {...props} />
     </section>
   )
 }

@@ -36,7 +36,8 @@ type Props = {
   tiles?: ReactNode
   gridClass?: string
   camera?: boolean
-  startTiles?: (onFiles: (files: File[]) => void) => ReactNode
+  firstTile?: ReactNode
+  albumTile?: ReactNode
 }
 
 const noPhotos: number[] = []
@@ -98,7 +99,8 @@ function PhotoUploader({
   tiles,
   gridClass = 'photo-grid',
   camera = false,
-  startTiles,
+  firstTile,
+  albumTile,
 }: Props) {
   const { carry } = useContext(DimensionsContext)
   const send = upload ?? ((file: File) => photosApi.uploadPhoto(caseId ?? 0, file))
@@ -282,17 +284,13 @@ function PhotoUploader({
     }
   }
 
-  function handleFiles(event: ChangeEvent<HTMLInputElement>) {
+  async function handleFiles(event: ChangeEvent<HTMLInputElement>) {
     const chosen = Array.from(event.target.files ?? [])
     event.target.value = ''
     if (chosen.length > 0) {
-      choose(chosen)
+      forgetRemoved()
+      await add(chosen)
     }
-  }
-
-  function choose(chosen: File[]) {
-    forgetRemoved()
-    void add(chosen)
   }
 
   function add(chosen: File[]) {
@@ -353,14 +351,14 @@ function PhotoUploader({
       forgetRemoved()
     },
   }
+  const tile = photoIds.length + waiting === 0 && firstTile
   const failed = pending.filter((item) => item.status === 'failed').length
   const busy = pending.length - failed
-  const starts = startTiles !== undefined && photoIds.length === 0 && waiting === 0
   const allKept = pending.every((item) => item.kept)
 
   return (
     <div className="stack">
-      <div className={gridClass} hidden={starts}>
+      <div className={gridClass} hidden={Boolean(tile)}>
         {tiles}
         {!tiles && photoIds.map((id, index) => (
           <figure key={id} className="photo-grid__item">
@@ -397,17 +395,16 @@ function PhotoUploader({
         ))}
       </div>
       <UndoNotice removal={removal} />
-      {!disabled && !full && starts && startTiles(choose)}
-      {!disabled && !full && !starts && (
-        <div className={camera ? 'photo-sources' : 'stack'}>
+      {!disabled && !full && (
+        <div className={!camera ? 'stack' : tile ? 'picture-tiles picture-tiles--pair' : 'photo-sources'}>
           {camera && (
-            <label className="button button--secondary photo-sources__camera">
-              拍照
+            <label className={tile ? 'picture-tile picture-tile--camera' : 'button button--secondary photo-sources__camera'}>
+              {tile || '拍照'}
               <input className="visually-hidden" type="file" accept="image/*" capture="environment" onChange={handleFiles} />
             </label>
           )}
-          <label className="button button--secondary">
-            {addLabel}
+          <label className={!tile ? 'button button--secondary' : camera ? 'picture-tile' : 'picture-tile picture-tile--camera'}>
+            {!tile ? addLabel : camera ? albumTile : tile}
             <input className="visually-hidden" type="file" accept="image/*" multiple aria-label={inputLabel} onChange={handleFiles} />
           </label>
         </div>

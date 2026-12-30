@@ -152,6 +152,7 @@ function ProgressView({ token, progress, studio, finishOn, calendar, masthead, c
       )}
       <RepairSection
         token={token}
+        rooms={progress.rooms}
         repairs={progress.repairs}
         canRepair={progress.canRepair}
         reporting={reporting}
