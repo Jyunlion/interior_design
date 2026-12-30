@@ -8,7 +8,6 @@
 .visit-tape__track {
   display: grid;
   grid-template-columns: repeat(14, minmax(0, 1fr));
-  background: var(--later);
 }
 
 .visit-tape__day {
