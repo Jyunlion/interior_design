@@ -40,7 +40,7 @@ function problemText(item: DraftItem, field: ItemField): string {
   if (field === 'name' || field === 'unit') {
     return field === 'name' ? '缺名稱' : '缺單位'
   }
-  if (!item[field]?.trim()) {
+  if (isBlankCell(item, field)) {
     return field === 'quantity' ? '未填數量' : '未填單價'
   }
   if (isNegative(item, field)) {
@@ -53,6 +53,14 @@ const sound = { name: '-', unit: '-', quantity: '1', unitPrice: '0', unitCost: '
 
 function problemFields(item: DraftItem): ItemField[] {
   return (Object.keys(sound) as ItemField[]).filter((field) => itemProblem({ ...item, ...sound, [field]: item[field] ?? '' }) !== null)
+}
+
+export function isBlankCell(item: DraftItem, field: ItemField): boolean {
+  return !item[field]?.trim()
+}
+
+export function firstMissingField(item: DraftItem): ItemField | undefined {
+  return problemFields(item)[0]
 }
 
 export function wrongCells(items: DraftItem[]): WrongCell[] {

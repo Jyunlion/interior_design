@@ -57,7 +57,7 @@ function MissingItems({ missing, items, onChange, onFillQuantity }: Props) {
   }
 
   return (
-    <details ref={box} className="missing-items" onToggle={(event) => event.currentTarget.open && onSeen()}>
+    <details ref={box} className="missing-items no-print" onToggle={(event) => event.currentTarget.open && onSeen()}>
       <summary>
         <span className="missing-items__title">{title}</span>
         {usual.quotes > 0 && usual.trades.length > 0 && (
