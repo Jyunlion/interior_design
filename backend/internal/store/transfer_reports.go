@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -202,7 +203,13 @@ func (s *Store) SaveTransferPhoto(ctx context.Context, milestoneID int64, conten
 		return Photo{}, notFoundIfNoRows(err)
 	}
 	if !awaiting {
-		return Photo{}, fmt.Errorf("%w: payment is not awaiting a transfer", ErrWrongState)
+		others, err := settlementTargets(ctx, s.db, caseID)
+		if err != nil {
+			return Photo{}, err
+		}
+		if !slices.ContainsFunc(others, func(other settlementTarget) bool { return other.room() > 0 }) {
+			return Photo{}, fmt.Errorf("%w: payment is not awaiting a transfer", ErrWrongState)
+		}
 	}
 	if err := s.checkClientPhotoRoom(ctx, caseID); err != nil {
 		return Photo{}, err

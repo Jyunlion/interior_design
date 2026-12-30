@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { BillingReadyMilestone, Receivable, ReceivablesOverview } from '../api/types.ts'
+import type { BillingReadyMilestone, PaymentMilestone, Receivable, ReceivablesOverview } from '../api/types.ts'
 import { afterPayment, howLongText, lastContactLines, owedGroups, receivableReminder, sumOf, unaskedRows, unreportedDue } from './moneyDue.ts'
+import { formatMoney } from './format.ts'
+import { combinedPaymentMessage, combinedReminderMessage, paymentMessage, receiptMessage, totalBilledDue } from './payments.ts'
 import { barPercent, trendPeak } from './monthTrend.ts'
 
 const receivable = (id: number, caseId: number, part: Partial<Receivable> = {}): Receivable => ({
@@ -38,8 +40,58 @@ describe('owedGroups', () => {
 
   it('reminds before the deadline with the request text and after it with the overdue text', () => {
     const soon = receivable(2, 1, { dueOn: '2026-12-22', shareToken: 'tok', amount: 60, paidAmount: 40 })
-    expect(receivableReminder(soon, null)).toMatch(/第 2 期 NT\$ 100 已收到 NT\$ 40，謝謝您！尚待付款 NT\$ 60，請於 12\/22.*前付款，明細請看連結：\n.*\/s\/tok$/)
-    expect(receivableReminder({ ...soon, daysOverdue: 3 }, null)).toContain('原訂付款期限 12/22')
+    expect(receivableReminder(soon, null, 60)).toMatch(/第 2 期 NT\$ 100 已收到 NT\$ 40，謝謝您！尚待付款 NT\$ 60，請於 12\/22.*前付款，明細請看連結：\n.*\/s\/tok$/)
+    expect(receivableReminder({ ...soon, daysOverdue: 3 }, null, 60)).toContain('原訂付款期限 12/22')
+  })
+})
+
+describe('every LINE text that asks for money', () => {
+  const report = { id: 1, amount: 30, transferredOn: '2026-12-09', accountLast5: '', note: '', reportedBy: '王先生', reportedAt: '2026-12-09T02:00:00Z' }
+  const billed = (id: number, part: Partial<PaymentMilestone> = {}): PaymentMilestone => ({
+    id, caseId: 1, position: id, name: `第 ${id} 期`, label: `第 ${id} 期`, amount: 1000, requestedAt: '2026-12-01T02:00:00Z', dueOn: '2026-12-22', paidAt: null, paidRecordedAt: null, paidAmount: 0, receiptNo: '', status: 'requested', shareToken: `tok${id}`, adjustments: [], ...part,
+  })
+  const milestones = [billed(1), billed(2, { status: 'partial', paidAmount: 400 }), billed(3, { status: 'overdue', dueOn: '2026-12-08' }), billed(4, { transferReports: [report] }), billed(5, { status: 'paid', paidAmount: 1000 }), billed(6, { status: 'pending', requestedAt: null })]
+  const receivables: Receivable[] = [
+    receivable(1, 1, { amount: 1000 }),
+    receivable(2, 1, { amount: 600, paidAmount: 400, status: 'partial' }),
+    receivable(3, 1, { amount: 1000, status: 'overdue', daysOverdue: 3 }),
+    receivable(4, 1, { amount: 1000, transferReported: true, reportedAmount: 30 }),
+    receivable(9, 2, { amount: 7777 }),
+  ]
+  const caseData = { name: '王宅', clientName: '王先生' }
+  const onClientPage = totalBilledDue(milestones)
+  const together = `這次共要付 ${formatMoney(onClientPage)}`
+
+  it('states the total of the client page while other bills are open', () => {
+    expect(onClientPage).toBe(3570)
+    expect(unreportedDue(receivables, 1)).toBe(onClientPage)
+    const due = unreportedDue(receivables, 1)
+    const texts = {
+      'request or reminder on the case page': paymentMessage(caseData, milestones[0], onClientPage),
+      'overdue on the case page': paymentMessage(caseData, milestones[2], onClientPage),
+      'rest of a part paid one': paymentMessage(caseData, milestones[1], onClientPage),
+      'receipt that asks for the rest': receiptMessage(caseData, milestones[1], onClientPage),
+      'before the deadline, money page': receivableReminder(receivables[0], null, due),
+      'part paid, money page': receivableReminder(receivables[1], null, due),
+      'first overdue nudge': receivableReminder(receivables[2], null, due),
+      'part paid overdue nudge': receivableReminder({ ...receivables[2], paidAmount: 100 }, null, due),
+      'second overdue nudge': receivableReminder({ ...receivables[2], remindCount: 1 }, null, due),
+      'requested together': combinedPaymentMessage(caseData, [milestones[0], milestones[2]], onClientPage - 2000),
+      'reminded together': combinedReminderMessage(caseData, milestones.slice(0, 2), onClientPage, '2026-12-20'),
+    }
+    expect(Object.entries(texts).filter(([, text]) => !text.includes(together))).toEqual([])
+  })
+
+  it('says nothing more when the amount asked is already the total', () => {
+    const texts = [paymentMessage(caseData, milestones[0], 1000), receiptMessage(caseData, milestones[1], 600), receiptMessage(caseData, milestones[4], 3570), receivableReminder(receivables[0], null, 1000), receivableReminder(receivables[2], null, 1000), combinedPaymentMessage(caseData, milestones.slice(0, 1)), combinedReminderMessage(caseData, milestones.slice(0, 2), 1600, '2026-12-20')]
+    expect(texts.filter((text) => text.includes('要付'))).toEqual([])
+  })
+
+  it('takes off what the client already reported', () => {
+    expect(paymentMessage(caseData, milestones[3], 970)).toContain('請款通知，請於 12/22（二）前付款，扣掉您已回報的匯款，這次要付 NT$ 970，明細請看連結：')
+    const reminder = combinedReminderMessage(caseData, [milestones[0], milestones[3]], 1970, '2026-12-20')
+    expect(reminder).toContain('以下 2 期款項，共 NT$ 1,970')
+    expect(reminder).toContain('・第 4 期 NT$ 970，')
   })
 })
 

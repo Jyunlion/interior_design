@@ -2,11 +2,11 @@ import { splitTransfer, totalDue, type TransferBill } from '../../lib/transferBi
 import Money from '../Money.tsx'
 import '../../styles/transfer-bills.css'
 
-type ChoiceProps = { bills: TransferBill[]; amount: number | null; onChoose: (amount: number) => void }
+type ChoiceProps = { bills: TransferBill[]; thisBillId?: number; amount: number | null; onChoose: (amount: number) => void }
 
-export function TransferChoice({ bills, amount, onChoose }: ChoiceProps) {
+export function TransferChoice({ bills, thisBillId, amount, onChoose }: ChoiceProps) {
   const options = [
-    { label: '只有這筆', total: bills[0].due },
+    { label: bills[0].id === thisBillId ? '只有這筆' : `只有${bills[0].name}`, total: bills[0].due },
     { label: `全部 ${bills.length} 筆`, total: totalDue(bills) },
   ]
   return (

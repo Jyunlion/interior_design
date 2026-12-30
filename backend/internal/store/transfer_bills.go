@@ -13,7 +13,7 @@ type TransferBillInput struct {
 }
 
 func (s *Store) reportTransferForBills(ctx context.Context, linkMilestoneID int64, input TransferReportInput) error {
-	if err := checkBillSplit(linkMilestoneID, input); err != nil {
+	if err := checkBillSplit(input); err != nil {
 		return err
 	}
 	return s.inTx(ctx, func(tx *Tx) error {
@@ -44,7 +44,7 @@ func (s *Store) reportTransferForBills(ctx context.Context, linkMilestoneID int6
 	})
 }
 
-func checkBillSplit(linkMilestoneID int64, input TransferReportInput) error {
+func checkBillSplit(input TransferReportInput) error {
 	seen := map[int64]bool{}
 	left := input.Amount
 	for _, bill := range input.Bills {
@@ -54,7 +54,7 @@ func checkBillSplit(linkMilestoneID int64, input TransferReportInput) error {
 		seen[bill.MilestoneID] = true
 		left -= bill.Amount
 	}
-	if len(seen) < 2 || left != 0 || !seen[linkMilestoneID] {
+	if left != 0 {
 		return fmt.Errorf("%w: transfer split does not add up", ErrInvalid)
 	}
 	return nil
@@ -82,9 +82,11 @@ func lockedTransferTargets(ctx context.Context, tx *Tx, caseID int64) ([]settlem
 
 func insertTransferBatch(ctx context.Context, tx *Tx, allocations []settlementAllocation, input TransferReportInput, reporter, now string, photoMilestone int64, photoID sql.NullInt64) error {
 	ids := make([]int64, 0, len(allocations))
-	for _, allocation := range allocations {
+	onPhotoMilestone := func(allocation settlementAllocation) bool { return allocation.milestoneID == photoMilestone }
+	withPhoto := max(slices.IndexFunc(allocations, onPhotoMilestone), 0)
+	for at, allocation := range allocations {
 		var photo sql.NullInt64
-		if allocation.milestoneID == photoMilestone {
+		if at == withPhoto {
 			photo = photoID
 		}
 		id, err := insertTransferReport(ctx, tx, allocation.milestoneID, allocation.amount, input, reporter, now, photo)
