@@ -6,7 +6,6 @@ import { crewShareApi } from '../../api/crewShare.ts'
 import { inOrder } from '../../api/inOrder.ts'
 import { taipeiDay } from '../../lib/dateText.ts'
 import { type CrewBlock, type CrewFocus, afterDoneClaim, claimWaitText, crewDefectsFirst, crewFocus, crewLayout, doneWaitText, hasStarted, pastLastDay } from '../../lib/crewFocus.ts'
-import { crewDateChangeText } from '../../lib/crewDateChange.ts'
 import { crewHolds } from '../../lib/crewHolds.ts'
 import { crewIssuePayTexts, issueLabel } from '../../lib/crewIssues.ts'
 import { offersClaim } from '../../lib/crewClaims.ts'
@@ -21,6 +20,7 @@ import { offDaysBetween, offDaysText } from '../../lib/workCalendar.ts'
 import AddToCalendarLink from './AddToCalendarLink.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import DayRangeText from './DayRangeText.tsx'
+import VisitDates from './VisitDates.tsx'
 import CrewDrawingUpdates from './CrewDrawingUpdates.tsx'
 import CrewContentUpdate from './CrewContentUpdate.tsx'
 import CrewDrawings, { OwnDrawings, SeenDrawings } from './CrewDrawings.tsx'
@@ -106,10 +106,7 @@ function CrewSummary({ crew, address, settled, navigates, ref }: { crew: ShareCr
         {crew.crewName && `・${crew.crewName}`}
         <span className={`badge badge--${stage.badge}`}>{stage.text}</span>
       </p>
-      <p className="crew-hero__dates">
-        <DayRangeText startsOn={crew.startsOn} endsOn={crew.endsOn} />
-      </p>
-      {crew.dateChange && <p className="crew-date-change">{crewDateChangeText(crew.dateChange, crew, !pastLastDay(crew, todayInTaipei()))}</p>}
+      <VisitDates dates={crew} before={crew.dateChange} confirmable={!pastLastDay(crew, today)} />
       {crew.sundayWork && <p className="crew-hero__sunday">週日也上工</p>}
       {navigates && <SiteMapLink address={address} tone="small" />}
     </section>

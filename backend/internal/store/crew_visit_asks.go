@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -109,6 +110,7 @@ type VisitAskSheet struct {
 	Note           string         `json:"note"`
 	AnsweredAt     *time.Time     `json:"answeredAt"`
 	LaterDays      []string       `json:"laterDays,omitempty"`
+	BookedDays     []string       `json:"bookedDays,omitempty"`
 }
 
 func questionOf(visit CrewAssignment) visitQuestion {
@@ -280,8 +282,53 @@ func (s *Store) VisitAskSheet(ctx context.Context, askID int64) (VisitAskSheet, 
 	if sheet.State != VisitAskOpen {
 		return sheet, nil
 	}
-	sheet.LaterDays, err = s.laterDays(ctx, visit, sheet.StartsOn)
+	if sheet.LaterDays, err = s.laterDays(ctx, visit, sheet.StartsOn); err != nil {
+		return sheet, err
+	}
+	sheet.BookedDays, err = s.bookedDaysAround(ctx, ask)
 	return sheet, err
+}
+
+const (
+	bookedDaysBefore = 7
+	bookedDaysAfter  = 14
+)
+
+func (s *Store) bookedDaysAround(ctx context.Context, ask VisitAsk) ([]string, error) {
+	first, err := time.Parse(time.DateOnly, ask.question.StartsOn)
+	if err != nil {
+		return nil, fmt.Errorf("parse asked day: %w", err)
+	}
+	from := max(s.today(), first.AddDate(0, 0, -bookedDaysBefore).Format(time.DateOnly))
+	until := first.AddDate(0, 0, bookedDaysAfter).Format(time.DateOnly)
+	visits, err := s.crewScheduleVisits(ctx, ask.ContactID, from)
+	if err != nil {
+		return nil, err
+	}
+	booked := map[string]bool{}
+	for _, visit := range visits {
+		if visit.Done || visit.CalledOff || visit.ID == ask.question.visitID {
+			continue
+		}
+		if err := addWorkedDays(booked, visit, from, until); err != nil {
+			return nil, err
+		}
+	}
+	return slices.Sorted(maps.Keys(booked)), nil
+}
+
+func addWorkedDays(booked map[string]bool, visit CrewScheduleVisit, from, until string) error {
+	day, err := time.Parse(time.DateOnly, max(visit.StartsOn, from))
+	if err != nil {
+		return fmt.Errorf("parse booked day: %w", err)
+	}
+	for ; day.Format(time.DateOnly) <= min(visit.EndsOn, until); day = day.AddDate(0, 0, 1) {
+		date := day.Format(time.DateOnly)
+		if !slices.ContainsFunc(visit.ScheduleOffDays, func(off domain.OffDay) bool { return off.Date == date }) {
+			booked[date] = true
+		}
+	}
+	return nil
 }
 
 func (s *Store) laterDays(ctx context.Context, visit CrewAssignment, startsOn string) ([]string, error) {
