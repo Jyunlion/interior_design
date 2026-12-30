@@ -9,6 +9,7 @@ import AskVendorLink from '../components/AskVendorLink.tsx'
 import LineShareLink from '../components/LineShareLink.tsx'
 import { MaterialOrderExpenseBadge, MaterialOrderExpenseForm } from '../components/MaterialOrderExpense.tsx'
 import MaterialOrderRow from '../components/MaterialOrderRow.tsx'
+import MaterialTimeline from '../components/MaterialTimeline.tsx'
 import MoreRows from '../components/MoreRows.tsx'
 import OrderSelectionNote from '../components/OrderSelectionNote.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -22,6 +23,7 @@ import { selectionsReminderMessage } from '../lib/clientReminders.ts'
 import { foldRows } from '../lib/foldRows.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { materialOrderAlert, materialOrderCanExpense, materialOrderCrewDay, materialOrderDay, vendorBatchMessage } from '../lib/materialOrders.ts'
+import { materialSteps } from '../lib/materialSteps.ts'
 import { shareUrl } from '../lib/share.ts'
 import {
   firstToHandle,
@@ -76,6 +78,7 @@ function OpenOrderRow({ order, today, urgent, late, first, arrived, busy, open, 
   const navigate = useNavigate()
   const vendor = order.vendor.trim()
   const alert = arrived ? '' : materialOrderAlert(order, today) || (urgent && !order.expectedOn ? `${materialOrderCrewDay(order)}，還沒有到貨日` : '')
+  const steps = arrived ? [] : materialSteps(orderedMaterial(order, today), today)
   const place = { name: order.caseName, address: order.caseAddress }
   const day = order.expectedOn || alert ? materialOrderDay(order, today) : materialOrderCrewDay(order)
   const dated = order.expectedOn !== ''
@@ -103,7 +106,13 @@ function OpenOrderRow({ order, today, urgent, late, first, arrived, busy, open, 
   return (
     <MaterialOrderRow
       title={order.item}
-      meta={[!arrived && day, order.caseName, vendor].filter(Boolean).join('・')}
+      meta={
+        <>
+          {!arrived && day && <span className={steps.length > 0 ? 'visually-hidden' : undefined}>{day}・</span>}
+          {[order.caseName, vendor].filter(Boolean).join('・')}
+        </>
+      }
+      timeline={steps.length > 0 && <MaterialTimeline steps={steps} today={today} />}
       alert={arrival.warns && open ? '' : alert}
       alertTone={!first ? 'plain' : late ? 'danger' : 'warning'}
       first={first}
@@ -294,7 +303,7 @@ function SiteMaterialsPage() {
         message: selectionsReminderMessage({ name: link.caseName, clientName: link.clientName }, link.count, shareUrl(link.token), link.decisions),
         onReminded: () => void recordReminder(link.caseId),
       }
-      return <WaitingMaterialRow key={material.key} row={waitingRow(material, today)} when={when} first={isFirst} remind={remind} />
+      return <WaitingMaterialRow key={material.key} row={waitingRow(material, today)} when={when} steps={materialSteps(material, today)} today={today} first={isFirst} remind={remind} />
     }
     const { order } = material
     return (
