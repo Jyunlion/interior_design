@@ -27,6 +27,21 @@ func (tc *testClient) setAsked(want int, asks ...store.MaterialOrderAsk) []store
 	return saved.Orders
 }
 
+func TestSiteMaterialsSayWhenAnUndecidedMaterialHasToBeOrdered(t *testing.T) {
+	t.Parallel()
+	sc := newOrderingCase(t)
+	sc.assign(sc.caseID, store.CrewAssignmentInput{Trade: "木作", StartsOn: "2027-02-20", EndsOn: "2027-02-25"})
+	lamp := sc.addSelection(sc.caseID, store.SelectionInput{Location: "玄關", Item: "主燈", Spec: "吸頂燈", Trade: "木作"})
+	if found := sc.siteMaterials().Undecided[0]; found.OrderBy != "" {
+		t.Fatalf("order day %q without knowing how long it takes", found.OrderBy)
+	}
+	days := 14
+	sc.do(http.MethodPut, fmt.Sprintf("/api/selections/%d/decide-by", lamp.ID), store.SelectionDecideByInput{LeadDays: &days}, http.StatusNoContent, nil)
+	if found := sc.siteMaterials().Undecided[0]; found.OrderBy <= found.DecideBy || found.OrderBy >= found.CrewStartsOn {
+		t.Fatalf("order day %q is not between deciding %q and the crew %q", found.OrderBy, found.DecideBy, found.CrewStartsOn)
+	}
+}
+
 func TestSiteMaterialsListWhatIsNotOnSiteYet(t *testing.T) {
 	t.Parallel()
 	sc := newOrderingCase(t)

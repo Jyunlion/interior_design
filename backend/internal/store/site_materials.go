@@ -37,6 +37,7 @@ type UndecidedMaterial struct {
 	Trade        string `json:"trade"`
 	CrewStartsOn string `json:"crewStartsOn"`
 	DecideBy     string `json:"decideBy"`
+	OrderBy      string `json:"orderBy,omitempty"`
 	Redo         bool   `json:"redo"`
 	Due          bool   `json:"due"`
 
@@ -156,6 +157,7 @@ func undecidedMaterials(selections byCase[Selection], decisions *selectionDecisi
 				continue
 			}
 			material.Trade, material.CrewStartsOn, material.Placement, material.DecideBy = decision.Trade, decision.CrewStartsOn, decision.Placement, decision.By
+			material.OrderBy = domain.LatestOrderDayOfDecision(decision.RuleDay)
 			material.Due = domain.ChoiceDue(decision.By, decision.RuleDay, decision.CrewStartsOn, today)
 			undecided = append(undecided, material)
 		}
