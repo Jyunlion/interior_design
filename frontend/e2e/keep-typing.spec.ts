@@ -80,6 +80,7 @@ test('a tab, a link and an unfinished form do not drop what was typed @iphone', 
   await test.step('closing a new selection asks', async () => {
     await page.goto(`/cases/${caseId}?tab=selections`)
     await page.getByRole('button', { name: '新增選材' }).click()
+    await page.getByRole('button', { name: '沒有照片，直接填' }).click()
     await page.getByLabel('項目', { exact: true }).fill('地磚')
     await page.getByRole('button', { name: '選材', exact: true }).click()
     await expect(asking(page)).toContainText('地磚')
