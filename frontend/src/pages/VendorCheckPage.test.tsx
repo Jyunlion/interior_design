@@ -35,6 +35,14 @@ describe('VendorCheckPage', () => {
     expect(screen.getByText('不在上面？看其他付款對象')).toBeInTheDocument()
   })
 
+  it('moves the statement month with the shared stepper', async () => {
+    const { server } = open(statementOf(), { 'GET /vendor-checks?month=2026-12': { body: { today: '2026-12-26', month: '2026-12', vendors: [] } }, 'GET /vendor-checks?month=2026-11': { body: { today: '2026-12-26', month: '2026-11', vendors: [] } } }, '/money/vendors?month=2026-12')
+    fireEvent.click(screen.getByRole('button', { name: '上一個月：2026 年 11 月' }))
+    expect(await screen.findByText(/11 月沒有材料行的帳/)).toBeInTheDocument()
+    expect(screen.getByLabelText('帳單月份')).toHaveValue('2026-11')
+    expect(server.sent('GET', '/vendor-checks?month=2026-11')).toHaveLength(1)
+  })
+
   it('keeps every tick, then pays all ticked lines once it matches and can undo', async () => {
     const paid = statementOf({ lines: [{ ...tiles, paidOn: '2026-12-26' }, grout], paid: [{ id: 7, total: 12000, count: 1, method: 'cash', paidOn: '2026-12-26' }] })
     const { server } = open(statementOf({ lines: [tiles, grout] }), { 'POST /vendor-checks/paid': { body: paid }, 'POST /vendor-checks/7/undo': { body: statementOf({ lines: [{ ...tiles, ticked: true }, grout], total: 12000 }) } })

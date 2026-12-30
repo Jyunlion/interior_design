@@ -2,14 +2,16 @@ import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
 import type { VendorSummary } from '../../api/types.ts'
 import { formatMoney } from '../../lib/format.ts'
-import { monthTitle, pairKey, sameVendor, vendorPagePath } from '../../lib/vendorCheck.ts'
+import { monthChoices } from '../../lib/reportPeriods.ts'
+import { pairKey, sameVendor, vendorPagePath } from '../../lib/vendorCheck.ts'
 import ErrorText from '../ErrorText.tsx'
 import Money from '../Money.tsx'
+import PeriodStepper from '../PeriodStepper.tsx'
 import { casePageApi } from '../../api/casePage.ts'
 import { crewsApi } from '../../api/crews.ts'
 import { errorMessage } from '../../api/request.ts'
 
-type Props = { month: string; latest: string; vendors: VendorSummary[] | null; onMonth: (by: number) => void; onMerged: () => void; children?: ReactNode }
+type Props = { month: string; today: string; vendors: VendorSummary[] | null; onMonth: (month: string) => void; onMerged: () => void; children?: ReactNode }
 
 async function rememberAsOne(one: VendorSummary, other: VendorSummary) {
   const contacts = await casePageApi.listCrewContacts()
@@ -82,22 +84,14 @@ function VendorRow({ vendor, month }: { vendor: VendorSummary; month: string }) 
   )
 }
 
-function VendorChooser({ month, latest, vendors, onMonth, onMerged, children }: Props) {
+function VendorChooser({ month, today, vendors, onMonth, onMerged, children }: Props) {
   const [different, setDifferent] = useState<ReadonlySet<string>>(new Set())
   const suppliers = vendors?.filter(({ supplier }) => supplier) ?? []
   const others = vendors?.filter(({ supplier, unpaid }) => !supplier && unpaid > 0) ?? []
   const pair = sameVendor(suppliers, different)
   return (
     <>
-      <div className="vendor-month" role="group" aria-label="帳單月份">
-        <button type="button" className="button button--quiet" aria-label="上個月" onClick={() => onMonth(-1)}>
-          ‹
-        </button>
-        <strong role="status">{monthTitle(month)}</strong>
-        <button type="button" className="button button--quiet" aria-label="下個月" disabled={month >= latest} onClick={() => onMonth(1)}>
-          ›
-        </button>
-      </div>
+      <PeriodStepper label="帳單月份" unit="個月" value={month} newestFirst={monthChoices(today, month)} onChange={onMonth} />
       {children}
       {vendors && (
         <>

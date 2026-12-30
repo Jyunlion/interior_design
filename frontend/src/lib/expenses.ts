@@ -195,16 +195,26 @@ export function costVariance(trades: VarianceTrade[]): CostVariance {
   return { rows, total: varianceRow('合計', sum((r) => r.estimatedCost), sum((r) => r.spent), sum((r) => r.missingCost), rows.some((r) => r.waiting)) }
 }
 
-export type AcceptedCaseMargins = { estimate: ExpectedMargin | null; actual: Margin; complete: boolean; overCost: boolean }
+export type Deduction = { name: string; amount: number }
+
+export const costsToCome = '還沒記的支出'
+
+export type AcceptedCaseMargins = { estimate: ExpectedMargin | null; actual: Margin; complete: boolean; overCost: boolean; quotedDeductions: Deduction[]; actualDeductions: Deduction[] }
 
 export function acceptedCaseMargins(c: Pick<ReportAcceptedCase, 'contractTotal' | 'contractTax' | 'estimatedCost' | 'missingCostItems' | 'expenseTotal' | 'finishedCost' | 'costsIncomplete'>): AcceptedCaseMargins {
   const revenue = c.contractTotal - (c.contractTax ?? 0)
   const estimate = expectedMargin(revenue, c.estimatedCost, c.missingCostItems > 0)
-  const { complete, margin } = finishedMargin(revenue, { ...c, atMost: c.costsIncomplete })
+  const { complete, margin, waiting } = finishedMargin(revenue, { ...c, atMost: c.costsIncomplete })
+  const deductions = (parts: Deduction[]) => [{ name: '營業稅', amount: c.contractTax ?? 0 }, ...parts].filter(({ name, amount }) => amount > 0 || name === '成本' || name === '支出')
   return {
     estimate,
     actual: complete ? margin : { ...margin, percent: null },
     complete,
+    quotedDeductions: deductions([{ name: '成本', amount: c.estimatedCost }]),
+    actualDeductions: deductions([
+      { name: '支出', amount: c.expenseTotal },
+      { name: costsToCome, amount: waiting },
+    ]),
     overCost: estimate !== null && c.missingCostItems === 0 && c.expenseTotal > c.estimatedCost,
   }
 }
