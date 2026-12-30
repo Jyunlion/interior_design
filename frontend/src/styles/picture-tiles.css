@@ -1,7 +1,20 @@
+.photo-grid[hidden] {
+  display: none;
+}
+
 .picture-tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
+}
+
+.picture-tiles--pair {
+  grid-template-columns: 2fr 1fr;
+}
+
+.picture-tiles--pair > .picture-tile--camera {
+  grid-column: auto;
+  min-height: 136px;
 }
 
 .picture-tile {

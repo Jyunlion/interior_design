@@ -113,6 +113,7 @@ export type CaseSummary = {
   crewPricesBack?: number
   crewPricesOpenIn?: number
   workOrdersQuestioned?: number[]
+  crewPayUnset?: number[]
   addedAfterDone?: AddedWork[]
   profitDrop?: ProfitDrop
   stillDesigning?: boolean

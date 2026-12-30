@@ -84,7 +84,7 @@ describe('a change order on a slow network', () => {
     fireEvent.click(await screen.findByRole('button', { name: '送給業主簽認' }))
     expect(await screen.findByRole('button', { name: '處理中…' })).toBeDisabled()
     release()
-    fireEvent.change(await screen.findByLabelText('標題'), { target: { value: '換磁磚和門檻' } })
+    fireEvent.change(await screen.findByLabelText(/^為什麼要改/), { target: { value: '換磁磚和門檻' } })
     fireEvent.click(await screen.findByRole('button', { name: '先不填，照樣傳' }))
     await waitFor(() => expect(server.sent('POST', '/change-orders/5/send')).toHaveLength(1))
     expect(server.sent('PUT', '/change-orders/5').map(({ body }) => (body as { title: string }).title)).toEqual(['換磁磚和門檻'])
@@ -93,7 +93,7 @@ describe('a change order on a slow network', () => {
   it('creates one change order when save is tapped twice', async () => {
     const server = serve()
     show('/cases/7/change-orders/new')
-    fireEvent.change(await screen.findByLabelText('標題'), { target: { value: '換磁磚' } })
+    fireEvent.change(await screen.findByLabelText(/^為什麼要改/), { target: { value: '換磁磚' } })
     fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '補貼工' } })
     fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '5000' } })
     const release = server.hold('POST /cases/7/change-orders')

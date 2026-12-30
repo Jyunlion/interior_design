@@ -34,6 +34,8 @@ type pendingFollowUps struct {
 
 	WorkOrdersQuestioned []int64 `json:"workOrdersQuestioned"`
 
+	CrewPayUnset []crewPayUnsetScan `json:"crewPayUnset"`
+
 	QuestionedDrawings []int64 `json:"questionedDrawings"`
 	QuestionedMeetings []int64 `json:"questionedMeetings"`
 
@@ -90,6 +92,7 @@ var pendingFollowUpsColumn = `
 		'crewPricesBack', (SELECT COUNT(*) FROM crew_price_quotes p WHERE p.case_id = cases.id AND p.revision > p.seen_revision),
 		'crewPricesOpenIn', (SELECT COALESCE(MAX(q.id), 0) FROM quotes q WHERE q.case_id = cases.id),
 		'workOrdersQuestioned', (SELECT json_agg(w.crew_assignment_id ORDER BY w.objected_at, w.id) FROM crew_work_orders w WHERE w.case_id = cases.id AND w.objected_at IS NOT NULL AND w.confirmed_at IS NULL),
+		'crewPayUnset', ` + crewPayUnsetColumn + `,
 		'questionedDrawings', ` + openQuestionSources(ShareDrawingApproval) + `,
 		'questionedMeetings', ` + openQuestionSources(ShareMeeting) + `,
 		'workAddedAfterDone', ` + workAddedAfterDoneColumn + `,
@@ -125,7 +128,15 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString, today string
 	if pending.WorkAddedAfterDone != nil {
 		summary.AddedAfterDone = domain.AddedAfterDone(pending.WorkAddedAfterDone.toSchedule())
 	}
+	payUnset, err := crewPayUnset(pending.CrewPayUnset)
+	if err != nil {
+		return err
+	}
+	summary.CrewPayUnset = payUnset
 	summary.WaitingSince = pending.WaitingSince
+	if len(payUnset) == 0 {
+		delete(summary.WaitingSince, "crewPayUnset")
+	}
 	summary.CrewReschedules = crewReschedulesOf(pending.CrewReschedules)
 	summary.CrewDatesUntold = crewDatesUntold(pending.CrewDatesMoved, today)
 	summary.CrewFixes = crewFixWaits(pending.CrewFixes)

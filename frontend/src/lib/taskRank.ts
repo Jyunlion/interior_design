@@ -17,9 +17,9 @@ const standstillGroups: readonly TaskGroup[] = ['crewIssuesWaiting', 'crewChange
 
 const answerGroups: readonly TaskGroup[] = ['crewReschedules', 'standInAnswers', 'transferReports', 'clientReplies', 'defectReports', 'workOrders', 'crewIssues', 'selectionsToRedo']
 
-const moneyGroups: readonly TaskGroup[] = ['payables', 'overduePayments', 'billing', 'overdueDeposits', 'crewClaims', 'unpaidLabor', 'overpayments']
+const moneyGroups: readonly TaskGroup[] = ['payables', 'overduePayments', 'billing', 'overdueDeposits', 'crewClaims', 'crewPayUnset', 'unpaidLabor', 'overpayments']
 
-const moneyThatCanWait: readonly TaskGroup[] = ['crewClaims', 'unpaidLabor', 'overpayments']
+const moneyThatCanWait: readonly TaskGroup[] = ['crewClaims', 'crewPayUnset', 'unpaidLabor', 'overpayments']
 
 export function isStandstill(group: TaskGroup | undefined): boolean {
   return group !== undefined && standstillGroups.includes(group)

@@ -342,7 +342,7 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
     go: going && <EntryAhead crew={crew} address={address} />,
     labor: <CrewLabor {...page} main={main === 'labor'} />,
     laborToday: !done && <LaborToday labor={crew.labor} today={today} />,
-    leave: <CrewLeave {...page} main={main === 'leave'} />,
+    leave: <CrewLeave {...page} main={main === 'leave' || (done && main === 'wait')} behind={done && main !== 'wait'} />,
     finish: reporting === 'finish' && !done ? (
       <OpenedHere>
         <CrewDone {...page} onFinished={() => setClaimOffered(true)} onClose={closeReport} photos={photos} />

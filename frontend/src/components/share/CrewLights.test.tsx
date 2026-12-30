@@ -12,7 +12,7 @@ const holdsOf = (lights: ShareCrewLights) => crewHolds({ neighbors: [], startsOn
 describe('CrewLights', () => {
   it('shows the count, colour, watts and hole of the confirmed version', () => {
     render(<CrewLights lights={table} changed={false} />)
-    for (const text of ['業主已確認', '業主 2026/12/22 確認的第 2 版', '嵌燈 ×8', '3000K 黃光', '9W・型號：舞光・開孔：9.5 公分', '備註：可調光', '共 8 盞：嵌燈 8']) {
+    for (const text of ['業主已確認', '業主 2026/12/22 確認的第 2 版', '嵌燈 ×8', '3000K 黃光', '9W・型號：舞光・開孔：9.5 公分', '備註：可調光', '共 8 盞']) {
       expect(screen.getByText(text)).toBeInTheDocument()
     }
     expect(holdsOf(table)).toEqual([])

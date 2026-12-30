@@ -4,7 +4,6 @@ import {
   commonKelvins,
   commonWatts,
   isStripKind,
-  kelvinText,
   kelvinTone,
   lightDetails,
   lightKinds,
@@ -21,6 +20,7 @@ import {
 import CountStepper from './CountStepper.tsx'
 import SizeQuestions from './SizeQuestions.tsx'
 import { Chip, KindPicker, TextField } from './SpecPickers.tsx'
+import { KelvinSwatch, LightSymbol } from './share/EquipmentSymbols.tsx'
 import { useCmFields } from './useCmFields.ts'
 import '../styles/lights.css'
 
@@ -75,7 +75,7 @@ function KelvinPicker({ value, onChange }: { value: number | null; onChange: (ke
       <div className="light-kelvins" role="group" aria-labelledby={titleId}>
         {listed.map((kelvin) => (
           <Chip key={kelvin} active={value === kelvin} onPick={() => onChange(kelvin)}>
-            {kelvinText(kelvin)}
+            <KelvinSwatch kelvin={kelvin} />
           </Chip>
         ))}
         <Chip active={value === null} label="色溫未定" onPick={() => onChange(null)}>
@@ -90,7 +90,7 @@ function LightFields({ value, purposeRef, onChange }: Props) {
   const [detailed] = useState(lightDetails(value).length > 0)
   return (
     <>
-      <KindPicker title="種類" kinds={lightKinds.map(({ kind }) => kind)} value={value.kind} max={maxLightKind} placeholder="例：落地燈、感應燈" onChange={(kind) => onChange(withKind(value, kind))} />
+      <KindPicker title="種類" kinds={lightKinds.map(({ kind }) => kind)} value={value.kind} max={maxLightKind} placeholder="例：落地燈、感應燈" symbolOf={(kind) => <LightSymbol kind={kind} />} onChange={(kind) => onChange(withKind(value, kind))} />
       {isStripKind(value.kind) ? (
         <LengthField value={value.lengthCm} onChange={(lengthCm) => onChange({ ...value, lengthCm })} />
       ) : (

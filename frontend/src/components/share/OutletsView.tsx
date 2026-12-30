@@ -4,6 +4,7 @@ import { blankOutletRequest, maxOutletPurpose, openOutlets, outletChanges, outle
 import OutletVersion from '../OutletVersion.tsx'
 import SpacePicker from '../SpacePicker.tsx'
 import ClientListView, { type ClientListDesk } from './ClientListView.tsx'
+import { OutletTotals } from './EquipmentSymbols.tsx'
 import OutletLineText from './OutletLineText.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { shareApi } from '../../api/share.ts'
@@ -21,7 +22,7 @@ const desk: ClientListDesk<OutletLine, OutletAdditionInput> = {
   noteOf: (line) => line.clientNote,
   noteLabel: (line) => line.purpose || line.kind,
   noteExample: '例：想再高一點，避開床頭櫃',
-  total: outletsTotalText,
+  total: (lines) => outletsTotalText(lines) && <OutletTotals lines={lines} />,
   line: (line) => <OutletLineText line={line} />,
   version: (lines) => <OutletVersion lines={lines} />,
   addLabel: '想多裝一個',

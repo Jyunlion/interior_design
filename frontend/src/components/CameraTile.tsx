@@ -1,11 +1,11 @@
 import '../styles/picture-tiles.css'
 import TileIcon from './TileIcon.tsx'
 
-function CameraTile() {
+function CameraTile({ label = '拍照或選照片', shape = 'camera' }: { label?: string; shape?: 'camera' | 'album' }) {
   return (
     <>
-      <TileIcon shape="camera" />
-      拍照或選照片
+      <TileIcon shape={shape} />
+      {label}
     </>
   )
 }
