@@ -9,6 +9,7 @@ import DeliveryList from './DeliveryList.tsx'
 import { doneOnDay, scheduledCrewsOnDay, offCasesOnDay } from '../../lib/crewsOnDay.ts'
 import { schedulePath } from '../../lib/casePlaces.ts'
 import { namedDay } from '../../lib/dateText.ts'
+import TradeIcon from '../TradeIcon.tsx'
 
 type Props = { dates: string[]; today: string; assignments: ScheduledCrew[]; appointments: Appointment[]; deliveries: OpenMaterialOrder[]; clashes: Clash[]; away: DayRange[] }
 
@@ -42,6 +43,7 @@ function ScheduleDayList({ dates, today, assignments, appointments, deliveries, 
               {crews.map((crew) => (
                 <li key={crew.id} className="crew-row">
                   <Link className="group__link" to={schedulePath(crew.caseId, crew.id)}>
+                    <TradeIcon trade={crew.trade} size="large" />
                     <span className="group__main">
                       <span className="group__title">
                         {crew.trade}

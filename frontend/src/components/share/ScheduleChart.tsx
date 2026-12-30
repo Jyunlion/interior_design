@@ -1,6 +1,8 @@
 import { scheduleChart, type ScheduleItem } from '../../lib/scheduleChart.ts'
 import ShareFold from './ShareFold.tsx'
 import { formatDay, monthDay } from '../../lib/dateText.ts'
+import { tradeLook } from '../../lib/tradeIcons.ts'
+import TradeIcon from '../TradeIcon.tsx'
 
 function finishLine(lastDay: string, finishOn?: string): string {
   if (!finishOn || finishOn === lastDay) {
@@ -21,11 +23,12 @@ function ScheduleChart({ items, today, finishOn }: { items: ScheduleItem[]; toda
         <ul className="gantt__rows">
           {chart.rows.map((row) => (
             <li key={row.trade} className="gantt__row">
+              <TradeIcon trade={row.trade} />
               <span className="gantt__trade">{row.trade}</span>
               <span className="gantt__days">{row.bars.map((bar) => bar.label).join('、')}</span>
               <span className="gantt__track" aria-hidden="true">
                 {row.bars.map((bar) => (
-                  <span key={bar.label} className="gantt__bar" style={{ left: `${bar.left}%`, width: `${bar.width}%` }} />
+                  <span key={bar.label} className="gantt__bar" style={{ left: `${bar.left}%`, width: `${bar.width}%`, background: tradeLook(row.trade).ink }} />
                 ))}
                 {chart.today !== null && <span className="gantt__today" style={{ left: `${chart.today}%` }} />}
               </span>

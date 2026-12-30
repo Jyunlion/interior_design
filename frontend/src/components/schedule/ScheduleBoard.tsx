@@ -9,6 +9,7 @@ import { type BoardDelivery, type BoardMeeting, type BoardRow, type BoardVisit, 
 import { canChange, dayEdge, monthSpans, type PickedDays, type ProposedSpan, type VisitChange } from '../../lib/scheduleDrag.ts'
 import { weekdayLabels } from '../../lib/workCalendar.ts'
 import '../../styles/schedule-board.css'
+import TradeIcon from '../TradeIcon.tsx'
 
 export type BoardChoice = { crew: ScheduledCrew; change?: VisitChange } | { appointment: Appointment } | { orders: OpenMaterialOrder[] }
 
@@ -159,7 +160,8 @@ function ProposedBar({ crew, shape, lane }: { crew: ScheduledCrew; shape: Propos
       style={{ gridColumn: `${shape.start + 2} / span ${shape.span}`, gridRow: lane + 1 }}
     >
       <BarParts days={shape.days} />
-      <span className="board__label">
+      <span className={shape.span > 1 ? 'board__label board__label--icon' : 'board__label'}>
+        {shape.span > 1 && <TradeIcon trade={crew.trade} size="small" />}
         <span className="board__trade">{crew.trade}</span>
         {crew.crewName && <span className="board__who">{crew.crewName}</span>}
       </span>
@@ -205,7 +207,8 @@ function VisitBar({ visit, clashes, today, desk, onOpen }: { visit: BoardVisit; 
       onClick={(event) => onOpen(event.currentTarget)}
     >
       <BarParts days={visit.days} />
-      <span className="board__label">
+      <span className={visit.span > 1 ? 'board__label board__label--icon' : 'board__label'}>
+        {visit.span > 1 && <TradeIcon trade={crew.trade} size="small" />}
         <span className="board__trade">{crew.trade}</span>
         {second && <span className={crew.reschedule && !crew.doneAt ? 'board__who text-danger' : 'board__who'}>{second}</span>}
         {desk && <span className={`board__state${crew.reschedule && !crew.doneAt ? ' text-danger' : ''}`}>{visitStatus(crew)}</span>}

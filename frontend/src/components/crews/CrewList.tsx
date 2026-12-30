@@ -2,6 +2,7 @@ import { bookedSoon, crewSections, freeToday, tradeChoices, type CrewListing } f
 import CrewRow, { Unpaid } from './CrewRow.tsx'
 import { WeeksScale } from './WeeksTape.tsx'
 import '../../styles/chip-strip.css'
+import TradeIcon from '../TradeIcon.tsx'
 
 export type OpenedTrades = Record<string, boolean>
 
@@ -54,6 +55,7 @@ function CrewList({ crews, booked, query, trade, onTrade, openedTrades, onOpenTr
         <div className="chip-strip" role="group" aria-label="看哪個工種">
           {[{ key: '', label: '全部', count: crews.length }, ...choices].map(({ key, label, count }) => (
             <button key={key} type="button" className={`chip-link${key === picked ? ' chip-link--active' : ''}`} aria-pressed={key === picked} onClick={() => onTrade(key)}>
+              {key && <TradeIcon trade={label} size="small" />}
               {label} <span className="crew-chip__count">{count}</span>
             </button>
           ))}
@@ -82,6 +84,7 @@ function CrewList({ crews, booked, query, trade, onTrade, openedTrades, onOpenTr
                 onToggle={({ currentTarget }) => onOpenTrade(title, currentTarget.open)}
               >
                 <summary>
+                  <TradeIcon trade={title} />
                   <h2>{title}</h2>
                   <Unpaid amount={inSection.reduce((sum, { unpaid }) => sum + unpaid, 0)} />
                   <span className="crew-trades__free">{booked ? freeLine(inSection, today) : `${inSection.length} 位`}</span>

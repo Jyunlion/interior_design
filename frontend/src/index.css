@@ -1565,13 +1565,13 @@ details:where([open]) > summary::after {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .gantt__row {
   display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: baseline;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
   gap: 4px 12px;
   font-size: 0.9375rem;
 }
@@ -1583,7 +1583,7 @@ details:where([open]) > summary::after {
 .gantt__track {
   position: relative;
   grid-column: 1 / -1;
-  height: 6px;
+  height: 8px;
   background: #e3e7e4;
 }
 
@@ -1592,7 +1592,6 @@ details:where([open]) > summary::after {
   top: 0;
   bottom: 0;
   min-width: 4px;
-  background: var(--muted);
 }
 
 .gantt__today {

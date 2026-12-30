@@ -417,3 +417,18 @@
   color: var(--ink);
   font-weight: 700;
 }
+
+.board__label--icon {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 5px;
+}
+
+.board__label--icon > .trade-icon {
+  grid-row: 1 / span 2;
+}
+
+.board__label--icon > :not(.trade-icon) {
+  grid-column: 2;
+}
