@@ -208,9 +208,5 @@ export function installmentSummary(plan: ShareInstallments): string {
   if (plan.planned) {
     return `共 ${plan.lines.length} 期，合計 ${formatMoney(plan.lines.reduce((sum, line) => sum + line.amount, 0))}`
   }
-  if (plan.current === undefined) {
-    return `已付 ${formatMoney(plan.paid)}、尚未付 ${formatMoney(plan.after)}`
-  }
-  const thisTime = plan.thisTime > 0 ? `、這次 ${formatMoney(plan.thisTime)}` : ''
-  return `已付 ${formatMoney(plan.paid)}${thisTime}、還沒請款 ${formatMoney(plan.after)}`
+  return `已付 ${formatMoney(plan.paid)}、尚未付 ${formatMoney(plan.after)}`
 }

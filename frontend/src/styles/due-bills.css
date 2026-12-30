@@ -1,0 +1,41 @@
+.to-pay,
+.to-pay :is(h2, p) {
+  margin: 0;
+}
+
+h2.to-pay,
+.to-pay h2 {
+  font-size: 1.0625rem;
+}
+
+.to-pay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.to-pay--rest {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.due-bills {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.due-bills > li {
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.due-bills > li:last-child {
+  padding-bottom: 0;
+}
+
+.due-bills p {
+  margin: 0;
+}

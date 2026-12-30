@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BillingReadyMilestone, Receivable, ReceivablesOverview } from '../api/types.ts'
-import { afterPayment, howLongText, lastContactLines, owedGroups, receivableReminder, sumOf, unaskedRows } from './moneyDue.ts'
+import { afterPayment, howLongText, lastContactLines, owedGroups, receivableReminder, sumOf, unaskedRows, unreportedDue } from './moneyDue.ts'
 import { barPercent, trendPeak } from './monthTrend.ts'
 
 const receivable = (id: number, caseId: number, part: Partial<Receivable> = {}): Receivable => ({
@@ -22,6 +22,11 @@ describe('owedGroups', () => {
       ['waiting', [5, 1, 3], 300],
     ])
     expect(owedGroups([])).toEqual([])
+  })
+
+  it('adds up what one client still has to pay without what they already reported', () => {
+    const owed = [receivable(1, 1), receivable(2, 1, { transferReported: true, reportedAmount: 60 }), receivable(3, 1, { transferReported: true }), receivable(4, 2)]
+    expect(unreportedDue(owed, 1)).toBe(140)
   })
 
   it('says how long, by when and the last contact', () => {

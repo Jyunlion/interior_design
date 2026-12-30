@@ -25,6 +25,10 @@ export function reportedTransferTotal(milestone: Pick<PaymentMilestone, 'transfe
   return (milestone.transferReports ?? []).reduce((sum, report) => sum + report.amount, 0)
 }
 
+export function dueOnBill(milestone: Balance & Pick<PaymentMilestone, 'transferReports'>): number {
+  return Math.max(paymentShortfall(milestone) - reportedTransferTotal(milestone), 0)
+}
+
 export const transferReportedLabel = '已回報匯款・等待設計師確認'
 
 export function transferPendingText(amount: number | undefined): string {
@@ -45,9 +49,7 @@ export function remainingDueText(milestone: Pick<PaymentMilestone, 'status' | 'd
 }
 
 export function suggestedTransferAmount(milestone: Pick<PaymentMilestone, 'amount' | 'paidAmount' | 'status' | 'transferReports'>): number {
-  const shortfall = paymentShortfall(milestone)
-  const reported = reportedTransferTotal(milestone)
-  return shortfall - reported > 0 ? shortfall - reported : shortfall
+  return dueOnBill(milestone) || paymentShortfall(milestone)
 }
 
 export const paymentMethods: { value: Exclude<PaymentMethod, ''>; label: string }[] = [
