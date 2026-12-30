@@ -360,7 +360,7 @@ function PhotoUploader({
 
   return (
     <div className="stack">
-      <div className={gridClass}>
+      <div className={gridClass} hidden={starting}>
         {tiles}
         {!tiles && photoIds.map((id, index) => (
           <figure key={id} className="photo-grid__item">

@@ -67,10 +67,12 @@ describe('LightsPage', () => {
 
   it('says how bright a room is, and how it was estimated on demand', async () => {
     showPage()
-    const verdict = within(await room()).getByText('大概夠亮').closest('details')
-    expect(verdict).toHaveTextContent('約 200 lux')
-    expect(verdict).not.toHaveAttribute('open')
-    expect(verdict).toHaveTextContent('客廳一般抓 150 到 300 lux')
+    const living = await room()
+    expect(within(living).getByRole('img', { name: '亮度剛好' })).toHaveTextContent('偏暗剛好偏亮')
+    expect(living).not.toHaveTextContent('lux')
+    const help = screen.getByText('亮度怎麼算').closest('details')
+    expect(help).not.toHaveAttribute('open')
+    expect(help).toHaveTextContent('平均約 200 lux；客廳一般抓 150 到 300 lux')
     expect(screen.queryByText(/不一樣/)).toBeNull()
   })
 

@@ -3,6 +3,7 @@ import { formatDate } from '../../lib/format.ts'
 import { heightUndecided, outletPending, outletsTotalText, requestedKind } from '../../lib/outlets.ts'
 import type { Standing } from '../../lib/crewStanding.ts'
 import CrewListFold from './CrewListFold.tsx'
+import { OutletTotals } from './EquipmentSymbols.tsx'
 import OutletLineText from './OutletLineText.tsx'
 
 function standingOf({ lines, confirmedAt, revising }: ShareCrewOutlets): Standing {
@@ -39,7 +40,16 @@ function CrewOutlets({ outlets, changed }: { outlets?: ShareCrewOutlets; changed
       title="開關插座"
       standing={standingOf(outlets)}
       changed={changed}
-      intro={lines.length > 0 ? `高度從完成的地板往上量。${outletsTotalText(lines)}` : '目前沒有列出項目，請 LINE 問設計師。'}
+      intro={
+        lines.length > 0 ? (
+          <>
+            高度從完成的地板往上量。
+            {outletsTotalText(lines) && <OutletTotals lines={lines} />}
+          </>
+        ) : (
+          '目前沒有列出項目，請 LINE 問設計師。'
+        )
+      }
       lines={lines}
       show={(line) => <OutletLineText line={line} />}
       waitsFor={pendingText}

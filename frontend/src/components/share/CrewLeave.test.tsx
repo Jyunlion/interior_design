@@ -100,6 +100,21 @@ describe('CrewLeave', () => {
     expect(card.compareDocumentPosition(screen.getByText(/已於 .* 回報完工$/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('folds to one line above the main action once the job is done, and opens by itself when nothing else is left to do', async () => {
+    const done = { ...crew, labor: null, doneAt: '2026-12-15T01:50:00Z', doneBy: '阿德', pay: { agreed: 60000, claimed: 0, direct: 0, ack: null, recorded: 0, paid: 0 } } as unknown as ShareCrew
+    const { rerender } = render(<CrewView token="t" crew={done} address="台北市" onUpdated={vi.fn()} />)
+    const fold = screen.getByRole('region', { name: '離開前看一眼' })
+    expect(fold.querySelector('details')).not.toHaveAttribute('open')
+    expect(fold).toHaveTextContent('還沒看')
+    expect(fold.compareDocumentPosition(screen.getByRole('button', { name: /^請款/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(within(fold).getByText('都好了，我最後走'))
+    await waitFor(() => expect(sent).toHaveLength(1))
+
+    rerender(<CrewView token="t" crew={{ ...done, pay: { ...done.pay, claimed: 60000 } as ShareCrew['pay'] }} address="台北市" onUpdated={vi.fn()} />)
+    expect(screen.getByRole('region', { name: '離開前看一眼' }).querySelector('details')).toBeNull()
+    expect(mainButtons()).toEqual(['都好了，還有人在'])
+  })
+
   it('is absent when there is nothing to ask', () => {
     show({ ...crew, leave: undefined })
     expect(screen.queryByText(/離開/)).toBeNull()

@@ -336,6 +336,10 @@ export function todayTasks(
   if (crewDone.length > 0) {
     tasks.push(caseTask('crewDone', crewDone, `${focusLabels.crewDone} ${total(crewDone)} 項`))
   }
+  const payUnset = countsBy(cases, focusCounts.crewPayUnset)
+  if (payUnset.length > 0) {
+    tasks.push(caseTask('crewPayUnset', payUnset, `${focusLabels.crewPayUnset} ${total(payUnset)} 位`))
+  }
   const insurance = countsBy(cases, crewInsuranceDueCount)
   if (insurance.length > 0) {
     const crewCount = new Set(insurance.flatMap((entry) => entry.c.summary.crewInsuranceContactIds ?? [])).size

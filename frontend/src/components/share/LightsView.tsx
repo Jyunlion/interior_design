@@ -4,6 +4,7 @@ import { blankLightRequest, lightChanges, lightRequestListed, lightRequestTitle,
 import LightVersion from '../LightVersion.tsx'
 import SpacePicker from '../SpacePicker.tsx'
 import ClientListView, { type ClientListDesk } from './ClientListView.tsx'
+import { LightTotals } from './EquipmentSymbols.tsx'
 import LightLineText from './LightLineText.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { shareApi } from '../../api/share.ts'
@@ -21,7 +22,7 @@ const desk: ClientListDesk<LightLine, LightAdditionInput> = {
   noteOf: (line) => line.clientNote,
   noteLabel: (line) => line.purpose || line.kind,
   noteExample: '例：想要亮一點、可以調光',
-  total: lightsTotalText,
+  total: (lines) => lightsTotalText(lines) && <LightTotals lines={lines} />,
   line: (line) => <LightLineText line={line} />,
   version: (lines) => <LightVersion lines={lines} />,
   addLabel: '想多加一盞燈',

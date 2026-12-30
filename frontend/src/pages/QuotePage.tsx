@@ -23,7 +23,6 @@ import ListQuoteImport from '../components/ListQuoteImport.tsx'
 import ListQuoteNotice from '../components/ListQuoteNotice.tsx'
 import MissingItems from '../components/MissingItems.tsx'
 import QuoteCostMarkup from '../components/QuoteCostMarkup.tsx'
-import QuotePriceAdjust from '../components/QuotePriceAdjust.tsx'
 import QuoteEstimateNote from '../components/QuoteEstimateNote.tsx'
 import QuoteSendCheck from '../components/quoteCheck/LoadQuoteSendCheck.tsx'
 import QuoteExclusions from '../components/QuoteExclusions.tsx'
@@ -34,6 +33,7 @@ import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import QuoteTrialLink from '../components/QuoteTrialLink.tsx'
 import QuoteTerms from '../components/QuoteTerms.tsx'
 import QuoteValidity from '../components/QuoteValidity.tsx'
+import { QuotePriceAdjust } from '../components/lazyPriceAdjust.ts'
 import { QuoteVersionDiff } from '../components/lazyVersionDiff.ts'
 import SentDesignCreditNote from '../components/SentDesignCreditNote.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
@@ -693,7 +693,9 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           )}
           {quote.status === 'draft' && (
             <>
-              <QuotePriceAdjust open={adjusting} drafts={drafts} onChange={changeItems} onClose={() => setAdjusting(false)} />
+              <Suspense>
+                <QuotePriceAdjust open={adjusting} drafts={drafts} onChange={changeItems} onClose={() => setAdjusting(false)} />
+              </Suspense>
               <QuoteCostMarkup open={markingUp} drafts={drafts} onChange={changeItems} onClose={() => setMarkingUp(false)} />
             </>
           )}

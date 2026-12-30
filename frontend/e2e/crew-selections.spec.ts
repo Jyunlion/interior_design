@@ -107,7 +107,7 @@ test('the client sees price differences, dislikes one item, and the designer dra
     await openPendingSelections(page)
     await expect(page.getByRole('region', { name: '業主都不喜歡的選材' })).toContainText('黑色太暗，想要淺色')
     await page.getByRole('button', { name: '做成變更單草稿' }).click()
-    await expect(page.getByLabel('標題')).toHaveValue('客廳 地板 選材價差')
+    await expect(page.getByLabel('為什麼要改')).toHaveValue('客廳 地板 選材價差')
     await page.getByRole('link', { name: '客廳・地板' }).click()
     await expect(page.getByRole('link', { name: '變更單 #1：草稿還沒傳給業主' })).toBeVisible()
     await backToSelections(page)
@@ -162,7 +162,7 @@ test('the client sees price differences, dislikes one item, and the designer dra
     await page.goto(`${casePath}?tab=selections`)
     await openPendingSelections(page)
     await page.getByRole('button', { name: '做成變更單草稿' }).click()
-    await expect(page.getByLabel('原因說明')).toHaveValue(/客廳 地板：原本 海島型木地板，改成 國產超耐磨/)
+    await expect(page.getByLabel('補充說明')).toHaveValue(/客廳 地板：原本 海島型木地板，改成 國產超耐磨/)
     await expect(page.getByText('-NT$ 4,000').first()).toBeVisible()
   })
 
