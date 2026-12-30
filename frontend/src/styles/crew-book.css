@@ -38,6 +38,51 @@
   font-weight: 400;
 }
 
+.crew-trades {
+  margin-top: 8px;
+}
+
+.crew-trades > section + section,
+.crew-trades .group {
+  border-top: 1px solid var(--rule);
+}
+
+.crew-trades summary {
+  gap: 0 8px;
+  min-height: 52px;
+  padding: 4px 16px;
+}
+
+.crew-trades summary > .trade-icon {
+  align-self: center;
+}
+
+.crew-trades summary > h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.crew-trades summary > .crew-entry__unpaid {
+  font-weight: 400;
+}
+
+.crew-trades__free {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.crew-trades .group {
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+.crew-trades .weeks-scale {
+  margin: 0 16px 4px;
+}
+
 .weeks-scale {
   position: relative;
   height: 1.125rem;
@@ -57,12 +102,13 @@
 }
 
 .weeks-tape {
+  print-color-adjust: exact;
   position: relative;
   display: block;
   height: 14px;
   overflow: hidden;
   border-radius: 3px;
-  background: #e3e7e4;
+  background: var(--later);
 }
 
 .weeks-tape > span {
@@ -71,17 +117,20 @@
 }
 
 .weeks-tape__work {
-  background: var(--tape);
+  background: var(--amount);
+  box-shadow: var(--edge);
 }
 
 .weeks-tape__work--asked {
-  background: var(--tape-soft);
-  box-shadow: inset 0 0 0 2px var(--tape);
+  background: var(--tentative);
+  box-shadow: var(--edge);
 }
 
 .weeks-tape__days {
   inset-inline: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 14 - 1px), rgb(28 43 45 / 40%) calc(100% / 14 - 1px) calc(100% / 14)) top / 100% 45% no-repeat;
+  border-radius: inherit;
+  box-shadow: var(--edge);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 14 - 2px), var(--tick-on-done) calc(100% / 14 - 2px) calc(100% / 14 - 1px), var(--tick-ink) calc(100% / 14 - 1px) calc(100% / 14)) top / 100% 45% no-repeat;
 }
 
 .weeks-tape__week {
@@ -153,6 +202,18 @@
   z-index: 1;
 }
 
+.crew-entry--idle {
+  padding-block: 8px;
+}
+
+.crew-entry--idle .crew-entry__where {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .crew-entry > .weeks-tape {
   grid-column: 1 / -1;
 }
@@ -199,7 +260,16 @@
 }
 
 .crew-namecard__trades {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
   font-size: 1rem;
+}
+
+.crew-entry__trades {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
 }
 
 .crew-namecard__note {

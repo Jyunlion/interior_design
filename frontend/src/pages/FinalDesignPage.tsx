@@ -7,13 +7,15 @@ import ErrorText from '../components/ErrorText.tsx'
 import NeedsLeftList from '../components/final/NeedsLeftList.tsx'
 import OpenItems from '../components/final/OpenItems.tsx'
 import SettledList from '../components/final/SettledList.tsx'
+import DesignIcon from '../components/DesignIcon.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import { useCombinedReminder } from '../components/useCombinedReminder.tsx'
 import { reminderList } from '../lib/combinedReminder.ts'
-import { finalDesignMessage, finalHeadline, finalKindNames, hasClientPage, kindScreen, startableKinds } from '../lib/finalDesign.ts'
+import { finalDesignMessage, finalHeadline, finalKindNames, firstTableToDo, hasClientPage, kindScreen, startableKinds } from '../lib/finalDesign.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { handbookPath } from '../lib/handbookPath.ts'
+import { visibleDesignStage } from '../lib/designStage.ts'
 import { finalEntry, type ListEntry } from '../lib/listEntry.ts'
 import { openByOwner } from '../lib/openFinal.ts'
 import { quoteBackPath } from '../lib/quoteLinks.ts'
@@ -75,6 +77,9 @@ function FinalDesignView({ loaded: { caseData, design, todos }, from, header, er
   const { client, designer, waiting } = openByOwner(design.open, todos, caseData.summary)
   const reminder = useCombinedReminder({ caseData, list: reminderList(waiting, todayInTaipei()), unit: '件', onReminded: onChanged, className: 'button--block' })
   const place = { caseId: caseData.id, from }
+  const choosing = visibleDesignStage(caseData)?.next === 'choices'
+  const firstTable = choosing && designer.length === 0 ? firstTableToDo(design) : undefined
+  const absent = design.absent.filter((kind) => kind !== firstTable)
 
   async function share() {
     try {
@@ -102,6 +107,11 @@ function FinalDesignView({ loaded: { caseData, design, todos }, from, header, er
       <div className="desk__main">
         <ErrorText message={error || loadError} />
         <h2 className="final-headline">{finalHeadline(design)}</h2>
+        {firstTable && (
+          <Link className="button button--primary button--block" to={kindScreen(caseData.id, firstTable, from)}>
+            先定{finalKindNames[firstTable]} ›
+          </Link>
+        )}
         {reminder.panel}
         <OpenItems {...rows} owner="client" items={client} />
         <OpenItems {...rows} owner="designer" items={designer} />
@@ -116,8 +126,8 @@ function FinalDesignView({ loaded: { caseData, design, todos }, from, header, er
         )}
         {clientLink && <ShareActions reveal link={clientLink} title="把定案內容傳給業主" message={finalDesignMessage(caseData, design, clientLink)} onClose={() => setClientLink('')} />}
         {design.unsigned.length > 0 && <UnsignedDrawings {...place} drawings={design.unsigned} />}
-        <AbsentKinds {...place} title="還沒開始" kinds={design.absent.filter((kind) => startableKinds.includes(kind))} />
-        <AbsentKinds {...place} title="這案還沒有" kinds={design.absent.filter((kind) => !startableKinds.includes(kind))} />
+        <AbsentKinds {...place} title="還沒開始" kinds={absent.filter((kind) => startableKinds.includes(kind))} />
+        <AbsentKinds {...place} title="這案還沒有" kinds={absent.filter((kind) => !startableKinds.includes(kind))} />
       </div>
       {bar && <ActionBar>{bar}</ActionBar>}
     </main>
@@ -141,7 +151,7 @@ function FinalDesignPage() {
     (failure) => setError(errorMessage(failure)),
   )
 
-  const header = <PageHeader title="定案總覽" backTo={quoteBackPath(params, caseId) ?? `/cases/${caseId}?tab=${from}`} />
+  const header = <PageHeader title="定案總覽" icon={<DesignIcon shape="final" />} backTo={quoteBackPath(params, caseId) ?? `/cases/${caseId}?tab=${from}`} />
   if (!loaded) {
     return (
       <main className="page">

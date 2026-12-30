@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CaseDocument, DocumentApproval, ShareView } from '../../api/types.ts'
@@ -81,8 +81,10 @@ describe('DrawingApprovalView', () => {
     expect(await screen.findByRole('heading', { name: '平面配置圖' })).toBeInTheDocument()
     expect(screen.getByText('第 2 版')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '平面配置圖 第 2 版' })).toHaveAttribute('src', '/api/share/abc/document')
-    expect(screen.getByRole('link', { name: /放大看原圖/ })).toHaveAttribute('href', '/api/share/abc/document')
-    expect(screen.queryByRole('link', { name: '開啟原圖' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /放大看/ }))
+    expect(await screen.findByRole('dialog', { name: '看大圖' })).toHaveTextContent('平面配置圖 第 2 版')
+    fireEvent.click(screen.getByRole('button', { name: '關閉大圖' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '看大圖' })).toBeNull())
     expect(screen.getByText(/簽名後代表您同意依這一版施工/)).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王大明' } })
@@ -155,10 +157,28 @@ describe('DrawingApprovalView', () => {
     expect(screen.getByText('還沒看')).toBeInTheDocument()
   })
 
-  it('gives a way to tell the designer about a change instead of signing', async () => {
+  it('falls back to LINE when questions are no longer taken in the page', async () => {
     renderShare(vi.fn(() => Promise.resolve(jsonResponse(view(pending)))))
     const tell = await screen.findByRole('link', { name: '有地方要改，用 LINE 跟設計師說' })
     expect(decodeURIComponent(tell.getAttribute('href') ?? '')).toContain('「平面配置圖」第 2 版')
+  })
+
+  it('takes a question in the page and shows it waiting, then answered, while signing stays possible', async () => {
+    const asked = { id: 5, caseId: 1, location: '平面配置圖', description: '背牆可以多留插座嗎？', requester: '王先生', status: 'received', reply: '', changeOrderId: null, createdAt: '2026-12-11T01:00:00Z', resolvedAt: null, photoIds: [] } as const
+    const askable = (items: object[], canAsk = true) => ({ ...view(pending), questions: { canAsk, items } })
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(jsonResponse(askable(init?.method === 'POST' ? [asked] : []))))
+    renderShare(fetchMock)
+    fireEvent.click(await screen.findByRole('button', { name: '有疑問或要改，先問設計師' }))
+    const form = screen.getByRole('form', { name: '簽名前想問的' })
+    fireEvent.change(within(form).getByLabelText('想問什麼'), { target: { value: '背牆可以多留插座嗎？' } })
+    fireEvent.change(within(form).getByLabelText('您的姓名'), { target: { value: '王先生' } })
+    fireEvent.click(within(form).getByRole('button', { name: '送給設計師' }))
+    expect(await screen.findByText('設計師已收到，回覆會寫在這裡。')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '我確認這一版圖面' })).toBeEnabled()
+    expect(screen.queryByRole('link', { name: /用 LINE 跟設計師說/ })).toBeNull()
+    cleanup()
+    renderShare(vi.fn(() => Promise.resolve(jsonResponse(askable([{ ...asked, status: 'declined', reply: '可以，我加上去' }])))))
+    expect(await screen.findByText('設計師回覆：可以，我加上去')).toBeInTheDocument()
   })
 
   it('tells the client an old link is outdated and blocks signing it', async () => {

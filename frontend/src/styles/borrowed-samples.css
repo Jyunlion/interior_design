@@ -41,7 +41,7 @@
 
 .sample-shelf--late,
 .sample-shelf--soon {
-  box-shadow: inset 4px 0 var(--tape);
+  box-shadow: inset 4px 0 var(--due);
 }
 
 .sample-shelf__head {
@@ -157,12 +157,6 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-}
-
-.sample-form .photo-sources__camera {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary-strong);
 }
 
 .sample-form__links > summary,

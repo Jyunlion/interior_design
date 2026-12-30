@@ -1,0 +1,55 @@
+.stage-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.stage-badge > svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stage-badge--designing {
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+
+.stage-badge--quoting {
+  border: 1px dashed var(--muted);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.stage-badge--waiting {
+  border-color: var(--primary);
+  background: var(--surface);
+  color: var(--primary-strong);
+}
+
+.stage-badge--building {
+  background: var(--primary);
+  color: #fff;
+}
+
+.stage-badge--done {
+  background: #e6ebe8;
+  color: var(--muted);
+}
+
+.case-head__where .stage-badge {
+  margin-right: 2px;
+}

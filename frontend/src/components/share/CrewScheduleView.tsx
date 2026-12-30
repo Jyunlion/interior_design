@@ -2,17 +2,20 @@ import { useState } from 'react'
 import type { CrewInsuranceInput, CrewScheduleShare, CrewScheduleVisit } from '../../api/types.ts'
 import { webcalUrl } from '../../lib/calendarFeed.ts'
 import { mapHref } from '../../lib/contactLinks.ts'
-import { crewDateChangeText } from '../../lib/crewDateChange.ts'
+import { crewNeedsText } from '../../lib/crewNeeds.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import DayRangeText from './DayRangeText.tsx'
 import { copyText } from '../../lib/share.ts'
 import { seenContent, useReloadWhenChanged } from '../../lib/sharedPage.ts'
+import { visitAnchor, visitLanes } from '../../lib/visitTape.ts'
 import { offDaysText } from '../../lib/workCalendar.ts'
 import ErrorText from '../ErrorText.tsx'
 import { UnreportedVisits, VisitNews, VisitsWithNothingUrgent, VisitsToFinish } from './CrewFinishedVisits.tsx'
 import CrewScheduleInsurance from './CrewScheduleInsurance.tsx'
 import CrewScheduleLabor from './CrewScheduleLabor.tsx'
+import VisitDates from './VisitDates.tsx'
+import VisitTape from './VisitTape.tsx'
 import LineBrowserHint from './LineBrowserHint.tsx'
 import '../../styles/crew-link.css'
 import { crewShareApi } from '../../api/crewShare.ts'
@@ -37,11 +40,15 @@ function visitStatus(visit: CrewScheduleVisit): { text: string; badge: string } 
   return visit.confirmed ? { text: '已確認進場', badge: 'confirmed' } : { text: '還沒確認', badge: 'warning' }
 }
 
+function visitPath({ crewToken }: Pick<CrewScheduleVisit, 'crewToken'>): string {
+  return `/s/${encodeURIComponent(crewToken)}`
+}
+
 function canConfirm(visit: CrewScheduleVisit): boolean {
   return !visit.confirmed && !visit.rescheduling && visit.crewToken !== ''
 }
 
-function ConfirmVisit({ crewName, onConfirm }: Pick<VisitCardProps, 'crewName' | 'onConfirm'>) {
+function ConfirmVisit({ visit, onConfirm }: Pick<VisitCardProps, 'visit' | 'onConfirm'>) {
   const reloadWhenChanged = useReloadWhenChanged()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -59,36 +66,62 @@ function ConfirmVisit({ crewName, onConfirm }: Pick<VisitCardProps, 'crewName' |
   }
 
   return (
-    <div className="stack no-print">
+    <div className="no-print">
       <button type="button" className="button button--primary button--block button--large" disabled={busy} onClick={handleConfirm}>
         確認會到
       </button>
-      <p className="hint">會以「{crewName}」確認這天可以進場；日期不行請打開進場連結申請改期。</p>
       <ErrorText message={error} />
+      <a className="visit-other-day" href={visitPath(visit)}>
+        這天不行，申請改期 ›
+      </a>
     </div>
   )
 }
 
-function VisitCalendar({ visit }: { visit: CrewScheduleVisit }) {
+function VisitDetails({ visit, crewName, opensLink }: { visit: CrewScheduleVisit; crewName: string; opensLink: boolean }) {
   const offDays = visit.offDays ?? []
-  if (!visit.workHours && offDays.length === 0) {
+  const named = [visit.address && '地址', (visit.workHours || offDays.length > 0) && '施工時間'].filter(Boolean)
+  if (named.length === 0 && !opensLink) {
     return null
   }
   return (
-    <div className="crew-schedule__calendar">
-      {visit.workHours && (
-        <p>
-          <strong>可施工時間：</strong>
-          {visit.workHours}
-        </p>
-      )}
-      {offDays.length > 0 && (
-        <p>
-          <strong>不能施工：</strong>
-          {offDaysText(offDays)}
-        </p>
-      )}
-    </div>
+    <details className="visit-details">
+      <summary>{named.join('、') || '進場內容'}</summary>
+      <div className="stack">
+        {visit.address && (
+          <p className="crew-schedule__address">
+            {visit.address}{' '}
+            <a className="button button--secondary button--small no-print" href={mapHref(visit.address)} target="_blank" rel="noreferrer">
+              導航
+            </a>
+          </p>
+        )}
+        {(visit.workHours || offDays.length > 0) && (
+          <div className="crew-schedule__calendar">
+            {visit.workHours && (
+              <p>
+                <strong>可施工時間：</strong>
+                {visit.workHours}
+              </p>
+            )}
+            {offDays.length > 0 && (
+              <p>
+                <strong>不能施工：</strong>
+                {offDaysText(offDays)}
+              </p>
+            )}
+          </div>
+        )}
+        {opensLink && (
+          <>
+            <a className="button button--secondary button--block" href={visitPath(visit)}>
+              打開進場連結
+            </a>
+            {canConfirm(visit) && <p className="hint">確認與回報會署名「{crewName}」。</p>}
+          </>
+        )}
+      </div>
+    </details>
   )
 }
 
@@ -110,38 +143,27 @@ function CalledOffCard({ visit }: Pick<VisitCardProps, 'visit'>) {
 function VisitCard({ visit, today, crewName, onConfirm, onReportLabor, onLeave }: VisitCardProps) {
   const status = visitStatus(visit)
   const confirmable = canConfirm(visit) && !visit.labor
-  const hasPrimaryAction = confirmable || visit.labor !== undefined
+  const actsHere = confirmable || visit.labor !== undefined
+  const started = visit.startsOn <= today
+  const changed = crewNeedsText(visit.needs ?? []) !== ''
   return (
-    <li className="crew-hero" aria-label={`${visit.caseName} ${visit.trade}`}>
+    <li id={visitAnchor(visit.id)} className="crew-hero" aria-label={`${visit.caseName} ${visit.trade}`}>
       <p className="crew-hero__trade">
         {visit.trade}・{visit.caseName}
-        {visit.startsOn <= today && <span className="badge badge--sent">進行中</span>}
-        <span className={`badge badge--${status.badge}`}>{status.text}</span>
+        {started && <span className="badge badge--sent">進行中</span>}
+        {!(started && visit.confirmed && !visit.rescheduling) && <span className={`badge badge--${status.badge}`}>{status.text}</span>}
       </p>
-      <p className="crew-hero__dates"><DayRangeText startsOn={visit.startsOn} endsOn={visit.endsOn} /></p>
-      {visit.dateChange && <p className="crew-date-change">{crewDateChangeText(visit.dateChange, visit, canConfirm(visit))}</p>}
+      <VisitDates dates={visit} before={visit.dateChange} confirmable={canConfirm(visit)} />
       {visit.crewToken && <VisitNews needs={visit.needs ?? []} />}
-      <VisitCalendar visit={visit} />
-      {visit.address && (
-        <p className="crew-schedule__address">
-          {visit.address}{' '}
-          <a className="button button--secondary button--small no-print" href={mapHref(visit.address)} target="_blank" rel="noreferrer">
-            導航
-          </a>
-        </p>
-      )}
       {visit.labor && <CrewScheduleLabor labor={visit.labor} crewName={crewName} onReport={onReportLabor} onLeave={onLeave} />}
-      {confirmable && <ConfirmVisit crewName={crewName} onConfirm={onConfirm} />}
-      {visit.crewToken ? (
-        <a
-          className={hasPrimaryAction ? 'button button--secondary button--block' : 'button button--primary button--block button--large'}
-          href={`/s/${encodeURIComponent(visit.crewToken)}`}
-        >
+      {confirmable && <ConfirmVisit visit={visit} onConfirm={onConfirm} />}
+      {!actsHere && visit.crewToken !== '' && (
+        <a className={`button button--block ${started || changed ? 'button--primary button--large' : 'button--secondary'}`} href={visitPath(visit)}>
           打開進場連結
         </a>
-      ) : (
-        <p className="hint">設計師還沒傳進場連結，日期確定後會再傳給您。</p>
       )}
+      {visit.crewToken === '' && <p className="hint">等設計師傳進場連結</p>}
+      <VisitDetails visit={visit} crewName={crewName} opensLink={actsHere && visit.crewToken !== ''} />
     </li>
   )
 }
@@ -197,10 +219,10 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
 
   return (
     <section className="stack">
-      <p className="muted">{crewGreeting(schedule.crewName, '師傅您好')}，排程有變會自動更新。要改期或回報完工，請打開進場連結。</p>
+      <p className="muted">{crewGreeting(schedule.crewName, '師傅您好')}</p>
+      {schedule.visits.length > 0 && <VisitTape label="這兩週在哪一案" from={today} today={today} lanes={visitLanes(schedule.visits, today)} />}
       <UnreportedVisits visits={schedule.unreported ?? []} />
       <VisitsToFinish visits={finished} />
-      <CalendarSubscribe token={token} />
       {schedule.visits.length === 0 ? (
         <p className="empty">目前沒有排定的進場，有新的會出現在這裡。</p>
       ) : (
@@ -215,6 +237,7 @@ function CrewScheduleView({ token, schedule, onUpdated }: Props) {
         </ul>
       )}
       <VisitsWithNothingUrgent visits={finished} />
+      <CalendarSubscribe token={token} />
       <CrewScheduleInsurance insurance={schedule.insurance ?? { expiresOn: '', note: '' }} onSave={saveInsurance} />
     </section>
   )

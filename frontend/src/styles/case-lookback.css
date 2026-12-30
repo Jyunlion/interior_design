@@ -66,7 +66,7 @@
 .who-paid__absorbed {
   flex: 1;
   min-width: 6px;
-  background: repeating-linear-gradient(-55deg, var(--ink) 0 6px, var(--tape) 6px 14px);
+  background: var(--exceeded);
 }
 
 .who-paid__parts {
@@ -94,7 +94,7 @@
 
 .lookback-gaps {
   padding: 2px 0 2px 14px;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
 }
 
 .lookback-gaps > h2 {
@@ -152,6 +152,10 @@
 
 .lookback-trade > summary::-webkit-details-marker {
   display: none;
+}
+
+.lookback-trade > summary::after {
+  content: none;
 }
 
 .lookback-trade__head,
@@ -221,13 +225,14 @@
   width: var(--within);
   background:
     repeating-linear-gradient(90deg, rgb(28 43 45 / 45%) 0 1px, transparent 1px 10px) 0 0 / 100% 5px no-repeat,
-    var(--tape);
+    var(--amount);
 }
 
 .cut__short {
   width: var(--short);
-  border: 1.5px dashed var(--muted);
+  border: 1.5px solid var(--muted);
   border-left: 0;
+  background: var(--later);
 }
 
 .cut__over {
@@ -235,7 +240,7 @@
   inset-block: 0;
   left: var(--line);
   width: var(--over);
-  background: repeating-linear-gradient(-55deg, var(--ink) 0 6px, var(--tape) 6px 14px);
+  background: var(--exceeded);
 }
 
 .cut__over--cut {

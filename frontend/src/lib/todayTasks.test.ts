@@ -117,7 +117,7 @@ describe('todayTasks', () => {
     ]
     expect(todayTasks(cases, [payable(20000), payable(9000)])).toEqual([
       { key: 'payables', label: '該付款 2 筆', detail: '合計 NT$ 29,000', to: '/money#payables' },
-      { key: 'transferReports', label: '業主已回報匯款，待確認 1 筆', detail: '林宅', to: '/cases/1?tab=payments' },
+      { key: 'transferReports', label: '業主已回報匯款，等你確認 1 筆', detail: '林宅', to: '/cases/1?tab=payments' },
       { key: 'billing', label: '可以請款 4 期', detail: '林宅、陳宅 等 3 案', to: '/money#billable' },
       { key: 'remind', label: '該提醒業主 2 案', detail: '林宅、陳宅' },
       { key: 'crewClaims', label: '師傅請款待核對 3 筆', detail: '林宅、陳宅' },
@@ -158,7 +158,7 @@ describe('todayTasks', () => {
     ['remind', { clientRemindsDue: 3, clientRemindsExpired: 1, drawingRemindsDue: 1 }, '該提醒業主 1 件'],
     ['clientLate', { clientRemindsDue: 3, clientRemindsExpired: 1, changeReplyOverdue: 1, drawingRemindsDue: 1 }, '1 份已過期，先延長期限，變更單超過回覆期限 1 張'],
     ['clientLate', { clientRemindsDue: 1, quoteExpiresInDays: 0 }, '報價今天到期'],
-    ['transferReports', { pendingTransferReports: 1 }, '業主已回報匯款，待確認 1 筆'],
+    ['transferReports', { pendingTransferReports: 1 }, '業主已回報匯款，等你確認 1 筆'],
     ['overduePayments', { overduePaymentsCount: 2, paymentOverdueDays: 12, paymentOverdueCount: 2 }, '請款逾期 12 天（2 筆）'],
     ['crewRequests', { openCrewRequests: 3 }, '師傅要的東西 3 項'],
     ['crewRequests', { openCrewRequests: 2, nextCrewRequest: { item: '矽利康', quantity: '2 支', neededOn: '2026-12-19' } }, '師傅要的：矽利康（2 支），明天要（共 2 項）'],
@@ -271,6 +271,8 @@ describe('todayTasks', () => {
     const one = [makeCase(7, '林宅', { crewDoneToConfirm: 2, pendingCrewClaims: 1, crewInsuranceDue: 1 })]
     expect(todayTasks(one, []).map((task) => task.key)).toEqual(['crewClaims', 'crewDone', 'crewInsurance'])
     expect(todayTasks(one, [])[1]).toEqual({ key: 'crewDone', label: '師傅完工待確認 2 項', detail: '林宅', to: '/cases/7?tab=schedule' })
+    const waiting = [makeCase(7, '林宅', { crewPayUnset: [41, 42] })]
+    expect(todayTasks(waiting, [])).toEqual([{ key: 'crewPayUnset', label: '師傅做完了，等你填工錢 2 位', detail: '林宅', to: '/cases/7?tab=schedule#crew-pay-41' }])
     const two = [makeCase(7, '林宅', { crewDoneToConfirm: 1 }), makeCase(8, '陳宅', { crewDoneToConfirm: 2 })]
     expect(todayTasks(two, [])).toEqual([{ key: 'crewDone', label: '師傅完工待確認 3 項', detail: '林宅、陳宅' }])
   })

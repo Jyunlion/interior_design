@@ -5,6 +5,7 @@ import type { InstallmentReconciliation, Quote } from '../api/types.ts'
 import { quoteBasis } from '../lib/localDrafts.ts'
 import { serveEmptyLists } from '../test/emptyLists.ts'
 import QuotePage from './QuotePage.tsx'
+import { printedText } from '../test/printed.ts'
 
 const quote: Quote = {
   id: 4,
@@ -30,7 +31,7 @@ function stubServer(current: Quote) {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
-      const body = String(input).includes('/quotes/') ? current : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
+      const body = String(input).includes('/link-states') ? [] : String(input).includes('/quotes/') ? current : { id: 7, name: '王宅', clientName: '王先生', areaPing: 30 }
       return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -45,6 +46,21 @@ function renderPage(state?: unknown) {
     </MemoryRouter>,
   )
 }
+
+describe('QuotePage on paper', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it.each(['draft', 'sent', 'confirmed'] as const)('leaves cost and margin off a printed %s quote', async (status) => {
+    stubServer({ ...quote, status, shareToken: status === 'draft' ? '' : 'tok', items: [{ ...quote.items[0], unitCost: 2100 }] })
+    renderPage()
+    expect(await screen.findByRole('region', { name: '報價毛利' })).toHaveTextContent('報價成本NT$ 21,000')
+    await waitFor(() => expect(printedText()).toContain('天花板'))
+    expect(printedText()).not.toMatch(/成本|毛利|21,000|9,000/)
+  })
+})
 
 describe('QuotePage unsaved edits', () => {
   afterEach(() => {
@@ -275,6 +291,7 @@ describe('QuotePage studio profile reminder', () => {
     fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: '完成這一項' }))
     expect(within(screen.getByRole('button', { name: /天花板/ })).getByText('未定價')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '送給業主確認' })).toHaveClass('button--secondary')
 
     fireEvent.click(screen.getByRole('button', { name: /還有 1 項未填單價/ }))
     expect(screen.getByLabelText('單價（元）')).toHaveFocus()

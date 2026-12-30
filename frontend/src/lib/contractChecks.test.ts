@@ -1,34 +1,41 @@
 import { describe, expect, it } from 'vitest'
 import type { ConstructionContractInput, ContractFacts, ContractInstallment } from '../api/types.ts'
 import { sampleContract } from '../test/contract.ts'
-import { missingFacts, templateDifferences } from './contractChecks.ts'
+import { contractBlanks, templateDifferences } from './contractChecks.ts'
 
 const { facts } = sampleContract
 const differences = (input: Partial<ConstructionContractInput>, changed: Partial<ContractFacts> = {}) => templateDifferences({ ...sampleContract, ...input }, { ...facts, ...changed })
 const installment = (name: string, amount: number, more: Partial<ContractInstallment> = {}): ContractInstallment => ({ name, amount, after: '', trade: '', retentionMonths: 0, ...more })
 
-describe('missingFacts', () => {
+describe('contractBlanks', () => {
   it('has nothing to say about a complete contract', () => {
-    expect(missingFacts(sampleContract, facts)).toEqual([])
+    expect(contractBlanks(sampleContract, facts)).toEqual([])
   })
 
   it('lists what stops sending first, then the rest by the place that fills it', () => {
     const bare = { ...facts, client: { name: '', phone: '' }, studio: { name: '木與光', phone: '' }, siteAddress: '', startOn: '', finishOn: '', warrantyMonths: 0, installments: [] }
-    expect(missingFacts({ ...sampleContract, clientAddress: ' ' }, bare)).toEqual([
-      { place: 'payments', names: ['付款分期'], required: true },
-      { place: 'case', names: ['業主姓名', '業主電話', '施工地址', '預計開工日', '預計完工日', '保固月數'], required: true },
-      { place: 'clientAddress', names: ['業主通訊地址'], required: false },
-      { place: 'studio', names: ['統一編號', '工作室電話', '工作室地址'], required: false },
+    expect(contractBlanks({ ...sampleContract, clientAddress: ' ' }, bare).map(({ slot, label, required }) => [slot, label, required])).toEqual([
+      ['payments', '先填付款分期', true],
+      ['clientName', '先填業主姓名', true],
+      ['clientPhone', '填業主電話', false],
+      ['siteAddress', '填施工地址', false],
+      ['startOn', '填預計開工日', false],
+      ['finishOn', '填預計完工日', false],
+      ['warranty', '填保固月數', false],
+      ['clientAddress', '填業主通訊地址', false],
+      ['studioTaxId', '填統一編號', false],
+      ['studioPhone', '填工作室電話', false],
+      ['studioAddress', '填工作室地址', false],
     ])
   })
 
   it('says by how much the installments miss the contract total', () => {
-    expect(missingFacts(sampleContract, { ...facts, total: 1200000 })).toEqual([{ place: 'payments', names: ['付款分期比合約總價少 NT$ 200,000'], required: true }])
-    expect(missingFacts(sampleContract, { ...facts, total: 900000 })[0].names).toEqual(['付款分期比合約總價多 NT$ 100,000'])
+    expect(contractBlanks(sampleContract, { ...facts, total: 1200000 })).toEqual([{ slot: 'payments', place: 'payments', label: '先改付款分期：比合約總價少 NT$ 200,000', required: true }])
+    expect(contractBlanks(sampleContract, { ...facts, total: 900000 })[0].label).toBe('先改付款分期：比合約總價多 NT$ 100,000')
   })
 
   it('asks when an installment is due if neither its name nor a trigger says so', () => {
-    expect(missingFacts(sampleContract, { ...facts, installments: [installment('第二期', 500000), installment('尾款', 500000)] })).toEqual([{ place: 'payments', names: ['「第二期」什麼時候請款'], required: false }])
+    expect(contractBlanks(sampleContract, { ...facts, installments: [installment('第二期', 500000), installment('尾款', 500000)] })).toEqual([{ slot: 'payments', place: 'payments', label: '填「第二期」什麼時候請款', required: false }])
   })
 })
 

@@ -22,6 +22,10 @@ export function reportedAmount(receivable: Pick<Receivable, 'amount' | 'reported
   return receivable.reportedAmount || receivable.amount
 }
 
+export function unreportedDue(receivables: Receivable[], caseId: number): number {
+  return receivables.filter((r) => r.caseId === caseId).reduce((sum, r) => sum + (r.transferReported ? Math.max(r.amount - reportedAmount(r), 0) : r.amount), 0)
+}
+
 function byDeadline(a: Receivable, b: Receivable): number {
   return a.dueOn.localeCompare(b.dueOn) || a.requestedAt.localeCompare(b.requestedAt)
 }
@@ -60,12 +64,12 @@ export function partPaidText({ paidAmount = 0 }: Pick<Receivable, 'paidAmount'>)
   return paidAmount > 0 ? `已收 ${formatMoney(paidAmount)}` : ''
 }
 
-export function receivableReminder(receivable: Receivable, studio: Studio | null): string {
+export function receivableReminder(receivable: Receivable, studio: Studio | null, dueTogether: number): string {
   if (isLate(receivable)) {
-    return overdueNudgeMessage(receivable, studio)
+    return overdueNudgeMessage(receivable, studio, dueTogether)
   }
   const { caseName, clientName = '', name, amount, paidAmount = 0, dueOn, status, requestedAt, shareToken = '' } = receivable
-  const text = paymentMessage({ name: caseName, clientName }, { name, amount: amount + paidAmount, paidAmount, dueOn, status, requestedAt })
+  const text = paymentMessage({ name: caseName, clientName }, { name, amount: amount + paidAmount, paidAmount, dueOn, status, requestedAt }, dueTogether)
   return messageWithLink(text, shareToken)
 }
 

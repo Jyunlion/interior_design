@@ -38,6 +38,8 @@ type shareCrewIssue struct {
 
 	ExtraPay store.CrewIssuePay `json:"extraPay,omitempty"`
 	FixTrade string             `json:"fixTrade,omitempty"`
+
+	ExtraAmount int64 `json:"extraAmount,omitempty"`
 }
 
 func (a *api) registerCrewIssues(mux *http.ServeMux) {
@@ -53,6 +55,7 @@ func (a *api) registerCrewIssues(mux *http.ServeMux) {
 		"POST /api/crew-issues/{id}/fix/done":     a.actOnCrewIssue((*store.Store).SettleCrewFix),
 		"POST /api/crew-issues/{id}/fix/cancel":   a.actOnCrewIssue((*store.Store).CancelCrewFix),
 
+		"POST /api/crew-issues/{id}/decline-extra":  a.actOnCrewIssue((*store.Store).DeclineCrewIssueExtra),
 		"POST /api/crew-issues/{id}/dismiss-result": a.actOnCrewIssue((*store.Store).DismissCrewIssueResult),
 	}
 	for pattern, handler := range routes {
@@ -102,7 +105,7 @@ func (a *api) shareCrewIssues(ctx context.Context, assignment store.CrewAssignme
 			fixTrade = issue.Fix.Trade
 		}
 		shared = append(shared, shareCrewIssue{ID: issue.ID, Description: issue.Description, Waiting: issue.Waiting, Reporter: issue.Reporter,
-			Progress: progress, FixTrade: fixTrade, Reply: issue.Reply, CreatedAt: issue.CreatedAt, PhotoIDs: issue.PhotoIDs, ExtraPay: issue.ExtraPay(assignment)})
+			Progress: progress, FixTrade: fixTrade, Reply: issue.Reply, CreatedAt: issue.CreatedAt, PhotoIDs: issue.PhotoIDs, ExtraPay: issue.ExtraPay(assignment), ExtraAmount: issue.ExtraAmount})
 	}
 	return shared, nil
 }

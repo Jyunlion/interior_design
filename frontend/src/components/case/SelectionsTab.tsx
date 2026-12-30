@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../../api/client.ts'
 import { agendaApi } from '../../api/agenda.ts'
 import type { Case, CaseClientTodo, FamilyOpinion, MaterialOrder, Selection, SelectionOrders, SelectionTakeBack } from '../../api/types.ts'
@@ -13,12 +13,10 @@ import { materialPlaces, placeOfSelection, rowsOf, type MaterialPlace } from '..
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { groupsWithoutDay } from '../../lib/selectionDecisions.ts'
 import { selectionNextStep, selectionReminders } from '../../lib/selectionReminders.ts'
-import { furnishingsPath } from '../../lib/casePlaces.ts'
 import { draftGroups, emptySelection, clientBuysAt, openItemsAt, selectionAnchor } from '../../lib/selections.ts'
 import { quoteSigned, selectionPricesAnchor } from '../../lib/selectionPrices.ts'
 import { missingTrades, openTrades, suggestedTrade } from '../../lib/selectionTrades.ts'
 import { shareUrl } from '../../lib/share.ts'
-import { showroomPath } from '../../lib/shopTag.ts'
 import { spaceBackPath } from '../../lib/spacePaths.ts'
 import { useTileGrid } from '../../lib/tileGrid.ts'
 import { useGuardedSend } from '../../lib/unsavedEdits.ts'
@@ -42,7 +40,7 @@ import SelectionReminders from '../selections/SelectionReminders.tsx'
 import type { Run } from '../selections/SelectionTradeEditor.tsx'
 import ShareActions from '../ShareActions.tsx'
 import DocumentQuestions from './DocumentQuestions.tsx'
-import SurfacesLink from './SurfacesLink.tsx'
+import SelectionTools from './SelectionTools.tsx'
 import TakenBackAnswers from './TakenBackAnswers.tsx'
 import UndatedSelections from './UndatedSelections.tsx'
 import '../../styles/selections.css'
@@ -307,15 +305,7 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
           )}
           {orderPanel}
           {phase === 'ready' && selections.length === 0 && adding === null && <EmptySketch title="還沒有選材"><SketchTiles title="主浴 壁磚，業主二選一" tiles={sampleTiles} /></EmptySketch>}
-          {phase === 'ready' && !caseData.archivedAt && (
-            <Link className="group__link measure-link" to={showroomPath(caseId)}>
-              <span className="group__main">
-                <span className="group__title">今天去挑</span>
-                <span className="muted">逛建材行一項一項拍，型號、價格記在照片旁</span>
-              </span>
-              <span aria-hidden="true">›</span>
-            </Link>
-          )}
+          <SelectionTools caseId={caseId} picking={!caseData.archivedAt} />
           {places.length > 0 && (
             <MaterialWall
               grid={grid}
@@ -343,14 +333,6 @@ function SelectionsTab({ caseData, onChanged, orders = noOrders, toOrder, orderP
               )}
             />
           )}
-          <SurfacesLink caseId={caseId} />
-          <Link className="group__link measure-link" to={furnishingsPath(caseId, 'selections')}>
-            <span className="group__main">
-              <span className="group__title">軟裝採購</span>
-              <span className="muted">家具、燈飾、布品，誰買、哪天擺場</span>
-            </span>
-            <span aria-hidden="true">›</span>
-          </Link>
           {removed.length > 0 && (
             <section className="stack">
               <h3>選項已刪除，業主收回過的回覆</h3>

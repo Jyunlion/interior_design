@@ -1,4 +1,4 @@
-import type { Case, ClientRefund, Settlement, SettlementRecord } from '../api/types.ts'
+import type { Case, ClientRefund, Settlement, SettlementPaid, SettlementRecord } from '../api/types.ts'
 import { monthDay } from './dateText.ts'
 import { formatMoney } from './format.ts'
 import { toCaseClient } from './myWords.ts'
@@ -27,11 +27,17 @@ export function issueLabel(latest: SettlementRecord | null): string {
   return '產生結算單連結'
 }
 
-export function settlementMessage(caseData: Pick<Case, 'name' | 'clientName'>, settlement: Settlement): string {
+export function settlementMessage(caseData: Pick<Case, 'name' | 'clientName'>, settlement: Settlement, reported = 0): string {
+  const waiting = reported > 0 ? `；您回報的匯款 ${formatMoney(reported)} 確認入帳後會再扣掉` : ''
   const due = settlement.dueNow >= 0 ? `本次尾款 ${formatMoney(settlement.dueNow)}` : `溢收 ${formatMoney(-settlement.dueNow)}`
   const retention = settlement.retentionHeld > 0 ? `（保留款 ${formatMoney(settlement.retentionHeld)} 日後再收）` : ''
   const advance = (settlement.advanceBalance ?? 0) > 0 ? `；另有代墊款 ${formatMoney(settlement.advanceBalance ?? 0)} 待收` : ''
-  return toCaseClient(caseData, `「${caseData.name}」完工結算：工程總價 ${formatMoney(settlement.contractTotal)}，已收 ${formatMoney(settlement.paidTotal)}，${due}${retention}${advance}。明細請看連結，核對無誤後麻煩在頁面上簽名確認：`)
+  return toCaseClient(caseData, `「${caseData.name}」完工結算：工程總價 ${formatMoney(settlement.contractTotal)}，已收 ${formatMoney(settlement.paidTotal)}，${due}${retention}${advance}${waiting}。明細請看連結，核對無誤後麻煩在頁面上簽名確認：`)
+}
+
+export function settlementPaidMessage(caseData: Pick<Case, 'name' | 'clientName'>, paid: SettlementPaid): string {
+  const left = paid.due > 0 ? `尾款還剩 ${formatMoney(paid.due)}` : '尾款已付清，謝謝您'
+  return toCaseClient(caseData, `「${caseData.name}」已收到 ${formatMoney(paid.total)}，${left}。付款紀錄和您簽名的結算單都在這裡：`)
 }
 
 export function settlementConfirmHint(settlement: Pick<Settlement, 'dueNow'>, refunds: Pick<ClientRefund, 'amount'>[]): string {

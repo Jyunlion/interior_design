@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openCrewForm, openWholeCase } from './designer.ts'
+import { logIn, openCrewForm, openPayAndNotes, openWholeCase, typeTradeAndCrew } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const address = '台北市大安區和平東路二段 99 號 5 樓'
@@ -40,9 +40,9 @@ test('crew opens the link without prices, confirms, reports done with one unfini
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
     await openCrewForm(page)
-    await page.getByLabel('工種', { exact: true }).fill('水電')
-    await page.getByLabel('師傅', { exact: true }).fill(crewName)
+    await typeTradeAndCrew(page, '水電', crewName)
     await page.getByLabel('進場日').fill(taipeiDaysFromToday(0))
+    await openPayAndNotes(page)
     await page.getByLabel('備註（會一起傳給師傅）').fill('停車在後巷')
     await page.getByRole('button', { name: '加入排程' }).click()
     await expect(assignment).toBeVisible()

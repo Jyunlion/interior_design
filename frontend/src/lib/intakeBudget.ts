@@ -4,12 +4,15 @@ const digitValues: Record<string, number> = { 零: 0, 〇: 0, 一: 1, 二: 2, �
 const unitValues: Record<string, number> = { 十: 10, 百: 100, 千: 1000 }
 const rangeSeparator = /[-–—－~～〜至到]/
 const looseWords = /大約|大概|差不多|約|左右|上下|以內|內|以下|以上|之間|不超過|最多|最高|預算|NT\$?|\$|,|\s/gi
+const noUpperEnd = /以上|起跳|起$|至少|最少|最低/
 const maxBudget = 1_000_000_000
 const yuanThreshold = 10000
 
 const vagueAfterNumber = /([\d零〇一二兩三四五六七八九十百千])[多幾來]/g
 
 export const maxBudgetTextLength = 40
+
+export const budgetChoices = ['100 萬以內', '100-150 萬', '150-200 萬', '200-300 萬', '300 萬以上']
 
 export type IntakeBudget = { budget: number; budgetText: string }
 
@@ -110,7 +113,7 @@ export function readIntakeBudget(text: string): IntakeBudget | null {
     return { budget: exact, budgetText: '' }
   }
   const amounts = rangeEnds(trimmed).map(looseAmount)
-  const budget = amounts.includes(null) ? 0 : Math.max(...amounts.map((amount) => amount ?? 0))
+  const budget = amounts.includes(null) || noUpperEnd.test(trimmed) ? 0 : Math.max(...amounts.map((amount) => amount ?? 0))
   return budget <= maxBudget ? { budget, budgetText: trimmed } : null
 }
 

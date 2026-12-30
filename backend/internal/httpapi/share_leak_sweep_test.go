@@ -183,7 +183,7 @@ var commonDeniedKeys = []string{
 	"bankName", "bankAccount", "accountName", "payAck", "laborDays", "budget", "overBudget", "budgetText", "budgetQuote", "fromIntake", "pendingChangeCount", "designerNote", "sourceToken", "designSteps", "openDesignSteps", "designDateChanges", "designStepsDue", "unseenDrawings", "unseenCrewChanges", "contentChange", "contentSeenAt", "doneChange", "sentLines", "revisionTrades", "needsCrewCheck",
 	"leadDays", "orderBy", "selectionsToOrder", "selectionState", "selectionNow", "crewSupplied", "coverHolds",
 	"profitDrop", "profitLevelSeen", "unknownTrades", "materialsExcluded", "materialsMissing", "materialTrades", "crewPrices", "crewPricesBack", "crewPricesOpenIn", "usedTotal", "changedAfterUse",
-	"workOrderExtras", "workOrdersQuestioned", "crewReschedules", "standInAnswers", "visitAsks", "lastPay", "crewDatesUntold", "addedAfterDone", "noticeOutdated", "contactPhone", "sourceKey", "elsewhere", "unplaced", "unchecked",
+	"workOrderExtras", "workOrdersQuestioned", "crewPayUnset", "crewReschedules", "standInAnswers", "visitAsks", "lastPay", "crewDatesUntold", "changeOrdersToShift", "addedAfterDone", "noticeOutdated", "contactPhone", "sourceKey", "elsewhere", "unplaced", "unchecked",
 	"inspirationId", "styles", "room", "favourite", "proposedCases", "likedByCases", "dislikedByCases", "withoutConsent",
 	"belongings", "adultHanging",
 }
@@ -203,7 +203,7 @@ type shareLeakRule struct {
 	deniedKeys  []string
 }
 
-var clientCrewKeys = []string{"workOrders", "crewName", "sundayWork", "agreedPay", "dayRate", "claimedPay", "chargedPay", "directPay", "recordedAmount", "payStages", "splitUnknown"}
+var clientCrewKeys = []string{"workOrders", "crewName", "sundayWork", "agreedPay", "dayRate", "claimedPay", "chargedPay", "directPay", "recordedAmount", "payStages", "splitUnknown", "extraAsks", "asksExtra", "extraTotal", "crewAsked"}
 
 var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareQuote:           {visible: []leakCanary{canaryClientName, canaryRoom, canaryExclusion}, tokenKinds: clientLinkKinds, shownKeys: []string{"installments", "versionDiff", "exclusions", "separateDesignFee", "quoteBook", "questions", "replacesVersion", "latestToken"}, deniedKeys: []string{"replacedIds", "newer", "leftOut"}},
@@ -223,8 +223,8 @@ var shareLeakSweep = map[store.ShareKind]shareLeakRule{
 	store.ShareAircons:         {visible: []leakCanary{canaryClientName, canaryAircon, canaryAirconNote}, tokenKinds: clientLinkKinds, shownKeys: []string{"aircons", "coolingW", "outdoor"}, deniedKeys: []string{"needsReview", "caseId", "remindedAt", "contentUpdate", "areas", "circuits", "wiringListed"}},
 	store.ShareSelections:      {visible: []leakCanary{canaryClientName, canarySelection, canarySelectionElse, canaryPriceDelta, canaryPickComment, canaryFamilyOpen}, tokenKinds: clientLinkKinds, shownKeys: []string{"priceDelta", "clientComment"}, deniedKeys: []string{"changeOrderId", "changeOrderNumber"}},
 	store.ShareDocument:        {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
-	store.ShareDrawingApproval: {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"drawingApproval"}},
-	store.ShareMeeting:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds},
+	store.ShareDrawingApproval: {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"drawingApproval", "questions"}},
+	store.ShareMeeting:         {visible: []leakCanary{canaryClientName}, tokenKinds: clientLinkKinds, shownKeys: []string{"questions"}},
 	store.ShareSettlement:      {visible: []leakCanary{canaryClientName, canaryBankAccount, canaryManualFee}, allowedKeys: []string{"bankName", "bankAccount", "accountName"}, tokenKinds: clientLinkKinds},
 	store.ShareCrew:            {visible: []leakCanary{canaryCrewANote, canaryCrewAOldNote, canaryCrewARequest, canaryCrewAIssue, canaryCrewAClaim, canaryCrewAPay, canaryCrewAPayAck, canaryCrewCHandoff, canaryMaterialNote, canarySelection, canaryCrewAPhotos, canaryRevisionA, canaryDrawingSeenA, canaryStandardA, canaryOutlet, canaryLight, canaryAircon, canaryRoom, canaryWorkOrderA, canaryClaimReasonA, canarySurface}, ownTokens: []store.ShareKind{store.ShareCrewStatement}, shownKeys: []string{"plans", "surfaces", "workOrders", "payStages", "stages", "statementLink", "previousHandoffs", "materials", "selections", "issues", "photoItems", "standards", "drawingUpdates", "drawingViews", "outlets", "lights", "contentUpdate"}, deniedKeys: []string{"finishes", "wastePercent", "cabinets", "holds", "clientNote", "addedByClient", "confirmedVersion", "approval", "previousApproval", "waived", "photosMissingReason", "vendor", "todoId", "changeOrderId", "priceDelta", "clientComment"}},
 	store.SharePunch:           {},
@@ -587,6 +587,7 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/meetings/%d/send", meeting.ID), nil, http.StatusOK, &meeting)
 	tc.remindMeeting(meeting.ID, http.StatusOK)
 	seed.link(store.ShareMeeting, meeting.ShareToken)
+	tc.anonymous().ask(meeting.ShareToken, "櫃子是做到頂嗎？", http.StatusCreated)
 
 	var manualFee store.PaymentMilestone
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/design-fees", caseID), store.MilestoneInput{Name: value(canaryManualFee), Amount: 3000}, http.StatusCreated, &manualFee)
@@ -722,7 +723,9 @@ func (tc *testClient) seedLeakSweepCase() *leakSweepSeed {
 	tc.pin(drawing, at(store.PlanSelection, carpentry), http.StatusCreated)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/documents/%d/link", drawing.ID), nil, http.StatusOK, &link)
 	seed.link(store.ShareDocument, link.Token)
-	seed.link(store.ShareDrawingApproval, tc.requestDrawingApproval(drawing.ID, http.StatusOK))
+	approvalToken := tc.requestDrawingApproval(drawing.ID, http.StatusOK)
+	seed.link(store.ShareDrawingApproval, approvalToken)
+	tc.anonymous().ask(approvalToken, "沙發背牆可以留插座嗎？", http.StatusCreated)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/documents/%d/approval/reminded", drawing.ID), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/peer-link", caseID), nil, http.StatusOK, &link)
 	seed.link(store.SharePeer, link.Token)

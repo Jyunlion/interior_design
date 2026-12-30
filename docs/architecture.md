@@ -179,6 +179,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 ### 業主與分享連結
 
 - **對外連結**：`share_links`（`kind` + `target_id`，token 為隨機不可猜字串）。`sent_at` 是設計師傳到 LINE、複製或業主打開的時間，需求清單、開關插座表、櫃體表、燈具表、室內門表、冷氣配置表、選材、圖面簽名、驗收與點交從這裡起算等業主的天數，空的就是還沒傳（六張清單另看 `unsent`）；`sends_tracked` 為否的是記錄傳送以前的舊連結，畫面不寫「還沒傳」。`POST`／`DELETE /api/share-links/{token}/sent` 記下與撤回，見面用 `/api/appointments/{id}/sent`。`link-states` 列出所有有效連結的傳送狀態，`link-opens` 只列打開過的，給還沒更新的舊畫面。`content_baseline` 是連結建立時的內容指紋，給沒帶指紋的舊頁面比對。例外：需求調查與師傅的跨案連結把 token 存在自己的表。`sent_means_done` 為否的驗收連結，傳出不代表做完。
+- **業主提問**：都存 `client_requests`，`source_kind`＋`source_id` 記從哪個連結問的（空白＝進度連結），圖面與會議紀錄另把標題存在 `location`。新增可提問的連結時改 `clientRequestSource`、`shareQuestions` 與前端 `lib/clientRequestNames.ts`；圖面的問題跟著同一張圖的新版走。圖面與會議紀錄只暫停被問的那一份的提醒（`QuestionedDrawings`、`QuestionedMeetings`）。
 - **封面照片**：`cases.client_photo_id` 是業主進度頁最上面的照片（空白時自動挑），和設計師自己看的封面分開；`photos.source_document_id` 記從 3D 圖存成的照片。業主看到的文字存 `cases.client_title`、`cases.client_words`、`photos.client_caption`；日期調整那一行讀 `crew_shifts.created_at`。
 - **新家週報**：`weekly_reports`（`sent_at` 空白是草稿，傳出後是當下的快照）→ `weekly_report_photos`（刪照片就跟著消失）；`cases.weekly_report_off` 關提醒。進度連結的 `weekly` 與封面同一次查詢。
 - **報價連結的 `quoteBook`**（封面照片、各空間照片）由 `store/quote_book.go` 組出，照片能不能開也用它判斷；頁尾用 `adoptedStyleSheets` 加 `@page`，因為 CSP 不允許行內 `<style>`。
@@ -206,7 +207,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **快速新增**：`POST /api/cases/{id}/quick-records` 帶每份草稿的鑰匙，`quick_records` 與新增同一個交易；冪等：同一把鑰匙再送只回先前那一筆。新的種類加進 `store/quick_records.go` 與 `lib/quickContent.ts`，不要另開會自動重送的端點。同角度照片（`spotPhoto`）也走這裡。可帶 `photoItem: {itemId, photoId}` 存進隱蔽工程項目，項目不在這案回 400。
 - **離線**：`frontend/src/offline/` 的 Service Worker 由 `offlineShell.ts` 在 build 時產生 `/sw.js`，只給登入後的設計師頁用；只有 `offline/rules.ts` 列出的讀取端點會存在裝置上，新端點要離線可看才加入，加之前確認沒有成本。`sessions.password_mark` 讓改密碼後舊登入失效。關閉時 `/sw.js` 帶 `X-Offline-App: off`，頁面看到就重複註冊清除程式直到清完；kill switch 見 [deploy.md](deploy.md)。
 - **照片尺寸**：網址加 `?size=thumb`（長邊 480）或 `?size=screen`（長邊 1280），延遲產生（lazy）並存在原檔旁；刪照片一律經過 `withThumbs`，三個檔一起刪。`PhotoUploader` 一次傳一張，順序照選取（`lib/pickOrder.ts`）。`servePhoto` 用 `Photo.Version(size)` 當 ETag，快取一天，過期後沒變就回 304；改縮圖尺寸或品質時會跟著變。
-- **首次載入分檔**：`frontend/codeSplitting.ts` 依 import 關係分成 `core`、`routes`、`shared`、`share`、`anywhere`、`designer`、`home`、`case`，`share_preload.go` 依網址預載；改檔名或頁面路徑時兩邊一起改（有測試）。首頁與案件頁要保持延遲載入，靜態 import 會讓它們回到入口檔。
+- **首次載入分檔**：`frontend/codeSplitting.ts` 依 import 關係分成 `core`、`routes`、`shared`（分享頁與首頁都用）、`shared-later`（分享頁與案件頁用、首頁不用）、`share`、`anywhere`、`designer`、`home`、`case`，`share_preload.go` 依網址預載；改檔名或頁面路徑時兩邊一起改（有測試）。首頁與案件頁要保持延遲載入，靜態 import 會讓它們回到入口檔。
   - 設計師的頁面與路由加在 `src/DesignerApp.tsx`（自成一檔，首頁與案件頁畫完才下載），外框在 `src/DesignerShell.tsx`（`routes` 檔）；都不加在 `App.tsx`，否則業主與師傅也會下載。
   - 延遲載入的元件一律用 `lazyPage` 或 `deskPart`，測試會先載入它們（`src/test/lazyModules.ts`）；巢狀 `<Routes>` 必須有 `path="*"`（`nestedRoutes.test.tsx` 檢查）。
   - 登入後的背景工作（預載其他畫面、離線設定、補送「＋」記錄）一律經 `whenPageReady`（`src/lib/pageWork.ts`），等眼前畫面的程式與資料到齊才開始，最多等 10 秒。

@@ -5,7 +5,7 @@ import { bookedLater, designStageStepNames, leftBehind, type DesignStepTarget, d
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import DesignStageBar from './DesignStageBar.tsx'
 
-type Props = { caseData: Case; stage: DesignStage; onShowTab: (tab: string) => void; onReturn: () => void }
+type Props = { caseData: Case; stage: DesignStage; onShowTab: (tab: string) => void; onReturn: () => void; leads?: boolean }
 
 type OpenProps = { target: DesignStepTarget; className: string; onShowTab: (tab: string) => void; children: ReactNode }
 
@@ -44,7 +44,7 @@ function LeftBehind({ caseData, stage, onShowTab }: Pick<Props, 'caseData' | 'st
   )
 }
 
-function DesignStageBlock({ caseData, stage, onShowTab, onReturn }: Props) {
+function DesignStageBlock({ caseData, stage, onShowTab, onReturn, leads = false }: Props) {
   const next = stage.steps.find(({ key }) => key === stage.next)
   const booked = bookedLater(stage)
   const refresh = useLatestCallback(onReturn)
@@ -62,9 +62,9 @@ function DesignStageBlock({ caseData, stage, onShowTab, onReturn }: Props) {
     <section className="design-stage" aria-label="設計階段">
       <DesignStageBar stage={stage} />
       {next ? (
-        <OpenStep target={designStepTarget(caseData.id, next)} className="design-stage__next" onShowTab={onShowTab}>
+        <OpenStep target={designStepTarget(caseData.id, next)} className={`design-stage__next${leads ? ' design-stage__next--leads' : ''}`} onShowTab={onShowTab}>
           <span>
-            <span className="muted">{nextStepLabel(stage)}</span>
+            <span className="design-stage__label">{nextStepLabel(stage)}</span>
             <strong>{nextStepText(next, stage.intakeAnswered)}</strong>
           </span>
           <span className="chevron" aria-hidden="true">

@@ -9,9 +9,9 @@ import { thumbUrl } from '../../api/fileUrls.ts'
 
 export type ProgressMasthead = { caseName: string; title?: string; words?: string; address: string; period: string; studioName?: string; logo?: StudioLogo; titleRef?: Ref<HTMLHeadingElement> }
 
-type Props = { token: string; masthead: ProgressMasthead; photo?: ClientPhoto; onOpen: (photoId: number) => void; children?: ReactNode }
+type Props = { token: string; masthead: ProgressMasthead; photo?: ClientPhoto; onOpen: (photoId: number) => void; news?: ReactNode; children?: ReactNode }
 
-function ProgressHero({ token, masthead, photo, onOpen, children }: Props) {
+function ProgressHero({ token, masthead, photo, onOpen, news, children }: Props) {
   const [broken, setBroken] = useState(false)
   const { caseName, words, address, period, studioName, logo, titleRef } = masthead
   const title = masthead.title || caseName
@@ -43,6 +43,7 @@ function ProgressHero({ token, masthead, photo, onOpen, children }: Props) {
         )}
         {children}
       </div>
+      {news}
     </header>
   )
 }

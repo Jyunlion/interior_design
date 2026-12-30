@@ -112,9 +112,9 @@ function TrialItem({ line, open, taxRate, showMargin, onToggle, onEdit }: Props)
               </label>
             </div>
           )}
-          {showMargin && line.result && usualPriceOf(line.result) > 0 && <p className="hint">只降給這位客人，平常 {unbrokenMoney(usualPriceOf(line.result))}，項目庫不變。</p>}
+          {showMargin && line.result && usualPriceOf(line.result) > 0 && <p className="hint no-print">只降給這位客人，平常 {unbrokenMoney(usualPriceOf(line.result))}，項目庫不變。</p>}
           {showMargin && (
-            <p className="trial-item__margin">{lineMarginText(line)}</p>
+            <p className="trial-item__margin no-print">{lineMarginText(line)}</p>
           )}
           {edit && (
             <div className="trial-item__end">

@@ -13,7 +13,7 @@ test('one tap opens a sample case that shows what clients and crews see, and rem
 
   const sample = page.getByRole('region', { name: '範例案件' })
   await sample.getByRole('button', { name: '報價' }).click()
-  await expect(page.getByRole('article').getByText('NT$ 1,000,000')).toBeVisible()
+  await expect(page.getByRole('region', { name: '目前合約' }).getByText('NT$ 1,000,000')).toBeVisible()
 
   await page.getByRole('tab', { name: '設計', exact: true }).click()
   await page.getByRole('link', { name: /空間總覽/ }).click()
@@ -35,13 +35,14 @@ test('one tap opens a sample case that shows what clients and crews see, and rem
   await expect(crew.getByText('範例，內容都是虛構的')).toBeVisible()
   await expect(crew.getByRole('button', { name: '做完了，回報完工' })).toBeVisible()
   await expect(crew.getByText('設計師改了內容')).toHaveCount(0)
-  await crew.getByText('施工圖（最新版）').click()
+  await crew.getByRole('heading', { name: '施工圖' }).click()
   await expect(crew.getByText('平面配置圖', { exact: true }).first()).toBeVisible()
 
   await page.goto('/')
   await expect(page.getByRole('region', { name: '案件清單' }).getByRole('listitem').last()).toContainText('範例・信義區 28 坪老屋翻新')
   await page.getByRole('link', { name: /範例・信義區/ }).click()
-  await page.getByRole('button', { name: '刪除範例' }).click()
+  await page.getByRole('button', { name: '更多：範例案件' }).click()
+  await page.getByRole('menuitem', { name: '刪除範例' }).click()
   await page.getByRole('button', { name: '確定刪除' }).click()
   await expect(page.getByRole('heading', { name: '案件', level: 1, exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: '工作室資料' })).toBeVisible()

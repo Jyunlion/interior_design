@@ -35,7 +35,7 @@
 - 離線按過儲存的會在背景補存；原本怕重複記帳而不做，#549 用每份草稿一把鑰匙解決。
 - **「記缺失」用驗收的缺失清單**，不是「現場問題」：現場問題是師傅回報給設計師的，方向相反。
 - **面板佔一筆瀏覽紀錄，但不算換頁**（`lib/backLayer.ts`、`GuardedRouter`）：上一頁關掉面板，後面頁面打到一半的字與捲動位置都不動。
-- 表單沿用 `ExpenseForm`、`TodoForm`、`PunchForm`、`PhotoUploader`、`PhrasePicker`，用 `kept` 屬性接上手機草稿；支出在這裡先放金額、對象、收據，其餘收進「更多」。
+- 表單沿用 `ExpenseForm`、`TodoForm`、`PunchForm`、`PhotoUploader`、`PhrasePicker`，用 `kept` 屬性接上手機草稿；支出和「帳務 › 支出」是同一張 `case/ExpenseForm`：先放金額、常付的對象、收據，其餘收進「更多」（`FieldsFold` 收著時寫出設了什麼，有錯或已帶入備註、發票、代墊、未付時自己打開）；常付的對象由 `lib/useUsualPayees.ts` 排。
 
 ## 技術設計
 - `components/quick/`：`QuickCaptureButton`（首頁、案件頁都載入）只有按鈕；面板 `QuickCaptureSheet` 延遲載入，眼前畫面到齊後預載。

@@ -1,6 +1,6 @@
 import type { FirstMeeting, FirstMeetingAnswer, FirstMeetingIntake, FirstMeetingQuestion, Need } from '../api/types.ts'
 import { formatBudget, intakeBudgetText, readIntakeBudget } from './intakeBudget.ts'
-import { cookingOptions, emptyLifestyle, householdOptions, type IntakeOption, keepOptions, petOptions, storageOptions, styleOptions } from './intakeLifestyle.ts'
+import { cookingOptions, emptyLifestyle, householdOptions, type IntakeOption, keepOptions, petOptions, roomOptions, storageOptions, styleOptions } from './intakeLifestyle.ts'
 import { usualPriority } from './needs.ts'
 import { formatPlanDay } from './plannedDates.ts'
 
@@ -38,19 +38,6 @@ export const problemOptions: IntakeOption[] = [
   { key: 'damp', label: '潮濕' },
   { key: 'dark', label: '採光不好' },
   { key: 'noise', label: '太吵' },
-]
-
-export const spaceOptions: IntakeOption[] = [
-  { key: 'living', label: '客廳' },
-  { key: 'dining', label: '餐廳' },
-  { key: 'kitchen', label: '廚房' },
-  { key: 'bath', label: '浴室' },
-  { key: 'master', label: '主臥' },
-  { key: 'second', label: '次臥' },
-  { key: 'kids', label: '小孩房' },
-  { key: 'study', label: '書房' },
-  { key: 'balcony', label: '陽台' },
-  { key: 'whole', label: '全室' },
 ]
 
 export const elderCareOptions: IntakeOption[] = [
@@ -97,8 +84,6 @@ const deciderOptions: IntakeOption[] = [
 
 const none = (label: string): IntakeOption => ({ key: noneOfThese, label })
 
-export const budgetChoices = ['100 萬以內', '100-150 萬', '150-200 萬', '200-300 萬', '300 萬以上']
-
 const questions: MeetingQuestion[] = [
   { key: 'household', topic: '家裡的人', ask: '幾個人住？', kind: 'people', options: [], notePlaceholder: '例：老大國小、老二 3 歲' },
   { key: 'elderCare', topic: '家裡的人', ask: '長輩要注意什麼？', kind: 'choice', options: [...elderCareOptions, none('沒有')], notePlaceholder: '例：晚上常起來上廁所' },
@@ -111,7 +96,7 @@ const questions: MeetingQuestion[] = [
   { key: 'area', topic: '房子', ask: '室內大概幾坪？', kind: 'area', options: [] },
   { key: 'problems', topic: '房子', ask: '現在有什麼問題？', kind: 'choice', options: [...problemOptions, none('沒有')], notePlaceholder: '例：主浴天花板漏水' },
   { key: 'building', topic: '房子', ask: '大樓有什麼規定？', kind: 'choice', options: [...buildingOptions, none('沒有')], notePlaceholder: '例：下午五點後不能敲打' },
-  { key: 'spaces', topic: '想怎麼改', ask: '想改哪些地方？', kind: 'choice', options: spaceOptions, notePlaceholder: '例：廚房要中島，主臥要更衣室' },
+  { key: 'spaces', topic: '想怎麼改', ask: '想改哪些地方？', kind: 'choice', options: roomOptions, notePlaceholder: '例：廚房要中島，主臥要更衣室' },
   { key: 'keep', topic: '想怎麼改', ask: '有什麼要留下來？', kind: 'choice', options: [...keepOptions, none('都不留')], notePlaceholder: '例：阿嬤的五斗櫃' },
   { key: 'cooking', topic: '想怎麼改', ask: '多常在家煮？', kind: 'choice', options: cookingOptions, single: true, notePlaceholder: '例：常大火快炒' },
   { key: 'storage', topic: '想怎麼改', ask: '東西多嗎？怎麼收？', kind: 'choice', options: storageOptions, notePlaceholder: '例：鞋子 60 雙' },
@@ -123,6 +108,10 @@ const questions: MeetingQuestion[] = [
 
 export function blankAnswer(key: string): FirstMeetingAnswer {
   return { key, picked: [], value: '', note: '', skipped: false }
+}
+
+export function questionId(key: string): string {
+  return `ask-${key}`
 }
 
 export function hasAnswer(answer: FirstMeetingAnswer | undefined): answer is FirstMeetingAnswer {
@@ -160,7 +149,7 @@ export function intakeAnswers(intake: FirstMeetingIntake | null): MeetingAnswers
     { ...blankAnswer('household'), picked: householdOptions.filter(({ key }) => lifestyle[key] > 0).map(({ key }) => `${key}:${lifestyle[key]}`) },
     { ...blankAnswer('pets'), picked: lifestyle.pets },
     { ...blankAnswer('house'), picked: intake.houseType ? [intake.houseType] : [] },
-    { ...blankAnswer('spaces'), note: intake.spaces.slice(0, maxMeetingNote) },
+    { ...blankAnswer('spaces'), picked: lifestyle.rooms ?? [], note: intake.spaces.slice(0, maxMeetingNote) },
     { ...blankAnswer('keep'), picked: lifestyle.keepItems, note: lifestyle.keepNote },
     { ...blankAnswer('cooking'), picked: lifestyle.cooking ? [lifestyle.cooking] : [] },
     { ...blankAnswer('storage'), picked: lifestyle.storage },
@@ -176,6 +165,7 @@ export function intakeWithout(intake: FirstMeetingIntake | null, answers: Meetin
   return {
     spaces: keep('spaces', spaces, ''),
     lifestyle: {
+      rooms: keep('spaces', lifestyle.rooms ?? [], []),
       ...keep('household', lifestyle, { ...lifestyle, adults: 0, children: 0, elders: 0 }),
       pets: keep('pets', lifestyle.pets, []),
       cooking: keep('cooking', lifestyle.cooking, ''),
@@ -283,6 +273,9 @@ function onIntake(question: MeetingQuestion, { intake }: FirstMeeting): string {
   if (question.key === 'budget') {
     return intake?.budgetText ?? ''
   }
+  if (question.key === 'area') {
+    return intake?.areaText ?? ''
+  }
   if (question.key === 'moveIn') {
     return intake?.finishBy ? monthText(intake.finishBy) : ''
   }
@@ -296,7 +289,7 @@ export function knownAnswer(question: MeetingQuestion, meeting: FirstMeeting): K
   const { key } = question
   const found = [
     { text: onCase(key, meeting), source: '案件資料', settled: true },
-    { text: onIntake(question, meeting), source: '需求調查', settled: key !== 'budget' },
+    { text: onIntake(question, meeting), source: '需求調查', settled: key !== 'budget' && key !== 'area' },
     { text: needsAbout(key, meeting.needs), source: '需求清單', settled: oneNeedAnswersIt.includes(key) },
   ]
   return found.find(({ text }) => text !== '') ?? null

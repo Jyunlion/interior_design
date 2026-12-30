@@ -30,7 +30,7 @@ const taskGroupsOf: Partial<Record<ActivityKind, TaskGroup[]>> = {
   defect_reported: ['defectReports'],
   repair_reported: ['repairs'],
   selections_rejected: ['selectionsToRedo'],
-  change_order_approved: ['crewResults'],
+  change_order_approved: ['crewResults', 'changeShifts'],
   change_order_rejected: ['crewResults'],
 }
 

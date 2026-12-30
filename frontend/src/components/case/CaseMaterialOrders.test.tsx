@@ -94,10 +94,13 @@ describe('CaseMaterialOrders', () => {
     vi.unstubAllGlobals()
   })
 
-  it('explains the section when nothing is ordered yet', async () => {
+  it('is one line until something is ordered, and says in the form when home will remind', async () => {
     stubApi([])
     renderOrders()
-    expect(await screen.findByText(/向廠商訂的磁磚/)).toBeInTheDocument()
+    const add = await screen.findByRole('button', { name: '＋ 新增下訂' })
+    expect(screen.getByRole('region', { name: '材料下訂' })).toHaveTextContent(/^材料下訂＋ 新增下訂$/)
+    fireEvent.click(add)
+    expect(screen.getByText(/首頁會提醒/)).toBeInTheDocument()
   })
 
   it('shows who was already asked and lets the designer take it back', async () => {
@@ -163,10 +166,10 @@ describe('CaseMaterialOrders', () => {
     expect(within(row).getByLabelText('工種（選填）')).toHaveValue('泥作')
     expect(within(row).getByLabelText('備註（選填）')).toHaveValue('霧面灰地磚（40 箱）')
     expect(within(row).getByLabelText('日期')).toHaveValue('2026-12-18')
-    const submit = within(row).getByRole('button', { name: '記成支出' })
-    expect(submit).toBeDisabled()
+    fireEvent.click(within(row).getByRole('button', { name: '還缺金額' }))
+    expect(within(row).getByLabelText('金額（NT$）')).toHaveFocus()
     fireEvent.change(within(row).getByLabelText('金額（NT$）'), { target: { value: '18500' } })
-    fireEvent.click(submit)
+    fireEvent.click(within(row).getByRole('button', { name: '記成支出' }))
     await vi.waitFor(() => expect(onChanged).toHaveBeenCalled())
     const posted = calls.find((c) => c.method === 'POST' && c.url.endsWith('/material-orders/3/expense'))
     expect(JSON.parse(posted?.body ?? '{}')).toMatchObject({ spentOn: '2026-12-18', payee: '大同建材', trade: '泥作', amount: 18500, note: '霧面灰地磚（40 箱）', paid: true, paidOn: '2026-12-18' })

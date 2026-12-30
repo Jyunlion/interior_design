@@ -21,9 +21,9 @@ test('typing a change order item name suggests the library item and fills its un
 
   await expect(page.getByRole('listbox', { name: '項目庫建議' })).toHaveCount(0)
   await expect(name).toHaveValue(itemName)
-  await expect(page.getByRole('textbox', { name: '單位', exact: true })).toHaveValue('處')
+  await expect(page.getByRole('button', { name: '單位：處' })).toBeVisible()
   await expect(page.getByLabel('單價（元）')).toHaveValue('1500')
-  await expect(page.getByRole('group', { name: '換工種' }).getByRole('button', { name: '水電', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: '工種：水電' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^更多（規格/ })).toContainText('規格：Panasonic 星光・成本 NT$ 800')
   expect(failures).toEqual([])
 })
@@ -38,13 +38,15 @@ test('sending a change order with an item left on 式 offers the library unit an
 
   await page.goto(`/cases/${caseId}?tab=changes`)
   await page.getByRole('link', { name: '開變更單' }).click()
-  await page.getByLabel('標題').fill('主臥增加插座')
+  await page.getByLabel('為什麼要改').fill('主臥增加插座')
   await page.getByRole('combobox', { name: '項目名稱' }).fill(itemName)
   await page.getByLabel('數量').fill('4')
   await page.getByLabel('單價（元）').fill('6000')
   await page.getByRole('button', { name: '完成這一項' }).click()
 
   await page.getByRole('button', { name: '送給業主簽認' }).click()
+  await page.getByRole('group', { name: `${itemName}的工種` }).getByRole('button', { name: '水電', exact: true }).click()
+  await page.getByRole('button', { name: '送出', exact: true }).click()
   const reminder = page.getByRole('alert').filter({ hasText: '還是預設單位「式」' })
   const shareCard = page.getByRole('region', { name: '業主連結' })
   await skipStudioGateIfShown(page, reminder)

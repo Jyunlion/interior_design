@@ -6,7 +6,7 @@ export function only<T extends object>(fields: Fields<T>) {
   return (value: T): T => Object.fromEntries(Object.keys(fields).map((key) => [key, value[key as keyof T]])) as T
 }
 
-export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true, agreedPay: true, dayRate: true, sundayWork: true, photoList: true, standards: true, sameCrew: true })
+export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true, agreedPay: true, dayRate: true, sundayWork: true, photoList: true, standards: true, sameCrew: true, extras: true })
 export const todoInput = only<TodoInput>({ title: true, dueOn: true, forClient: true })
 export const clientErrorInput = only<ClientErrorInput>({ kind: true, message: true, stack: true, url: true })
 export const crewRequestHandleInput = only<CrewRequestHandleInput>({ reply: true })
@@ -24,7 +24,7 @@ export const constructionContractInput = (input: ConstructionContractInput) => c
 export const inspirationFromPhotoInput = only<InspirationFromPhotoInput>({ room: true })
 export const planPinInput = only<PlanPinInput>({ kind: true, itemId: true, note: true, x: true, y: true })
 export const planPinChangeInput = only<PlanPinChangeInput>({ note: true, x: true, y: true })
-const crewShiftFields = only<CrewShiftInput>({ startsOn: true, endsOn: true, picked: true, version: true, finishOn: true, finishReason: true, reason: true, visit: true })
+const crewShiftFields = only<CrewShiftInput>({ startsOn: true, endsOn: true, picked: true, version: true, finishOn: true, finishReason: true, reason: true, visit: true, changeOrderIds: true })
 export const crewShiftInput = (input: CrewShiftInput) => crewShiftFields({ ...input, visit: input.visit && crewAssignmentInput(input.visit) })
 export const crewShiftUndoInput = only<CrewShiftUndoInput>({ key: true })
 export const shiftNoticeInput = only<ShiftNoticeInput>({ key: true, sent: true, done: true })

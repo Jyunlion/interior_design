@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type ComponentType, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { laterItemsApi } from '../api/laterItems.ts'
 import type { CatalogItem, LaterItems, Measurement, QuoteBundle, QuoteBundleItems, QuoteSource, SurfaceSchedule } from '../api/types.ts'
@@ -9,7 +9,7 @@ import { blankItem, draftAmount, duplicateItem, fromCatalog, insertInSiteOrder, 
 import { hasLinesFrom, missingFrom, type ListedForQuote, type QuoteList } from '../lib/listQuote.ts'
 import type { PasteUndo } from '../lib/pasteItems.ts'
 import { laterGroups } from '../lib/laterItems.ts'
-import { discountHint, type WrongCell } from '../lib/itemIssues.ts'
+import { discountHint, firstMissingField, type WrongCell } from '../lib/itemIssues.ts'
 import { tradeKey } from '../lib/tradeKey.ts'
 import { quickUnits } from '../lib/units.ts'
 import { quantitySource, startingQuantity } from '../lib/startingQuantity.ts'
@@ -21,6 +21,7 @@ import DeskNote from './DeskNote.tsx'
 import DeskGrid from './DeskGrid.tsx'
 import type { CellRequest } from './desk/ItemsGrid.tsx'
 import ItemActionsMenu, { type ItemAction } from './ItemActionsMenu.tsx'
+import type { ItemFactsProps } from './ItemFacts.tsx'
 import ItemForm, { type FieldAlert } from './ItemForm.tsx'
 import LaterItemsSheet from './LaterItemsSheet.tsx'
 import ListItemsSheet from './ListItemsSheet.tsx'
@@ -29,6 +30,7 @@ import Money from './Money.tsx'
 import PastQuoteSheet from './PastQuoteSheet.tsx'
 import QuoteStart from './QuoteStart.tsx'
 import SaveBundleSheet from './SaveBundleSheet.tsx'
+import TradeIconLater from './TradeIconLater.tsx'
 import TradeOrderSheet from './TradeOrderSheet.tsx'
 import UndoNotice from './UndoNotice.tsx'
 import '../styles/items-editor.css'
@@ -41,6 +43,7 @@ import { listDetailText } from '../lib/tradeGroups.ts'
 export type LineItemsEditorHandle = {
   revealItem: (key: string, field: ItemField) => void
   revealCells: (cells: Pick<WrongCell, 'key' | 'field'>[]) => void
+  goFill: (cells: Pick<WrongCell, 'key' | 'field'>[]) => void
 }
 
 export type ListSource = { list: QuoteList; listed: ListedForQuote | null }
@@ -65,6 +68,7 @@ type Props = {
   onDiscount?: () => void
   offersStart?: boolean
   onAreaPing?: (areaPing: number) => Promise<void>
+  Facts?: ComponentType<ItemFactsProps>
 }
 
 type Sheet = 'none' | 'add' | 'bundle' | 'saveBundle' | 'measured' | 'past' | 'later' | 'order' | QuoteList
@@ -119,6 +123,7 @@ function LineItemsEditor({
   onDiscount,
   offersStart = false,
   onAreaPing,
+  Facts,
 }: Props) {
   const [firstOpen] = useState(() => (restored ? undefined : items.find((item) => !item.name.trim())))
   const [openKey, setOpenKey] = useState<string | null>(firstOpen?.key ?? null)
@@ -243,9 +248,13 @@ function LineItemsEditor({
     }
   }, [openKey, landed, nameFocus])
 
-  useImperativeHandle(editorRef, () => ({ revealItem: (key, field) => revealCells([{ key, field }]), revealCells }))
+  useImperativeHandle(editorRef, () => ({ revealItem: (key, field) => goFill([{ key, field }]), revealCells, goFill }))
 
-  function revealCells(cells: Pick<WrongCell, 'key' | 'field'>[]) {
+  function goFill(cells: Pick<WrongCell, 'key' | 'field'>[]) {
+    revealCells(cells, true)
+  }
+
+  function revealCells(cells: Pick<WrongCell, 'key' | 'field'>[], unanswered = false) {
     const [first] = cells
     if (!first) {
       return
@@ -253,17 +262,21 @@ function LineItemsEditor({
     const { key, field } = first
     if (desk) {
       search('')
-      goToCell(key, field, Object.fromEntries(cells.toReversed().map((cell) => [cell.key, cell.field])))
+      goToCell(key, field, Object.fromEntries(cells.toReversed().map((cell) => [cell.key, cell.field])), unanswered)
       return
     }
     if (openKey !== key) {
       show(key, settled())
     }
-    setFieldAlert((current) => ({ key, field, seq: (current?.seq ?? 0) + 1 }))
+    alertField(key, field, unanswered)
   }
 
-  function goToCell(key: string, field: ItemField, alerts: Record<string, ItemField> = {}) {
-    setCellRequest((current) => ({ key, field, alerts, seq: (current?.seq ?? 0) + 1 }))
+  function alertField(key: string, field: ItemField, unanswered: boolean) {
+    setFieldAlert((current) => ({ key, field, unanswered, seq: (current?.seq ?? 0) + 1 }))
+  }
+
+  function goToCell(key: string, field: ItemField, alerts: Record<string, ItemField> = {}, unanswered = false) {
+    setCellRequest((current) => ({ key, field, alerts, unanswered, seq: (current?.seq ?? 0) + 1 }))
   }
 
   function search(text: string) {
@@ -303,6 +316,14 @@ function LineItemsEditor({
     setLanded([])
     setNotice('')
     setFieldAlert((current) => current && { ...current, key: '' })
+  }
+
+  function showToFill(item: DraftItem, next: DraftItem[]) {
+    const missing = firstMissingField(item)
+    show(item.key, next, missing ? 'open' : 'summary', missing)
+    if (missing && !desk) {
+      alertField(item.key, missing, true)
+    }
   }
 
   function focusNameOf(key: string) {
@@ -410,7 +431,7 @@ function LineItemsEditor({
     const added = items.filter(({ key }) => session.keys.includes(key))
     const unfinished = groupItems(added).flatMap((group) => group.items).find((item) => isUnpriced(item) || lacksQuantity(item))
     if (unfinished) {
-      show(unfinished.key, items, 'open', isUnpriced(unfinished) ? 'unitPrice' : 'quantity')
+      showToFill(unfinished, items)
       setLanded(session.keys)
     } else {
       land(session.keys, items, `已加入 ${added.length} 項`)
@@ -611,7 +632,7 @@ function LineItemsEditor({
           完成這一項
         </button>
         {next ? (
-          <button type="button" className="button button--secondary" onClick={() => show(next.key, settled(), 'summary')}>
+          <button type="button" className="button button--secondary" onClick={() => showToFill(next, settled())}>
             下一項
           </button>
         ) : (
@@ -678,6 +699,7 @@ function LineItemsEditor({
             alert={fieldAlert?.key === item.key ? fieldAlert : null}
             nameFocus={nameFocus?.key === item.key ? nameFocus.seq : 0}
             footer={footer(item)}
+            Facts={Facts}
             onUpdate={(patch) => update(item.key, patch)}
             onPickCatalog={(picked) => fillFromCatalog(item, picked)}
           />
@@ -751,7 +773,10 @@ function LineItemsEditor({
                 {headed && (
                   <h3 className="trade-group__head">
                     <button type="button" className="trade-group__toggle" aria-expanded={open} disabled={searching} onClick={(event) => toggleSection(section, event.currentTarget)}>
-                      <span className="trade-group__name">{section}</span>
+                      <span className="trade-group__name trade-name">
+                        <TradeIconLater trade={section} />
+                        <span>{section}</span>
+                      </span>
                       <span className="trade-group__count">{searching ? `找到 ${rows.length} 項` : `${group.count} 項`}</span>
                       <Money amount={group.subtotal} />
                       <span className="trade-group__chevron" aria-hidden="true" />

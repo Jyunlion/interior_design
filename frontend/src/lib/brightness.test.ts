@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LightInput, LightSpace } from '../api/types.ts'
-import { brightnessBasis, brightnessOf, lightsIn, luxRangeOf, spaceOf } from './brightness.ts'
+import { brightnessBasis, brightnessMethod, brightnessOf, lightsIn, luxRangeOf, placeOnScale, spaceOf } from './brightness.ts'
 import { blankLight } from './lights.ts'
 import { lightPresetsFor } from './lightPresets.ts'
 import { presetsFor } from './outletPresets.ts'
@@ -33,11 +33,16 @@ describe('brightnessOf', () => {
 
   it('explains the estimate without claiming precision', () => {
     const found = brightnessOf('客廳', living, [light({ quantity: 10 }), strip(400)])
-    const [area, watts, share, caution] = found && 'lux' in found ? brightnessBasis('客廳', found) : []
-    expect(area).toBe('面積約 6.0 坪（20.0 平方公尺），用丈量的長乘寬。')
-    expect(watts).toBe('燈 90W、燈條 40W，每瓦約 90 流明，共約 11,700 流明。')
-    expect(share).toContain('平均大約 250 lux；客廳一般抓 150 到 300 lux')
-    expect(caution).toContain('只是估個大概')
+    expect(found && 'lux' in found && brightnessBasis('客廳', found)).toBe('客廳 6.0 坪，燈 90W、燈條 40W，約 11,700 流明，平均約 250 lux；客廳一般抓 150 到 300 lux。')
+    expect(brightnessMethod.join('')).toContain('只是估個大概')
+  })
+
+  it('puts the judgement in its own third of the scale, nearer the edge it is close to', () => {
+    const at = (quantity: number) => {
+      const found = brightnessOf('客廳', living, [light({ quantity })])
+      return found && 'lux' in found ? placeOnScale(found) : NaN
+    }
+    expect([1, 5, 6, 10, 18, 20, 99].map(at)).toEqual([6, 28, 33, 44, 65, 70, 100])
   })
 
   it('has a range for every kind of room', () => {

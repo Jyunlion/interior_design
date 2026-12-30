@@ -404,7 +404,7 @@ func seedEveryBackupTable(tc *testClient) {
 	client.do(http.MethodPost, fmt.Sprintf("/api/share/%s/handover-items/%d/received", handoverToken, handoverKey.ID), map[string]bool{"received": true}, http.StatusOK, nil)
 	client.do(http.MethodPost, "/api/share/"+handoverToken+"/confirm", map[string]string{"name": "王小姐", "signature": signature}, http.StatusOK, nil)
 	var pendingSettlement store.SettlementRecord
-	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement", caseID), nil, http.StatusOK, &pendingSettlement)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/settlement?leaveOutReported=true", caseID), nil, http.StatusOK, &pendingSettlement)
 	tc.remindSettlement(pendingSettlement.ID, http.StatusOK)
 	_, _, settlementToken := tc.confirmedSettlementWithRequests()
 	client.do(http.MethodPost, "/api/share/"+settlementToken+"/confirm", map[string]string{"name": "王小明"}, http.StatusOK, nil)

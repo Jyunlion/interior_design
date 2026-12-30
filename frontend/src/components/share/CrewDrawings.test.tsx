@@ -9,13 +9,13 @@ function drawing(id: number, title: string, trades?: string[]): CaseDocument {
 
 function show(drawings: CaseDocument[], doneAt: string | null = null) {
   render(<CrewDrawings token="t" crew={{ drawings, trade: '水電', doneAt }} />)
-  return screen.getByRole('heading', { name: /施工圖（最新版）/ }).closest('details')!
+  return screen.getByRole('heading', { name: /^(其他)?施工圖$/ }).closest('details')!
 }
 
 describe('CrewDrawings', () => {
   it('lists untagged drawings and folds other trades away, leaving the own ones to the top', () => {
     const fold = show([drawing(1, '木作立面圖', ['木作']), drawing(2, '平面圖'), drawing(3, '配電圖', ['水電工程'])])
-    expect(screen.getByRole('heading', { name: '其他施工圖（最新版）' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '其他施工圖' })).toBeInTheDocument()
     expect(within(fold).getAllByRole('link', { hidden: true }).map((link) => link.textContent)).toEqual(['平面圖', '木作立面圖'])
     const others = screen.getByText('其他工種的圖（1 份）').closest('details')!
     expect(others).not.toHaveAttribute('open')

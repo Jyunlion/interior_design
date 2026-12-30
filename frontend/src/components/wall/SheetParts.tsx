@@ -3,7 +3,10 @@ import type { SiteWallDesk, SiteWallVisit } from '../../api/types.ts'
 import { slashDate } from '../../lib/dateText.ts'
 import { comingVisits, offDaysAhead, shortDay, weekdayOf } from '../../lib/siteWall.ts'
 import { workTimes } from '../../lib/workTimes.ts'
+import PaperEdit, { type PaperAction } from './PaperEdit.tsx'
 import WallQr from './WallQr.tsx'
+
+export type WallEdits = { place: PaperAction; times: PaperAction; dates: PaperAction; notes: PaperAction; code: PaperAction; contact: PaperAction }
 
 export function VisitDays({ startsOn, endsOn }: Pick<SiteWallVisit, 'startsOn' | 'endsOn'>) {
   return (
@@ -19,7 +22,7 @@ export function VisitDays({ startsOn, endsOn }: Pick<SiteWallVisit, 'startsOn' |
   )
 }
 
-export function WorkTimes({ desk, today }: { desk: SiteWallDesk; today: string }) {
+export function WorkTimes({ desk, today, edit }: { desk: SiteWallDesk; today: string; edit?: PaperAction }) {
   const { workCalendar, workHours } = desk
   const { days, hours, closed } = workTimes(workCalendar, workHours)
   const ahead = offDaysAhead(workCalendar, comingVisits(desk.trades), today)
@@ -30,6 +33,7 @@ export function WorkTimes({ desk, today }: { desk: SiteWallDesk; today: string }
         <dd>
           {(days || !hours) && <strong>{days || '先問設計師'}</strong>}
           {hours && <strong>{hours}</strong>}
+          <PaperEdit name="改施工時間" action={edit} />
         </dd>
       </div>
       {(closed || ahead.days.length > 0) && (
@@ -58,7 +62,7 @@ export function WorkTimes({ desk, today }: { desk: SiteWallDesk; today: string }
   )
 }
 
-export function SheetFoot({ desk, url, today }: { desk: SiteWallDesk; url: string; today: string }) {
+export function SheetFoot({ desk, url, today, edits }: { desk: SiteWallDesk; url: string; today: string; edits?: WallEdits }) {
   const { name, phone, lineId } = desk.studio
   return (
     <footer className="wall-foot">
@@ -67,6 +71,7 @@ export function SheetFoot({ desk, url, today }: { desk: SiteWallDesk; url: strin
         <strong>{url ? '掃碼看最新日期' : '日期可能會改'}</strong>
         <span>{url ? '日期可能會改，以掃到的為準' : '進場前先問設計師'}</span>
         <span>{slashDate(today)} 印</span>
+        <PaperEdit name="改 QR code" action={edits?.code} />
       </div>
       {(name || phone || lineId) && (
         <div className="wall-foot__contact">
@@ -74,6 +79,7 @@ export function SheetFoot({ desk, url, today }: { desk: SiteWallDesk; url: strin
           {name && <strong>{name}</strong>}
           {phone && <strong className="wall-foot__phone">{phone}</strong>}
           {lineId && <span>LINE：{lineId}</span>}
+          <PaperEdit name="改聯絡方式" action={edits?.contact} />
         </div>
       )}
     </footer>

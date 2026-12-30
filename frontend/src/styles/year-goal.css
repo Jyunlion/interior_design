@@ -62,18 +62,18 @@
 
 .year-tape__earned {
   background:
-    repeating-linear-gradient(90deg, transparent 0 11px, rgb(28 43 45 / 50%) 11px 12px) top / 100% 40% no-repeat,
-    var(--tape);
+    repeating-linear-gradient(90deg, transparent 0 11px, var(--tick-on-done) 11px 12px) top / 100% 40% no-repeat,
+    var(--done);
 }
 
 .year-tape__ahead {
-  background: var(--tape-soft);
-  border: 2px dashed var(--ink);
+  background: var(--tentative);
+  border: 1.5px solid var(--done);
   border-left: 0;
 }
 
 .year-tape__to-pay {
-  background: repeating-linear-gradient(-55deg, var(--ink) 0 6px, var(--tape) 6px 14px);
+  background: var(--exceeded);
 }
 
 .year-tape__gap {
@@ -82,8 +82,9 @@
 
 .year-tape__gap > span {
   flex: none;
-  border: 1.5px dashed var(--muted);
+  border: 1.5px solid var(--muted);
   border-left-width: 0;
+  background: var(--later);
 }
 
 .year-tape__track > .year-tape__gap:first-child > span:first-child {
@@ -117,21 +118,21 @@
   left: 0;
   width: 13px;
   height: 13px;
-  background: var(--tape);
+  background: var(--done);
 }
 
 .year-tape__key--ahead::before {
-  background: var(--tape-soft);
-  border: 1.5px dashed var(--ink);
+  background: var(--tentative);
+  border: 1.5px solid var(--done);
 }
 
 .year-tape__key--to-pay::before {
-  background: repeating-linear-gradient(-55deg, var(--ink) 0 3px, var(--tape) 3px 6px);
+  background: var(--exceeded);
 }
 
 .year-tape__key--gap::before {
-  background: none;
-  border: 1.5px dashed var(--muted);
+  background: var(--later);
+  border: 1.5px solid var(--muted);
 }
 
 .year-tape__key dt {

@@ -80,6 +80,10 @@ function nextDay(isoDate: string): string {
   return day.toISOString().slice(0, 10)
 }
 
+export function onSiteToday(visits: SiteWallVisit[], calendar: WorkCalendar, today: string): boolean {
+  return visits.some(({ startsOn, endsOn, done }) => !done && startsOn <= today && today <= endsOn) && offDaysBetween(calendar, today, today).length === 0
+}
+
 function dayNumber(isoDate: string): number {
   return Date.parse(`${isoDate}T00:00:00Z`) / 86_400_000
 }

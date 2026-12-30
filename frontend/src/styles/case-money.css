@@ -36,88 +36,24 @@
   padding-bottom: 5px;
 }
 
-.stage-tape {
-  --paid: 0%;
-
-  position: relative;
-  height: 34px;
-  background: #e3e7e4;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.stage-tape::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 1px), rgb(28 43 45 / 40%) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
-}
-
-.stage-tape__stage {
-  position: absolute;
-  inset-block: 0;
-  display: grid;
-  place-items: end center;
-  padding-bottom: 3px;
-  box-shadow: inset -2px 0 0 var(--ink);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  line-height: 1.2;
-  background: linear-gradient(90deg, var(--tape) var(--paid), transparent var(--paid));
-}
-
-.stage-tape__stage:last-child {
-  box-shadow: none;
-}
-
-.stage-tape__stage--ready {
-  background: var(--tape-soft);
-}
-
-.stage-tape__stage--billed {
-  background:
-    linear-gradient(90deg, var(--tape) var(--paid), transparent var(--paid)),
-    repeating-linear-gradient(135deg, #fff 0 4px, var(--tape) 4px 7px);
-}
-
-.stage-swatch {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
-  background: #cfd6d1;
-}
-
-.stage-swatch--ready {
-  background: var(--tape-soft);
-  box-shadow: inset 0 0 0 1.5px var(--tape);
-}
-
-.stage-swatch--billed {
-  background: repeating-linear-gradient(135deg, #fff 0 2px, var(--tape) 2px 5px);
-  box-shadow: inset 0 0 0 1px var(--tape);
-}
-
 .payment-story__now {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
   margin: 4px -16px 0;
   border-top: 1px solid var(--rule);
 }
 
 .payment-story__figure {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  padding: 10px 12px 12px 16px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 1px 12px;
+  padding: 9px 16px 10px;
   color: inherit;
   font-size: 0.8125rem;
   text-decoration: none;
 }
 
 .payment-story__figure + .payment-story__figure {
-  border-left: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
 }
 
 .payment-story__label {
@@ -129,7 +65,22 @@
 
 .payment-story__amount {
   font-size: 1.125rem;
-  white-space: normal;
+}
+
+.payment-story__when {
+  text-align: right;
+}
+
+@media (width >= 1024px) {
+  .payment-story__now {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .payment-story__figure + .payment-story__figure {
+    border-top: none;
+    border-left: 1px solid var(--rule);
+  }
 }
 
 .stages {
@@ -180,14 +131,86 @@
   font-size: 0.875rem;
 }
 
+.payment-due > .row > .button--quiet,
+.stage-sent > .button--quiet {
+  margin-right: -12px;
+}
+
 .stage-facts {
   margin: 0;
   color: var(--muted);
   font-size: 0.875rem;
 }
 
-.stage-facts > span + span::before {
+.stage-facts > span:not(:last-child)::after {
   content: "・";
+}
+
+.stage-facts > span {
+  display: inline-block;
+}
+
+.stage-sum {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.stage-sum > li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stage-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stage-foot > .button:not(.button--quiet) {
+  flex: 1;
+}
+
+.stage-foot > .button--quiet:first-child {
+  margin-left: -12px;
+}
+
+.stage-foot > .item-menu {
+  margin: 0 -14px 0 auto;
+}
+
+.stage-tools {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+}
+
+.stage-tools > .stage-tools__tool {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  padding: 6px 2px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-control);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.stage-tools__tool > svg {
+  color: var(--primary);
+}
+
+.stage-sent {
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 .installment-fold .installment-fold__name {
@@ -209,7 +232,7 @@
   width: 8px;
   height: 8px;
   margin-right: 5px;
-  background: var(--tape);
+  background: var(--due);
   border-radius: 50%;
 }
 
@@ -233,7 +256,7 @@
   padding: 8px 12px 8px 14px;
   background: var(--surface);
   border: 1px solid var(--rule);
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
   border-radius: var(--radius-group);
   color: inherit;
   font-size: 0.9375rem;

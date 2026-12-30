@@ -2,22 +2,23 @@ import type { CrewCabinetLine, ShareCrewCabinets } from '../../api/types.ts'
 import { cabinetPending, cabinetsForTrade, cabinetTotals, isRequested } from '../../lib/cabinets.ts'
 import { groupBySpace, listDetail } from '../../lib/clientList.ts'
 import { formatDate } from '../../lib/format.ts'
+import { standingClass, type Standing } from '../../lib/crewStanding.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
+import CrewIcon from './CrewIcon.tsx'
+import { CabinetPicture, PicturedLine } from './ItemPictures.tsx'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/needs.css'
 
-type Standing = { meta: string; tone?: 'danger'; text: string }
-
 function standingOf({ confirmedAt, version, revising }: ShareCrewCabinets, own: CrewCabinetLine[], share: string): Standing {
   if (!confirmedAt) {
-    return { meta: '業主還沒確認', tone: 'danger', text: '業主還沒確認尺寸和材質，先不要下料。確認後，這裡會列出每一座櫃子。' }
+    return { meta: '業主還沒確認', tone: 'stop', text: '業主還沒確認尺寸和材質，先不要下料。確認後，這裡會列出每一座櫃子。' }
   }
   const confirmed = `業主 ${formatDate(confirmedAt)} 確認的第 ${version} 版`
   if (revising) {
-    return { meta: '設計師正在修改', tone: 'danger', text: `設計師正在修改，先不要下料。下面還是${confirmed}。` }
+    return { meta: '設計師正在修改', tone: 'revising', text: `設計師正在修改，先不要下料。下面還是${confirmed}。` }
   }
   const pending = own.filter(cabinetPending).length
-  return pending > 0 ? { meta: `業主已確認，${pending} 座待定`, tone: 'danger', text: `${confirmed}，標紅字的還沒定案，先不要下料` } : { meta: `業主已確認${share}`, text: confirmed }
+  return pending > 0 ? { meta: `業主已確認，${pending} 座待定`, tone: 'part', text: `${confirmed}，標紅字的還沒定案，先不要下料` } : { meta: `業主已確認${share}`, text: confirmed }
 }
 
 function pendingText(line: CrewCabinetLine): string {
@@ -34,9 +35,11 @@ function CabinetsBySpace({ lines }: { lines: CrewCabinetLine[] }) {
       <ul className="group">
         {group.lines.map((line) => (
           <li key={line.id} className="group__item">
-            <CabinetSpec cabinet={line} />
-            {line.note && <p className="muted pre-wrap">備註：{line.note}</p>}
-            {cabinetPending(line) && <p className="text-danger">{pendingText(line)}</p>}
+            <PicturedLine picture={<CabinetPicture cabinet={line} />}>
+              <CabinetSpec cabinet={line} />
+              {line.note && <p className="muted pre-wrap">備註：{line.note}</p>}
+              {cabinetPending(line) && <p className="text-danger">{pendingText(line)}</p>}
+            </PicturedLine>
           </li>
         ))}
       </ul>
@@ -66,8 +69,8 @@ function CrewCabinets({ cabinets, trade, changed }: { cabinets?: ShareCrewCabine
   const shared = unclear.length + others.length > 0
   const { meta, tone, text } = standingOf(cabinets, [...mine, ...unclear], shared ? `，你要做 ${mine.length} 座` : '')
   return (
-    <ShareFold id="crew-cabinets-title" title="櫃體" meta={meta} metaTone={tone} detail={listDetail(lines, changed)}>
-      <p className={tone ? 'text-danger' : 'muted'}>{text}</p>
+    <ShareFold icon={<CrewIcon shape="cabinets" />} id="crew-cabinets-title" title="櫃體" meta={meta} metaTone={tone} detail={listDetail(lines)} changed={changed}>
+      <p className={standingClass(tone)}>{text}</p>
       {lines.length > 0 && (
         <p>
           尺寸單位是公分，下料前請再到現場量過。{!shared && `合計：${cabinetTotals(lines)}`}

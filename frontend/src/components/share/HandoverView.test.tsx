@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Handover, HandoverItem } from '../../api/types.ts'
 import HandoverView from './HandoverView.tsx'
@@ -21,13 +21,43 @@ describe('HandoverView', () => {
     const handover: Handover = { items: [item(1, '大門鑰匙', '2026-12-19T02:00:00Z'), item(2, '遙控器', null)], signedAt: null, signedBy: '', signed: false }
     render(<HandoverView token="tok" handover={handover} onUpdated={onUpdated} />)
 
-    expect(screen.getByText('共 2 項，已確認收到 1 項')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '共 2 項，已收到 1 項' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '我確認都收到了' })).not.toBeInTheDocument()
+    expect(screen.getByText('都勾完，在這裡簽名')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('checkbox', { name: '遙控器 ×2' }))
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
     const [url, init] = fetchMock.mock.calls[0]
     expect(String(url)).toBe('/api/share/tok/handover-items/2/received')
     expect(JSON.parse(String(init?.body))).toEqual({ received: true, seen: [] })
+  })
+
+  it('takes a tap anywhere on the row, and keeps the photo a link of its own', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)))
+    const spare = { ...item(3, '備用壁磚', null), note: '放儲藏室', photoId: 9 }
+    render(<HandoverView token="tok" handover={{ items: [item(1, '大門鑰匙', null), spare], signedAt: null, signedBy: '', signed: false }} onUpdated={vi.fn()} />)
+    const row = within(screen.getAllByRole('listitem')[1])
+    expect(row.getByRole('checkbox', { name: '備用壁磚 ×2' })).toHaveAccessibleDescription('放儲藏室')
+    fireEvent.click(row.getByText('放儲藏室'))
+    expect(row.getByRole('checkbox')).toBeChecked()
+    expect(row.getByRole('img', { name: '備用壁磚 照片' }).closest('label')).toBeNull()
+    expect(document.querySelectorAll('.handover-picture')).toHaveLength(1)
+  })
+
+  it('brings the signature box into view after the last tick, not when it was already there', async () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse({ kind: 'handover' }))))
+    const open: Handover = { items: [item(1, '大門鑰匙', null)], signedAt: null, signedBy: '', signed: false }
+    const done: Handover = { ...open, items: [item(1, '大門鑰匙', '2026-12-19T02:00:00Z')] }
+    const { rerender, unmount } = render(<HandoverView token="tok" handover={open} onUpdated={() => rerender(<HandoverView token="tok" handover={done} onUpdated={vi.fn()} />)} />)
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(await screen.findByRole('button', { name: '我確認都收到了' })).toBeInTheDocument()
+    expect(scrolled).toHaveBeenCalled()
+    unmount()
+    scrolled.mockClear()
+    render(<HandoverView token="tok" handover={done} onUpdated={vi.fn()} />)
+    expect(scrolled).not.toHaveBeenCalled()
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 
   it('says what will be here before anything is listed', () => {
@@ -97,5 +127,11 @@ describe('HandoverView', () => {
     expect(screen.queryByRole('link', { name: '查看保固卡與保養須知' })).not.toBeInTheDocument()
     rerender(<HandoverView token="tok" handover={{ ...open, signedAt: '2026-12-19T02:00:00Z', signedBy: '王小姐' }} onUpdated={() => undefined} />)
     expect(screen.queryByRole('link', { name: '查看保固卡與保養須知' })).not.toBeInTheDocument()
+  })
+
+  it('says which retention is still to be paid once the client signed', () => {
+    const handover: Handover = { items: [item(1, '大門鑰匙', '2026-12-19T02:00:00Z')], signedAt: '2026-12-19T03:00:00Z', signedBy: '王小姐', signed: false }
+    render(<HandoverView token="tok" handover={handover} heldRetention={{ amount: 25000, months: 12, dueOn: '2027-12-19' }} onUpdated={vi.fn()} />)
+    expect(screen.getByText('保留款還沒付').closest('p')).toHaveTextContent('保留款還沒付2027/12/19 起再付NT$ 25,000')
   })
 })

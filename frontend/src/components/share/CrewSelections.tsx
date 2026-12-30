@@ -1,6 +1,7 @@
 import type { ShareCrewSelection } from '../../api/types.ts'
 import { crewSelectionsMeta, crewSwapHold, onHold } from '../../lib/crewSelections.ts'
 import PhotoLinks from '../PhotoLinks.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
 import { selectionTitle } from '../../lib/selectionDecisions.ts'
@@ -22,7 +23,7 @@ function CrewSelections({ token, selections }: { token: string; selections: Shar
   const anyHeld = selections.some(onHold)
   const showsSpecs = selections.some((selection) => !selection.waiting)
   return (
-    <ShareFold id="crew-selections-title" title="業主選定的材料" meta={crewSelectionsMeta(selections)} metaTone={anyHeld ? 'danger' : undefined}>
+    <ShareFold icon={<CrewIcon shape="selections" />} id="crew-selections-title" title="業主選定的材料" meta={crewSelectionsMeta(selections)} metaTone={anyHeld ? 'part' : undefined}>
       <ul className="group">
         {selections.map((selection, index) => {
           const title = selectionTitle(selection)

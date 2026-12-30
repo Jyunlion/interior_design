@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeLookback, makeLookbackTrade } from '../test/caseLookback.ts'
+import { finishedMargin } from './expenses.ts'
 import { gapParts, gapPercent, gapResult, lookbackGaps, lookbackStory, overQuoteTrades, quoteLineAt, refusalText, teachingTrades, tradeBar, tradeVerdict } from './caseLookback.ts'
 
 const plain = (texts: string[]) => texts.map((text) => text.replaceAll('\u00a0', ' '))
@@ -16,16 +17,32 @@ describe('一句話說這案賺多少', () => {
 
   it('整體有省，還是提醒多花的工種', () => {
     const saved = { ...wood, spent: 150000, gap: -50000 }
-    expect(plain(lookbackStory(makeLookback({ trades: [tiling, saved], gap: -14000 })).clauses)).toEqual(['最後賺 NT$ 174,000', '比報價時預估多 NT$ 14,000', '不過泥作多花了 NT$ 36,000'])
+    expect(plain(lookbackStory(makeLookback({ trades: [tiling, saved], quotedCost: 540000, gap: -14000 })).clauses)).toEqual(['最後賺 NT$ 174,000', '比報價時預估多 NT$ 14,000', '不過泥作多花了 NT$ 36,000'])
   })
 
-  it('有工種沒記支出時，不把少記的當成多賺', () => {
+  it('有工種沒記支出時標暫時，和支出頁算一樣的數字', () => {
     const painting = makeLookbackTrade({ trade: '油漆', state: 'unrecorded', quotedCost: 80000, spent: 0, gap: -80000 })
-    const lookback = makeLookback({ trades: [tiling, painting], gap: -44000, unrecordedCost: 80000 })
-    expect(plain(lookbackStory(lookback).clauses)[0]).toBe('照目前記的支出，賺 NT$ 174,000')
-    expect(plain(lookbackStory(lookback).clauses)[1]).toBe('和報價時預估的比，還看不出來')
-    expect(plain(lookbackGaps(lookback))).toEqual(['油漆有報價但沒記支出，補上後賺的會再少。'])
-    expect(plain(lookbackStory({ ...lookback, gap: 20000 }).clauses)[1]).toBe('比報價時預估至少少 NT$ 20,000')
+    const recorded = makeLookback({ trades: [tiling, wood, painting], gap: -54000, unrecordedCost: 80000 })
+    const lookback = { ...recorded, report: recorded.report && { ...recorded.report, finishedCost: 606000, unrecordedTrades: ['油漆'] } }
+    const onExpensesPage = finishedMargin(700000, { ...lookback.report, expenseTotal: lookback.spent })
+    expect(onExpensesPage).toMatchObject({ complete: false, margin: { amount: 94000 } })
+    const story = lookbackStory(lookback)
+    expect(plain(story.clauses)).toEqual(['暫時約賺 NT$ 94,000', '比報價時預估少 NT$ 106,000', '差最多的是泥作'])
+    expect(story.note).toBe('支出還沒記齊')
+    expect(plain(lookbackGaps(lookback))).toEqual(['油漆有報價但沒記支出，先照報價成本算。'])
+  })
+
+  it('談好的錢或材料費還沒記成支出時，也是暫時', () => {
+    const lookback = makeLookback({ trades: [tiling], gap: 36000 })
+    const report = { ...lookback.report!, finishedCost: 546000 }
+    expect(plain(lookbackStory({ ...lookback, report }).clauses)[0]).toBe('暫時約賺 NT$ 154,000')
+    expect(plain(lookbackStory({ ...lookback, report: { ...lookback.report!, atMost: true } }).clauses)[0]).toBe('暫時約賺 NT$ 174,000')
+    expect(plain(lookbackStory({ ...lookback, report: { ...report, revenue: 500000 } }).clauses)[0]).toBe('暫時約虧 NT$ 46,000')
+  })
+
+  it('記的不到一半時，不說比預估多賺', () => {
+    const thin = makeLookback({ trades: [{ ...wood, state: 'incomplete', spent: 80000, gap: -120000 }], quotedCost: 600000, gap: -74000, unrecordedCost: 120000 })
+    expect(plain(lookbackStory(thin).clauses)).toEqual(['暫時約賺 NT$ 174,000', '和報價時預估的比，還看不出來'])
   })
 
   it('支出太少就不下結論', () => {
@@ -43,7 +60,7 @@ describe('一句話說這案賺多少', () => {
 
   it('虧錢就說虧', () => {
     const lookback = makeLookback()
-    expect(plain(lookbackStory({ ...lookback, report: lookback.report && { ...lookback.report, profit: -5000 } }).clauses)[0]).toBe('最後虧 NT$ 5,000')
+    expect(plain(lookbackStory({ ...lookback, report: lookback.report && { ...lookback.report, revenue: 521000, profit: -5000 } }).clauses)[0]).toBe('最後虧 NT$ 5,000')
   })
 })
 

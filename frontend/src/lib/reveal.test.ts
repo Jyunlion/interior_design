@@ -1,7 +1,7 @@
 import { fireEvent } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stubScreenWidth } from '../test/wideScreen.ts'
-import { bringIntoView, glideTo, revealField, revealTabs, revealWhenSettled, scrollBehavior, tabsOutOfView } from './reveal.ts'
+import { bringIntoView, glideTo, revealField, revealTabs, revealWhenSettled, startAtTabs, scrollBehavior, tabsOutOfView } from './reveal.ts'
 
 function stubReducedMotion(reduced: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduced && query.includes('reduce') }))
@@ -78,9 +78,12 @@ describe('glideTo', () => {
   target.scrollIntoView = () => {
     top = 2000
   }
+  const screen = document.createElement('main')
 
   function startGlide() {
     top = 100
+    screen.append(target)
+    document.body.append(screen)
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout'] })
     stubReducedMotion(false)
     vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => top)
@@ -97,6 +100,7 @@ describe('glideTo', () => {
   }
 
   afterEach(() => {
+    screen.remove()
     vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
@@ -114,6 +118,21 @@ describe('glideTo', () => {
     top = 1100
     vi.advanceTimersByTime(500)
     expect(top).toBe(1100)
+  })
+
+  it('stops when its page is gone, so a page that starts at its top stays there', () => {
+    startGlide()
+    const placed = top
+    screen.remove()
+    vi.advanceTimersByTime(500)
+    expect(top).toBe(placed)
+  })
+
+  it('still gets there when only the revealed block is drawn again', () => {
+    startGlide()
+    target.remove()
+    vi.advanceTimersByTime(500)
+    expect(top).toBe(2000)
   })
 
   it('gives way to anything else that scrolls the page', () => {
@@ -235,6 +254,31 @@ describe('revealTabs', () => {
     fireEvent.pointerDown(document.body)
     revealTabs(anchor)
     expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' })
+  })
+})
+
+describe('startAtTabs', () => {
+  it('jumps to the tab bar at once and lets nothing that loads later push the page along until a touch', () => {
+    stubReducedMotion(false)
+    fireEvent.pointerDown(document.body)
+    const anchor = document.createElement('div')
+    const scroll = vi.fn()
+    anchor.scrollIntoView = scroll
+    let top = -400
+    anchor.getBoundingClientRect = () => ({ top }) as DOMRect
+    const pushed = () => document.documentElement.style.getPropertyValue('overflow-anchor')
+
+    startAtTabs(anchor)
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'start', behavior: 'auto' })
+    expect(pushed()).toBe('none')
+    fireEvent.touchStart(document.body)
+    expect(pushed()).toBe('')
+
+    top = 120
+    startAtTabs(anchor)
+    expect(scroll).toHaveBeenCalledOnce()
+    fireEvent.wheel(document.body)
+    vi.unstubAllGlobals()
   })
 })
 

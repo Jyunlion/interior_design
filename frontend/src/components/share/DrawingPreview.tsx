@@ -2,6 +2,7 @@ import { thumbOf } from '../../api/plans.ts'
 import { previewTypes } from '../../lib/crewDrawings.ts'
 import { shareProgressDocumentUrl } from '../../api/shareUrls.ts'
 import { thumbUrl } from '../../api/fileUrls.ts'
+import '../../styles/drawing-thumb.css'
 
 type Props = { token: string; documentId: number; contentType: string; preview?: string; className: string }
 

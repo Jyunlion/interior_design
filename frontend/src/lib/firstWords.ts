@@ -4,7 +4,7 @@ import { knownSpaces, needFrom, notListed, placed, sentences } from './needSugge
 import { reasonStart, usualPriority } from './needs.ts'
 
 const surveyHeading = '新客需求調查'
-const surveyLine = /^(?:預算|屋況|坪數|希望完工|空間需求|同住成員|寵物|下廚|收納習慣|保留或沿用|喜歡的風格|不喜歡的風格|風格補充)：/
+const surveyLine = /^(?:預算|屋況|坪數|希望完工|想要的空間|空間需求|同住成員|寵物|下廚|收納習慣|保留或沿用|喜歡的風格|不喜歡的風格|風格補充)：/
 const bullet = /^(?:[-*•・‧]|\d+[.)、）](?!\d)|[（(]\d+[)）])\s*/
 const betweenClauses = /(?<!\d)[，,]|[，,](?!\d)/
 const goesWithBefore = /^(?:但|可是|不過|所以|而且|才|就|如果|讓|給|可以|這樣|方便|以後)/

@@ -12,6 +12,7 @@ import CaseCrewIssues from './CaseCrewIssues.tsx'
 import CaseHandover from './CaseHandover.tsx'
 import CaseMaterialOrders from './CaseMaterialOrders.tsx'
 import CaseRepairs from './CaseRepairs.tsx'
+import ExpensesTab from './ExpensesTab.tsx'
 import MeetingsTab from './MeetingsTab.tsx'
 import PaymentsTab from './PaymentsTab.tsx'
 import SelectionsToOrder from './SelectionsToOrder.tsx'
@@ -152,13 +153,14 @@ describe('a list asked for before an edit that arrives after it', () => {
     show(<CaseRepairs caseData={caseData} onChanged={nothing} />)
     const mark = () => screen.getAllByRole('button', { name: '標記已處理' })
     await screen.findByText('房間1')
+    expect(screen.getAllByText('還沒處理')).toHaveLength(2)
     const arrive = server.delayNext(list)
     fireEvent.click(mark()[0])
     await waitFor(() => expect(server.sent('GET', '/cases/7/repairs')).toHaveLength(2))
     fireEvent.click(mark()[1])
-    expect(await screen.findAllByRole('button', { name: '改回處理中' })).toHaveLength(2)
+    expect(await screen.findAllByRole('button', { name: '改回還沒處理' })).toHaveLength(2)
     await arriveLate(arrive)
-    expect(screen.getAllByRole('button', { name: '改回處理中' })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: '改回還沒處理' })).toHaveLength(2)
   })
 })
 
@@ -255,5 +257,33 @@ describe('a change shown without asking for the list again', () => {
     await waitFor(() => expect(screen.queryByText('（1 筆待核對）')).toBeNull())
     await arriveLate(arrive)
     expect(screen.queryByText('（1 筆待核對）')).toBeNull()
+  })
+
+  it('adds a crew claim to the expense total as soon as it is recorded', async () => {
+    const claim = { id: 4, caseId: 7, crewAssignmentId: 9, trade: '水電', crewName: '阿明', amount: 36000, description: '第一期', claimant: '阿明', status: 'pending', returnReason: '', expenseId: null, expensePaid: false, createdAt: '2026-12-13T02:00:00Z', resolvedAt: null, photoIds: [], resubmitted: false, resubmittedFrom: null }
+    const expenses: object[] = []
+    heldServer({
+      'GET /cases/7/crew-claims': { body: [claim] },
+      'GET /cases/7/expenses': () => ({ body: [...expenses] }),
+      'GET /cases/7/profit': { body: null },
+      'GET /studio': { body: completeStudio },
+      'GET /crew-contacts': { body: [] },
+      'POST /crew-claims/4/record': () => {
+        expenses.push({ id: 12, caseId: 7, spentOn: '2026-12-29', payee: '阿明', trade: '水電', amount: 36000, note: '第一期', paid: false, paidOn: '', photoIds: [], reimbursable: false })
+        return { body: { ...claim, status: 'recorded', expenseId: 12, expenseAmount: 36000 } }
+      },
+      'POST /schedule/9/link': { body: { token: 'crewtoken' } },
+    })
+    show(
+      <>
+        <CaseCrewClaims caseId={7} />
+        <ExpensesTab caseData={caseData} onChanged={nothing} />
+      </>,
+    )
+    const total = () => screen.getByText('支出合計').closest('div')
+    await waitFor(() => expect(total()).toHaveTextContent('NT$ 0'))
+    fireEvent.click(await screen.findByRole('button', { name: '記成支出' }))
+    fireEvent.submit(screen.getByRole('form', { name: '記成支出' }))
+    await waitFor(() => expect(total()).toHaveTextContent('NT$ 36,000'))
   })
 })

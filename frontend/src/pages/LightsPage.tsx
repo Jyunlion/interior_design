@@ -4,12 +4,13 @@ import type { Light, LightInput, LightLine, LightList } from '../api/types.ts'
 import ClientListPage, { type RunChange } from '../components/ClientListPage.tsx'
 import LightComposer from '../components/LightComposer.tsx'
 import LightRow from '../components/LightRow.tsx'
-import LightSpaceNote from '../components/LightSpaceNote.tsx'
+import LightSpaceNote, { BrightnessHelp } from '../components/LightSpaceNote.tsx'
 import LightSpec from '../components/LightSpec.tsx'
 import LightWiringFixes from '../components/LightWiringFixes.tsx'
 import LightVersion from '../components/LightVersion.tsx'
 import ListCopy from '../components/ListCopy.tsx'
 import ListQuoteCard from '../components/ListQuoteCard.tsx'
+import { LightTotals } from '../components/share/EquipmentSymbols.tsx'
 import { useListCrews } from '../components/useListCrews.ts'
 import { spaceOf } from '../lib/brightness.ts'
 import { waitsForChange } from '../lib/clientList.ts'
@@ -62,7 +63,7 @@ function LightsPage() {
       backTo={(id) => listBackPath(params, id)}
       calls={lightsApi}
       itemsOf={(list) => list.lights}
-      summary={lightsTotalText}
+      summary={(lights) => lightsTotalText(lights) && <LightTotals lines={lights} />}
       gaps={lightGaps}
       countOf={lightAmountText}
       shared={sharedLightSpecs}
@@ -103,6 +104,7 @@ function LightsPage() {
       crew={{ news: crewNews, redo: '要改的話要請他回來補做。', held }}
       quote={(list) => <ListQuoteCard list={lightQuote} caseId={caseId} listed={lightsForQuote(list.lights)} />}
       spaceNote={(space, list) => <LightSpaceNote caseId={caseId} space={space} list={list} />}
+      footnote={(list) => <BrightnessHelp list={list} />}
       extraNotices={(list, run) => wiringNotice(caseId, list, run)}
     />
   )

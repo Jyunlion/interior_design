@@ -21,6 +21,7 @@ import { everyInspiration, filterInspirations, newestFirst, type InspirationFilt
 import { useTileGrid } from '../lib/tileGrid.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { useWideScreen } from '../lib/useWideScreen.ts'
+import '../styles/library-bar.css'
 import '../styles/library-desk.css'
 
 type PageState = { notice?: string; added?: number[]; opened?: boolean } | null
@@ -109,8 +110,8 @@ function InspirationsPage() {
     navigate(newInspirationsPath)
   }
 
-  const addPhotos = (look: string) => (
-    <label className={`button button--primary ${look}`}>
+  const addPhotos = (
+    <label className={`button button--primary inspirations__add${wide && photos.length > 0 ? ' button--small' : ''}`}>
       ＋ 加照片
       <input className="visually-hidden" type="file" accept="image/*" multiple onChange={choose} />
     </label>
@@ -138,14 +139,14 @@ function InspirationsPage() {
                   <button type="button" className="button button--quiet button--small" onClick={startSelecting}>
                     選取
                   </button>
-                  {wide && addPhotos('button--small inspirations__add-here')}
+                  {wide && addPhotos}
                 </div>
               )}
             </div>
             {matching.length === 0 ? <p className="empty">沒有符合的照片。</p> : <InspirationBoard photos={matching} selected={selected ?? undefined} current={opened?.id} ref={board} onTap={selected ? toggle : show} />}
           </>
         )}
-        {library.value && photos.length === 0 && <EmptySketch title="還沒有照片"><SketchTiles tiles={sampleTiles} /></EmptySketch>}
+        {library.value && photos.length === 0 && <EmptySketch title="還沒有照片" action={addPhotos}><SketchTiles tiles={sampleTiles} /></EmptySketch>}
       </div>
       <div className="desk__side">
         {opened && (
@@ -177,7 +178,7 @@ function InspirationsPage() {
         </ActionBar>
       ) : (
         <>
-          {!(wide && photos.length > 0) && addPhotos('inspirations__add')}
+          {!wide && photos.length > 0 && <div className="library-bar">{addPhotos}</div>}
           <AppNav />
         </>
       )}

@@ -113,6 +113,7 @@ export type CaseSummary = {
   crewPricesBack?: number
   crewPricesOpenIn?: number
   workOrdersQuestioned?: number[]
+  crewPayUnset?: number[]
   addedAfterDone?: AddedWork[]
   profitDrop?: ProfitDrop
   stillDesigning?: boolean
@@ -120,6 +121,8 @@ export type CaseSummary = {
   openAgreementQuestions?: number
   openContractQuestions?: number
   openSelectionQuestions?: number
+  openDrawingQuestions?: number
+  openMeetingQuestions?: number
   depositsOutstanding?: number
   overdueDeposits?: number
   depositsMissingRefundDate?: number
@@ -169,6 +172,7 @@ export type CaseSummary = {
   changeDrafts?: number[]
   outdatedCreditQuotes?: number[]
   crewResultsToTell?: number[]
+  changeOrdersToShift?: number[]
   selectionsToRedo?: number
   selectionsToPrice?: number
   selectionPrices?: { id: number; owed: number }[]
@@ -472,7 +476,13 @@ export type ChangeOrder = {
   remindCount?: number
   billing?: ChangeOrderBilling
   parked?: boolean
+  crewAsked?: CrewCost
+  shift?: ChangeOrderShift
 }
+
+export type ChangeOrderShift = CrewDates & { visitId: number; caseName: string; orderIds: number[]; extraDays: number }
+
+export type CrewCost = { trade: string; amount: number; unit: string; quantityMilli: number }
 
 export type ChangeOrderInput = {
   title: string
@@ -979,6 +989,7 @@ export type PeerCase = {
   schedule: CrewAssignment[]
   documents: CaseDocument[]
   meetings: MeetingNote[]
+  finishedMargin?: { cost: number; costsIncomplete: boolean }
 }
 
 export type ClientTodoKind = 'quote' | 'change_order' | 'payment' | 'design_fee' | 'advance' | 'selections' | 'meeting' | 'acceptance' | 'settlement' | 'drawing' | 'task' | 'client_item' | 'feedback' | 'handover' | 'proposal' | 'design_agreement' | 'construction_contract' | 'needs' | 'outlets' | 'cabinets' | 'lights' | 'doors' | 'aircons' | 'item_sizes'
@@ -1057,6 +1068,7 @@ export type ShareView = {
     selections: Selection[]
     finishChanges: FinishChange[]
     canRepair: boolean
+    rooms?: string[]
     repairs: RepairRequest[]
     canRequest: boolean
     requests: ClientRequest[]
@@ -1136,6 +1148,7 @@ export type ShareView = {
   contract?: { quoteTotal: number; otherApprovedChange: number }
   settlement?: SettlementRecord
   settlementTransfer?: SettlementTransfer
+  heldRetention?: HeldRetention
   punch?: SharePunch
   drawingApproval?: DrawingApprovalView
 }
@@ -1183,6 +1196,7 @@ export type ShareCrew = {
   claims?: ShareCrewClaim[]
   statementLink?: string
   pay?: ShareCrewPay | null
+  awaitsPay?: boolean
   labor?: ShareCrewLabor | null
   handoff?: CrewOwnHandoff | null
   previousHandoffs?: ShareCrewHandoff[]
@@ -1448,7 +1462,12 @@ export type CrewAssignmentInput = {
   photoList?: string[]
   standards?: string[]
   sameCrew?: boolean
+  extras?: CrewExtraInPay[]
 }
+
+export type CrewExtraInPay = { issueId: number; included: boolean }
+
+export type CrewExtraAsk = CrewExtraInPay & { description: string; amount: number; state: 'pending' | 'approved' }
 
 export type WorkStandardListInput = {
   trade: string
@@ -1572,6 +1591,7 @@ export type CrewContactDetail = {
 }
 
 export type CrewAssignment = CrewAssignmentInput & {
+  extraAsks?: CrewExtraAsk[]
   takeOver?: CrewTakeOver
   leaves?: VisitLeave[]
   phoneAgreements?: PhoneAgreement[]
@@ -2094,7 +2114,7 @@ export type ClientRequest = {
   createdAt: string
   resolvedAt: string | null
   photoIds: number[]
-  sourceKind?: 'quote' | 'design_agreement' | 'construction_contract' | 'selections' | 'needs' | 'outlets' | 'lights' | 'cabinets' | 'doors' | 'aircons'
+  sourceKind?: 'quote' | 'design_agreement' | 'construction_contract' | 'selections' | 'drawing_approval' | 'meeting' | 'needs' | 'outlets' | 'lights' | 'cabinets' | 'doors' | 'aircons'
   sourceId?: number
   sourceToken?: string
 }
@@ -2135,6 +2155,19 @@ export type Settlement = {
   advanceBalance?: number
 }
 
+export type SettlementReceived = { name: string; amount: number; paidOn: string; receiptNo?: string }
+
+export type SettlementPaid = {
+  payments: SettlementReceived[]
+  total: number
+  due: number
+  retentionHeld?: number
+  designDue?: number
+  advanceDue?: number
+}
+
+export type HeldRetention = { amount: number; months: number; dueOn?: string }
+
 export type SettlementRecord = {
   id: number
   caseId: number
@@ -2151,6 +2184,7 @@ export type SettlementRecord = {
   remindCount?: number
   refunds?: ClientRefund[]
   refundedTotal?: number
+  paid?: SettlementPaid
 }
 
 export type SettlementOverview = {
@@ -2162,6 +2196,7 @@ export type SettlementOverview = {
   refundedTotal?: number
   refundable?: number
   invoiceNumbers?: string[]
+  uncovered?: number
 }
 
 export type ClientRefundMethod = 'transfer' | 'cash' | 'other'
@@ -2660,13 +2695,14 @@ export type ShareCrewIssue = {
   photoIds: number[]
   extraPay?: CrewIssuePay
   fixTrade?: string
+  extraAmount?: number
 }
 
 export type CrewIssueStatus = 'open' | 'handled' | 'dismissed' | 'withdrawn'
 
-export type CrewIssuePayOffer = { agreedPay: number; added: number }
+export type CrewIssuePayOffer = { agreedPay: number; added: number; included?: number }
 
-export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay' | 'fixTrade'> & {
+export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay' | 'fixTrade' | 'extraAmount'> & {
   caseId: number
   crewAssignmentId: number
   trade: string
@@ -2680,6 +2716,9 @@ export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay' | 'fixTrade
   changeOrderParked?: boolean
   resultUntold?: boolean
   payOffer?: CrewIssuePayOffer
+  asksExtra?: boolean
+  extraTotal?: number
+  extraDeclined?: boolean
   takenOverFrom?: string
   fix?: CrewIssueFix
   fixers?: CrewFixer[]
@@ -2692,6 +2731,7 @@ export type CrewIssueInput = {
   description: string
   waiting: boolean
   photoIds: number[]
+  extraAmount?: number
 }
 
 export type CrewIssueReplyInput = {
@@ -2827,6 +2867,7 @@ export type ClientIntakeAnswers = {
   phone: string
   address: string
   areaPing: number
+  areaText?: string
   budget: number
   budgetText?: string
   houseType: IntakeHouseType
@@ -2836,6 +2877,7 @@ export type ClientIntakeAnswers = {
 }
 
 export type IntakeLifestyle = {
+  rooms?: string[]
   adults: number
   children: number
   elders: number
@@ -3037,13 +3079,13 @@ export type SelectionsReminder = { lastRemindedAt: string | null; remindCount: n
 
 export type CrewLastPay = { amount: number; trade: string; caseId: number; caseName: string; startsOn: string; perDay?: boolean; fromPriceQuote?: boolean }
 
-export type MilestoneSplitBase = { total: number; basis: '' | 'quote' | 'contract'; signedVersion?: number }
+export type MilestoneSplitBase = { total: number; basis: '' | 'quote' | 'contract'; signedVersion?: number; finalPayment?: number }
 
 export type ChangeOrderBillingPeriod = { number: number; name: string }
 
 export type ChangeOrderBilling = { merged: boolean; newPeriod?: boolean; periods: ChangeOrderBillingPeriod[]; overpaid?: number }
 
-export type CrewAgreedPayInput = { agreedPay: number | null; dayRate?: number | null }
+export type CrewAgreedPayInput = { agreedPay: number | null; dayRate?: number | null; extras?: CrewExtraInPay[] }
 
 export type ClientTodoDoneInput = { name: string; reply: string; photoIds: number[] }
 
@@ -3071,6 +3113,8 @@ export type ReportAcceptedCase = {
   estimatedCost: number
   missingCostItems: number
   expenseTotal: number
+  finishedCost?: number
+  costsIncomplete?: boolean
 }
 
 export type ClientDoneTask = { id: number; title: string; doneOn: string; photoIds: number[]; acked: boolean; ackNote: string }
@@ -3167,7 +3211,7 @@ export type ShareBeforeAfterPair = { id: number; space: string; beforePhotoId: n
 
 export type AnnualMonth = { month: string; received: number; spent: number; net: number; advanceIn: number; advanceOut: number; studioCosts?: number; afterStudioCosts?: number }
 
-export type AnnualCase = { caseId: number; caseName: string; contractTotal: number; received: number; spent: number; net: number }
+export type AnnualCase = { caseId: number; caseName: string; contractTotal: number; received: number; spent: number; net: number; accepted?: boolean; costsIncomplete?: boolean }
 
 export type AnnualSummary = {
   year: string
@@ -3363,6 +3407,7 @@ export type CaseHandover = Handover & {
   openedAt: string | null
   lastRemindedAt: string | null
   remindCount: number
+  heldRetention?: HeldRetention
 }
 
 
@@ -4136,6 +4181,7 @@ export type SurfaceChoice = {
   trade: string
   options: number
   status: 'waiting' | 'rejected' | 'unsigned' | 'confirmed'
+  photoId?: number
 }
 
 export type SurfaceSchedule = { rooms: Measurement[]; choices: SurfaceChoice[]; finishes: SurfaceFinish[] }
@@ -4435,7 +4481,7 @@ export type FirstMeetingApplyInput = FirstMeetingFields & { needs: NeedInput[] }
 
 export type FirstMeetingQuestion = { id: number; text: string; retired: boolean }
 
-export type FirstMeetingIntake = { budget: number; budgetText: string; houseType: string; finishBy: string; spaces: string; lifestyle: IntakeLifestyle }
+export type FirstMeetingIntake = { budget: number; budgetText: string; areaText?: string; houseType: string; finishBy: string; spaces: string; lifestyle: IntakeLifestyle }
 
 export type FirstMeeting = {
   case: FirstMeetingFields & { name: string; siteRules: string }
@@ -4642,6 +4688,7 @@ export type CrewShiftInput = {
   finishReason: string
   reason: string
   visit: CrewAssignmentInput | null
+  changeOrderIds?: number[]
 }
 
 export type CrewShiftUndoInput = { key: string }
@@ -5089,6 +5136,7 @@ export type UndecidedMaterial = {
   trade: string
   crewStartsOn: string
   decideBy: string
+  orderBy?: string
   placement?: PlacementKind
   redo: boolean
   due: boolean
@@ -5181,7 +5229,7 @@ export type VisitAnswerInput = { answer: VisitAnswer; startsOn: string; note: st
 
 export type VisitAskState = 'open' | 'chosen' | 'filled' | 'changed' | 'off' | 'over'
 
-export type VisitAskSheet = CrewDates & VisitReply & { state: VisitAskState; trade: string; crewName: string; location: string; laterDays?: string[] }
+export type VisitAskSheet = CrewDates & VisitReply & { state: VisitAskState; trade: string; crewName: string; location: string; laterDays?: string[]; bookedDays?: string[] }
 
 export type StandInAnswer = CrewDates & { assignmentId: number; trade: string; crewName: string; answer: VisitAnswer; answerStartsOn?: string }
 
@@ -5748,7 +5796,7 @@ export type NeighborNoticeInput = NeighborNoticeWords & { noise: NeighborNoticeN
 export type NeighborNoticeGivenInput = { key: string; kept: boolean }
 export type NoticeGap = 'schedule' | 'over' | 'hours' | 'hoursPrivate' | 'contact'
 export type NoticeChange = 'period' | 'hours' | 'noisy'
-export type NoisyTrade = { key: string; trade: string; workDays: number; on: boolean; days: number; ranges: { from: string; to: string }[] }
+export type NoisyTrade = { key: string; trade: string; workDays: number; on: boolean; days: number; ranges: { from: string; to: string }[]; dates: string[] }
 export type NeighborNotice = {
   key: string
   ended: boolean
@@ -5846,7 +5894,7 @@ export type YearGoalInput = { amount: number }
 
 export type YearCaseUnsure = 'few_expenses' | 'no_costs' | 'no_finish' | 'no_acceptance' | 'no_quote'
 
-export type YearCase = { caseId: number; caseName: string; completed: boolean; on: string; profit: number; atMost: boolean; unsure?: YearCaseUnsure }
+export type YearCase = { caseId: number; caseName: string; completed: boolean; on: string; profit: number; atMost: boolean; costsIncomplete?: boolean; unsure?: YearCaseUnsure }
 
 export type YearGoal = {
   year: string
@@ -5868,7 +5916,7 @@ export type YearGoal = {
   usualFrom?: UsualCaseSource[]
 }
 
-export type UsualCaseSource = { caseId: number; caseName: string; acceptedOn: string; completed: boolean; earned: number; designFees: number; atMost: boolean }
+export type UsualCaseSource = { caseId: number; caseName: string; acceptedOn: string; completed: boolean; earned: number; designFees: number; atMost: boolean; costsIncomplete?: boolean }
 
 export type SiteLeave = { by: string; at: string; last: boolean }
 

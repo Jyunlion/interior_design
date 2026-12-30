@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -167,6 +168,47 @@ func TestOnlyKnownClosedLinksShowTheStudio(t *testing.T) {
 	tc.do(http.MethodDelete, "/api/share-links/"+link.Token, nil, http.StatusNoContent, nil)
 	if _, closed, _ := tc.closedLink(link.Token); closed.Studio == nil || closed.Message != unknownLinkMessage {
 		t.Fatalf("revoked progress = %+v", closed)
+	}
+}
+
+func TestIntakeAreaRangeIsNeverStoredAsAnExactArea(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	intake := tc.newIntake("王小姐", "")
+	answers := intakeAnswers()
+	answers.AreaPing, answers.AreaText = 0, " 20-30 坪 "
+	answers.Budget, answers.BudgetText = 0, "300 萬以上"
+	answers.Lifestyle.Rooms = []string{"master", "closet"}
+	submit := "/api/share/" + intake.Token + "/intake"
+	var view clientIntakeView
+	tc.anonymous().do(http.MethodPut, submit, answers, http.StatusOK, &view)
+	if view.Intake.AreaPing != 0 || view.Intake.AreaText != "20-30 坪" || !slices.Equal(view.Intake.Lifestyle.Rooms, []string{"master", "closet"}) {
+		t.Fatalf("intake = %+v", view.Intake)
+	}
+	answers.AreaText = strings.Repeat("坪", 41)
+	tc.anonymous().do(http.MethodPut, submit, answers, http.StatusBadRequest, nil)
+	answers.AreaText, answers.Lifestyle.Rooms = "", []string{"garage"}
+	tc.anonymous().do(http.MethodPut, submit, answers, http.StatusBadRequest, nil)
+
+	var created store.CaseWithSummary
+	tc.do(http.MethodPost, fmt.Sprintf("/api/client-intakes/%d/case", intake.ID), map[string]any{"name": "王宅"}, http.StatusCreated, &created)
+	var meeting store.FirstMeeting
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/first-meeting", created.ID), nil, http.StatusOK, &meeting)
+	if created.AreaPing != 0 || meeting.Intake == nil || meeting.Intake.AreaText != "20-30 坪" || !slices.Equal(meeting.Intake.Lifestyle.Rooms, []string{"master", "closet"}) {
+		t.Fatalf("first meeting intake = %+v, case area %v", meeting.Intake, created.AreaPing)
+	}
+	var list store.NeedList
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/needs", created.ID), nil, http.StatusOK, &list)
+	if !slices.Equal(list.Intake.Lifestyle.Rooms, []string{"master", "closet"}) {
+		t.Fatalf("needs intake = %+v", list.Intake)
+	}
+	titles := []string{}
+	for _, line := range tc.agenda(created.ID).Lines {
+		titles = append(titles, line.Title)
+	}
+	if joined := strings.Join(titles, "|"); !strings.Contains(joined, "預算（問卷寫「300 萬以上」）") || !strings.Contains(joined, "想要的空間：主臥、更衣室、三房兩廳") {
+		t.Fatalf("agenda = %s", joined)
 	}
 }
 

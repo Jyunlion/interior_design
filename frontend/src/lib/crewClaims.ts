@@ -5,7 +5,6 @@ import { monthDay } from './dateText.ts'
 import { formatMoney, parseMoney } from './format.ts'
 import { toCrew } from './myWords.ts'
 import { countedPay } from './payBalance.ts'
-import { claimStatusBadge, claimStatusLabel } from './crewClaimStatus.ts'
 
 export const maxClaimAmount = 99_999_999
 export const maxClaimDescription = 200
@@ -22,13 +21,6 @@ export function pendingClaimCount(claims: { status: ShareCrewClaimStatus }[]): n
 
 export function claimPayee(claim: Pick<CrewClaim, 'crewName' | 'claimant'>): string {
   return claim.crewName.trim() || claim.claimant
-}
-
-export function statementClaimStatus(claim: { status: ShareCrewClaimStatus; resubmitted: boolean }): { label: string; badge: string } {
-  if (claim.status === 'returned' && claim.resubmitted) {
-    return { label: '已重送', badge: 'sent' }
-  }
-  return { label: claimStatusLabel(claim.status), badge: claimStatusBadge(claim.status) }
 }
 
 type BatchClaim = Pick<CrewContactClaim, 'caseName' | 'trade' | 'amount' | 'description'>
@@ -86,7 +78,7 @@ export function crewClaimsSummary(claims: { status: ShareCrewClaimStatus; resubm
   const returned = openReturnedClaims(claims).length
   const count = (status: ShareCrewClaimStatus) => claims.filter((claim) => claim.status === status).length
   const parts = [
-    returned > 0 ? `${returned} 筆被退回，請看原因` : '',
+    returned > 0 ? `${returned} 筆被退回` : '',
     claimable > 0 ? `還可請 ${formatMoney(claimable)}` : '',
     count('pending') > 0 ? `${count('pending')} 筆待核對` : '',
     unpaid > 0 ? `等付款 ${formatMoney(unpaid)}` : count('recorded') > 0 ? `已記帳 ${count('recorded')} 筆` : '',

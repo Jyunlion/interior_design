@@ -104,12 +104,16 @@ function clientRequestAlerts(summary: CaseSummary): CaseAlert[] {
   const onAgreement = summary.openAgreementQuestions ?? 0
   const onContract = summary.openContractQuestions ?? 0
   const onSelections = summary.openSelectionQuestions ?? 0
+  const onDrawings = summary.openDrawingQuestions ?? 0
+  const onMeetings = summary.openMeetingQuestions ?? 0
   const asked: [string, number, CaseTabTarget, string?][] = [
     ['業主對報價單的提問', onQuote, 'quotes'],
     ['業主對設計委託單的提問', onAgreement, 'design-agreement'],
     ['業主對工程合約書的提問', onContract, 'quotes', 'contract'],
+    ['業主對圖面的提問', onDrawings, 'documents'],
+    ['業主對會議紀錄的提問', onMeetings, 'meetings'],
     ['業主對選材的提問', onSelections, 'selections'],
-    ['業主提問或調整', Math.max(0, (summary.openClientRequests ?? 0) - onQuote - onAgreement - onContract - onSelections), 'changes'],
+    ['業主提問或調整', Math.max(0, (summary.openClientRequests ?? 0) - onQuote - onAgreement - onContract - onSelections - onDrawings - onMeetings), 'changes'],
   ]
   return asked
     .filter(([, count]) => count > 0)
@@ -120,7 +124,7 @@ function transferReportsAlert({ id, summary }: Case): CaseAlert[] {
   const transfers = summary.pendingTransferReports ?? 0
   return onlyWhen(transfers, () => ({
     key: 'transfers',
-    title: `業主已回報匯款，待確認${transfers > 1 ? `（${transfers} 筆）` : ''}`,
+    title: `業主已回報匯款，等你確認${transfers > 1 ? `（${transfers} 筆）` : ''}`,
     opens: pathTarget(id, transferReportPath({ id, summary })),
     like: 'transferReports',
   }))
@@ -384,6 +388,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   selectionsToRedo: countedAlert('selectionsToRedo'),
   selectionsToPrice: countedAlert('selectionsToPrice'),
   changeDrafts: countedAlert('changeDrafts'),
+  changeShifts: countedAlert('changeShifts'),
   quoteCredit: countedAlert('quoteCredit'),
   designSteps: designStepAlerts,
   leads: { notOnCasePage: '洽談多久沒動是整份名單的提醒，案件裡沒有對應要做的事' },
@@ -395,6 +400,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   workOrders: countedAlert('workOrders', { timing: '等你回覆' }),
   addedWork: countedAlert('addedWork'),
   crewDone: countedAlert('crewDone'),
+  crewPayUnset: countedAlert('crewPayUnset'),
   unpaidLabor: unpaidLaborAlert,
   clientReplies: clientReplyAlerts,
   samplesDue: { notOnCasePage: '樣品按廠商還，一家可能有好幾案的，到「借來的樣品」一次處理' },

@@ -1,0 +1,105 @@
+.material-timeline {
+  --steps: 3;
+  --today: 0%;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--steps), minmax(0, 5.5rem));
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 4px;
+  padding-top: 24px;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.material-timeline::before {
+  position: absolute;
+  top: 32px;
+  right: 0;
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--muted) var(--today), var(--rule) var(--today));
+  content: '';
+}
+
+.material-timeline__today {
+  position: absolute;
+  top: 0;
+  left: var(--today);
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 16px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.material-timeline__today::after {
+  position: absolute;
+  top: 16px;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 22px;
+  background: var(--ink);
+  content: '';
+}
+
+.material-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.material-step__dot {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-bottom: 2px;
+  border: 3px solid var(--primary);
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.material-step--done > .material-step__dot {
+  background: var(--primary);
+  color: #fff;
+}
+
+.material-step--open > .material-step__dot {
+  border: 2px solid var(--muted);
+}
+
+.material-step--late > .material-step__dot {
+  width: 24px;
+  height: 24px;
+  margin: -2px 0 0;
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.875rem;
+}
+
+.material-step__name {
+  color: var(--muted);
+}
+
+.material-step--late > :is(strong, .material-step__late) {
+  color: var(--danger);
+}
+
+.material-step__late {
+  font-weight: 700;
+}

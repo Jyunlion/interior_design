@@ -4,7 +4,6 @@ import {
   commonKelvins,
   commonWatts,
   isStripKind,
-  kelvinText,
   kelvinTone,
   lightDetails,
   lightKinds,
@@ -20,7 +19,9 @@ import {
 } from '../lib/lights.ts'
 import CountStepper from './CountStepper.tsx'
 import SizeQuestions from './SizeQuestions.tsx'
+import SpecPart from './SpecPart.tsx'
 import { Chip, KindPicker, TextField } from './SpecPickers.tsx'
+import { KelvinSwatch, LightSymbol } from './share/EquipmentSymbols.tsx'
 import { useCmFields } from './useCmFields.ts'
 import '../styles/lights.css'
 
@@ -75,7 +76,7 @@ function KelvinPicker({ value, onChange }: { value: number | null; onChange: (ke
       <div className="light-kelvins" role="group" aria-labelledby={titleId}>
         {listed.map((kelvin) => (
           <Chip key={kelvin} active={value === kelvin} onPick={() => onChange(kelvin)}>
-            {kelvinText(kelvin)}
+            <KelvinSwatch kelvin={kelvin} />
           </Chip>
         ))}
         <Chip active={value === null} label="色溫未定" onPick={() => onChange(null)}>
@@ -90,14 +91,20 @@ function LightFields({ value, purposeRef, onChange }: Props) {
   const [detailed] = useState(lightDetails(value).length > 0)
   return (
     <>
-      <KindPicker title="種類" kinds={lightKinds.map(({ kind }) => kind)} value={value.kind} max={maxLightKind} placeholder="例：落地燈、感應燈" onChange={(kind) => onChange(withKind(value, kind))} />
+      <KindPicker title="種類" kinds={lightKinds.map(({ kind }) => kind)} value={value.kind} max={maxLightKind} placeholder="例：落地燈、感應燈" symbolOf={(kind) => <LightSymbol kind={kind} />} onChange={(kind) => onChange(withKind(value, kind))} />
       {isStripKind(value.kind) ? (
-        <LengthField value={value.lengthCm} onChange={(lengthCm) => onChange({ ...value, lengthCm })} />
+        <SpecPart name="length">
+          <LengthField value={value.lengthCm} onChange={(lengthCm) => onChange({ ...value, lengthCm })} />
+        </SpecPart>
       ) : (
         <CountStepper label="盞數" count={value.quantity} unit="盞" max={maxLightQuantity} fewer="少一盞" more="多一盞" onChange={(quantity) => onChange({ ...value, quantity })} />
       )}
-      <WattsField light={value} onChange={(watts) => onChange({ ...value, watts })} />
-      <KelvinPicker value={value.kelvin} onChange={(kelvin) => onChange({ ...value, kelvin })} />
+      <SpecPart name="watts">
+        <WattsField light={value} onChange={(watts) => onChange({ ...value, watts })} />
+      </SpecPart>
+      <SpecPart name="kelvin">
+        <KelvinPicker value={value.kelvin} onChange={(kelvin) => onChange({ ...value, kelvin })} />
+      </SpecPart>
       <TextField label="位置" inputRef={purposeRef} max={maxLightPurpose} value={value.purpose} placeholder="例：天花、餐桌上方、床頭" onChange={(purpose) => onChange({ ...value, purpose })} />
       <details className="cabinet-more" open={detailed}>
         <summary>型號、開孔、備註（選填）</summary>

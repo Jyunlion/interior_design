@@ -52,8 +52,8 @@
 
 .move-in__item > .move-in__book--now {
   padding: 8px 10px;
-  background: var(--tape-soft);
-  border-left: 4px solid var(--tape);
+  background: var(--due-soft);
+  border-left: 4px solid var(--due);
 }
 
 .move-in__item > .move-in__why {
@@ -70,7 +70,21 @@
 }
 
 .move-in-card > summary {
-  padding-block: 8px;
+  position: relative;
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: 0;
+  padding: 8px 44px 8px 16px;
+}
+
+.move-in-card > summary::after {
+  position: absolute;
+  right: 16px;
+}
+
+.move-in-fold .share-fold__meta {
+  flex-basis: auto;
+  text-align: start;
 }
 
 .move-in-card > summary > h2 {

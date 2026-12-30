@@ -196,6 +196,25 @@ describe('StudioPage', () => {
     expect(screen.getByRole('button', { name: '看範例案件' })).toBeInTheDocument()
   })
 
+  it('lays the templates out in the order they are used on site and gives every row an icon', async () => {
+    stubApi([])
+    openStudio('/studio')
+    await row(/^接手前要看的地方/)
+    const templates = within(screen.getByRole('region', { name: '範本' })).getAllByRole('link')
+    expect(templates.map((link) => [link.querySelector('.studio-steps__when')?.textContent, link.querySelector('.group__title')?.textContent, link.getAttribute('href')])).toEqual([
+      ['進場前', '接手前要看的地方', '/studio/take-over-checks'],
+      ['施工中', '各工種的施工要求', '/studio/work-standards'],
+      ['封起來前', '封起來前要拍的照片', '/studio/photo-lists'],
+      ['離開前', '離開前要看的地方', '/studio/leave-checks'],
+      ['驗收後', '保養與使用須知', '/studio/care-guides'],
+      ['隨時', '待辦範本', '/studio/todo-templates'],
+    ])
+    const drawings = [...document.querySelectorAll('.studio-parts__link')].map((link) => link.querySelector('svg')?.innerHTML)
+    expect(drawings).toHaveLength(17)
+    expect(new Set(drawings).size).toBe(17)
+    expect(drawings).not.toContain(undefined)
+  })
+
   it('marks missing contact and bank details in the list', async () => {
     stubApi([])
     openStudio('/studio')

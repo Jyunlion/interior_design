@@ -253,7 +253,7 @@ li + li > .agenda-pick {
 
 .agenda-line--open {
   background: var(--surface);
-  box-shadow: inset 4px 0 0 var(--tape);
+  box-shadow: inset 4px 0 0 var(--due);
 }
 
 .agenda-line__body {

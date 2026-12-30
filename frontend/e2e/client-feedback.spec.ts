@@ -33,6 +33,33 @@ test('client leaves completion feedback after acceptance and the designer sees t
     await expect(clientPage.getByRole('button', { name: '我要報修' })).toBeInViewport()
   })
 
+  await test.step('the warranty dates stay on one line each on a narrow phone with large text', async () => {
+    const viewport = clientPage.viewportSize() ?? { width: 390, height: 844 }
+    await clientPage.setViewportSize({ width: 360, height: 844 })
+    await clientPage.getByRole('button', { name: '字放大' }).click()
+    const dates = clientPage.locator('.warranty-tape__dates :is(dt, dd)')
+    await expect(dates).toHaveCount(6)
+    expect(await dates.evaluateAll((cells) => cells.filter((cell) => cell.clientHeight > parseFloat(getComputedStyle(cell).fontSize) * 2).map((cell) => cell.textContent))).toEqual([])
+    await clientPage.getByRole('button', { name: '我要報修' }).click()
+    const sideways = () => clientPage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(await sideways()).toBeLessThanOrEqual(0)
+    await clientPage.getByRole('button', { name: '取消' }).click()
+    await clientPage.getByRole('button', { name: '字放大' }).click()
+    await clientPage.setViewportSize(viewport)
+  })
+
+  await test.step('the client reports a repair by photo and room, without a word', async () => {
+    await clientPage.getByRole('button', { name: '我要報修' }).click()
+    await clientPage.getByLabel('拍照或選照片').setInputFiles({ name: 'leak.png', mimeType: 'image/png', buffer: await clientPage.screenshot() })
+    await clientPage.getByRole('button', { name: '廚房', exact: true }).click()
+    await expect(clientPage.getByLabel('發生什麼狀況（選填）')).toHaveValue('')
+    await expect(clientPage.getByText('署名 簡美玲')).toBeVisible()
+    await clientPage.getByRole('button', { name: '送出報修' }).click()
+    const repairs = clientPage.locator('.group__item').filter({ hasText: '廚房' }).filter({ hasText: '已收到' })
+    await expect(repairs).toHaveCount(1)
+    await expect(repairs.getByRole('img')).toBeVisible()
+  })
+
   await test.step('progress link now offers feedback and the client gives 4 stars with only the photo consent', async () => {
     await clientPage.goto(`/s/${progress.token}`)
     const card = clientPage.getByRole('region', { name: '完工回饋' })

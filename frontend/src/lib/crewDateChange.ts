@@ -13,11 +13,6 @@ export function sameDates(a: CrewDates, b: CrewDates): boolean {
   return a.startsOn === b.startsOn && a.endsOn === b.endsOn
 }
 
-export function crewDateChangeText(known: CrewDates, current: CrewDates, confirmable = true): string {
-  const request = confirmable ? '，請重新確認' : ''
-  return sameDates(known, current) ? `日期改回您確認過的 ${shortRange(current)}${request}` : `日期改了：原本 ${shortRange(known)}，改成 ${shortRange(current)}${request}`
-}
-
 export function datesMovedText(current: CrewDates, before?: CrewDates): string {
   const dates = formatDayRange(current.startsOn, current.endsOn)
   if (!before) {

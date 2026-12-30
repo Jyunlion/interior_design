@@ -15,6 +15,10 @@
   margin-right: -12px;
 }
 
+.inspirations__count .button--primary {
+  margin: 0 0 0 20px;
+}
+
 .inspiration-board {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -79,7 +83,7 @@
   position: absolute;
   left: 6px;
   bottom: 4px;
-  color: var(--tape);
+  color: var(--marker);
   font-size: 1rem;
   line-height: 1;
   text-shadow: 0 0 3px rgb(28 43 45 / 90%);
@@ -129,14 +133,6 @@
 }
 
 .inspirations__add {
-  position: fixed;
-  right: max(16px, calc((100vw - var(--rail-width)) / 2 - 304px));
-  bottom: calc(76px + env(safe-area-inset-bottom));
-  z-index: 5;
-  min-height: 52px;
-  padding: 0 20px;
-  border-radius: 999px;
-  box-shadow: 0 2px 10px rgb(28 43 45 / 30%);
   cursor: pointer;
 }
 
@@ -274,8 +270,8 @@
 }
 
 .inspiration-viewer__favourite[aria-pressed='true'] {
-  border-color: var(--tape);
-  background: var(--tape-soft);
+  border-color: var(--primary);
+  background: var(--primary-soft);
 }
 
 .inspiration-viewer__save {

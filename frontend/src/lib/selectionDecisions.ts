@@ -41,7 +41,7 @@ export function firstToDecide(groups: SelectionGroup[]): SelectionGroup[] {
 
 type Entry = Pick<SelectionDecision, 'trade' | 'placement'>
 
-const placementNames = { furniture: '擺場', curtain_install: '窗簾安裝' }
+export const placementNames = { furniture: '擺場', curtain_install: '窗簾安裝' }
 
 export function entryText({ trade, placement }: Entry, day: string): string {
   return placement ? `${placementNames[placement]} ${formatDay(day)}` : `${trade} ${formatDay(day)}進場`
@@ -75,6 +75,10 @@ const usualDaysToDecide = 7
 
 export function missesOnlyLeadTime({ by, ruleDay, source, crewSupplied, crewStartsOn }: SelectionDecision): boolean {
   return !by && !ruleDay && source !== 'cleared' && !crewSupplied && Boolean(crewStartsOn)
+}
+
+export function asksForLeadTime(decision: SelectionDecision, leadDays: number | undefined): boolean {
+  return (leadDays !== undefined || missesOnlyLeadTime(decision)) && Boolean(decision.crewStartsOn)
 }
 
 export function suggestedDecideDay(decision: Pick<SelectionDecision, 'ruleDay' | 'crewStartsOn'> | null | undefined, today: string): string {

@@ -1,7 +1,7 @@
 import type { ConcealedPhotoGroup, CrewAssignment } from '../../api/types.ts'
 import { missingPhotoItems, owedPhotoItems } from '../../lib/photoLists.ts'
 import { concealedPhotoIds, crewLabel, crewsWithConcealedPhotos } from '../../lib/schedule.ts'
-import LogFold from './LogFold.tsx'
+import FieldsFold from '../FieldsFold.tsx'
 
 type Props = {
   crews: CrewAssignment[]
@@ -28,7 +28,7 @@ function ConcealedFold({ crews, concealed, onConcealed, onBring, ownShots = [], 
   const taken = ready.reduce((sum, crew) => sum + concealedPhotoIds(crew).length, 0)
   const own = ownShots.flatMap(({ photoIds }) => photoIds)
   return (
-    <LogFold title="隱蔽工程" summary={summaryOf(concealed, owed, taken, own.length)} matters={concealed || listed.length > 0 || ready.length > 0 || own.length > 0}>
+    <FieldsFold title="隱蔽工程" summary={summaryOf(concealed, owed, taken, own.length)} matters={concealed || listed.length > 0 || ready.length > 0 || own.length > 0}>
       {listed.map((crew) => (
         <div key={crew.id} className="log-concealed" role="group" aria-label={`${crewLabel(crew)}封起來前要拍的`}>
           <span className="hint">{crewLabel(crew)}封起來前要拍</span>
@@ -71,7 +71,7 @@ function ConcealedFold({ crews, concealed, onConcealed, onBring, ownShots = [], 
         隱蔽工程（水電配管、防水等封板前）
       </label>
       <p className="hint">隱蔽工程封板後就看不到，一定要留照片。</p>
-    </LogFold>
+    </FieldsFold>
   )
 }
 

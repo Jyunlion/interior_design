@@ -43,13 +43,15 @@ const cardDestinations: { tab: CardDestination; when: (summary: CaseSummary) => 
   { tab: 'top', when: (s) => Boolean(s.pendingCrewClaims) },
   { tab: 'quotes', when: (s) => Boolean(s.openQuoteQuestions || s.openContractQuestions) },
   { tab: 'design-agreement', when: (s) => Boolean(s.openAgreementQuestions) },
+  { tab: 'documents', when: (s) => Boolean(s.openDrawingQuestions) },
+  { tab: 'meetings', when: (s) => Boolean(s.openMeetingQuestions) },
   { tab: 'selections', when: (s) => Boolean(s.openSelectionQuestions) },
   { tab: 'quotes', when: (s) => Boolean(s.crewPricesBack) },
-  { tab: 'schedule', when: (s) => Boolean(s.workOrdersQuestioned?.length || s.addedAfterDone?.length) },
+  { tab: 'schedule', when: (s) => Boolean(s.workOrdersQuestioned?.length || s.addedAfterDone?.length || s.crewPayUnset?.length) },
   { tab: 'proposals', when: (s) => Boolean(s.proposalsAsked?.length) },
   { tab: 'design', when: (s) => Boolean(s.listsAsked?.length || s.needsToReview || s.outletsToReview || s.cabinetsToReview || s.lightsToReview || s.doorsToReview || s.airconsToReview) },
   { tab: 'selections', when: (s) => Boolean(s.sizesToReview) },
-  { tab: 'changes', when: (s) => Boolean(s.openClientRequests || s.changeDrafts?.length) },
+  { tab: 'changes', when: (s) => Boolean(s.openClientRequests || s.changeDrafts?.length || s.changeOrdersToShift?.length) },
   { tab: 'punch', when: (s) => Boolean(s.openRepairs || s.openDefectReports) },
   { tab: 'deposits', when: (s) => Boolean(s.overdueDeposits || s.depositsMissingRefundDate) },
   { tab: 'payments', when: (s) => Boolean(s.retentionDue || s.billingReady) },
@@ -91,12 +93,17 @@ function waitsForCrews({ stage, crewCame, constructionFinishedAt }: Case): boole
   return stage ? stage.phase === 'not_started' : !crewCame && !constructionFinishedAt
 }
 
-export function caseStageText(c: Case): string {
+export type CaseStageMark = CaseStage | 'waiting'
+
+export function caseStageMark(c: Case): CaseStageMark {
   const stage = caseStage(c)
-  if (stage === 'building') {
-    return waitsForCrews(c) ? '待開工' : '施工中'
-  }
-  return caseStages.find((option) => option.key === stage)?.label ?? ''
+  return stage === 'building' && waitsForCrews(c) ? 'waiting' : stage
+}
+
+const stageTexts: Record<CaseStageMark, string> = { designing: '設計中', quoting: '報價中', waiting: '待開工', building: '施工中', done: '已完工' }
+
+export function caseStageText(c: Case): string {
+  return stageTexts[caseStageMark(c)]
 }
 
 export function caseStage(c: Case): CaseStage {

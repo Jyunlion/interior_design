@@ -110,6 +110,28 @@ export async function openCrewForm(page: Page) {
   await expect(page.getByRole('group', { name: '排工班', exact: true })).toBeVisible()
 }
 
+export async function typeTradeAndCrew(form: Page | Locator, trade: string, crewName = '') {
+  await form.getByRole('button', { name: '＋ 其他工種' }).click()
+  await form.getByLabel('工種', { exact: true }).fill(trade)
+  if (crewName) {
+    await typeCrew(form, crewName)
+  }
+}
+
+export async function typeCrew(form: Page | Locator, crewName: string) {
+  const input = form.getByLabel('師傅', { exact: true })
+  const other = form.getByRole('button', { name: '＋ 其他師傅' })
+  await expect(input.or(other)).toBeVisible()
+  if (await other.isVisible()) {
+    await other.click()
+  }
+  await input.fill(crewName)
+}
+
+export async function openPayAndNotes(form: Page | Locator) {
+  await form.locator('summary', { hasText: '工錢與備註' }).click()
+}
+
 export async function pickFromMore(area: Page | Locator, action: string, about = '') {
   await area.getByRole('button', { name: new RegExp(`^更多：.*${about}`) }).click()
   await area.getByRole('menuitem', { name: action }).click()
@@ -143,6 +165,10 @@ export async function fillItemTrade(page: Page, trade: string) {
 
 export async function openInstallment(page: Page, name: string) {
   await page.getByRole('button', { name: new RegExp(`^${name}`), expanded: false }).click()
+}
+
+export async function openAcceptanceStep(page: Page, name: '缺失改善' | '業主驗收' | '交屋點交') {
+  await page.getByRole('list', { name: '驗收三步驟' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
 }
 
 export async function openWholeCase(page: Page) {

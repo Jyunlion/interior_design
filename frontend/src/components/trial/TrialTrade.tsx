@@ -99,7 +99,7 @@ function TrialTrade({ section: { section, lines, before, after, cut }, open, ope
               </span>
             </span>
             {cutsCost && (
-              <div className="trial-cost" role="group" aria-label={`${section}降價後的成本`}>
+              <div className="trial-cost no-print" role="group" aria-label={`${section}降價後的成本`}>
                 <span className="trial-cut__label">成本</span>
                 {cutCostAnswers.map(({ answer, label }) => (
                   <button key={label} type="button" className={cutCost === answer ? 'chip-link chip-link--active' : 'chip-link'} aria-pressed={cutCost === answer} onClick={() => onCutCost(answer)}>
@@ -109,7 +109,7 @@ function TrialTrade({ section: { section, lines, before, after, cut }, open, ope
                 {cutCost === null && <p className="hint">降的都從毛利扣</p>}
               </div>
             )}
-            {showMargin && cut > 0 && <p className="hint">只降給這位客人，項目庫的單價不變。</p>}
+            {showMargin && cut > 0 && <p className="hint no-print">只降給這位客人，項目庫的單價不變。</p>}
             {cutOf(own) === null && <p className="error">填 1 到 {maxTradeCut} 的整數</p>}
           </div>
         </>

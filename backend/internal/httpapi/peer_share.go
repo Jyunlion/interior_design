@@ -14,6 +14,12 @@ import (
 type peerView struct {
 	Case store.CaseWithSummary `json:"case"`
 	store.CaseRecords
+	FinishedMargin *finishedMargin `json:"finishedMargin,omitempty"`
+}
+
+type finishedMargin struct {
+	Cost            int64 `json:"cost"`
+	CostsIncomplete bool  `json:"costsIncomplete"`
 }
 
 func (a *api) registerPeerShare(mux *http.ServeMux) {
@@ -76,6 +82,10 @@ func (a *api) revokePeerLink(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage, error) {
 	export, err := a.buildCaseExport(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
+	profit, err := a.store.CaseProfit(ctx, caseID)
 	if err != nil {
 		return nil, err
 	}
@@ -166,6 +176,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	export.Case.Summary.CrewPricesBack = 0
 	export.Case.Summary.CrewPricesOpenIn = 0
 	export.Case.Summary.WorkOrdersQuestioned = nil
+	export.Case.Summary.CrewPayUnset = nil
 	export.Case.Summary.CrewReschedules = nil
 	export.Case.Summary.StandInAnswers = nil
 	export.Case.Summary.CrewDatesUntold = nil
@@ -176,7 +187,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	export.Case.Summary.WaitingSince = nil
 	export.Case.Summary.FirstReportedMilestoneID = 0
 	export.Case.Summary.DepositsMissingRefundDate = 0
-	raw, err := json.Marshal(peerView{Case: export.Case, CaseRecords: records})
+	raw, err := json.Marshal(peerView{Case: export.Case, CaseRecords: records, FinishedMargin: finishedMarginOf(profit)})
 	if err != nil {
 		return nil, err
 	}
@@ -185,6 +196,13 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 		return nil, err
 	}
 	return json.Marshal(withoutLinkTokens(decoded))
+}
+
+func finishedMarginOf(profit *store.CaseProfitReport) *finishedMargin {
+	if profit == nil || !profit.Completed {
+		return nil
+	}
+	return &finishedMargin{Cost: profit.FinishedCost, CostsIncomplete: profit.CostsIncomplete()}
 }
 
 func withoutOneClientPrices(items []store.LineItemView) {

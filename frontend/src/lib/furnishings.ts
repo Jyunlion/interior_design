@@ -195,6 +195,10 @@ export function totals(rooms: FurnishingRoom[]): { studio: FurnishingTotal | nul
   return { studio: studio.length > 0 ? totalOf(studio) : null, client: client.length > 0 ? totalOf(client) : null }
 }
 
+export function hasAmounts({ studio, client }: ReturnType<typeof totals>): boolean {
+  return [studio, client].some((total) => total !== null && total.counted > 0)
+}
+
 export function totalText({ min, max, counted }: FurnishingTotal, clientBuys: boolean): string {
   if (min === 0 && max === 0) {
     return clientBuys || counted === 0 ? '還沒有金額' : '不加價'

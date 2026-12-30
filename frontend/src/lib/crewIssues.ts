@@ -202,7 +202,8 @@ function answer(issue: CrewIssue): string {
     return '業主沒同意變更，這一項先不要做，我再跟您說怎麼處理。'
   }
   if (issue.reply) {
-    return issue.reply
+    const asksClient = issue.asksExtra && !issue.changeOrderParked && (issue.changeOrderStatus === 'draft' || issue.changeOrderStatus === 'sent')
+    return asksClient ? `${issue.reply}\n要加的錢我先問業主，確定了再跟您說。` : issue.reply
   }
   if (issue.changeOrderStatus === 'draft' && !issue.changeOrderParked) {
     return '我先準備變更單給業主看，業主同意前先不要做這一項。'

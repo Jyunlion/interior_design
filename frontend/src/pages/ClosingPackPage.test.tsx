@@ -64,9 +64,12 @@ describe('ClosingPackPage', () => {
     show(view, closing)
     expect(await screen.findByRole('heading', { level: 1, name: '林宅' })).toBeInTheDocument()
     expect(screen.getByText(/驗收日期 2026\/12\/10・林小姐 簽收驗收/)).toBeInTheDocument()
-    expect(screen.getByText(/保固到期日 2028\/12\/10/)).toBeInTheDocument()
+    expect(screen.getByText('到期日 2028/12/10')).toBeInTheDocument()
     expect(screen.getByText('水電 24 個月')).toBeInTheDocument()
-    expect(screen.getByText('定期清理排水孔')).toBeInTheDocument()
+    const care = screen.getByText('定期清理排水孔').closest('details')
+    expect(care).not.toHaveAttribute('open')
+    window.dispatchEvent(new Event('beforeprint'))
+    expect(care).toHaveAttribute('open')
     expect(screen.getByText(/林小姐 於 2026\/12\/12 簽收交屋/)).toBeInTheDocument()
     expect(screen.getByText('大門鑰匙 ×3')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '平面圖' })).toHaveAttribute('href', '/api/share/abc/documents/9')
@@ -96,6 +99,14 @@ describe('ClosingPackPage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('says how much of a partly paid installment has arrived', async () => {
+    const progress = view.progress as NonNullable<ShareView['progress']>
+    const partly = { ...section, lines: [line, { name: '尾款', amount: 100000, status: 'partial' as const, paidAmount: 34000 }], paid: 334000, remaining: 66000 }
+    show({ ...view, progress: { ...progress, money: { ...progress.money, construction: partly, paidTotal: 334000, remainingTotal: 66000 } } }, closing)
+    expect(await screen.findByText(/已收 NT\$.34,000，還差 NT\$.66,000/)).toBeInTheDocument()
+    expect(screen.queryByText(/尚未收款/)).toBeNull()
+  })
+
   it('prints through window.print', async () => {
     const print = vi.fn()
     vi.stubGlobal('print', print)
@@ -121,5 +132,13 @@ describe('ClosingPackPage', () => {
     show({ ...view, progress: { ...view.progress, documents: [drawing] } } as ShareView, closing)
     expect(await screen.findByText('這版改了：位置：廚房插座右移')).toBeInTheDocument()
     expect(screen.queryByText(/上次確認的是/)).toBeNull()
+  })
+
+  it('states the retention that is not collected yet next to what was paid', async () => {
+    const money = view.progress?.money
+    const held = { name: '保固金', amount: 25000, status: 'pending', retention: true, retentionDueOn: '2027-12-10' }
+    const lines = [...(money?.construction.lines ?? []), held]
+    show({ ...view, progress: { ...view.progress, money: { ...money, retentionHeld: 25000, construction: { ...money?.construction, lines } } } } as ShareView, closing)
+    expect((await screen.findByText('保留款，日後再付')).closest('div')).toHaveTextContent('保留款，日後再付2027/12/10 起NT$ 25,000')
   })
 })

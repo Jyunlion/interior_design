@@ -2,9 +2,9 @@ import type { CaseDocument, SharedPlan } from '../../api/types.ts'
 import { categoryLabel } from '../../lib/documents.ts'
 import { previousApprovalText } from '../../lib/drawingUpdates.ts'
 import { formatDate } from '../../lib/format.ts'
+import DrawingLink from './DrawingLink.tsx'
 import DrawingPreview from './DrawingPreview.tsx'
 import SharedPlanButton from './SharedPlanButton.tsx'
-import { shareProgressDocumentUrl } from '../../api/shareUrls.ts'
 
 type Props = { token: string; documents: CaseDocument[]; heading?: string; showTrades?: boolean; thumbs?: boolean; revisions?: 'none' | 'note' | 'approval'; plans?: SharedPlan[] }
 
@@ -12,6 +12,7 @@ function DocumentList({ token, documents, heading = '圖面與合約', showTrade
   if (documents.length === 0) {
     return null
   }
+  const opensInPage = !thumbs || revisions !== 'none'
   return (
     <>
       {heading && <h2>{heading}</h2>}
@@ -20,9 +21,7 @@ function DocumentList({ token, documents, heading = '圖面與合約', showTrade
           <li key={document.id} className={`group__item${thumbs ? ' drawing-with-thumb' : ''}`}>
             {thumbs && <DrawingPreview token={token} documentId={document.id} contentType={document.contentType} preview={document.preview} className="own-drawing__preview" />}
             <div className="row">
-              <a className="group__title document-link" href={shareProgressDocumentUrl(token, document.id)} target="_blank" rel="noreferrer">
-                {document.title}
-              </a>
+              <DrawingLink token={token} documentId={document.id} contentType={opensInPage ? document.contentType : undefined} title={document.title} />
               <span className="muted">
                 {categoryLabel(document.category)}・第 {document.version} 版
               </span>

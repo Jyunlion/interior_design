@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Door } from '../api/types.ts'
+import UnsavedEdits from '../components/UnsavedEdits.tsx'
 import { blankDoor } from '../lib/doors.ts'
 import DoorsPage from './DoorsPage.tsx'
 
@@ -24,9 +25,11 @@ function showPage(shown: object = list) {
   )
   render(
     <MemoryRouter initialEntries={['/cases/7/doors']}>
-      <Routes>
-        <Route path="/cases/:caseId/doors" element={<DoorsPage />} />
-      </Routes>
+      <UnsavedEdits page>
+        <Routes>
+          <Route path="/cases/:caseId/doors" element={<DoorsPage />} />
+        </Routes>
+      </UnsavedEdits>
     </MemoryRouter>,
   )
   return sent
@@ -110,5 +113,81 @@ describe('DoorsPage', () => {
     fireEvent.click(within(panel).getByRole('button', { name: '儲存' }))
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).toMatchObject({ url: '/api/doors/2', body: { space: '主浴', kind: '推拉門', widthCm: 75, heightCm: 210, opening: '推拉', swing: '往右開', place: '想要拉門' } })
+  })
+
+  describe('the bottom 完成', () => {
+    const finish = () => fireEvent.click(screen.getByRole('button', { name: '完成' }))
+    const openMaster = async () => {
+      fireEvent.click(within(await room('主臥')).getByRole('button', { name: /^房間門 *寬/ }))
+      return within((await room('主臥')).querySelector<HTMLElement>('#item-1')!)
+    }
+    const leaving = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+
+    it('saves the door being edited, closes it with the form for adding, and leaves nothing to lose', async () => {
+      const sent = showPage()
+      fireEvent.click(await screen.findByRole('button', { name: '＋ 加一樘門' }))
+      const door = await openMaster()
+      fireEvent.click(door.getByRole('button', { name: '塑鋼' }))
+      fireEvent.click(door.getByRole('button', { name: '浴廁鎖' }))
+      expect(leaving()).toBe(true)
+      finish()
+      expect(await screen.findByRole('button', { name: '＋ 加一樘門' })).toBeInTheDocument()
+      expect(sent).toMatchObject([{ url: '/api/doors/1', body: { finish: '塑鋼', lock: '浴廁鎖' } }])
+      expect(door.queryByRole('button', { name: '儲存' })).toBeNull()
+      expect(door.getByRole('status')).toHaveTextContent('✓ 已儲存「主臥：房間門」')
+      expect(leaving()).toBe(false)
+    })
+
+    it('replaces adding while a door is open, and only closes it when nothing changed', async () => {
+      const sent = showPage()
+      await openMaster()
+      expect(screen.queryByRole('button', { name: '＋ 加一樘門' })).toBeNull()
+      finish()
+      expect(await screen.findByRole('button', { name: '＋ 加一樘門' })).toBeInTheDocument()
+      expect(sent).toEqual([])
+    })
+
+    it('says what is missing and stays there', async () => {
+      const sent = showPage()
+      const door = await openMaster()
+      fireEvent.click(door.getByRole('button', { name: '其他門種' }))
+      finish()
+      expect(await door.findByRole('alert')).toHaveTextContent('請選門種，或寫下門種名稱')
+      expect(door.getByText('還沒存')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '完成' })).toBeInTheDocument()
+      expect(sent).toEqual([])
+    })
+
+    it('goes to a size it cannot read', async () => {
+      const sent = showPage()
+      const door = await openMaster()
+      fireEvent.change(door.getByLabelText('門洞寬（cm）'), { target: { value: '9000' } })
+      finish()
+      await waitFor(() => expect(door.getByLabelText('門洞寬（cm）')).toHaveFocus())
+      expect(sent).toEqual([])
+    })
+
+    it('saves what the client wished for too, which has nothing to go back to', async () => {
+      const wish = { ...master, ...blankDoor('主浴', '業主想加'), id: 2, opening: '', place: '想要拉門', addedByClient: true, needsReview: true }
+      const sent = showPage({ ...list, doors: [master, wish] })
+      fireEvent.click(within(await room('主浴')).getByRole('button', { name: /想要拉門/ }))
+      const panel = within((await room('主浴')).querySelector<HTMLElement>('#item-2')!)
+      fireEvent.click(panel.getByRole('button', { name: '推拉門' }))
+      finish()
+      await waitFor(() => expect(sent).toHaveLength(1))
+      expect(await panel.findByRole('status')).toHaveTextContent('✓ 已儲存')
+      expect(panel.queryByRole('button', { name: /復原/ })).toBeNull()
+    })
+  })
+
+  it('opens a door at the very field that is still open', async () => {
+    showPage({ ...list, doors: [master, { ...master, id: 2, space: '次臥', finish: '' }] })
+    fireEvent.click(await screen.findByRole('button', { name: /1 項材質未定/ }))
+    const field = within(await room('次臥')).getByRole('group', { name: '常用材質' }).parentElement
+    expect(field).toHaveFocus()
   })
 })

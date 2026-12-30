@@ -9,6 +9,7 @@ import MeasuredCaseArea from '../components/MeasuredCaseArea.tsx'
 import MeasurementConflict from '../components/MeasurementConflict.tsx'
 import MeasurementRow from '../components/MeasurementRow.tsx'
 import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
+import DesignIcon from '../components/DesignIcon.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import DimensionEditor from '../components/dimensions/DimensionEditor.tsx'
@@ -16,6 +17,7 @@ import PhotoStrip from '../components/dimensions/PhotoStrip.tsx'
 import SpaceNamePicks from '../components/SpaceNamePicks.tsx'
 import UndoNotice from '../components/UndoNotice.tsx'
 import { useMeasurePhotos } from '../lib/useMeasurePhotos.ts'
+import { rowOutline, sharedScale } from '../lib/roomOutline.ts'
 import { useCaseRooms } from '../lib/caseRooms.ts'
 import { formatShortDateTime } from '../lib/format.ts'
 import { clearLocalMeasurements, loadLocalMeasurements, saveLocalMeasurements, type LocalMeasurements } from '../lib/localDrafts.ts'
@@ -316,6 +318,7 @@ function MeasurementsPage() {
 
   const saved = (drafts ?? []).map(draftMeasurement).filter((m) => m !== null)
   const total = totalPingTenths(saved)
+  const scale = sharedScale(saved, rowOutline)
 
   const editing = drafts?.some(({ key }) => key === open) ? open : null
   const upcoming = drafts && editing ? nextStop(drafts, editing, last) : null
@@ -343,6 +346,7 @@ function MeasurementsPage() {
     <main className={picking ? 'page page--with-bar page--wide desk page--picking' : 'page page--with-bar page--wide desk'}>
       <PageHeader
         title="丈量尺寸"
+        icon={<DesignIcon shape="measurements" />}
         backTo={spaceBackPath(params, caseId) ?? `/cases/${caseId}?tab=design`}
         actions={
           <Link className="button button--quiet" to={`/cases/${caseId}?tab=quotes`}>
@@ -387,6 +391,7 @@ function MeasurementsPage() {
                       onAddOpening={(kind) => addOpening(draft, kind)}
                       onUpdateOpening={(key, patch) => updateOpening(draft, key, patch)}
                       removal={removal}
+                      scale={scale}
                       photoCount={photosOf(draft.name).photos.length + photosOf(draft.name).waiting.length}
                       photos={draft.name.trim() && <PhotoStrip {...photosOf(draft.name)} measure={measure} />}
                     />

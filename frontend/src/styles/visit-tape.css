@@ -1,0 +1,136 @@
+.visit-tape {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+.visit-tape__scale,
+.visit-tape__track {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+}
+
+.visit-tape__day {
+  display: grid;
+  justify-items: center;
+  padding-block: 2px;
+  font-size: min(0.75rem, 3.2vw);
+  line-height: 1.35;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.visit-tape__day strong {
+  color: var(--ink);
+}
+
+.visit-tape__day--today,
+.visit-tape__day--today strong {
+  color: var(--surface);
+}
+
+.visit-tape__day--today {
+  background: var(--ink);
+  border-radius: 4px;
+  print-color-adjust: exact;
+}
+
+.visit-tape__day--week,
+.visit-tape__cell--week {
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+
+.visit-tape__lanes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.visit-tape__label {
+  display: flex;
+  align-items: flex-end;
+  min-height: 1.75rem;
+  padding-bottom: 2px;
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.visit-tape__label--link {
+  min-height: 44px;
+  margin-bottom: 0;
+}
+
+.visit-tape__label--link .visit-tape__name::after {
+  content: " ↓";
+  color: var(--primary);
+}
+
+.visit-tape__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.visit-tape__note {
+  color: #8a5a00;
+}
+
+.visit-tape__track {
+  height: 18px;
+  outline: 1px solid var(--muted);
+  outline-offset: -1px;
+  overflow: hidden;
+  background: var(--later);
+  border-radius: 3px;
+  print-color-adjust: exact;
+}
+
+.visit-tape__cell {
+  position: relative;
+}
+
+.visit-tape__cell--sure {
+  background: var(--done);
+}
+
+.visit-tape__cell--asked {
+  background: var(--tentative);
+}
+
+.visit-tape__cell--off {
+  background: var(--later);
+}
+
+.visit-tape__cell--clash {
+  background: var(--exceeded);
+}
+
+.visit-tape__empty {
+  margin: 0;
+  font-weight: 700;
+}
+
+.visit-details > summary {
+  min-height: 44px;
+  align-content: center;
+  color: var(--primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.visit-details > .stack {
+  padding-top: 4px;
+}
+
+.visit-other-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  color: var(--primary);
+  font-weight: 700;
+}

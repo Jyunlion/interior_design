@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react'
 import { groupBySpace, listDetail } from '../../lib/clientList.ts'
-import type { Standing } from '../../lib/crewStanding.ts'
+import { standingClass, type Standing } from '../../lib/crewStanding.ts'
+import CrewIcon, { type CrewShape } from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/needs.css'
 
 type Props<L> = {
   id: string
   title: string
+  shape: CrewShape
   standing: Standing
   changed: boolean
   intro?: ReactNode
@@ -40,12 +42,12 @@ function RoomLines({ space, folded, count, waiting, children }: { space: string;
   )
 }
 
-function CrewListFold<L extends { id: number; space: string }>({ id, title, standing: { meta, tone, text }, changed, intro, lines, show, waitsFor, hint }: Props<L>) {
+function CrewListFold<L extends { id: number; space: string }>({ id, title, shape, standing: { meta, tone, text }, changed, intro, lines, show, waitsFor, hint }: Props<L>) {
   const groups = groupBySpace(lines)
   const folded = lines.length > linesShownAtOnce && groups.length > 1
   return (
-    <ShareFold id={id} title={title} meta={meta} metaTone={tone} detail={listDetail(lines, changed)}>
-      <p className={tone ? 'text-danger' : 'muted'}>{text}</p>
+    <ShareFold icon={<CrewIcon shape={shape} />} id={id} title={title} meta={meta} metaTone={tone} detail={listDetail(lines)} changed={changed}>
+      <p className={standingClass(tone)}>{text}</p>
       {intro && <p>{intro}</p>}
       {groups.map((group) => (
         <RoomLines key={group.space} space={group.space} folded={folded} count={group.lines.length} waiting={group.lines.filter((line) => waitsFor(line)).length}>

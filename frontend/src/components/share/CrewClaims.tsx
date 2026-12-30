@@ -16,9 +16,11 @@ import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import FoldLink from './FoldLink.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import PendingClaimActions from './PendingClaimActions.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import '../../styles/handover-steps.css'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
 import { crewShareApi } from '../../api/crewShare.ts'
@@ -246,14 +248,35 @@ export function ClaimNow({ token, crew, onUpdated, main = true }: UpdateProps & 
   )
 }
 
+const claimSteps = ['回報完工', '填工錢', '請款']
+const waitingStep = 1
+
+export function ClaimWait({ text }: { text: string }) {
+  return (
+    <section className="card stack" aria-label="請款進度">
+      <p className="crew-ahead">{text}</p>
+      <ol className="handover-steps">
+        {claimSteps.map((step, index) => (
+          <li key={step} className={`handover-steps__step${index < waitingStep ? ' handover-steps__step--done' : ''}`} aria-current={index === waitingStep ? 'step' : undefined}>
+            <span className="handover-steps__mark" aria-hidden="true">
+              {index < waitingStep ? '✓' : index + 1}
+            </span>
+            {step}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 export function ReturnedClaimsNotice({ claims, main = false }: { claims: ShareCrewClaim[]; main?: boolean }) {
   const returned = openReturnedClaims(claims)
   if (returned.length === 0) {
     return null
   }
   return (
-    <section className="notice notice--danger stack returned-claims" aria-label="請款被退回">
-      <strong className="text-danger">請款被退回 {returned.length} 筆，請看原因</strong>
+    <section className="card stack returned-claims" aria-label="請款被退回">
+      <strong>請款被退回 {returned.length} 筆，請看原因</strong>
       <ul className="returned-claims__list">
         {returned.map((claim) => (
           <li key={claim.id}>
@@ -291,10 +314,11 @@ function CrewClaims({ token, crew, onUpdated, filling, onFilling }: CrewClaimsPr
   }
   return (
     <ShareFold
+      icon={<CrewIcon shape="claims" />}
       id={claimsTitleId}
       title="請款"
       meta={summary.text}
-      metaTone={summary.returned > 0 ? 'danger' : undefined}
+      metaTone={summary.returned > 0 ? 'todo' : undefined}
       className="crew-claims"
     >
       <p className="hint">設計師核對後會記帳，付款後這裡會顯示「已付款」。</p>

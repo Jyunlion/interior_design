@@ -334,9 +334,7 @@ function YearEndCheckPage() {
   return (
     <main className="page report-page">
       <PageHeader title="年底結帳檢查" backTo="/money" />
-      <div className="stack no-print">
-        <ReportYearSelect year={year} today={today} />
-      </div>
+      <ReportYearSelect year={year} today={today} />
       <ErrorText message={error} />
       {shown && <CheckBody check={shown} />}
     </main>

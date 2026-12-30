@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Quote } from '../api/types.ts'
 import { serveEmptyLists } from '../test/emptyLists.ts'
+import { printedText } from '../test/printed.ts'
 import QuotePage from './QuotePage.tsx'
 
 const quote = {
@@ -68,6 +69,7 @@ describe('QuotePage estimate comparison', () => {
     const sent = renderQuote('quote')
     const compared = await screen.findByRole('region', { name: '和概算比較' })
     expect(compared).toHaveTextContent('超出最高 NT$ 120,000（30%）')
+    expect(printedText()).not.toMatch(/概算|下載 Excel/)
     expect(compared).toHaveTextContent('高於概算')
     expect(compared).toHaveTextContent('概算說好不包含')
 
@@ -77,7 +79,8 @@ describe('QuotePage estimate comparison', () => {
     const scroll = vi.fn()
     const original = Element.prototype.scrollIntoView
     Element.prototype.scrollIntoView = scroll
-    fireEvent.click(await screen.findByRole('button', { name: '送給業主確認' }))
+    fireEvent.click(await screen.findByRole('button', { name: '↓ 傳之前對一次' }))
+    expect(screen.queryByRole('button', { name: '送給業主確認' })).toBeNull()
     await waitFor(() => expect(scroll).toHaveBeenCalled())
     Element.prototype.scrollIntoView = original
     fireEvent.click(screen.getByRole('button', { name: '照樣傳' }))

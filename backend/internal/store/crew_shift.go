@@ -28,6 +28,8 @@ type CrewShiftInput struct {
 	FinishReason string               `json:"finishReason"`
 	Reason       string               `json:"reason"`
 	Visit        *CrewAssignmentInput `json:"visit"`
+
+	ChangeOrderIDs []int64 `json:"changeOrderIds"`
 }
 
 type CrewShiftUndoInput struct {
@@ -318,6 +320,9 @@ func (s *Store) ShiftCrewVisits(ctx context.Context, id int64, input CrewShiftIn
 		}
 		if finishChangeID != 0 {
 			before.FinishFrom, before.FinishTo, before.FinishChangeID = plan.FinishOn, input.FinishOn, finishChangeID
+		}
+		if before.ChangeOrderIDs, err = settleChangeOrderShifts(ctx, tx, plan.CaseID, input.ChangeOrderIDs, now); err != nil {
+			return err
 		}
 		if err := before.save(ctx, tx, groupShifts, plan.CaseID, plan.Version, now); err != nil {
 			return err

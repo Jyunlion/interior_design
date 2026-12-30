@@ -1,12 +1,12 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import SignatureImage from '../components/SignatureImage.tsx'
+import { SignatureThumb, SignedQuoteItems } from '../components/signedQuote/lazySignedQuote.ts'
 import type { CatalogItem, Estimate, LeftOutItem, Measurement, Payments, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import DocumentQuestions from '../components/case/DocumentQuestions.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import MoneyReading from '../components/MoneyReading.tsx'
-import ItemsTable from '../components/ItemsTable.tsx'
+import PlainQuoteItems from '../components/signedQuote/PlainQuoteItems.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
@@ -22,8 +22,8 @@ import QuoteMilestones from '../components/QuoteMilestones.tsx'
 import ListQuoteImport from '../components/ListQuoteImport.tsx'
 import ListQuoteNotice from '../components/ListQuoteNotice.tsx'
 import MissingItems from '../components/MissingItems.tsx'
-import QuoteCostMarkup from '../components/QuoteCostMarkup.tsx'
-import QuotePriceAdjust from '../components/QuotePriceAdjust.tsx'
+import LoadPriceTools from '../components/quotePricing/LoadPriceTools.tsx'
+import type { PriceTool } from '../components/quotePricing/QuotePriceTools.tsx'
 import QuoteEstimateNote from '../components/QuoteEstimateNote.tsx'
 import QuoteSendCheck from '../components/quoteCheck/LoadQuoteSendCheck.tsx'
 import QuoteExclusions from '../components/QuoteExclusions.tsx'
@@ -82,7 +82,7 @@ import { overLimitText, overLimitUnlessBudget } from '../lib/clientLimit.ts'
 import { separateDesignFeeNote } from '../lib/budgetGap.ts'
 import { formatValidUntil } from '../lib/quoteValidity.ts'
 import { renamedStepsText, splitByPercents, stepsForQuoteTrades, type SplitPreset } from '../lib/milestoneSplit.ts'
-import { revealField } from '../lib/reveal.ts'
+import { bringIntoView, revealField, scrollBehavior } from '../lib/reveal.ts'
 import { applyCatalogMatch } from '../lib/defaultUnit.ts'
 import { BUSINESS_TAX_PERCENT, quoteAmounts } from '../lib/tax.ts'
 import { useQuoteNote } from '../lib/useQuoteNote.ts'
@@ -178,6 +178,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
   const [sendTaps, setSendTaps] = useState(0)
   const [check, setCheck] = useState<'off' | 'running' | 'asking'>('off')
   const noteBox = useRef<HTMLDivElement>(null)
+  const checkBox = useRef<HTMLDivElement>(null)
   const [takenBack, setTakenBack] = useState(false)
   const [askingPrices, setAskingPrices] = useState(false)
   const [itemsKept, setItemsKept] = useState(false)
@@ -202,8 +203,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     { list: surfaceQuote, listed: surfacesListed },
   ]
   const [waitingQuestions, setWaitingQuestions] = useState(0)
-  const [adjusting, setAdjusting] = useState(false)
-  const [markingUp, setMarkingUp] = useState(false)
+  const [priceTool, setPriceTool] = useState<PriceTool | null>(null)
   const missingItems = useMissingItems(quote?.status === 'draft' ? quote.id : 0, drafts, leftOut)
 
   useEffect(() => {
@@ -485,6 +485,12 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     return [studioGate.needs.some(({ phase }) => phase === 'failed') && '工作室資料', estimatesInfo.phase === 'failed' && '概算', paymentsInfo.phase === 'failed' && '付款分期'].filter(Boolean).join('、')
   }
 
+  function seeCheck() {
+    if (checkBox.current) {
+      bringIntoView(checkBox.current, 'start', scrollBehavior())
+    }
+  }
+
   function goSeeEstimate() {
     estimateBox.current?.querySelector('details')?.setAttribute('open', '')
     goTo(estimateBox.current)
@@ -618,7 +624,9 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
 
   const pricesFirst = quote.status === 'draft' && itemsKept
   const crewPrices = (
-    <CrewPricePanel caseId={quote.caseId} drafts={drafts} editable={quote.status === 'draft'} compact={pricesFirst} asking={askingPrices} onAskingChange={setAskingPrices} onChange={changeItems} onMarkUp={() => setMarkingUp(true)} onExclude={excludeForClient} />
+    <div className="private-part">
+      <CrewPricePanel caseId={quote.caseId} drafts={drafts} editable={quote.status === 'draft'} compact={pricesFirst} asking={askingPrices} onAskingChange={setAskingPrices} onChange={changeItems} onMarkUp={() => setPriceTool('markup')} onExclude={excludeForClient} />
+    </div>
   )
 
   return (
@@ -635,7 +643,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           {awaitingClient ? (
             <SentShareCard token={quote.shareToken} message={message} needs={messageNeeds} link={findOpen('quote', quote.id)} sentFromBar />
           ) : (
-            <p className="row">
+            <div className="row">
               <StatusBadge status={quote.status} label={quote.newer?.status === 'draft' ? '改版中' : undefined} />
               <span className="muted">
                 {quote.status === 'superseded'
@@ -646,12 +654,16 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
                       ? `${caseData?.name ?? ''}${drafts.length > 0 ? '，點項目即可修改' : ''}`
                       : '等業主在 LINE 點連結確認'}
               </span>
-            </p>
+              {quote.signed && (
+                <Suspense>
+                  <SignatureThumb src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />
+                </Suspense>
+              )}
+            </div>
           )}
           {signedVersion > 0 && signedVersion < quote.version && (quote.status === 'draft' || quote.status === 'sent') && <SignedStillStands signed={signedVersion} version={quote.version} />}
           {quote.newer && <ReplacedQuoteNotice caseId={quote.caseId} newer={quote.newer} />}
           {quote.status === 'draft' && quote.replacesVersion && !quote.sentAt && <UnsentVersionNotice version={quote.version} replaces={quote.replacesVersion} onDrop={dropRevision} />}
-          {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
           <NoticeStack>
             {quote.status === 'sent' && (
               <QuoteValidity
@@ -692,10 +704,9 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
             </div>
           )}
           {quote.status === 'draft' && (
-            <>
-              <QuotePriceAdjust open={adjusting} drafts={drafts} onChange={changeItems} onClose={() => setAdjusting(false)} />
-              <QuoteCostMarkup open={markingUp} drafts={drafts} onChange={changeItems} onClose={() => setMarkingUp(false)} />
-            </>
+            <div className="private-part">
+              <LoadPriceTools tool={priceTool} drafts={drafts} onChange={changeItems} onClose={() => setPriceTool(null)} />
+            </div>
           )}
           {quote.status === 'draft' && lists.map(({ list, listed }) => <ListQuoteNotice key={list.field} list={list} listed={listed} items={drafts} onChange={changeItems} />)}
           {pricesFirst && crewPrices}
@@ -715,16 +726,20 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
               caseId={quote.caseId}
               lists={lists}
               menu={[
-                ...(markupLines(drafts).length > 0 ? [{ label: '用成本定單價', onSelect: () => setMarkingUp(true) }] : []),
-                ...(draftTrades(drafts).length > 0 ? [{ label: '依工種調價', onSelect: () => setAdjusting(true) }] : []),
+                ...(markupLines(drafts).length > 0 ? [{ label: '用成本定單價', onSelect: () => setPriceTool('markup') }] : []),
+                ...(draftTrades(drafts).length > 0 ? [{ label: '依工種調價', onSelect: () => setPriceTool('adjust') }] : []),
               ]}
               deskNote={deskNote}
               bar={{ add: barAdd, note: deskNote }}
               onDiscount={() => revealField(discountInput.current)}
               onChange={changeItems}
             />
+          ) : quote.confirmedBy ? (
+            <Suspense>
+              <SignedQuoteItems quote={quote} />
+            </Suspense>
           ) : (
-            <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
+            <PlainQuoteItems quote={quote} />
           )}
           {quote.status === 'draft' && (
             <>
@@ -744,21 +759,23 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
         </div>
         <div className="quote-desk">
           <div className="quote-desk__column">
-            <QuoteBudget
-              budget={caseData?.budget}
-              budgetText={caseData?.budgetQuote?.budgetText}
-              total={amounts.total}
-              quoteLabel={quote.status === 'draft' ? undefined : (quote.taxRate ?? 0) > 0 ? '目前報價（含稅）' : '目前報價'}
-              note={separateDesignFeeNote(caseData?.summary?.designPaidTotal)}
-              items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}
-              trialPath={quote.status === 'draft' || quote.status === 'sent' ? trialPath : undefined}
-            />
-            {quote.status === 'draft' && amounts.total > 0 && <QuoteTrialLink quoteId={quote.id} to={trialPath()} />}
-            {comparison && (
-              <div ref={estimateBox} tabIndex={-1}>
-                <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} shownTotal={quote.status === 'draft' ? amounts.total : undefined} />
-              </div>
-            )}
+            <div className="private-part">
+              <QuoteBudget
+                budget={caseData?.budget}
+                budgetText={caseData?.budgetQuote?.budgetText}
+                total={amounts.total}
+                quoteLabel={quote.status === 'draft' ? undefined : (quote.taxRate ?? 0) > 0 ? '目前報價（含稅）' : '目前報價'}
+                note={separateDesignFeeNote(caseData?.summary?.designPaidTotal)}
+                items={quote.status === 'draft' ? drafts.map((draft) => ({ trade: draft.trade, amount: draftAmount(draft) })) : quote.items}
+                trialPath={quote.status === 'draft' || quote.status === 'sent' ? trialPath : undefined}
+              />
+              {quote.status === 'draft' && amounts.total > 0 && <QuoteTrialLink quoteId={quote.id} to={trialPath()} />}
+              {comparison && (
+                <div ref={estimateBox} tabIndex={-1}>
+                  <QuoteEstimate comparison={comparison} discount={amounts.discount} designCredit={amounts.designCredit} shownTotal={quote.status === 'draft' ? amounts.total : undefined} />
+                </div>
+              )}
+            </div>
             {!pricesFirst && crewPrices}
             <QuoteMargin
               drafts={quote.status === 'draft' ? drafts : toDraftItems(quote.items)}
@@ -864,10 +881,14 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
                 busy={settingMilestones}
                 onPreset={(preset) => void applyPreset(quote.caseId, preset)}
               >
-                {!isRevision && payments && <CashGapAsk caseId={quote.caseId} basis={payments} terms={quote.terms} unsaved={dirty} onChanged={showInstallments} />}
+                {!isRevision && payments && (
+                  <div className="private-part">
+                    <CashGapAsk caseId={quote.caseId} basis={payments} terms={quote.terms} unsaved={dirty} onChanged={showInstallments} />
+                  </div>
+                )}
               </QuoteMilestones>
             )}
-            <a ref={excelLink} className="button button--secondary button--block" href={quoteXlsxUrl(quote.id)} download onClick={saveBeforeExcel}>
+            <a ref={excelLink} className="button button--secondary button--block no-print" href={quoteXlsxUrl(quote.id)} download onClick={saveBeforeExcel}>
               下載 Excel
             </a>
             {quote.status === 'draft' && dirty && <p className="hint">會先儲存剛改的，再下載。</p>}
@@ -878,33 +899,35 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
         <LoadRetryNotice key={sendTaps} text={`${uncheckedText()}沒載入，還沒檢查有沒有漏，所以還沒送出。`} onRetry={checkThenSend.start} skipLabel="不檢查，照樣傳" onSkip={checkThenSend.skip} />
       )}
       {quote.status === 'draft' && check !== 'off' && (
-        <QuoteSendCheck
-          key={sendTaps}
-          quote={quote}
-          drafts={drafts}
-          exclusions={exclusions}
-          leftOut={leftOut}
-          dirty={dirty}
-          lists={lists}
-          studioGate={studioGate}
-          comparison={comparison}
-          explained={explanation !== ''}
-          unusedCredit={creditApplied ? 0 : agreedDesignCredit(quote)}
-          milestones={milestones}
-          isRevision={isRevision}
-          missing={missingItems}
-          onItems={changeItems}
-          onUnit={applyUnit}
-          onConfirmWording={() => changeWording(exclusions, terms, confirmLeftOut(leftOut))}
-          onCredit={() => changeCredit(true)}
-          onInstallments={showInstallments}
-          onSetMilestones={() => goTo(milestonePresets.current)}
-          onFixWording={() => goTo(exclusionBox.current)}
-          onSeeEstimate={goSeeEstimate}
-          onSave={saveFirst}
-          onAsking={() => setCheck('asking')}
-          onSend={sendNow}
-        />
+        <div ref={checkBox} className="no-print">
+          <QuoteSendCheck
+            key={sendTaps}
+            quote={quote}
+            drafts={drafts}
+            exclusions={exclusions}
+            leftOut={leftOut}
+            dirty={dirty}
+            lists={lists}
+            studioGate={studioGate}
+            comparison={comparison}
+            explained={explanation !== ''}
+            unusedCredit={creditApplied ? 0 : agreedDesignCredit(quote)}
+            milestones={milestones}
+            isRevision={isRevision}
+            missing={missingItems}
+            onItems={changeItems}
+            onUnit={applyUnit}
+            onConfirmWording={() => changeWording(exclusions, terms, confirmLeftOut(leftOut))}
+            onCredit={() => changeCredit(true)}
+            onInstallments={showInstallments}
+            onSetMilestones={() => goTo(milestonePresets.current)}
+            onFixWording={() => goTo(exclusionBox.current)}
+            onSeeEstimate={goSeeEstimate}
+            onSave={saveFirst}
+            onAsking={() => setCheck((now) => (now === 'running' ? 'asking' : now))}
+            onSend={sendNow}
+          />
+        </div>
       )}
       {quote.status === 'sent' && <WithdrawSent document="報價" resendLabel="送給業主確認" onWithdraw={() => void withdraw()} />}
       <ActionBar
@@ -918,7 +941,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
               onTrim={() => void navigate(trialPath())}
               notice={notice}
               save={{ state: saveState, dirty, stashedAt }}
-              onJump={(cells) => editor.current?.revealCells(cells)}
+              onJump={(cells) => editor.current?.goFill(cells)}
               breakdown={breakdownText(drafts, amounts)}
               noteRef={setDeskNote}
               addRef={setBarAdd}
@@ -946,9 +969,15 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
             <button type="button" className="button button--secondary" onClick={() => void saveChanges()} disabled={!dirty || saveState.phase === 'saving' || sending.busy}>
               儲存
             </button>
-            <button type="button" className="button button--primary" disabled={handling} aria-busy={handling} onClick={requestSend}>
-              {handling ? '處理中…' : '送給業主確認'}
-            </button>
+            {check === 'asking' && !handling ? (
+              <button type="button" className="button button--secondary" onClick={seeCheck}>
+                ↓ 傳之前對一次
+              </button>
+            ) : (
+              <button type="button" className={`button ${amounts.total > 0 ? 'button--primary' : 'button--secondary'}`} disabled={handling} aria-busy={handling} onClick={requestSend}>
+                {handling ? '處理中…' : '送給業主確認'}
+              </button>
+            )}
           </>
         )}
         {awaitingClient && !quote.designCreditOutdated && (

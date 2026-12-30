@@ -34,6 +34,7 @@ function open(notice: Partial<NeighborNotice> = {}, answers: Record<string, Answ
 }
 
 const paper = () => screen.findByRole('article', { name: '給鄰居的施工公告' })
+const editPart = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 const printButton = () => screen.getByRole('button', { name: '列印或存成 PDF' })
 
 describe('NeighborNoticePage', () => {
@@ -86,10 +87,13 @@ describe('NeighborNoticePage', () => {
   it('lets the designer correct the noisy trades', async () => {
     const sent = open({}, { 'PUT ': { noise: [neighborNotice.noise[0]] } })
     const sheet = await paper()
-    fireEvent.change(screen.getByRole('combobox', { name: '水電吵幾天' }), { target: { value: '5' } })
+    editPart('改會吵的日子')
+    const days = within(screen.getByRole('group', { name: '水電吵到哪一天' }))
+    expect(days.getAllByRole('button', { pressed: true })).toHaveLength(3)
+    fireEvent.click(days.getByRole('button', { name: '吵到 1/16（五）' }))
     await waitFor(() => expect(sheet).not.toHaveTextContent('水電'))
     expect(sent).toEqual([['PUT ', { place: null, contactName: null, contactPhone: null, noise: [{ trade: '水電', on: true, days: 5 }] }]])
-    fireEvent.click(screen.getByRole('checkbox', { name: '拆除' }))
+    fireEvent.click(within(screen.getByRole('group', { name: '拆除吵到哪一天' })).getByRole('button', { name: '不吵' }))
     await waitFor(() => expect(sent).toHaveLength(2))
     expect(sent[1][1]).toMatchObject({ noise: [{ trade: '拆除', on: false, days: 0 }] })
   })
@@ -98,24 +102,28 @@ describe('NeighborNoticePage', () => {
     const noise = ['拆除', '泥作', '木作'].map((trade) => ({ ...neighborNotice.noise[0], key: trade, trade, on: false }))
     open({ noise })
     await paper()
+    editPart('改會吵的日子')
+    const none = (trade: string) => within(screen.getByRole('group', { name: `${trade}吵到哪一天` })).getByRole('button', { name: '不吵' })
+    const loud = (trade: string) => within(screen.getByRole('group', { name: `${trade}吵到哪一天` })).getByRole('button', { name: '吵到 1/9（五）' })
     const answers: ((saved: string[]) => void)[] = []
     const answerWith = (saved: string[]) => new Response(JSON.stringify({ ...neighborNotice, noise: noise.map((noisy) => ({ ...noisy, on: saved.includes(noisy.key) })) }), { headers: { 'Content-Type': 'application/json' } })
     vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => answers.push((saved) => resolve(answerWith(saved)))))
-    fireEvent.click(screen.getByRole('checkbox', { name: '泥作' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: '木作' }))
+    fireEvent.click(loud('泥作'))
+    fireEvent.click(loud('木作'))
     await waitFor(() => expect(answers).toHaveLength(1))
     answers[0](['泥作'])
     await waitFor(() => expect(answers).toHaveLength(2))
-    expect(screen.getByRole('checkbox', { name: '泥作' })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: '木作' })).toBeChecked()
+    expect(none('泥作')).toHaveAttribute('aria-pressed', 'false')
+    expect(none('木作')).toHaveAttribute('aria-pressed', 'false')
     answers[1](['泥作', '木作'])
     await waitFor(() => expect(printButton()).toBeEnabled())
-    expect(screen.getByRole('checkbox', { name: '木作' })).toBeChecked()
+    expect(none('木作')).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('saves the place by itself and prints only what was saved', async () => {
     const sent = open({}, { 'PUT ': { place: 'A棟5樓' } })
     const sheet = await paper()
+    editPart('改地點')
     fireEvent.click(screen.getByRole('button', { name: 'A棟5樓' }))
     expect(within(sheet).getByText('A棟5樓')).toBeInTheDocument()
     expect(printButton()).toBeDisabled()
@@ -123,11 +131,46 @@ describe('NeighborNoticePage', () => {
     expect(sent).toEqual([['PUT ', { place: 'A棟5樓', contactName: null, contactPhone: null, noise: [] }]])
   })
 
+  it('puts the paper before the words and sends the other parts to where they are kept', async () => {
+    open()
+    const sheet = await paper()
+    expect(sheet.compareDocumentPosition(screen.getByRole('heading', { name: 'LINE 文字' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.getByRole('link', { name: '改施工期間' })).toHaveAttribute('href', '/cases/7?tab=schedule')
+    expect(screen.getByRole('link', { name: '改施工時間' })).toHaveAttribute('href', '/cases/7/edit#case-site')
+    editPart('改聯絡人')
+    expect(within(screen.getByRole('dialog', { name: '有事找誰' })).getAllByRole('textbox')).toHaveLength(2)
+    for (const edit of sheet.querySelectorAll('.paper-edit')) {
+      expect(edit).toHaveClass('no-print')
+    }
+  })
+
+  it('fills the missing phone on the paper itself', async () => {
+    open({ missing: ['contact'], contactPhone: '' }, { 'PUT ': { missing: [], contactPhone: '02-2700' } })
+    const sheet = await paper()
+    expect(sheet).toHaveTextContent('你的電話？')
+    expect(sheet.closest('.no-print')).not.toBeNull()
+    editPart('改聯絡人')
+    fireEvent.change(screen.getByRole('textbox', { name: '聯絡電話' }), { target: { value: '02-2700' } })
+    await waitFor(() => expect(printButton()).toBeEnabled(), { timeout: 2000 })
+    expect((await paper()).closest('.no-print')).toBeNull()
+  })
+
+  it('keeps every form beside the paper on a computer', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    open()
+    await paper()
+    expect(screen.getByRole('textbox', { name: '公告上的地點' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '水電吵到哪一天' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '改地點' })).toBeNull()
+  })
+
   it('does not print the client’s name', async () => {
     open({}, { 'PUT ': { status: 400, error: '公告會貼在公共空間，不能寫業主的姓名或電話' } })
     await paper()
+    editPart('改地點')
     fireEvent.change(screen.getByRole('textbox', { name: '公告上的地點' }), { target: { value: '林雅婷家' } })
-    expect(await screen.findByText(/不能寫業主的姓名或電話/, {}, { timeout: 2000 })).toBeInTheDocument()
+    expect(await screen.findAllByText(/不能寫業主的姓名或電話/, {}, { timeout: 2000 })).not.toHaveLength(0)
     expect(printButton()).toBeDisabled()
     expect(screen.queryByRole('link', { name: '傳到 LINE' })).toBeNull()
   })

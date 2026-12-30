@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
-import { homeTask, logIn, openCrewForm, openHome } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
+import { homeTask, logIn, openCrewForm, openHome, openPayAndNotes, typeTradeAndCrew } from './designer.ts'
+import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 
 const receipt = {
   name: 'claim-receipt.png',
@@ -21,8 +21,8 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
     await openCrewForm(page)
-    await page.getByLabel('工種', { exact: true }).fill('水電')
-    await page.getByLabel('師傅', { exact: true }).fill(crewName)
+    await typeTradeAndCrew(page, '水電', crewName)
+    await openPayAndNotes(page)
     await page.getByLabel('議定工錢（選填，NT$）').fill('120000')
     await page.getByRole('button', { name: '加入排程' }).click()
     await expect(assignment).toBeVisible()
@@ -74,11 +74,18 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
   await test.step('designer sees the pending claim and records it as a paid expense', async () => {
     await openHome(page)
     await expect(homeTask(page, caseName, '師傅請款待核對 1 筆')).toBeVisible()
-    await expect(page.getByRole('region', { name: '業主與師傅最近的回覆' }).getByText(`${crewName} 請款`)).toHaveCount(0)
     await page.goto(`/cases/${caseId}`)
     await page.getByRole('button', { name: /^師傅請款 1 筆 NT\$ 36,000/ }).click()
     const section = page.getByRole('region', { name: '師傅請款' })
     await expect(section.getByText('（1 筆待核對）')).toBeVisible()
+    await page.goto(`/cases/${caseId}?tab=expenses#crew-claims`)
+    await page.getByRole('button', { name: '記一筆支出' }).click()
+    await page.getByLabel('金額（NT$）').fill('36000')
+    await page.getByLabel('付給誰').fill(crewName)
+    await expect(page.getByRole('button', { name: '不是同一筆，記下支出' })).toBeVisible()
+    await page.getByRole('link', { name: '去記那筆請款' }).click()
+    const spent = page.getByText('支出合計').locator('xpath=..')
+    await expect(spent).toContainText('NT$ 0')
     const claim = section.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })
     await expect(claim.getByText(`水電・${crewName}`)).toBeVisible()
     await expect(claim.getByRole('img', { name: '師傅附的請款單據' })).toHaveCount(1)
@@ -89,9 +96,11 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     await expect(form.getByLabel('付給誰')).toHaveValue(crewName)
     await form.getByRole('checkbox', { name: '已付款（已經匯給師傅）' }).check()
     await expect(form.getByText('會記成「水電」已付款支出。')).toBeVisible()
+    await expect(page.locator('.action-bar:visible').getByRole('button')).toHaveText(['取消', '確定記成支出'])
     await form.getByRole('button', { name: '確定記成支出' }).click()
     await expect(claim.getByText('傳 LINE 告訴師傅')).toBeVisible()
     await expect(claim.getByText('已付款')).toBeVisible()
+    await expect(spent).toContainText('NT$ 36,000')
   })
 
   await test.step('crew link shows the claim as paid', async () => {
@@ -118,11 +127,14 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
 
   await test.step('crew statement lists the paid expense from the claim', async () => {
     await crewPage.goto(statementLink)
-    const caseSection = crewPage.getByRole('region', { name: caseName })
-    const entry = caseSection.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })
-    await expect(entry.getByText(/您的請款/)).toBeVisible()
-    await expect(entry.getByText('36,000')).toBeVisible()
-    await expect(entry.getByText(/^已付/)).toBeVisible()
+    await expect(crewPage.getByRole('region', { name: '合計' }).getByText('NT$ 36,000')).toBeVisible()
+    const paid = crewPage.getByRole('region', { name: '已付 1 筆' })
+    const entry = paid.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })
+    await expect(entry).toBeHidden()
+    await openFold(crewPage, '已付 1 筆')
+    await expect(entry.getByText('NT$ 36,000')).toBeVisible()
+    await entry.locator('summary').click()
+    await expect(entry.getByText(/已付 .+您的請款/)).toBeVisible()
   })
 
   await test.step('crew link links to the shared statement', async () => {

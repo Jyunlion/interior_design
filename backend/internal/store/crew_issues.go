@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -40,6 +41,7 @@ type CrewIssueInput struct {
 	Description string  `json:"description"`
 	Waiting     bool    `json:"waiting"`
 	PhotoIDs    []int64 `json:"photoIds"`
+	ExtraAmount int64   `json:"extraAmount"`
 }
 
 type CrewIssueReplyInput struct {
@@ -73,11 +75,17 @@ type CrewIssue struct {
 	Fix               *CrewIssueFix      `json:"fix,omitempty"`
 	Fixers            []CrewFixer        `json:"fixers,omitempty"`
 
+	AsksExtra     bool  `json:"asksExtra,omitempty"`
+	ExtraTotal    int64 `json:"extraTotal,omitempty"`
+	ExtraDeclined bool  `json:"extraDeclined,omitempty"`
+	ExtraAmount   int64 `json:"-"`
+
 	changeOrderDecidedAt *time.Time
+	pay                  crewIssuePayScan
 }
 
 var crewIssueColumns = `i.id, i.case_id, i.crew_assignment_id, a.trade, a.crew_name, i.description, i.waiting, i.reporter, i.status, i.reply,
-	i.todo_id, t.done_at IS NOT NULL, i.change_order_id, COALESCE(o.number, 0), COALESCE(o.status, ''), o.parked_at IS NOT NULL, COALESCE(` + crewResultUntold + `, false), o.decided_at, i.created_at, i.handled_at, i.line_sent_at, COALESCE(k.after_trade, ''), ` + crewIssuePayOffer + `, ` + crewIssueFixColumns
+	i.todo_id, t.done_at IS NOT NULL, i.change_order_id, COALESCE(o.number, 0), COALESCE(o.status, ''), o.parked_at IS NOT NULL, COALESCE(` + crewResultUntold + `, false), o.decided_at, i.created_at, i.handled_at, i.line_sent_at, COALESCE(k.after_trade, ''), ` + crewIssuePayColumns + `, i.extra_declined_at IS NOT NULL, i.extra_amount, ` + crewIssueFixColumns
 
 const crewIssueFrom = ` FROM crew_issues i JOIN crew_assignments a ON a.id = i.crew_assignment_id
 	LEFT JOIN case_todos t ON t.id = i.todo_id LEFT JOIN change_orders o ON o.id = i.change_order_id LEFT JOIN crew_take_overs k ON k.crew_issue_id = i.id`
@@ -97,6 +105,9 @@ func (input CrewIssueInput) normalized() (CrewIssueInput, error) {
 	if len(input.PhotoIDs) > MaxCrewIssuePhotos {
 		return input, fmt.Errorf("%w: too many photos on a crew issue", ErrInvalid)
 	}
+	if input.ExtraAmount < 0 || input.ExtraAmount > MaxCrewClaimAmount {
+		return input, fmt.Errorf("%w: crew issue extra amount is out of range", ErrInvalid)
+	}
 	return input, nil
 }
 
@@ -104,13 +115,15 @@ func scanCrewIssue(row rowScanner) (CrewIssue, error) {
 	var issue CrewIssue
 	var todoID, changeOrderID sql.NullInt64
 	var createdAt, fix, visits string
-	var offeredPay sql.NullInt64
-	var addedPay int64
 	var decidedAt, handledAt, lineSentAt sql.NullString
-	if err := row.Scan(&issue.ID, &issue.CaseID, &issue.CrewAssignmentID, &issue.Trade, &issue.CrewName, &issue.Description, &issue.Waiting, &issue.Reporter,
-		&issue.Status, &issue.Reply, &todoID, &issue.TodoDone, &changeOrderID, &issue.ChangeOrderNumber, &issue.ChangeOrderStatus, &issue.ChangeOrderParked, &issue.ResultUntold, &decidedAt, &createdAt, &handledAt, &lineSentAt, &issue.TakenOverFrom, &offeredPay, &addedPay, &fix, &visits); err != nil {
+	targets := []any{&issue.ID, &issue.CaseID, &issue.CrewAssignmentID, &issue.Trade, &issue.CrewName, &issue.Description, &issue.Waiting, &issue.Reporter,
+		&issue.Status, &issue.Reply, &todoID, &issue.TodoDone, &changeOrderID, &issue.ChangeOrderNumber, &issue.ChangeOrderStatus, &issue.ChangeOrderParked, &issue.ResultUntold, &decidedAt, &createdAt, &handledAt, &lineSentAt, &issue.TakenOverFrom}
+	targets = append(targets, issue.pay.targets()...)
+	if err := row.Scan(append(targets, &issue.ExtraDeclined, &issue.ExtraAmount, &fix, &visits)...); err != nil {
 		return CrewIssue{}, err
 	}
+	ask, asks := domain.ExtraPayAskOf(issue.Description, issue.ExtraAmount)
+	issue.AsksExtra, issue.ExtraTotal = asks, ask.Total
 	if todoID.Valid {
 		issue.TodoID = &todoID.Int64
 	}
@@ -118,7 +131,7 @@ func scanCrewIssue(row rowScanner) (CrewIssue, error) {
 		issue.ChangeOrderID = &changeOrderID.Int64
 	}
 	if issue.ResultUntold {
-		issue.PayOffer = crewIssuePayOfferOf(offeredPay, addedPay)
+		issue.PayOffer = issue.pay.offer(issue.ChangeOrderStatus)
 	}
 	issue.CreatedAt = mustParseTime(createdAt)
 	issue.changeOrderDecidedAt = parseTime(decidedAt)
@@ -235,9 +248,9 @@ func insertCrewIssue(ctx context.Context, tx *Tx, assignment CrewAssignment, inp
 	}
 	var id int64
 	if err := tx.QueryRowContext(ctx,
-		`INSERT INTO crew_issues (case_id, crew_assignment_id, description, waiting, reporter, status, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		assignment.CaseID, assignment.ID, input.Description, input.Waiting, input.Name, CrewIssueOpen, now).Scan(&id); err != nil {
+		`INSERT INTO crew_issues (case_id, crew_assignment_id, description, waiting, reporter, status, created_at, extra_amount)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		assignment.CaseID, assignment.ID, input.Description, input.Waiting, input.Name, CrewIssueOpen, now, input.ExtraAmount).Scan(&id); err != nil {
 		return 0, fmt.Errorf("insert crew issue: %w", err)
 	}
 	return id, claimCrewIssuePhotos(ctx, tx, assignment.ID, input.PhotoIDs, id)
@@ -364,6 +377,31 @@ func crewIssueChangeOrderInput(issue CrewIssue, photoIDs []int64) ChangeOrderInp
 		reason += "：\n" + told
 	}
 	return ChangeOrderInput{Title: title, Reason: reason, Items: []domain.LineItem{}, PhotoIDs: photoIDs}
+}
+
+type CrewCost struct {
+	Trade         string `json:"trade"`
+	Amount        int64  `json:"amount"`
+	Unit          string `json:"unit"`
+	QuantityMilli int64  `json:"quantityMilli"`
+}
+
+func (s *Store) CrewCostOfOrder(ctx context.Context, orderID int64) (*CrewCost, error) {
+	var trade, description string
+	var amount int64
+	err := s.db.QueryRowContext(ctx, `SELECT a.trade, i.description, i.extra_amount FROM crew_issues i JOIN crew_assignments a ON a.id = i.crew_assignment_id
+		WHERE i.change_order_id = ? ORDER BY i.id LIMIT 1`, orderID).Scan(&trade, &description, &amount)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load the crew report behind change order: %w", err)
+	}
+	asked, ok := domain.ExtraCostOf(description, amount)
+	if !ok {
+		return nil, nil
+	}
+	return &CrewCost{Trade: strings.TrimSpace(trade), Amount: asked.Amount, Unit: asked.Unit, QuantityMilli: asked.QuantityMilli}, nil
 }
 
 func setCrewIssueStatus(ctx context.Context, tx *Tx, id int64, status CrewIssueStatus, now string) error {

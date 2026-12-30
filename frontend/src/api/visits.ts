@@ -1,4 +1,4 @@
-import type { ConfirmedCrewDone, CrewAssignment, CrewAssignmentInput, StopNotice, StopNoticeInput, StopNoticeSentInput, CrewHandoffHiddenInput, CrewDoneConfirmInput, CrewReworkInput, CrewIssue, CrewPhotoItem, CrewUnfinishedResolveInput, CrewAgreedPaySaved, Appointment, AppointmentInput, DayReminders, CrewLaborDayInput, ScheduleSite } from './types.ts'
+import type { ConfirmedCrewDone, CrewAssignment, CrewAssignmentInput, StopNotice, StopNoticeInput, StopNoticeSentInput, CrewHandoffHiddenInput, CrewDoneConfirmInput, CrewReworkInput, CrewExtraInPay, CrewIssue, CrewPhotoItem, CrewUnfinishedResolveInput, CrewAgreedPaySaved, Appointment, AppointmentInput, DayReminders, CrewLaborDayInput, ScheduleSite } from './types.ts'
 import { request } from './request.ts'
 import { crewAssignmentInput } from './inputs.ts'
 import { crewUnfinishedResolveInput, appointmentInput, crewAgreedPayInput, crewLaborDayInput, stopNoticeInput, stopNoticeSentInput, crewHandoffHiddenInput, crewDoneConfirmInput, crewReworkInput, crewIssueReplyInput, crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, crewFixInput } from './pageInputs.ts'
@@ -17,6 +17,7 @@ export const visitsApi = {
   replyCrewIssue: (id: number, reply: string) => request<CrewIssue>('POST', `/crew-issues/${id}/reply`, crewIssueReplyInput({ reply })),
   convertCrewIssueToTodo: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/todo`),
   convertCrewIssueToChangeOrder: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/change-order`),
+  declineCrewIssueExtra: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/decline-extra`),
   dismissCrewIssue: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/dismiss`),
   dismissCrewIssueResult: (id: number) => request<CrewIssue>('POST', `/crew-issues/${id}/dismiss-result`),
   askForCrewFix: (id: number, assignmentId: number) => request<CrewIssue>('POST', `/crew-issues/${id}/fix`, crewFixInput({ assignmentId })),
@@ -29,8 +30,8 @@ export const visitsApi = {
   createCrewAssignment: (caseId: number, input: CrewAssignmentInput) =>
     request<CrewAssignment>('POST', `/cases/${caseId}/schedule`, crewAssignmentInput(input)),
   updateCrewAssignment: (id: number, input: CrewAssignmentInput) => request<CrewAgreedPaySaved>('PUT', `/schedule/${id}`, crewAssignmentInput(input)),
-  setCrewAgreedPay: (id: number, agreedPay: number | null, dayRate?: number) =>
-    request<CrewAgreedPaySaved>('PUT', `/schedule/${id}/agreed-pay`, crewAgreedPayInput(dayRate ? { agreedPay: null, dayRate } : { agreedPay })),
+  setCrewAgreedPay: (id: number, agreedPay: number | null, dayRate?: number, extras: CrewExtraInPay[] = []) =>
+    request<CrewAgreedPaySaved>('PUT', `/schedule/${id}/agreed-pay`, crewAgreedPayInput(dayRate ? { agreedPay: null, dayRate } : { agreedPay, ...(extras.length > 0 && { extras }) })),
   deleteCrewAssignment: (id: number) => request<void>('DELETE', `/schedule/${id}`),
   setCrewLaborDay: (id: number, workOn: string, input: CrewLaborDayInput) =>
     request<CrewAssignment>('PUT', `/schedule/${id}/labor-days/${workOn}`, crewLaborDayInput(input)),
@@ -43,6 +44,7 @@ export const visitsApi = {
     request<CrewAssignment>('PUT', `/schedule/${id}/handoff-hidden`, crewHandoffHiddenInput(input)),
   setCrewDoneConfirmed: (id: number, input: CrewDoneConfirmInput) =>
     request<ConfirmedCrewDone>('PUT', `/schedule/${id}/done-confirmed`, crewDoneConfirmInput(input)),
+  skipCrewPay: (id: number) => request<CrewAssignment>('POST', `/schedule/${id}/pay-skipped`),
   requestCrewRework: (id: number, input: CrewReworkInput) => request<CrewAssignment>('POST', `/schedule/${id}/rework`, crewReworkInput(input)),
   createAppointment: (caseId: number, input: AppointmentInput) =>
     request<Appointment>('POST', `/cases/${caseId}/appointments`, appointmentInput(input)),

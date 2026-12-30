@@ -76,6 +76,7 @@ type SurfaceChoice struct {
 	Trade    string              `json:"trade"`
 	Options  int                 `json:"options"`
 	Status   SurfaceChoiceStatus `json:"status"`
+	PhotoID  int64               `json:"photoId,omitempty"`
 }
 
 type SurfaceSchedule struct {
@@ -165,8 +166,13 @@ func (input SurfacesInput) normalized() ([]SurfaceInput, error) {
 func (s *Store) CaseSurfaces(ctx context.Context, caseID int64) (SurfaceSchedule, error) {
 	var schedule SurfaceSchedule
 	var selections []Selection
+	var photos map[int64][]int64
 	err := s.Together(ctx,
 		readOf(&schedule.Rooms, caseID, s.ListMeasurements),
+		func(ctx context.Context) (err error) {
+			photos, err = photoIDsByOwner(ctx, s.db, photoOwnerSelection, oneCase(caseID))
+			return err
+		},
 		func(ctx context.Context) (err error) {
 			selections, err = s.bareSelections(ctx, caseID)
 			return err
@@ -177,6 +183,9 @@ func (s *Store) CaseSurfaces(ctx context.Context, caseID int64) (SurfaceSchedule
 		})
 	if err != nil {
 		return SurfaceSchedule{}, err
+	}
+	for i, selection := range selections {
+		selections[i].PhotoIDs = photos[selection.ID]
 	}
 	return schedule.withChoicesOf(selections), nil
 }
@@ -241,7 +250,11 @@ func surfaceChoices(selections []Selection) []SurfaceChoice {
 		if status == SurfaceChoiceWaiting {
 			options = countDrafts(selections, place)
 		}
-		choices = append(choices, SurfaceChoice{ID: shown.ID, Location: shown.Location, Item: shown.Item, Spec: shown.Spec, Trade: shown.Trade, Options: options, Status: status})
+		choice := SurfaceChoice{ID: shown.ID, Location: shown.Location, Item: shown.Item, Spec: shown.Spec, Trade: shown.Trade, Options: options, Status: status}
+		if len(shown.PhotoIDs) > 0 && (status == SurfaceChoiceConfirmed || status == SurfaceChoiceUnsigned) {
+			choice.PhotoID = shown.PhotoIDs[0]
+		}
+		choices = append(choices, choice)
 	}
 	return choices
 }

@@ -7,7 +7,7 @@ import { openListMessage } from '../lib/openListMessage.ts'
 import type { OpenRow } from '../lib/openRows.ts'
 import type { SheetGap } from '../lib/sheetSummaries.ts'
 import { crewNewsMessage, crewNewsTitle } from '../lib/crewChanges.ts'
-import { revealPanel } from '../lib/reveal.ts'
+import { revealField, revealPanel } from '../lib/reveal.ts'
 import { shareUrl } from '../lib/share.ts'
 import { mostUrgentFirst, type SheetNotice } from '../lib/sheetNotices.ts'
 import type { SharedSpecs, Spec } from '../lib/sharedSpecs.ts'
@@ -21,6 +21,7 @@ import ErrorText from './ErrorText.tsx'
 import { askedNotice, changesNotice, gapNotices, needsClientReminder, reminderNotice, reviewNotice } from './listNotices.tsx'
 import LoadedPart from './LoadedPart.tsx'
 import OpenedForm from './OpenedForm.tsx'
+import DesignIcon from './DesignIcon.tsx'
 import PageHeader from './PageHeader.tsx'
 import ShareActions from './ShareActions.tsx'
 import SharedSpecsCard from './sheet/SharedSpecsCard.tsx'
@@ -54,7 +55,7 @@ type Props<S, I, L> = {
   backTo: (caseId: number) => string
   calls: ListCalls<S>
   itemsOf: (list: S) => I[]
-  summary: (items: I[]) => string
+  summary: (items: I[]) => ReactNode
   gaps: (items: I[]) => SheetGap[]
   countOf: (items: I[]) => string
   shared?: (items: I[]) => SharedSpecs
@@ -74,6 +75,7 @@ type Props<S, I, L> = {
   crew?: { news: ListCrews; redo: string; held: boolean }
   quote?: (list: S) => ReactNode
   spaceNote?: (space: string, list: S) => ReactNode
+  footnote?: (list: S) => ReactNode
   extraNotices?: (list: S, run: RunChange<S>) => SheetNotice[]
 }
 
@@ -182,7 +184,16 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
     }
   }
 
-  const header = <PageHeader title={name} backTo={props.backTo(caseId)} />
+  async function finish() {
+    if (rows.anyOpen && !(await rows.finish())) {
+      return
+    }
+    if (adding) {
+      stopAdding()
+    }
+  }
+
+  const header = <PageHeader title={name} icon={<DesignIcon shape={props.kind} />} backTo={props.backTo(caseId)} />
   if (!list) {
     return (
       <main className="page">
@@ -196,13 +207,14 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
   const decided = { open: props.openRows?.(items).length ?? 0, total: items.length }
   const any = items.length > 0
   const sends = list.awaiting && (any || editedSinceSent(list))
+  const filling = Boolean(adding) || rows.anyOpen
   const mainSend = !needsClientReminder(waiting) || waitsForChange(list) || editedSinceSent(list)
   return (
     <SheetActions>
       <main className="page page--with-bar page--wide desk">
         {header}
         <p className="sheet-case">{caseData?.name}</p>
-        <ErrorText message={error} />
+        <ErrorText message={error} reveal />
         <ListBody
           {...props}
           caseId={caseId}
@@ -224,8 +236,8 @@ function ClientListPage<L extends { id: number; addedByClient: boolean }, I exte
         {any && !sends && <SheetActionItem label={sendLabel(list, decided)} order={1} onSelect={() => share()} />}
         <SheetBar name={name}>
           {(any || !adding) && (
-            <button type="button" className={`button ${sends || adding ? 'button--secondary' : 'button--primary'}`} onClick={() => (adding ? stopAdding() : setAdding('tap'))}>
-              {adding ? '完成' : `＋ ${props.addLabel}`}
+            <button type="button" className={`button ${sends || filling ? 'button--secondary' : 'button--primary'}`} onClick={() => (filling ? void finish() : setAdding('tap'))}>
+              {filling ? '完成' : `＋ ${props.addLabel}`}
             </button>
           )}
           {sends && (
@@ -274,11 +286,16 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
   const drawn = drawnKinds[props.kind]
   const overdue = needsClientReminder(waiting) && !edited
   const goToRow = (id: number) => revealPanel(document.getElementById(`item-${id}`))
-  function openRow(id: number) {
+  function openRow(id: number, part?: string) {
     if (!rows.isOpen(id)) {
       rows.open(id)
     }
-    goToRow(id)
+    const field = part && document.querySelector<HTMLElement>(`#item-${id} [data-part="${part}"]`)
+    if (field) {
+      revealField(field)
+    } else {
+      goToRow(id)
+    }
   }
 
   const notices: SheetNotice[] = [
@@ -322,7 +339,7 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
             }
           />
         )}
-        {drawn && plan && plan !== 'loading' && <LoadedPart part={plan} with={{ caseId: props.caseId, kind: drawn, rows, onOpen: openRow }} />}
+        {drawn && plan && plan !== 'loading' && <LoadedPart part={plan} with={{ caseId: props.caseId, kind: drawn, rows, onOpen: (id: number) => openRow(id) }} />}
         {props.imports(list, run)}
       </div>
       <div className="desk__main">
@@ -343,6 +360,7 @@ function ListBody<L extends { id: number; addedByClient: boolean }, I extends It
             )}
           </SpaceSection>
         ))}
+        {props.footnote?.(list)}
         <ClientListConfirmations confirmations={list.confirmations} version={props.version} />
         {props.question}
       </div>

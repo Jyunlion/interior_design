@@ -2,7 +2,7 @@ import type { CaseSummary, ChangeOrder } from '../api/types.ts'
 import { changeOrderNeedsReminder, daysWaitingSince, waitedTooLong } from './clientReminders.ts'
 import { remindedRecently } from './clientTodoReminders.ts'
 
-type CrewFlags = Pick<CaseSummary, 'crewChangeDrafts' | 'crewResultsToTell'>
+type CrewFlags = Pick<CaseSummary, 'crewChangeDrafts' | 'crewResultsToTell' | 'changeOrdersToShift'>
 
 export type ChangeOrderGroups = Record<'yours' | 'client' | 'signed' | 'returned' | 'parked', ChangeOrder[]>
 
@@ -14,10 +14,14 @@ export function crewWaitsFor(order: ChangeOrder, { crewChangeDrafts = [], crewRe
   return (order.status === 'draft' ? crewChangeDrafts : crewResultsToTell).includes(order.id)
 }
 
+export function waitsForShift(order: ChangeOrder, { changeOrdersToShift = [] }: CrewFlags): boolean {
+  return changeOrdersToShift.includes(order.id)
+}
+
 export function groupChangeOrders(orders: ChangeOrder[], flags: CrewFlags, today: string): ChangeOrderGroups {
   const groups: ChangeOrderGroups = { yours: [], client: [], signed: [], returned: [], parked: [] }
   for (const order of orders) {
-    const yours = crewWaitsFor(order, flags) || (order.status === 'draft' && !order.parked)
+    const yours = crewWaitsFor(order, flags) || waitsForShift(order, flags) || (order.status === 'draft' && !order.parked)
     if (yours) {
       groups.yours.push(order)
     }

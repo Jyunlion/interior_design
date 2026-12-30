@@ -20,6 +20,7 @@ import ClientListReply from './ClientListReply.tsx'
 import ClientListRooms from './ClientListRooms.tsx'
 import ClientRequestSection from './ClientRequestSection.tsx'
 import NextStep from './NextStep.tsx'
+import TellDesigner from './TellDesigner.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/needs.css'
 import { shareApi } from '../../api/share.ts'
@@ -37,7 +38,7 @@ export type ClientListDesk<L, A> = ListWording<L> & {
   openRows?: (lines: L[]) => OpenRow[]
   noteLabel: (line: L) => string
   noteExample: string
-  total?: (lines: L[]) => string
+  total?: (lines: L[]) => ReactNode
   line: (line: L) => ReactNode
   explained?: (lines: L[]) => ReactNode
   version: (lines: L[]) => ReactNode
@@ -80,7 +81,7 @@ function AskedNotice({ ask, onHold }: { ask: ListAsk<unknown>; onHold: string })
   )
 }
 
-function AnsweredAsk({ message, changes }: { message: string; changes: string[] }) {
+function AnsweredAsk({ listName, message, changes }: { listName: string; message: string; changes: string[] }) {
   return (
     <section className="notice notice--warning need-notice" aria-label="設計師的修改">
       {changes.length > 0 ? (
@@ -89,7 +90,10 @@ function AnsweredAsk({ message, changes }: { message: string; changes: string[] 
           <ListChanges changes={changes} />
         </>
       ) : (
-        <p>設計師看過了，這份內容沒有改。還有疑問，請直接在 LINE 問設計師。</p>
+        <div className="stack">
+          <p>設計師看過了，這份內容沒有改。</p>
+          <TellDesigner about={listName} asks="想請問" label="還有疑問，用 LINE 問設計師" />
+        </div>
       )}
     </section>
   )
@@ -238,7 +242,7 @@ function ClientListView<L extends ListLine, A extends { space: string }>({ token
       )}
       {ask && asked && !unsent && <AskedNotice ask={ask} onHold={desk.onHold} />}
       {((confirmed && !awaiting) || asked) && <NextStep />}
-      {ask?.answered && !refused && <AnsweredAsk message={ask.message} changes={desk.changes(ask.lines, lines)} />}
+      {ask?.answered && !refused && <AnsweredAsk listName={desk.name} message={ask.message} changes={desk.changes(ask.lines, lines)} />}
       {introduced && !nothingDecided && <p>{desk.intro}</p>}
       {awaiting && !asked && open.length > 0 && <OpenRowsNotice rows={open} settled={settled} />}
       {changes.length > 0 && !refused && (

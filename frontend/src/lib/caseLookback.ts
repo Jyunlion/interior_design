@@ -1,8 +1,8 @@
 import type { CaseLookback, LookbackTrade } from '../api/caseLookback.ts'
 import { tradeName } from './caseProfit.ts'
-import { expectedMargin, quotedMarginName } from './expenses.ts'
+import { expectedMargin, finishedMargin, quotedMarginName, unfinishedCostsText } from './expenses.ts'
 import { unbrokenMoney } from './format.ts'
-import { grossMargin } from './profitDrop.ts'
+import type { Margin } from './profitDrop.ts'
 
 export type Story = { clauses: string[]; note: string }
 
@@ -10,42 +10,55 @@ const joined = (trades: LookbackTrade[]) => trades.map(({ trade }) => tradeName(
 
 const inState = (lookback: CaseLookback, ...states: LookbackTrade['state'][]) => lookback.trades.filter(({ state }) => states.includes(state))
 
-function comparedText({ gap, missingCost, unrecordedCost }: CaseLookback): string {
+type LookbackMargin = { provisional: boolean; margin: Margin; less: number }
+
+function lookbackMargin({ report, quotedCost, spent, unrecordedCost }: CaseLookback): LookbackMargin {
+  const revenue = report?.revenue ?? 0
+  const { complete, margin } = finishedMargin(revenue, { ...report, expenseTotal: spent })
+  return { provisional: !complete || unrecordedCost > 0, margin, less: revenue - quotedCost - margin.amount }
+}
+
+function resultText({ provisional, margin }: LookbackMargin): string {
+  return `${provisional ? '暫時約' : '最後'}${margin.amount < 0 ? '虧' : '賺'} ${unbrokenMoney(Math.abs(margin.amount))}`
+}
+
+function comparedText({ missingCost }: CaseLookback, { provisional, less }: LookbackMargin): string {
   if (missingCost > 0) {
     return ''
   }
-  if (gap > 0) {
-    return `比報價時預估${unrecordedCost > 0 ? '至少' : ''}少 ${unbrokenMoney(gap)}`
+  if (less > 0) {
+    return `比報價時預估少 ${unbrokenMoney(less)}`
   }
-  if (unrecordedCost > 0) {
+  if (provisional) {
     return '和報價時預估的比，還看不出來'
   }
-  return gap < 0 ? `比報價時預估多 ${unbrokenMoney(-gap)}` : '和報價時預估的一樣'
+  return less < 0 ? `比報價時預估多 ${unbrokenMoney(-less)}` : '和報價時預估的一樣'
 }
 
-function biggestText(lookback: CaseLookback): string {
+function biggestText(lookback: CaseLookback, less: number): string {
   const [over] = inState(lookback, 'over', 'unquoted').sort((a, b) => b.gap - a.gap)
   const [under] = inState(lookback, 'under')
-  if (lookback.gap <= 0 && under) {
+  if (less <= 0 && under) {
     return over ? `不過${tradeName(over.trade)}多花了 ${unbrokenMoney(over.gap)}` : `省最多的是${tradeName(under.trade)}`
   }
   return over ? `差最多的是${tradeName(over.trade)}` : ''
 }
 
-function marginNote({ report, quotedCost, missingCost, unrecordedCost }: CaseLookback): string {
-  if (!report) {
+function marginNote({ report, quotedCost, missingCost }: CaseLookback, { provisional, margin }: LookbackMargin): string {
+  if (provisional) {
+    return unfinishedCostsText
+  }
+  if (!report || margin.percent === null) {
     return ''
   }
-  const actual = grossMargin(report.revenue, report.cost).percent
   const quoted = expectedMargin(report.revenue, quotedCost, missingCost > 0)
   const compared = quoted?.percent != null ? `，${quotedMarginName}${quoted.atMost ? '最多' : ''} ${quoted.percent}%` : ''
-  return actual === null ? '' : `實際毛利 ${actual}%${compared}（未稅${report.designFeeTotal > 0 ? '，設計費另外算' : ''}）${unrecordedCost > 0 ? '，支出記齊後會再少' : ''}`
+  return `實際毛利 ${margin.percent}%${compared}（未稅${report.designFeeTotal > 0 ? '，設計費另外算' : ''}）`
 }
 
 export function lookbackStory(lookback: CaseLookback): Story {
-  const profit = lookback.report?.profit ?? 0
-  const so = lookback.unrecordedCost > 0 ? '照目前記的支出，' : '最後'
-  const result = profit < 0 ? `${so}虧 ${unbrokenMoney(-profit)}` : `${so}賺 ${unbrokenMoney(profit)}`
+  const figures = lookbackMargin(lookback)
+  const result = resultText(figures)
   switch (lookback.reading) {
     case 'nothing':
       return { clauses: ['還沒記支出', '看不出這案賺多少'], note: '把付給師傅和材料行的錢記進來，就知道哪個工種報少了。' }
@@ -54,7 +67,7 @@ export function lookbackStory(lookback: CaseLookback): Story {
     case 'uncosted':
       return { clauses: [result], note: '報價沒填成本，比不出哪個工種報少了。下次報價時填成本單價，做完就能對照。' }
     default:
-      return { clauses: [result, comparedText(lookback), biggestText(lookback)].filter(Boolean), note: marginNote(lookback) }
+      return { clauses: [result, comparedText(lookback, figures), biggestText(lookback, figures.less)].filter(Boolean), note: marginNote(lookback, figures) }
   }
 }
 
@@ -73,7 +86,7 @@ export function lookbackGaps(lookback: CaseLookback): string[] {
   const thin = inState(lookback, 'incomplete').filter(({ notRecorded, materialsMissing }) => notRecorded === 0 && !materialsMissing)
   const [untraded] = inState(lookback, 'untraded')
   return [
-    lookback.reading === '' && unrecorded.length > 0 ? `${joined(unrecorded)}有報價但沒記支出，補上後賺的會再少。` : '',
+    lookback.reading === '' && unrecorded.length > 0 ? `${joined(unrecorded)}有報價但沒記支出，先照報價成本算。` : '',
     waiting.length > 0 ? `${joined(waiting)}還有 ${unbrokenMoney(waiting.reduce((sum, t) => sum + t.notRecorded, 0))} 談好或請款了，沒記成支出。` : '',
     materials.length > 0 ? `${joined(materials)}的材料費還沒記齊。` : '',
     lookback.reading === '' && thin.length > 0 ? `${joined(thin)}記的支出不到報價成本的一半，可能還沒記完。` : '',

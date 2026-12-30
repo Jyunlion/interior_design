@@ -26,6 +26,7 @@ import { blankItem, draftAmount, insertInSiteOrder, isUnusedRow, sectionOf, type
 import { itemSpaceChoices, measuredSpace } from '../../lib/itemSpaces.ts'
 import { addPasted, belowHeader, fillCells, hasOwnTrade, isSure, parseTable, pasteBase, pasteTarget, pasteUndo, readLines, readSetup, type PasteBase, type PasteSetup, type PasteUndo } from '../../lib/pasteItems.ts'
 import { useDialogKeys } from '../../lib/useDialogKeys.ts'
+import { isBlankCell } from '../../lib/itemIssues.ts'
 import { revealField } from '../../lib/reveal.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import HelpFold from '../HelpFold.tsx'
@@ -34,9 +35,15 @@ import GridRow, { type RowAct } from './GridRow.tsx'
 import MarginCell from './MarginCell.tsx'
 import PasteSheet from './PasteSheet.tsx'
 import TradeSheet from './TradeSheet.tsx'
+import TradeIcon from '../TradeIcon.tsx'
 import '../../styles/items-grid.css'
 
-export type CellRequest = GridPlace & { seq: number; alerts: Record<string, ItemField> }
+export type CellRequest = GridPlace & { seq: number; alerts: Record<string, ItemField>; unanswered?: boolean }
+
+function shownAlert(request: CellRequest | null, item: DraftItem): ItemField | null {
+  const field = request?.alerts[item.key] ?? null
+  return field && request?.unanswered && isBlankCell(item, field) ? null : field
+}
 
 export type ItemsGridProps = {
   items: DraftItem[]
@@ -469,7 +476,7 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
     <div ref={root} className="items-desk">
       <div className="items-desk__tools">
         {tools}
-        <div className="items-desk__columns">
+        <div className="items-desk__columns no-print">
           {!hasNote && (
             <button type="button" className={`chip-link${showNote ? ' chip-link--active' : ''}`} aria-pressed={showNote} onClick={() => setShowNote(!showNote)}>
               備註
@@ -506,8 +513,8 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
                 <col key={field} className={columnClass[field]} />
               ))}
               <col className="items-grid__col--amount" />
-              {showCost && <col className="items-grid__col--price" />}
-              {showCost && <col className="items-grid__col--margin" />}
+              {showCost && <col className="items-grid__col--price no-print" />}
+              {showCost && <col className="items-grid__col--margin no-print" />}
               <col className="items-grid__col--actions" />
             </colgroup>
             <thead>
@@ -523,10 +530,10 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
                 </th>
                 {showCost && (
                   <>
-                    <th scope="col" className="items-grid__head--number items-grid__private">
+                    <th scope="col" className="items-grid__head--number items-grid__private no-print">
                       成本單價
                     </th>
-                    <th scope="col" className="items-grid__head--number items-grid__private">
+                    <th scope="col" className="items-grid__head--number items-grid__private no-print">
                       毛利
                     </th>
                   </>
@@ -538,7 +545,8 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
               <tbody key={group.section} aria-label={group.section}>
                 <tr className="items-grid__trade">
                   <th scope="rowgroup" colSpan={beforeAmount}>
-                    <button type="button" className="items-grid__trade-name" aria-label={`${group.section}，改工種`} onClick={() => setChoosingTrade({ section: group.section })}>
+                    <button type="button" className="items-grid__trade-name trade-name" aria-label={`${group.section}，改工種`} onClick={() => setChoosingTrade({ section: group.section })}>
+                      <TradeIcon trade={group.section} size="small" />
                       {group.section}
                     </button>
                     <span className="items-grid__count">{shown.length < group.items.length ? `找到 ${shown.length} 項` : `${group.count} 項`}</span>
@@ -554,7 +562,7 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
                   <td className="items-grid__amount">
                     {amountText(group.subtotal)}
                   </td>
-                  {showCost && <td />}
+                  {showCost && <td className="no-print" />}
                   {showCost && <MarginCell rows={group.items} />}
                   <td />
                 </tr>
@@ -575,7 +583,7 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
                     flagged={needsCheck?.(item) ?? false}
                     quantityFrom={sourceOf(item)}
                     landed={landed.includes(item.key)}
-                    alerted={request?.alerts[item.key] ?? null}
+                    alerted={shownAlert(request, item)}
                     onUpdate={typeInto}
                     onPickCatalog={pickCatalog}
                     onAct={act}
@@ -597,7 +605,7 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
                 <td className="items-grid__amount">
                   {amountText(total)}
                 </td>
-                {showCost && <td />}
+                {showCost && <td className="no-print" />}
                 {showCost && <MarginCell rows={items} />}
                 <td />
               </tr>

@@ -38,6 +38,7 @@ type shareProgress struct {
 	Selections    []store.Selection        `json:"selections"`
 	FinishChanges []store.FinishChange     `json:"finishChanges"`
 	CanRepair     bool                     `json:"canRepair"`
+	Rooms         []string                 `json:"rooms,omitempty"`
 	Documents     []store.CaseDocument     `json:"documents"`
 	Plans         []store.SharedPlan       `json:"plans,omitempty"`
 	Repairs       []store.RepairRequest    `json:"repairs"`
@@ -174,6 +175,8 @@ type shareView struct {
 
 	Transfer *store.SettlementTransfer `json:"settlementTransfer,omitempty"`
 
+	HeldRetention *store.HeldRetention `json:"heldRetention,omitempty"`
+
 	Installments *shareInstallments `json:"installments,omitempty"`
 	OtherDue     *shareOtherDue     `json:"otherDue,omitempty"`
 
@@ -232,6 +235,7 @@ type shareCrew struct {
 	Pay          *shareCrewPay                `json:"pay"`
 	Labor        *shareCrewLabor              `json:"labor"`
 	WorkOrders   []shareWorkOrder             `json:"workOrders,omitempty"`
+	AwaitsPay    bool                         `json:"awaitsPay,omitempty"`
 	Handoff      *shareOwnHandoff             `json:"handoff"`
 	Handoffs     []shareCrewHandoff           `json:"previousHandoffs"`
 	PhotoItems   []shareCrewPhotoItem         `json:"photoItems"`
@@ -521,6 +525,9 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		handover, err := a.store.CaseHandover(ctx, link.CaseID)
 		view.Handover = &handover
 		view.ProgressToken = a.store.ActiveShareToken(ctx, store.ShareProgress, link.CaseID)
+		if err == nil && handover.SignedAt != nil {
+			view.HeldRetention, err = a.store.HeldRetention(ctx, link.CaseID)
+		}
 		return view, err
 	case store.ShareSelections:
 		var selections []store.Selection
@@ -549,7 +556,10 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		view.Document = &document
 		return view, err
 	case store.ShareMeeting:
-		note, err := a.store.GetMeeting(ctx, link.TargetID)
+		var note store.MeetingNote
+		var questions []store.ClientRequest
+		err := a.store.Together(ctx, readByID(&note, link.TargetID, a.store.GetMeeting), a.questionsRead(c.ID, link, &questions))
+		view.Questions = shareQuestionsFor(c, questions, meetingOpen(note))
 		note = note.ForClient()
 		note.ShareToken = ""
 		view.Meeting = &note
@@ -632,20 +642,36 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 		view.Case, studio = shareCase{Sample: view.Case.Sample}, contactOnly(studio)
 		return view, err
 	case store.ShareDrawingApproval:
-		view.DrawingApproval, err = a.buildDrawingApproval(ctx, link)
-		return view, err
+		var questions []store.ClientRequest
+		err := a.store.Together(ctx,
+			readInto(&view.DrawingApproval, func(ctx context.Context) (*shareDrawingApproval, error) { return a.buildDrawingApproval(ctx, link) }),
+			a.questionsRead(c.ID, link, &questions))
+		if err != nil {
+			return shareView{}, err
+		}
+		view.Questions = shareQuestionsFor(c, questions, drawingOpen(view.DrawingApproval.Document))
+		return view, nil
 	default:
 		return shareView{}, fmt.Errorf("unknown share kind %q", link.Kind)
 	}
 }
 
 func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case, beside ...viewRead) (*shareCrew, []store.ShareStopNotice, error) {
-	assignment, err := a.store.GetCrewAssignment(ctx, link.TargetID)
+	var (
+		assignment store.CrewAssignment
+		drawings   []store.CaseDocument
+		pins       []store.PlanPin
+		statement  string
+	)
+	err := a.store.TogetherWithMain(ctx,
+		readByID(&assignment, link.TargetID, a.store.GetCrewAssignment),
+		readByID(&drawings, link.CaseID, a.store.ListLatestDrawings),
+		readByID(&pins, link.CaseID, a.store.CasePlanPins),
+		readByID(&statement, link.TargetID, a.store.CrewStatementTokenForAssignment))
 	if err != nil {
 		return nil, nil, err
 	}
 	var (
-		drawings        []store.CaseDocument
 		drawingStatuses []store.CrewDrawingStatus
 		schedule        []store.CrewAssignment
 		work            store.CrewWork
@@ -653,7 +679,6 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 		requests        []shareCrewRequest
 		issues          []shareCrewIssue
 		claims          []shareCrewClaim
-		statement       string
 		materials       []shareCrewMaterial
 		selections      []shareCrewSelection
 		outlets         *store.CrewOutlets
@@ -663,7 +688,6 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 		aircons         *store.CrewAircons
 		undoablePhotos  []int64
 		stopNotices     []store.ShareStopNotice
-		pins            []store.PlanPin
 		takeOverChecks  []store.WorkStandardList
 		leaving         store.CrewLeaveState
 	)
@@ -679,8 +703,6 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 		readInto(&work, func(ctx context.Context) (store.CrewWork, error) {
 			return a.store.CrewWorkForTrade(ctx, assignment.CaseID, assignment.Trade)
 		}),
-		readByID(&drawings, link.CaseID, a.store.ListLatestDrawings),
-		readByID(&pins, link.CaseID, a.store.CasePlanPins),
 		readForCrew(&drawingStatuses, assignment, a.store.CrewDrawingStatusesFor),
 		readInto(&punchItems, func(ctx context.Context) ([]sharePunchItem, error) {
 			return a.sharePunchItems(ctx, store.PunchScope{CaseID: assignment.CaseID, Trade: assignment.Trade})
@@ -688,7 +710,6 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 		readForCrew(&requests, assignment, a.shareCrewRequests),
 		readForCrew(&issues, assignment, a.shareCrewIssues),
 		readForCrew(&claims, assignment, a.shareCrewClaims),
-		readByID(&statement, assignment.ID, a.store.CrewStatementTokenForAssignment),
 		readForCrew(&materials, assignment, a.shareCrewMaterials),
 		readInto(&stopNotices, func(ctx context.Context) ([]store.ShareStopNotice, error) {
 			return a.store.CrewShareStopNotices(ctx, c.ID, caseWorkCalendar(c), assignment.SundayWork)
@@ -728,6 +749,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 	if assignment.CalledOffAt != nil {
 		shown.Pay = nil
 	}
+	shown.AwaitsPay = c.AcceptedAt == nil && assignment.AwaitsPay()
 	shown.Plans = crewPlans(assignment, drawings, pins, shown)
 	return &shown, stopNotices, nil
 }
@@ -758,6 +780,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		scope         store.ConstructionScope
 		logs          []store.SiteLog
 		repairs       []store.RepairRequest
+		rooms         []string
 		requests      []store.ClientRequest
 		documents     []store.CaseDocument
 		openTasks     []store.Todo
@@ -805,6 +828,9 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 	if c.Warranty != nil {
 		reads = append(reads, readInto(&careGuides, a.store.ListCareGuides))
 	}
+	if c.CanReportRepair() {
+		reads = append(reads, readByID(&rooms, caseID, a.store.DefectReportRooms))
+	}
 	if err := a.store.Together(ctx, reads...); err != nil {
 		return shareProgress{}, err
 	}
@@ -844,7 +870,7 @@ func (a *api) buildProgress(ctx context.Context, c store.Case) (shareProgress, e
 		designSteps, openDesignSteps, designDateChanges = nil, nil, nil
 	}
 	return shareProgress{unseen: unseen, MoveIn: moveInForClient(c, cover.MoveIn, moveIn), Arrangements: arrangementsForClient(c, cover.MoveIn, arrangements), Quote: confirmedQuoteForClient(quotes), CareGuides: caseCareGuides(careGuides, warrantyItems, plan.All, confirmedQuoteForClient(quotes)), Money: a.caseShareMoney(c, money, payments, designFees, advances), CanRequest: c.CanRequestChange(), Requests: store.ClientRequestsForClient(requests), Todos: todos, DoneTasks: shareDoneTasks(doneTasks), Documents: documents, Plans: store.ClientPlans(documents, planContent, selections), SiteLogs: logs, ChangeOrders: visible, Payments: store.WithoutReminders(payments), Summary: clientProgressSummary(summary), Upcoming: plan.Upcoming, WeekAhead: plan.WeekAhead, Schedule: plan.All, DesignFees: store.WithoutReminders(designFees), Selections: confirmedSelections(selections),
-		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
+		FinishChanges: finishChanges, CanRepair: c.CanReportRepair(), Rooms: rooms, Repairs: repairs, Warranty: warrantyCard(c, warrantyItems),
 		Appointments: shareAppointments(appointments, cover.DaysAway), Stage: stage, ClientItems: sharedItems, BeforeAfter: beforeAfter, Feedback: feedback, Proposals: agreedProposals(sources.Proposals), Needs: confirmedList("需求清單", sources.NeedsShare), Outlets: confirmedList("開關插座表", sources.OutletsShare), Cabinets: confirmedList("櫃體表", sources.CabinetsShare), Lights: confirmedList("燈具表", sources.LightsShare), Doors: confirmedList("室內門表", sources.DoorsShare), Aircons: confirmedList("冷氣配置表", sources.AirconsShare), DesignAgreement: signedAgreement(sources.DesignAgreements), ConstructionContract: signedContract(sources.Contracts), DesignSteps: designSteps, OpenDesignSteps: openDesignSteps, DesignDateChanges: designDateChanges, HandoverSignedAt: c.HandoverSignedAt, AcceptedAt: c.AcceptedAt, AcceptedBy: c.AcceptedBy, Photo: cover.Photo, Title: cover.Title, Words: cover.Words, ShiftedOn: cover.ShiftedOn, Weekly: cover.Weekly}, nil
 }
 
@@ -867,6 +893,8 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.OpenAgreementQuestions = 0
 	summary.OpenContractQuestions = 0
 	summary.OpenSelectionQuestions = 0
+	summary.OpenDrawingQuestions = 0
+	summary.OpenMeetingQuestions = 0
 	summary.OpenCrewRequests = 0
 	summary.NextCrewRequest = nil
 	summary.WeeklyReport = nil
@@ -877,6 +905,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.ChangeDrafts = nil
 	summary.OutdatedCreditQuotes = nil
 	summary.CrewResultsToTell = nil
+	summary.ChangeOrdersToShift = nil
 	summary.SelectionsToRedo = 0
 	summary.SelectionsToPrice = 0
 	summary.SelectionPrices = nil
@@ -902,6 +931,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.CrewPricesBack = 0
 	summary.CrewPricesOpenIn = 0
 	summary.WorkOrdersQuestioned = nil
+	summary.CrewPayUnset = nil
 	summary.CrewReschedules = nil
 	summary.CrewFixes = nil
 	summary.StandInAnswers = nil

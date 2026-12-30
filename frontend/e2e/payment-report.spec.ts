@@ -38,7 +38,7 @@ test('client reports a transfer, designer records it as received, client sees pa
 
   await test.step('designer sees the report and records it as received', async () => {
     await openHome(page)
-    const reported = homeTask(page, caseName, '業主已回報匯款，待確認 1 筆')
+    const reported = homeTask(page, caseName, '業主已回報匯款，等你確認 1 筆')
     await expect(reported).toHaveAttribute('href', new RegExp(`/cases/${caseId}\\?tab=payments#payment-\\d+$`))
     await page.goto((await reported.getAttribute('href')) ?? '')
     const report = milestone.getByLabel('業主匯款回報')

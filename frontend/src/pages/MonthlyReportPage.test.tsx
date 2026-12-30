@@ -101,8 +101,9 @@ describe('MonthlyReportPage', () => {
     const withAccepted: MonthlyReport = {
       ...report,
       acceptedCases: [
-        { caseId: 1, caseName: '王宅', acceptedOn: '2026-11-10', contractTotal: 1000000, estimatedCost: 700000, missingCostItems: 0, expenseTotal: 750000 },
+        { caseId: 1, caseName: '王宅', acceptedOn: '2026-11-10', contractTotal: 1050000, contractTax: 50000, estimatedCost: 700000, missingCostItems: 0, expenseTotal: 750000 },
         { caseId: 2, caseName: '林宅', acceptedOn: '2026-11-20', contractTotal: 500000, estimatedCost: 300000, missingCostItems: 2, expenseTotal: 250000 },
+        { caseId: 3, caseName: '陳宅', acceptedOn: '2026-11-25', contractTotal: 500000, estimatedCost: 300000, missingCostItems: 0, expenseTotal: 80000, finishedCost: 300000, costsIncomplete: true },
       ],
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(withAccepted), { headers: { 'Content-Type': 'application/json' } }))))
@@ -111,9 +112,10 @@ describe('MonthlyReportPage', () => {
     const rows = within(section).getAllByRole('row')
     expect(rows.map((row) => row.textContent)).toEqual([
       '案件合約報價毛利實際毛利',
-      '王宅11/10 驗收1,000,000300,00030%成本 700,000250,00025%支出 750,000',
-      '林宅11/20 驗收2 項沒填成本500,000最多 200,00040%成本 300,000250,00050%支出 250,000',
-      '合計1,500,000最多 500,00033.3%成本 1,000,000500,00033.3%支出 1,000,000',
+      '王宅11/10 驗收1,050,000300,00030%扣營業稅 50,000扣成本 700,000250,00025%扣營業稅 50,000扣支出 750,000',
+      '林宅11/20 驗收2 項沒填成本500,000最多 200,00040%扣成本 300,000250,00050%扣支出 250,000',
+      '陳宅11/25 驗收500,000200,00040%扣成本 300,000約 200,000支出還沒記齊扣支出 80,000扣還沒記的支出 220,000',
+      '合計2,050,000最多 700,00035%扣營業稅 50,000扣成本 1,300,000約 700,000支出還沒記齊扣營業稅 50,000扣支出 1,080,000扣還沒記的支出 220,000',
     ])
     expect(within(rows[1]).getAllByRole('cell')[3]).toHaveClass('text-danger')
     expect(within(rows[2]).getAllByRole('cell')[3]).not.toHaveClass('text-danger')
@@ -134,7 +136,7 @@ describe('MonthlyReportPage', () => {
     const { unmount } = renderPage('/money/report?month=2026-11')
     const section = await screen.findByRole('region', { name: '本月驗收案件毛利' })
     const total = within(section).getAllByRole('row').at(-1)
-    expect(total?.textContent).toBe('合計1,500,000沒填成本成本 700,000600,00040%支出 900,000')
+    expect(total?.textContent).toBe('合計1,500,000沒填成本成本 700,000600,00040%扣支出 900,000')
     expect(within(section).getByText('有 1 個案件報價沒填成本，報價毛利不列合計。')).toBeInTheDocument()
     unmount()
 
@@ -245,6 +247,26 @@ describe('MonthlyReportPage', () => {
     expect(rows).toEqual(['日期案件・對象金額', '11/3王宅・管委會付出押金-30,000', '11/20王宅・房東退回押金，被扣 NT$ 8004,200'])
   })
 
+  it('opens with the result, then income and spending as bars on one scale', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ...report, unpaid: 0 }), { headers: { 'Content-Type': 'application/json' } }))))
+    const { container } = renderPage('/money/report?month=2026-11')
+    const summary = await screen.findByLabelText('月報摘要')
+    expect(summary).toHaveTextContent(/^本月收到減付出NT\$ 220,000本月收款NT\$ 300,000本月已付支出NT\$ 80,000/)
+    expect([...container.querySelectorAll<HTMLElement>('.report-flow__bar')].map(({ style }) => style.width)).toEqual(['100%', '27%'])
+    expect(within(summary).getByText('本月發生未付').parentElement).toHaveClass('print-row')
+    expect(within(summary).getByText('保留款可請款').parentElement).not.toHaveClass('print-row')
+    expect(screen.queryByText('這個月還沒有收支。')).toBeNull()
+  })
+
+  it('says once that nothing happened in a quiet month and keeps the full tables for printing', async () => {
+    const quiet: MonthlyReport = { ...report, received: 0, spent: 0, net: 0, unpaid: 0, outstanding: 0, overdue: 0, retentionDue: 0, collections: [], expenses: [], unpaidExpenses: [], payees: [], cases: [], receivables: [], retention: [] }
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(quiet), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    expect(await screen.findByText('這個月還沒有收支。')).toHaveClass('no-print')
+    expect(screen.getByLabelText('月報摘要').closest('.print-row')).not.toBeNull()
+    expect(screen.getByLabelText('收款明細').closest('.print-row')).not.toBeNull()
+  })
+
   it('omits the deposit section when no deposit moved', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(report), { headers: { 'Content-Type': 'application/json' } }))))
     renderPage('/money/report?month=2026-11')
@@ -262,7 +284,7 @@ describe('MonthlyReportPage', () => {
     renderPage('/money/report')
 
     expect(await screen.findByRole('heading', { name: '2026 年 12 月 收支月報' })).toBeInTheDocument()
-    expect(screen.getByLabelText('月份')).toHaveAttribute('max', '2026-12')
+    expect(screen.getByRole('button', { name: '下一個月' })).toBeDisabled()
     fireEvent.change(screen.getByLabelText('月份'), { target: { value: '2026-10' } })
     expect(await screen.findByRole('heading', { name: '2026 年 10 月 收支月報' })).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/money/report?month=2026-10')
@@ -298,6 +320,6 @@ describe('MonthlyReportPage', () => {
     const block = await screen.findByRole('region', { name: '工作室開銷' })
     expect(within(block).getByRole('row', { name: /11\/5 房租 235,000/ })).toBeInTheDocument()
     const summary = screen.getByLabelText('月報摘要')
-    expect(summary).toHaveTextContent(/本月收到減付出NT\$ 220,000本月工作室開銷NT\$ 235,000扣掉工作室開銷後-NT\$ 15,000/)
+    expect(summary).toHaveTextContent(/^本月收到減付出NT\$ 220,000.*工作室開銷NT\$ 235,000扣掉工作室開銷後-NT\$ 15,000/)
   })
 })

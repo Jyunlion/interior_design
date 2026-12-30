@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { shareDefectsApi } from '../../api/shareDefects.ts'
 import type { ShareView } from '../../api/types.ts'
 import { blankDefect, defectPhotosKey, defectToSend, forgetDefectDraft, keepDefectDraft, loadDefectDraft, markToSend, maxDefectPhotos, maxDefectRoom, maxDefectText, type DefectDraft } from '../../lib/clientDefects.ts'
-import { roomsToInspect } from '../../lib/roomOffers.ts'
+import { roomsToInspect, samePlace } from '../../lib/roomOffers.ts'
 import { clearPendingPhotos } from '../../lib/pendingPhotos.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { revealPanel } from '../../lib/reveal.ts'
@@ -20,8 +20,6 @@ import { thumbUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
 
 type Props = { token: string; rooms: string[]; onUpdated: (view: ShareView) => void; onClose: () => void }
-
-const samePlace = (choice: string, place: string) => choice === place.trim()
 
 function DefectReportForm({ token, rooms, onUpdated, onClose }: Props) {
   const [draft, setDraft] = useState<DefectDraft>(() => loadDefectDraft(token) ?? blankDefect())

@@ -14,10 +14,12 @@ function CrewRosterCopy({ caseData, assignments, today }: Props) {
   const uninsured = uninsuredCrewNames(assignments, today)
   return (
     <div className="stack">
-      {uninsured.length > 0 && (
-        <p className="muted" role="status">
-          {uninsured.length} 位未提供意外險：{uninsured.join('、')}
-        </p>
+      {uninsured.length === 1 && <p className="muted">1 位未提供意外險：{uninsured[0]}</p>}
+      {uninsured.length > 1 && (
+        <details className="uninsured">
+          <summary>{uninsured.length} 位未提供意外險</summary>
+          <p>{uninsured.join('、')}</p>
+        </details>
       )}
       <div className="button-row">
         <button type="button" className="button button--secondary button--small" onClick={async () => setResult((await copyText(text)) ? 'copied' : 'failed')}>

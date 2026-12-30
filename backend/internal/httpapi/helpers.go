@@ -49,6 +49,8 @@ func writeStoreError(w http.ResponseWriter, err error) {
 }
 
 var messages = map[string]string{
+	"a reported transfer is not confirmed yet":                    "業主回報的匯款還沒確認。先確認收款，或選「先不算進去」再產生",
+	"the installments already cover the signed settlement":        "各期已經把尾款請完了，請重新整理",
 	"no installment to change":                                    "沒有要改的分期",
 	"an installment is changed twice":                             "同一期重複了，請重新整理",
 	"an installment needs a name, an amount and a valid percent":  "期別要有名稱，金額與比例要是正確的數字",
@@ -464,7 +466,7 @@ var messages = map[string]string{
 	"insurance expiry must be a YYYY-MM-DD date":              "請選擇保險到期日",
 	"labor note is too long":                                  "備註請在 100 字以內",
 	"signature must be a PNG data URL":                        "簽名格式錯誤，請重新簽名",
-	"repair description is required":                          "請說明要修理的狀況",
+	"repair needs a description or a photo with its room":     "請寫一句發生什麼狀況，或拍照再選空間",
 	"repair text is too long":                                 "內容太長，請精簡到 1000 字以內",
 	"too many repair photos":                                  "照片最多 5 張",
 	"too many client todo photos":                             "照片最多 3 張",

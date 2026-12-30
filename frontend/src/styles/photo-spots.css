@@ -153,7 +153,7 @@
 }
 
 .spot-camera :focus-visible {
-  outline-color: var(--tape);
+  outline-color: var(--marker);
 }
 
 .spot-camera__bar {
@@ -277,10 +277,51 @@
 }
 
 .spot-camera__blank {
-  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
   padding: 24px;
   font-size: 1.125rem;
   text-align: center;
+}
+
+.spot-camera__blank > p {
+  margin: 0;
+}
+
+.spot-camera__blank > .camera-icon {
+  width: 56px;
+  height: 56px;
+  stroke-width: 1.2;
+  opacity: 0.7;
+}
+
+.spot-camera__retry {
+  min-height: 44px;
+  padding: 0 16px;
+  background: rgb(28 43 45 / 72%);
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: var(--radius-control);
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.spot-camera__frame > .spot-camera__retry {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.camera-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
 }
 
 .spot-camera__controls {
@@ -311,7 +352,7 @@
 }
 
 .spot-camera__references > [aria-pressed='true'] {
-  border-color: var(--tape);
+  border-color: var(--marker);
   font-weight: 700;
 }
 
@@ -328,7 +369,7 @@
   min-width: 0;
   height: 44px;
   margin: 0;
-  accent-color: var(--tape);
+  accent-color: var(--marker);
 }
 
 .spot-camera__shoot {
@@ -339,10 +380,15 @@
 }
 
 .spot-camera__side {
-  display: grid;
-  place-items: center;
-  min-height: 56px;
-  padding: 0 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  gap: 4px;
+  min-width: 88px;
+  min-height: 64px;
+  padding: 4px 8px;
   background: none;
   border: 0;
   border-radius: var(--radius-control);
@@ -358,15 +404,34 @@
 }
 
 .spot-camera__side[aria-pressed='true'] {
-  background: var(--tape);
+  background: var(--marker);
   color: var(--ink);
 }
 
-.spot-camera__side:focus-within {
-  outline: 3px solid var(--tape);
+.spot-camera__side:focus-within,
+.spot-camera__shutter:focus-within,
+.spot-camera__choose:focus-within {
+  outline: 3px solid var(--marker);
+}
+
+.spot-camera__choose {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  margin: 12px 4px;
+  padding: 0 32px;
+  background: #fff;
+  border-radius: 30px;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .spot-camera__shutter {
+  display: grid;
+  place-items: center;
   width: 76px;
   height: 76px;
   padding: 0;
@@ -378,22 +443,19 @@
   cursor: pointer;
 }
 
-.spot-camera__shutter:active {
-  background: var(--tape);
+.spot-camera__shutter > .camera-icon {
+  width: 36px;
+  height: 36px;
+  color: var(--ink);
+}
+
+.spot-camera__shutter:active,
+.spot-camera__choose:active {
+  background: var(--marker);
 }
 
 .spot-camera__shutter:disabled {
   opacity: 0.45;
-}
-
-.spot-camera__pick {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.spot-camera__pick > .button {
-  min-height: 52px;
 }
 
 .spot-camera__decide {
@@ -459,6 +521,7 @@
   }
 
   .spot-camera__side {
+    min-width: 0;
     padding: 0;
     font-size: 0.875rem;
   }
@@ -526,7 +589,7 @@
   position: relative;
   height: 32px;
   margin: 6px 0 10px;
-  background: var(--tape);
+  background: var(--amount);
 }
 
 .time-tape__blade > i {
@@ -548,7 +611,7 @@
   left: calc(16px + (100% - 32px) * var(--at));
   width: 32px;
   margin-left: -16px;
-  background: linear-gradient(90deg, transparent 15px, var(--tape) 15px 17px, transparent 17px) var(--ink);
+  background: linear-gradient(90deg, transparent 15px, #fff 15px 17px, transparent 17px) var(--ink);
   border-radius: 6px;
 }
 

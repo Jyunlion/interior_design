@@ -1,11 +1,14 @@
 import type { ShareCrew } from '../api/types.ts'
 import { claimableOnceDone } from './claimStages.ts'
+import { laborReportDates } from './crewLabor.ts'
+import { taipeiDay } from './dateText.ts'
 import { openReturnedClaims } from './crewClaims.ts'
 import { crewReviewState } from './crewDoneReview.ts'
 import { crewPayAckPending } from './crewPay.ts'
 import { owedPhotoItems } from './photoLists.ts'
 import { asksLeave } from './leaveSite.ts'
 import { asksTakeOver } from './takeOver.ts'
+import { crewOrderWaiting } from './workOrderText.ts'
 
 export type CrewFocus = 'confirm' | 'drawing' | 'pay' | 'go' | 'takeOver' | 'arrive' | 'labor' | 'leave' | 'finish' | 'rework' | 'leftover' | 'punch' | 'photos' | 'returned' | 'claim' | 'wait'
 
@@ -44,6 +47,7 @@ export type CrewBlock =
   | 'returned'
   | 'extraPay'
   | 'claimNow'
+  | 'claimWait'
   | 'claims'
   | 'doneReport'
   | 'issues'
@@ -59,7 +63,8 @@ export function hasStarted(crew: Pick<ShareCrew, 'confirmedAt' | 'doneAt' | 'sta
 }
 
 export function asksArrival({ startsOn, arrivedAt, labor, takeOver }: Pick<ShareCrew, 'startsOn' | 'arrivedAt' | 'labor' | 'takeOver'>, today: string): boolean {
-  return startsOn === today && !arrivedAt && !labor && !takeOver
+  const lookedAhead = takeOver?.answer !== undefined && taipeiDay(takeOver.answer.at) !== today
+  return startsOn === today && !arrivedAt && !labor && (!takeOver || lookedAhead)
 }
 
 export function pastLastDay(crew: Pick<ShareCrew, 'doneAt' | 'endsOn'>, today: string): boolean {
@@ -70,7 +75,16 @@ export function punchWaiting(crew: Pick<ShareCrew, 'punchItems'>): boolean {
   return (crew.punchItems ?? []).some((item) => !item.fixReport)
 }
 
-function doneFocus(crew: ShareCrew): CrewFocus {
+function laborUnreported(crew: Pick<ShareCrew, 'labor'>): boolean {
+  return Boolean(crew.labor) && crew.labor?.days.length === 0
+}
+
+function reportsWorkedDays(crew: Pick<ShareCrew, 'labor' | 'startsOn' | 'doneAt'>, today: string): boolean {
+  const doneOn = crew.doneAt ? taipeiDay(crew.doneAt) : today
+  return laborUnreported(crew) && laborReportDates(today, crew.startsOn).some((day) => day <= doneOn)
+}
+
+function doneFocus(crew: ShareCrew, today: string): CrewFocus {
   const review = crewReviewState(crew)
   if (review === 'rework') {
     return 'rework'
@@ -87,22 +101,39 @@ function doneFocus(crew: ShareCrew): CrewFocus {
   if (openReturnedClaims(crew.claims ?? []).length > 0) {
     return 'returned'
   }
-  return review === 'confirmed' && claimableOnceDone(crew) > 0 ? 'claim' : 'wait'
+  if (!crew.pay && !crew.labor && crewOrderWaiting(crew.workOrders ?? [])) {
+    return 'pay'
+  }
+  if (reportsWorkedDays(crew, today)) {
+    return 'labor'
+  }
+  return claimableOnceDone(crew) > 0 ? 'claim' : 'wait'
 }
 
-export function afterDoneClaim(crew: ShareCrew): CrewBlock | null {
+export function claimWaitText(crew: ShareCrew, today: string): string {
+  const confirming = crewReviewState(crew) === 'confirmed' ? '' : '確認完工、'
+  if (crew.awaitsPay) {
+    return `等設計師${confirming}填工錢`
+  }
+  return laborUnreported(crew) && !reportsWorkedDays(crew, today) ? `等設計師${confirming}補記出工` : ''
+}
+
+export function afterDoneClaim(crew: ShareCrew, today: string): CrewBlock | null {
   if (!crew.doneAt) {
     return null
   }
   if (openReturnedClaims(crew.claims ?? []).length > 0) {
     return 'returned'
   }
-  return claimableOnceDone(crew) > 0 ? 'claimNow' : null
+  if (claimableOnceDone(crew) > 0) {
+    return 'claimNow'
+  }
+  return claimWaitText(crew, today) ? 'claimWait' : null
 }
 
 export function crewFocus(crew: ShareCrew, today: string): CrewFocus {
   if (crew.doneAt || crewReviewState(crew) === 'rework') {
-    return doneFocus(crew)
+    return doneFocus(crew, today)
   }
   const late = pastLastDay(crew, today)
   if (!crew.confirmedAt && !late) {
@@ -127,18 +158,19 @@ export function crewFocus(crew: ShareCrew, today: string): CrewFocus {
   return crewPayAckPending(crew) ? 'pay' : 'go'
 }
 
-function waitingForPay(crew: Pick<ShareCrew, 'claims'>): boolean {
-  return (crew.claims ?? []).some((claim) => claim.status === 'pending' || claim.status === 'recorded')
+function claimSentText(crew: Pick<ShareCrew, 'claims'>): string {
+  const statuses = (crew.claims ?? []).map(({ status }) => status)
+  if (statuses.includes('pending')) {
+    return '請款已送出，等設計師核對'
+  }
+  return statuses.includes('recorded') ? '請款已核對，等設計師付款' : ''
 }
 
-export function doneWaitText(crew: ShareCrew): string {
-  if (crew.contentUpdate?.afterDone) {
+export function doneWaitText(crew: ShareCrew, today: string): string {
+  if (crew.contentUpdate?.afterDone || afterDoneClaim(crew, today)) {
     return ''
   }
-  if (crewReviewState(crew) === 'pending') {
-    return afterDoneClaim(crew) ? '等設計師確認，現在可以先請款' : '等設計師確認，現在不用做什麼'
-  }
-  return waitingForPay(crew) ? '請款已送出，等設計師付款' : ''
+  return claimSentText(crew) || (crewReviewState(crew) === 'pending' ? '等設計師確認，現在不用做什麼' : '')
 }
 
 const focusBlocks: Record<CrewFocus, CrewBlock[]> = {
@@ -156,8 +188,8 @@ const focusBlocks: Record<CrewFocus, CrewBlock[]> = {
   punch: ['punch'],
   photos: ['photos'],
   returned: ['returned', 'claims'],
-  claim: ['done'],
-  wait: ['done'],
+  claim: ['claimNow', 'done'],
+  wait: ['claimWait', 'done'],
 }
 
 const usualOrder: CrewBlock[] = [

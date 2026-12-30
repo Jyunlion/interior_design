@@ -13,11 +13,11 @@
 
 .design-row {
   display: grid;
-  grid-template-columns: 20px auto minmax(0, 1fr) auto;
+  grid-template-columns: 32px auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 48px;
+  min-height: 52px;
   padding: 0 12px;
   border: 0;
   background: none;
@@ -28,37 +28,14 @@
   cursor: pointer;
 }
 
-.design-row:active {
+.design-row:active,
+.design-later__item:active {
   background: var(--paper);
 }
 
-.design-row:focus-visible {
+.design-row:focus-visible,
+.design-later__item:focus-visible {
   outline-offset: -3px;
-}
-
-.design-row__mark {
-  width: 20px;
-  height: 20px;
-  border: 2px solid var(--primary);
-  border-radius: 50%;
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 16px;
-  text-align: center;
-}
-
-.design-row--none .design-row__mark {
-  border: 2px dashed var(--rule);
-}
-
-.design-row--act .design-row__mark {
-  border-color: var(--tape);
-  background: var(--tape);
-}
-
-.design-row--done .design-row__mark {
-  background: var(--primary);
-  color: var(--surface);
 }
 
 .design-row__title {
@@ -74,9 +51,87 @@
   white-space: nowrap;
 }
 
+.design-row--done .design-icon {
+  background: none;
+  color: var(--muted);
+}
+
+.design-row--done .design-row__title {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.design-row--waiting .design-icon__badge {
+  border-color: var(--muted);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.design-row--act .design-icon {
+  background: var(--due);
+  color: var(--ink);
+}
+
 .design-row--act .design-row__state {
   color: var(--ink);
   font-weight: 700;
+}
+
+.design-next {
+  padding: 4px 0 12px;
+  box-shadow: inset 4px 0 var(--due);
+}
+
+.design-next .design-icon {
+  background: var(--primary);
+  color: var(--surface);
+}
+
+.design-next > .button {
+  width: calc(100% - 24px);
+  margin: 0 12px;
+}
+
+.design-later {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  list-style: none;
+}
+
+.group + .design-later {
+  margin-top: 8px;
+}
+
+.design-later__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 64px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.design-later .design-icon {
+  background: none;
+  color: inherit;
+}
+
+.design-later__state {
+  font-size: 0.75rem;
 }
 
 .design-overview .action-bar__inner > .button--secondary {

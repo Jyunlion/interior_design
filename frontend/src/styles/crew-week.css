@@ -14,7 +14,7 @@
 
 .week-person--next {
   padding-left: 12px;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--primary);
 }
 
 .week-person__main {
@@ -62,6 +62,11 @@
 .week-visits__days {
   font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
+}
+
+.week-visits__site > .trade-icon {
+  margin-right: 6px;
+  vertical-align: middle;
 }
 
 .week-visits__site {

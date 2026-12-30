@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Material } from '../api/types.ts'
@@ -55,6 +55,10 @@ function open(path: string) {
   )
 }
 
+const withoutPhoto = () => fireEvent.click(screen.getByRole('button', { name: '沒有照片，直接填' }))
+
+const vendorRow = () => screen.getByText('廠商、價格、交期').closest('summary')!
+
 describe('MaterialPage', () => {
   beforeEach(() => {
     localStorage.clear()
@@ -65,6 +69,8 @@ describe('MaterialPage', () => {
   it('explains missing fields next to them, then saves and keeps the vendor for the next one', async () => {
     const sent = stubApi([])
     open('/catalog/materials/new')
+    withoutPhoto()
+    expect(screen.getByLabelText(/^名稱/)).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(screen.getByRole('alert').textContent).toBe('請填寫材料名稱')
     fireEvent.change(screen.getByLabelText(/^名稱/), { target: { value: '壁磚' } })
@@ -81,18 +87,46 @@ describe('MaterialPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '存好再加一個' }))
     expect(await screen.findByText('已存「壁磚」')).toBeTruthy()
     expect(sent[0]).toMatchObject({ method: 'POST', body: { name: '壁磚', vendor: '小林磁磚', price: 1200, photoIds: [], leadDays: 14 } })
+    withoutPhoto()
+    expect(vendorRow()).toHaveTextContent('小林磁磚')
     expect((screen.getByLabelText(/^名稱/) as HTMLInputElement).value).toBe('')
     expect((screen.getByLabelText('廠商（選填）') as HTMLInputElement).value).toBe('小林磁磚')
+  })
+
+  it('starts with the photo tiles, and asks the rest once a photo is chosen', async () => {
+    stubApi([])
+    open('/catalog/materials/new')
+    const start = screen.getByRole('group', { name: '先放照片' })
+    expect(within(start).getByLabelText('拍照')).toHaveAttribute('capture', 'environment')
+    expect(screen.queryByLabelText(/^名稱/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '儲存' })).not.toBeInTheDocument()
+    fireEvent.change(within(start).getByLabelText('從相簿選'), { target: { files: [new File(['a'], 'a.jpg', { type: 'image/jpeg' })] } })
+    expect(await screen.findByLabelText(/^名稱/)).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '先放照片' })).not.toBeInTheDocument()
+  })
+
+  it('folds vendor, price and lead time into one row that says what is set, open for a saved material', async () => {
+    stubApi([tile])
+    localStorage.setItem('materialDraft', JSON.stringify({ trade: '', name: '壁磚', spec: '', vendor: '大同建材', vendorContact: '', price: '1.8萬', unit: '坪', note: '少於 10 坪加運費', photoIds: [], leadDays: '14', savedAt: '2026-12-22T02:00:00Z' }))
+    open('/catalog/materials/new')
+    expect(vendorRow()).toHaveTextContent('大同建材・NT$ 18,000／坪・交期 14 天・有備註')
+    expect(vendorRow().closest('details')).not.toHaveAttribute('open')
+    cleanup()
+    open('/catalog/materials/5')
+    await screen.findByLabelText(/^名稱/)
+    expect(vendorRow().closest('details')).toHaveAttribute('open')
   })
 
   it('keeps the unit and trade when the already picked chip is tapped again', async () => {
     const sent = stubApi([])
     open('/catalog/materials/new')
+    withoutPhoto()
     fireEvent.click(screen.getByRole('button', { name: '坪' }))
     fireEvent.click(screen.getByRole('button', { name: '泥作' }))
     fireEvent.change(screen.getByLabelText(/^名稱/), { target: { value: '壁磚' } })
     fireEvent.click(screen.getByRole('button', { name: '存好再加一個' }))
     await screen.findByText('已存「壁磚」')
+    withoutPhoto()
     fireEvent.click(screen.getByRole('button', { name: '坪' }))
     fireEvent.click(screen.getByRole('button', { name: '泥作' }))
     expect(screen.getByRole('button', { name: '坪' })).toHaveAttribute('aria-pressed', 'true')
@@ -109,6 +143,7 @@ describe('MaterialPage', () => {
     expect((screen.getByLabelText(/^名稱/) as HTMLInputElement).value).toBe('壁磚')
     fireEvent.click(screen.getByRole('button', { name: '清空重寫' }))
     fireEvent.click(screen.getByRole('button', { name: '確定清空重寫' }))
+    withoutPhoto()
     expect((screen.getByLabelText(/^名稱/) as HTMLInputElement).value).toBe('')
     await waitFor(() => expect(localStorage.getItem('materialDraft')).toBeNull())
   })
@@ -174,6 +209,7 @@ describe('materials on a phone', () => {
     open('/catalog/materials')
     fireEvent.click(await screen.findByRole('button', { name: '木作（1）' }))
     fireEvent.click(screen.getByRole('link', { name: '＋ 新增材料' }))
+    fireEvent.click(await screen.findByRole('button', { name: '沒有照片，直接填' }))
     fireEvent.change(await screen.findByLabelText(/^名稱/), { target: { value: '壁磚' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByRole('link', { name: /地磚/ })).toBeInTheDocument()

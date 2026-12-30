@@ -5,11 +5,12 @@ type Props = {
   status?: string
   statusTone?: 'done' | 'due'
   notice?: ReactNode
+  alone?: boolean
 }
 
-function ActionBar({ children, status, statusTone = 'done', notice }: Props) {
+function ActionBar({ children, status, statusTone = 'done', notice, alone = false }: Props) {
   return (
-    <footer className="action-bar">
+    <footer className={alone ? 'action-bar action-bar--alone' : 'action-bar'}>
       {notice}
       {status !== undefined && (
         <p className={statusTone === 'due' ? 'action-bar__status action-bar__status--due' : 'action-bar__status'} role="status">

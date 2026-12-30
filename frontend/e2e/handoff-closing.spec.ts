@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
+import { logIn, openAcceptanceStep } from './designer.ts'
 import { apiCall, expectLinkText, failedApiCalls, openClient, seedConfirmedQuote, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
@@ -121,6 +121,7 @@ test('closing pack appears only after acceptance and shows acceptance, warranty,
 
   await test.step('the designer is warned while a crew has not finished, and the client sees progress only', async () => {
     await page.goto(`/cases/${caseId}?tab=punch`)
+    await openAcceptanceStep(page, '業主驗收')
     await page.getByRole('button', { name: '驗收連結給業主' }).click()
     const warning = page.getByRole('group', { name: '還沒做完就傳驗收連結' })
     await expect(warning).toContainText(`油漆 阿漆${suffix}`)
@@ -162,7 +163,7 @@ test('closing pack appears only after acceptance and shows acceptance, warranty,
 
     await clientPage.reload()
     await expect(clientPage.getByText('材料本來的紋路或色差')).toBeVisible()
-    await expect(clientPage.getByText('共 1 項，已改善 1 項')).toBeVisible()
+    await expect(clientPage.getByRole('region', { name: '共 1 項' })).toContainText('已改善1 項')
   })
 
   await test.step('a crew that will never come is called off from the acceptance step and sees it on their page', async () => {
@@ -174,9 +175,15 @@ test('closing pack appears only after acceptance and shows acceptance, warranty,
     await expect(crewPage.getByRole('region', { name: '進場資訊' }).getByText('已確認進場')).toBeVisible()
 
     await page.reload()
+    await openAcceptanceStep(page, '業主驗收')
     await page.getByRole('button', { name: '驗收連結給業主' }).click()
     await expect(page.getByRole('button', { name: '都做完了，讓業主簽' })).toHaveCount(0)
-    await page.getByRole('button', { name: '這 1 次不用再進場' }).click()
+    await expect(page.getByRole('link', { name: '看工地排程' })).toHaveClass(/button--primary/)
+    await page.getByText('有人不用再進場？').click()
+    const picker = page.getByRole('group', { name: '哪些不用再進場？' })
+    await expect(picker.getByRole('button', { name: '先選不用再進場的' })).toBeDisabled()
+    await picker.getByRole('checkbox', { name: new RegExp(carpenterName) }).check()
+    await picker.getByRole('button', { name: '這 1 次不用再進場' }).click()
     const calledOff = page.getByRole('region', { name: '不用再進場的師傅' })
     await expect(calledOff).toContainText('還有 1 位沒通知')
     await expectLinkText(calledOff.getByRole('link', { name: `傳 LINE告訴木作・${carpenterName}不用來了` }), '的進場取消')
@@ -189,6 +196,7 @@ test('closing pack appears only after acceptance and shows acceptance, warranty,
 
   await test.step('client signs once the designer says all work is done', async () => {
     await page.reload()
+    await openAcceptanceStep(page, '業主驗收')
     await page.getByRole('button', { name: '驗收連結給業主' }).click()
     await page.getByRole('button', { name: '都做完了，讓業主簽' }).click()
     expect(await acceptancePath('驗收連結')).toBe(firstAcceptancePath)
@@ -198,11 +206,13 @@ test('closing pack appears only after acceptance and shows acceptance, warranty,
 
   await test.step('the designer cancels the acceptance and the client signs the new link', async () => {
     await page.reload()
+    await openAcceptanceStep(page, '業主驗收')
     await page.getByRole('button', { name: '取消驗收', exact: true }).click()
     const form = page.getByRole('alertdialog', { name: '取消驗收' })
     await form.getByRole('button', { name: '還沒做完就簽了' }).click()
     await form.getByRole('button', { name: '確定取消驗收' }).click()
     await expect(page.getByText('取消過的驗收（1）')).toBeVisible()
+    await openAcceptanceStep(page, '業主驗收')
     await page.getByRole('button', { name: '驗收連結給業主' }).click()
     const newPath = await acceptancePath('驗收連結')
     expect(newPath).not.toBe(firstAcceptancePath)

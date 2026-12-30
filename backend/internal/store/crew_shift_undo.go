@@ -13,6 +13,7 @@ type crewShiftUndo struct {
 	FinishFrom     string            `json:"finishFrom"`
 	FinishTo       string            `json:"finishTo"`
 	FinishChangeID int64             `json:"finishChangeId"`
+	ChangeOrderIDs []int64           `json:"changeOrderIds,omitempty"`
 }
 
 type crewBeforeShift struct {
@@ -82,6 +83,9 @@ func (s *Store) UndoCrewShift(ctx context.Context, caseID int64, input CrewShift
 			}
 		}
 		if err := undo.restoreFinish(ctx, tx, caseID); err != nil {
+			return err
+		}
+		if err := reopenChangeOrderShifts(ctx, tx, caseID, undo.ChangeOrderIDs); err != nil {
 			return err
 		}
 		return touchCase(ctx, tx, caseID, now)

@@ -44,6 +44,22 @@ describe('ConstructionContractView', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('lists every payment open, on its construction stage', () => {
+    const retention = { name: '保留款', amount: 50000, after: '' as const, trade: '', retentionMonths: 3 }
+    renderView({ facts: { ...sent.facts, installments: [...sent.facts.installments, retention] } })
+    const payments = screen.getByRole('region', { name: '付款方式' })
+    const stages = [...payments.querySelectorAll('li')]
+    expect(stages.map((stage) => stage.textContent)).toEqual([
+      '第一期業主確認報價後NT$ 200,000',
+      '木作進場木作進場後NT$ 300,000',
+      '油漆完成油漆完工後NT$ 300,000',
+      '尾款驗收完成後NT$ 200,000',
+      '保留款驗收後 3 個月NT$ 50,000',
+    ])
+    expect(stages[1].querySelector('.trade-icon')).toHaveAttribute('data-shape', 'carpentry')
+    expect(payments.querySelector('details')).toBeNull()
+  })
+
   it('says until when to read and hides signing during the review period', () => {
     vi.setSystemTime(new Date('2026-12-27T15:59:00Z'))
     renderView()

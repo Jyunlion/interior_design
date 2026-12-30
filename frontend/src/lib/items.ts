@@ -1,4 +1,4 @@
-import type { CatalogItem, LineItem } from '../api/types.ts'
+import type { CatalogItem, CrewCost, LineItem } from '../api/types.ts'
 import { formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
 import { sameTrade, tradeKey as canonicalTrade } from './tradeKey.ts'
 import { tradeKey } from './tradeGroups.ts'
@@ -85,6 +85,10 @@ export function toDraftItems(items: LineItem[]): DraftItem[] {
 
 export function blankItem(trade = ''): DraftItem {
   return { key: newKey(), trade, name: '', unit: '式', quantity: '1', unitPrice: '', brandModel: '', note: '', deduction: false }
+}
+
+export function crewCostItem({ trade, amount, unit, quantityMilli }: CrewCost, name: string): DraftItem {
+  return { ...blankItem(trade), name, unit, quantity: quantityMilli > 0 ? formatQuantity(quantityMilli) : '', unitCost: String(amount) }
 }
 
 export const lumpSumUnit = '式'

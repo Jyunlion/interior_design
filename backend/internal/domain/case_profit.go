@@ -91,6 +91,10 @@ type CaseProfit struct {
 	UnrecordedTrades []string `json:"unrecordedTrades,omitempty"`
 }
 
+func (p CaseProfit) CostsIncomplete() bool {
+	return p.Completed && (p.AtMost || len(p.UnrecordedTrades) > 0 || p.FinishedCost > p.Cost)
+}
+
 func (p CaseProfit) TradesWithoutMaterials() []string {
 	trades := []string{}
 	for _, trade := range p.Trades {

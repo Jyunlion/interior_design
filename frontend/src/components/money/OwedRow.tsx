@@ -12,6 +12,7 @@ import { installmentPath } from '../../lib/casePlaces.ts'
 
 export type OwedRowProps = {
   receivable: Receivable
+  dueTogether: number
   today: string
   sendsFirst: boolean
   studio: Loaded<Studio>

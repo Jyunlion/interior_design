@@ -14,40 +14,26 @@ type allowedChange struct {
 }
 
 const (
-	round13       = "73bb501a"
-	staysSigned   = "已簽名的報價在新版送出後照樣有效，設計階段不退回等確認（docs/plans/2026-12-29-first-time-unaided.md）"
-	alreadyBegan  = "動工後把工班往後改期，業主頁維持施工中，不退回尚未開工（docs/plans/2026-12-29-first-time-unaided.md）"
-	skipOffered   = "設計階段跳過的步驟可以標成這案不用做（docs/plans/2026-12-29-first-time-unaided.md）"
-	replacedOpen  = "簽過舊版的圖面換了新版、面材表還沒選的面，算進定案總覽的沒定（docs/plans/2026-12-29-first-time-unaided.md）"
-	roomsOnly     = "空間總覽只把房間算成空間，清單帶進報價的項目照清單上的空間放（docs/plans/2026-12-29-first-time-unaided.md）"
-	ownTradesLeft = "接手前的清單只留前工種自己做的地方（docs/plans/2026-12-28-crew-take-over-check.md）"
-	asksToo       = "業主的提問不再一律寫成「想調整」（docs/plans/2026-12-29-first-time-unaided.md）"
+	round14      = "bbfdea46"
+	paidIsSigned = "業主照簽名的結算單付款不算內容變動，不用再簽一版（docs/plans/2026-12-13-settlement-transfer-report.md）"
+	sameMargin   = "驗收後支出沒記齊的案件照月報的算法算進今年賺到哪了（docs/plans/2026-12-28-year-goal.md）"
+	marksGaps    = "年度收支 CSV 標明哪些案件的支出沒記齊（docs/plans/2026-12-24-margin-wording-match.md）"
+	allBilled    = "業主請款頁的「這次要付」包含每一期已請款還沒付的（docs/plans/2026-12-22-payment-request-clarity.md）"
+	crewLeft     = "師傅已完工就不再提醒把變更單結果告訴他（docs/plans/2026-12-24-shift-later-trades.md）"
 )
 
 var expectedChanges = []allowedChange{
-	{production: round13, route: "/api/cases/{id}", field: "stage.design", reason: staysSigned},
-	{production: round13, route: "/api/share/{progress}", field: "progress.stage.design", reason: staysSigned},
-	{production: round13, route: "/api/cases/{id}", field: "stage.phase", reason: alreadyBegan},
-	{production: round13, route: "/api/cases/{id}", field: "stage.firstEntryOn", reason: alreadyBegan},
-	{production: round13, route: "/api/cases/{id}", field: "stage.startsOn", reason: alreadyBegan},
-	{production: round13, route: "/api/cases/{id}", field: "stage.next[]", reason: alreadyBegan},
-	{production: round13, route: "/api/share/{progress}", field: "progress.stage.phase", reason: alreadyBegan},
-	{production: round13, route: "/api/share/{progress}", field: "progress.stage.firstEntryOn", reason: alreadyBegan},
-	{production: round13, route: "/api/share/{progress}", field: "progress.stage.startsOn", reason: alreadyBegan},
-	{production: round13, route: "/api/share/{progress}", field: "progress.stage.next[]", reason: alreadyBegan},
-	{production: round13, route: "/api/cases/{id}", field: "designStage.steps[].skippable", reason: skipOffered},
-	{production: round13, route: "/api/cases/{id}/final-design", field: "open*", reason: replacedOpen},
-	{production: round13, route: "/api/cases/{id}/final-design", field: "unsigned*", reason: replacedOpen},
-	{production: round13, route: "/api/cases/{id}/design-overview", field: "final.open*", reason: replacedOpen},
-	{production: round13, route: "/api/cases/{id}/design-overview", field: "final.unsigned*", reason: replacedOpen},
-	{production: round13, route: "/api/cases/{id}/design-overview", field: "spaces", reason: roomsOnly},
-	{production: round13, route: "/api/cases/{id}/spaces", field: "spaces*", reason: roomsOnly},
-	{production: round13, route: "/api/cases/{id}/meeting-agenda", field: "lines*", reason: replacedOpen},
-	{production: round13, route: "/api/share/{crew}", field: "crew.takeOver.lines[]", reason: ownTradesLeft},
-	{production: round13, route: "/api/share/{crew}", field: "crew.takeOver.seen", reason: ownTradesLeft},
-	{production: round13, route: "/api/cases/{id}/history", field: "events[].key", kind: valueChanged, reason: asksToo},
-	{production: round13, route: "/api/cases/{id}/history", field: "events[].subject", kind: valueChanged, reason: asksToo},
-	{production: round13, route: "/api/cases/{id}/history", field: "events[].what", kind: valueChanged, reason: asksToo},
+	{production: round14, route: "/api/cases/{id}/settlement", field: "latest.changed", kind: valueChanged, reason: paidIsSigned},
+	{production: round14, route: "/api/share/{settlement}", field: "settlement.changed", kind: valueChanged, reason: paidIsSigned},
+	{production: round14, route: "/api/share/{token}/closing", field: "settlement.changed", kind: valueChanged, reason: paidIsSigned},
+	{production: round14, route: "/api/cases/{id}/export", field: "settlements[].changed", kind: valueChanged, reason: paidIsSigned},
+	{production: round14, route: "/api/year-goal", field: "byYearEnd", kind: valueChanged, reason: sameMargin},
+	{production: round14, route: "/api/year-goal", field: "earned", kind: valueChanged, reason: sameMargin},
+	{production: round14, route: "/api/year-goal", field: "done[]", reason: sameMargin},
+	{production: round14, route: "/api/year-goal", field: "unsure[]", reason: sameMargin},
+	{production: round14, route: "/api/reports/annual.csv", field: "*", reason: marksGaps},
+	{production: round14, route: "/api/share/{payment}", field: "installments.thisTime", kind: valueChanged, reason: allBilled},
+	{production: round14, route: "/api/export", field: "cases[].crewIssues[].resultUntold", kind: fieldGone, reason: crewLeft},
 }
 
 func allowedFor(production string) []allowedChange {

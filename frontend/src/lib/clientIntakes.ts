@@ -50,11 +50,40 @@ export function parseAreaPing(text: string): number | null {
   return area <= maxAreaPing ? area : null
 }
 
+const areaRange = /^(\d+(?:\.\d+)?)坪?[-~～–—至到](\d+(?:\.\d+)?)坪?$/
+const openArea = /^\d+(?:\.\d+)?坪?(?:以上|以下|以內|左右|上下|多)坪?$/
+
+export const maxAreaTextLength = 40
+
+export const areaChoices = ['20 坪以下', '20-30 坪', '30-40 坪', '40-50 坪', '50 坪以上']
+
+export type IntakeArea = { areaPing: number; areaText: string }
+
+export function readIntakeArea(text: string): IntakeArea | null {
+  const areaPing = parseAreaPing(text)
+  if (areaPing !== null) {
+    return { areaPing, areaText: '' }
+  }
+  const normalized = normalizedNumberText(text)
+  const range = areaRange.exec(normalized)
+  const readable = range ? Number(range[1]) < Number(range[2]) : openArea.test(normalized)
+  return readable ? { areaPing: 0, areaText: text.trim() } : null
+}
+
+export function intakeAreaText({ areaPing, areaText = '' }: Pick<ClientIntakeAnswers, 'areaPing' | 'areaText'>): string {
+  return areaPing > 0 ? `${areaPing} 坪` : areaText && !areaText.includes('坪') ? `${areaText} 坪` : areaText
+}
+
+export function monthWithin(today: string, months: number): string {
+  const [year, month] = today.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1 + months, 1)).toISOString().slice(0, 7)
+}
+
 export function intakeSummary(answers: ClientIntakeAnswers): string[] {
   return [
     intakeBudgetText(answers),
     answers.houseType ? `屋況：${houseTypeLabel(answers.houseType)}` : '',
-    answers.areaPing > 0 ? `坪數：${answers.areaPing} 坪` : '',
+    intakeAreaText(answers) && `坪數：${intakeAreaText(answers)}`,
     answers.finishBy ? `希望完工：${answers.finishBy.replace('-', ' 年 ')} 月` : '',
     answers.spaces ? `空間需求：${answers.spaces}` : '',
     ...lifestyleSummary(answers.lifestyle),

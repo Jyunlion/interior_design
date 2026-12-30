@@ -73,6 +73,6 @@ export function reminderNotice({ waiting, name, changes, message, sending, onRem
   }
 }
 
-export function gapNotices(gaps: SheetGap[], onOpen: (id: number) => void): SheetNotice[] {
-  return gaps.map(({ text, ids: [first] }) => ({ id: text, kind: 'gap', quiet: true, title: text, act: { onSelect: () => onOpen(first) } }))
+export function gapNotices(gaps: SheetGap[], onOpen: (id: number, part?: string) => void): SheetNotice[] {
+  return gaps.map(({ text, ids: [first], part }) => ({ id: text, kind: 'gap', quiet: true, title: text, act: { onSelect: () => onOpen(first, part) } }))
 }

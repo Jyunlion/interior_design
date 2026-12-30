@@ -107,7 +107,7 @@
 
 .work-teaser__compare {
   padding-left: 12px;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--primary);
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -161,7 +161,7 @@
   gap: 8px;
   margin-top: 56px;
   padding-top: 20px;
-  border-top: 4px solid var(--tape);
+  border-top: 4px solid var(--primary);
 }
 
 .portfolio-next h2 {

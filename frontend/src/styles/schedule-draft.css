@@ -83,7 +83,8 @@
   min-width: 4px;
   height: 8px;
   border-radius: 2px;
-  background: var(--tape);
+  background: var(--amount);
+  box-shadow: var(--edge);
 }
 
 .draft-row__more-fields {

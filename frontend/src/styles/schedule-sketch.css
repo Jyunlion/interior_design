@@ -24,7 +24,8 @@
 
 .schedule-sketch__bar {
   height: 14px;
-  background: var(--tape);
+  background: var(--amount);
   border-radius: 4px;
   opacity: 0.7;
+  box-shadow: var(--edge);
 }

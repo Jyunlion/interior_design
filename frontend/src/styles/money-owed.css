@@ -5,6 +5,7 @@
 }
 
 .money-switch__side {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -24,12 +25,33 @@
 }
 
 .money-switch__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 24px;
   font-size: 0.875rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
-.money-switch__total {
-  font-size: 1.125rem;
+.money-switch__title > .badge {
+  padding-inline: 7px;
+}
+
+.money-switch__first {
+  font-size: min(1.25rem, 12.2cqi);
+}
+
+.money-switch__rest {
+  display: grid;
+  padding-top: 4px;
+}
+
+.money-switch__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
 }
 
 .owed-group > .section-title {
@@ -96,7 +118,7 @@
   margin: 0 auto;
   padding: 6px 2px 6px 14px;
   background: var(--ink);
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
   border-radius: var(--radius-group);
   color: #fff;
   font-size: 0.875rem;
@@ -122,7 +144,7 @@
   padding: 0 8px;
   background: transparent;
   border: none;
-  color: var(--tape);
+  color: var(--primary-soft);
   font: inherit;
   font-weight: 700;
   text-decoration: none;
@@ -146,9 +168,8 @@
 }
 
 @media screen and (min-width: 1024px) {
-  .money-switch {
-    grid-template-columns: repeat(2, minmax(0, 260px));
-    margin-top: 12px;
+  .money-switch__rest {
+    max-width: 200px;
   }
 
   .money-kept {

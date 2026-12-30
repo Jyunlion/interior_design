@@ -30,6 +30,14 @@ const outcome = (shown: FirstMeeting, ...given: FirstMeetingAnswer[]) => meeting
 const lines = (shown: FirstMeeting, ...given: FirstMeetingAnswer[]) => outcome(shown, ...given).needs.map(({ space, text, priority }) => `${space}|${text}|${priority}`)
 
 describe('the questions', () => {
+  it('starts from the tapped rooms and still asks for the exact area', () => {
+    const shown = meeting({ intake: survey({ areaText: '20-30 坪', spaces: '廚房要中島', lifestyle: { ...emptyLifestyle, rooms: ['master', 'closet'] } }) })
+    const question = (key: string) => meetingQuestions(shown, {}).find((each) => each.key === key)!
+    expect(startingAnswer(question('spaces'), shown, {})).toMatchObject({ picked: ['master', 'closet'], note: '廚房要中島' })
+    expect(knownAnswer(question('spaces'), shown)?.text).toBe('主臥、更衣室；廚房要中島')
+    expect(knownAnswer(question('area'), shown)).toEqual({ text: '20-30 坪', source: '需求調查', settled: false })
+  })
+
   it('asks about children and elders only when they live there', () => {
     const keys = (shown: FirstMeeting, ...given: FirstMeetingAnswer[]) => meetingQuestions(shown, answersByKey(given)).map(({ key }) => key)
     expect(keys(meeting())).not.toEqual(expect.arrayContaining(['childCare']))

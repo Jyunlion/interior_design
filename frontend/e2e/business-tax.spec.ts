@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, signOnPad, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, openFold, signOnPad, taipeiToday, uniqueSuffix } from './journey.ts'
 
 test('5% business tax flows from quote through milestones and change order into the settlement', async ({ page, browser }) => {
   const caseName = `E2E 吳宅含稅 ${uniqueSuffix()}`
@@ -61,13 +61,15 @@ test('5% business tax flows from quote through milestones and change order into 
     await page.goto(`/cases/${caseId}?tab=changes`)
     await page.getByRole('link', { name: '開變更單' }).click()
     await expect(page.getByRole('heading', { name: '新增變更單' })).toBeVisible()
-    await page.getByLabel('標題').fill('加做玄關收納櫃')
+    await page.getByLabel('為什麼要改').fill('加做玄關收納櫃')
     await page.getByLabel('項目名稱').fill('玄關收納櫃')
     await page.getByLabel('單價（元）').fill('12000')
     await page.getByRole('button', { name: '完成這一項' }).click()
     await expect(page.getByText(/營業稅 NT\$ 600/)).toBeVisible()
     await expect(page.getByText('淨額（含稅）NT$ 12,600')).toBeVisible()
     await page.getByRole('button', { name: '送給業主簽認' }).click()
+    await page.getByRole('group', { name: '玄關收納櫃的工種' }).getByRole('button', { name: '系統櫃', exact: true }).click()
+    await page.getByRole('button', { name: '送出', exact: true }).click()
     const shareCard = page.getByRole('region', { name: '業主連結' })
     await skipStudioGateIfShown(page, shareCard)
     const href = await shareCard.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
@@ -89,7 +91,9 @@ test('5% business tax flows from quote through milestones and change order into 
   const paymentLink = await test.step('designer bills period 1 including the taxed addition', async () => {
     await page.goto(`/cases/${caseId}?tab=payments`)
     const first = page.getByRole('listitem').filter({ hasText: '簽約' })
-    await expect(first.getByText('30%：NT$ 25,200＋追加 NT$ 12,600')).toBeVisible()
+    const sum = first.getByRole('list', { name: '金額怎麼來的' })
+    await expect(sum).toContainText('原本 30% NT$ 25,200')
+    await expect(sum).toContainText('+NT$ 12,600')
     await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 37,800' }).click()
     const requested = first.filter({ hasText: /(還沒|已)傳給業主/ })
     await skipStudioGateIfShown(page, requested)
@@ -101,6 +105,7 @@ test('5% business tax flows from quote through milestones and change order into 
   await test.step('client payment link shows the tax-included amount due', async () => {
     await clientPage.goto(paymentLink)
     await expect(clientPage.getByText('請款通知')).toBeVisible()
+    await openFold(clientPage, '工程款分期')
     const rows = clientPage.getByRole('region', { name: '工程款分期' }).getByRole('listitem')
     await expect(rows.nth(0)).toContainText('NT$ 37,800')
     await expect(rows.nth(0).getByText('30%：NT$ 25,200＋追加 NT$ 12,600')).toBeVisible()
@@ -138,6 +143,24 @@ test('5% business tax flows from quote through milestones and change order into 
     await expect(statement.locator('.statement__row', { hasText: '變更單 #1' })).toContainText('NT$ 12,600')
     await expect(statement.locator('.statement__row', { hasText: '結算工程總價' }).first()).toContainText('NT$ 96,600')
     await expect(statement.locator('.statement__row', { hasText: '本次應付尾款' })).toContainText('NT$ 96,600')
+  })
+
+  await test.step('paying what the client signed for says paid without another signature', async () => {
+    await clientPage.getByLabel('您的姓名').fill('吳小姐')
+    await signOnPad(clientPage)
+    await clientPage.getByRole('button', { name: '我確認結算金額' }).click()
+    await expect(clientPage.getByText(/吳小姐 已於 .* 確認這份結算單/)).toBeVisible()
+    const { milestones } = (await (await page.request.get(`/api/cases/${caseId}/payments`)).json()) as { milestones: { id: number; amount: number }[] }
+    for (const milestone of milestones) {
+      await apiCall(page, 'POST', `/payments/${milestone.id}/paid`, { paidAmount: milestone.amount, paidOn: taipeiToday(), receiptNo: '', method: 'transfer', accountLast5: '' })
+    }
+    await clientPage.reload()
+    await expect(clientPage.getByRole('region', { name: '已付清' })).toContainText('NT$ 96,600')
+    await expect(clientPage.getByRole('region', { name: '匯款帳號' })).toHaveCount(0)
+    await expect(clientPage.locator('.statement')).toBeHidden()
+    await page.reload()
+    await expect(page.locator('.settlement-summary__result')).toHaveText('業主已付清，一共付了NT$ 96,600')
+    await expect(page.getByRole('button', { name: /產生第/ })).toHaveCount(0)
   })
 
   await client.close()

@@ -3,7 +3,9 @@ import type { OutletInput } from '../api/types.ts'
 import { commonHeights, heightText, maxOutletKind, maxOutletNote, maxOutletPurpose, maxOutletQuantity, outletHeightRule, outletKinds, usualHeight } from '../lib/outlets.ts'
 import CountStepper from './CountStepper.tsx'
 import SeenBy from './SeenBy.tsx'
+import { OutletSymbol } from './share/EquipmentSymbols.tsx'
 import SizeQuestions from './SizeQuestions.tsx'
+import SpecPart from './SpecPart.tsx'
 import { useCmFields } from './useCmFields.ts'
 
 type Props = { value: OutletInput; purposeRef?: Ref<HTMLInputElement>; onChange: (value: OutletInput) => void }
@@ -22,13 +24,15 @@ function KindPicker({ value, onChange }: { value: string; onChange: (kind: strin
       <p id={titleId} className="outlet-kinds__title">
         種類
       </p>
-      <div className="outlet-kinds" role="group" aria-labelledby={titleId}>
+      <div className="symbol-picks" role="group" aria-labelledby={titleId}>
         {outletKinds.map(({ kind }) => (
           <button key={kind} type="button" className={`chip-link${!custom && value === kind ? ' chip-link--active' : ''}`} aria-pressed={!custom && value === kind} onClick={() => pick(kind, false)}>
+            <OutletSymbol kind={kind} />
             {kind}
           </button>
         ))}
         <button type="button" className={`chip-link${custom ? ' chip-link--active' : ''}`} aria-pressed={custom} onClick={() => pick('', true)}>
+          <OutletSymbol kind="" />
           其他種類
         </button>
       </div>
@@ -76,7 +80,9 @@ function OutletFields({ value, purposeRef, onChange }: Props) {
     <>
       <KindPicker value={value.kind} onChange={changeKind} />
       <CountStepper label="數量" count={value.quantity} max={maxOutletQuantity} fewer="少一個" more="多一個" onChange={(quantity) => onChange({ ...value, quantity })} />
-      <HeightField value={value.heightCm} onChange={(heightCm) => onChange({ ...value, heightCm })} />
+      <SpecPart name="height">
+        <HeightField value={value.heightCm} onChange={(heightCm) => onChange({ ...value, heightCm })} />
+      </SpecPart>
       <label className="field">
         <span>用途或位置</span>
         <input ref={purposeRef} className="input" maxLength={maxOutletPurpose} value={value.purpose} placeholder="例：床頭、電鍋、洗衣機" enterKeyHint="done" onChange={(e) => onChange({ ...value, purpose: e.target.value })} />

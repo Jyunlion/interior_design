@@ -126,3 +126,30 @@
 .page--with-bar:has(.measure-filled) {
   padding-bottom: calc(var(--bar-height) + 120px + env(safe-area-inset-bottom));
 }
+
+.measure-row__summary.sheet-row__main {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: 12px;
+}
+
+.measure-row__outline {
+  grid-row: 1 / span 2;
+  width: 60px;
+  height: 48px;
+}
+
+.measure-row__outline--open {
+  border: 1.5px dashed var(--rule);
+  border-radius: 4px;
+}
+
+.measure-row__outline .room-outline rect {
+  stroke-width: 2;
+}
+
+.measure-row--open .sheet-row__line {
+  grid-row: 1 / span 2;
+}

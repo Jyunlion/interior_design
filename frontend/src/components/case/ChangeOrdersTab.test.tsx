@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case, ChangeOrder } from '../../api/types.ts'
 import ChangeOrdersTab from './ChangeOrdersTab.tsx'
@@ -52,6 +52,44 @@ describe('ChangeOrdersTab', () => {
     expect(await screen.findByRole('link', { name: '去傳給業主：#2 防水做到頂' })).toHaveAttribute('href', '/change-orders/2')
     expect(screen.getByText('還沒傳給業主')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'LINE 提醒業主：#2 防水做到頂' })).toBeNull()
+  })
+
+  it('keeps what a crew asked extra money for until she opens a change order or says no', async () => {
+    const issue = { id: 4, trade: '水電', crewName: '阿明', reporter: '阿明', description: '排水管爛掉，追加 6000', status: 'handled', changeOrderId: null, asksExtra: true, extraTotal: 6000, photoIds: [5] }
+    const posts: string[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push(url)
+        return Promise.resolve(new Response(JSON.stringify({ ...issue, changeOrderId: url.endsWith('/change-order') ? 31 : null }), { headers: { 'Content-Type': 'application/json' } }))
+      }
+      const listed = url.endsWith('/crew-issues') ? [issue, { ...issue, id: 5, description: '磁磚追加 900' }, { ...issue, id: 6, changeOrderId: 3 }, { ...issue, id: 7, extraDeclined: true }] : []
+      return Promise.resolve(new Response(JSON.stringify(listed), { headers: { 'Content-Type': 'application/json' } }))
+    }))
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<ChangeOrdersTab caseData={caseData} />} />
+          <Route path="/change-orders/31" element={<p>變更單草稿</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const yours = await screen.findByRole('region', { name: '換你處理' })
+    expect(within(yours).getByRole('heading')).toHaveTextContent('換你處理 2 件')
+    expect(within(yours).getAllByText(/^阿明要加 NT/)).toHaveLength(2)
+    expect(screen.queryByText('還沒有變更單')).toBeNull()
+    fireEvent.click(within(yours).getByRole('button', { name: '不用開：水電 磁磚追加 900' }))
+    await vi.waitFor(() => expect(within(yours).getAllByRole('listitem')).toHaveLength(1))
+    fireEvent.click(within(yours).getByRole('button', { name: '開變更單：水電 排水管爛掉，追加 6000' }))
+    expect(await screen.findByText('變更單草稿')).toBeInTheDocument()
+    expect(posts).toEqual(['/api/crew-issues/5/decline-extra', '/api/crew-issues/4/change-order'])
+  })
+
+  it('keeps a signed order in her turn until the schedule follows the added days', async () => {
+    show({ ...caseData, summary: { ...caseData.summary, changeOrdersToShift: [1] } })
+    const yours = await screen.findByRole('region', { name: '換你處理' })
+    expect(within(yours).getByRole('link', { name: '去順延：#1 取消架高地板' })).toHaveAttribute('href', '/change-orders/1')
+    expect(within(yours).getByText(/排程還沒順延/)).toBeInTheDocument()
   })
 
   it('does not chase the client of an archived case', async () => {

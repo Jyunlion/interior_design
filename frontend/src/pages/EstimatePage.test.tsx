@@ -121,6 +121,30 @@ describe('EstimatePage', () => {
     expect(screen.getByText(/自己填的金額不會跟著/)).toBeInTheDocument()
   })
 
+  it('asks for size, condition and grade first, then lists the trades with their amounts', async () => {
+    const unpriced = { ...input, areaMilli: 0, houseType: '' as const, lines: [{ name: '水電', included: true, low: 0, high: 0, basis: '' as const, cases: 3 }] }
+    stubServer([estimateOf({}, unpriced)])
+    renderPage()
+    const send = await screen.findByRole('button', { name: '傳給業主' })
+    expect(send).toHaveClass('button--secondary')
+    expect(document.querySelector('.estimate-bar')).toBeNull()
+    expect(screen.queryByRole('region', { name: /包含的項目/ })).toBeNull()
+    fireEvent.change(screen.getByLabelText('坪數'), { target: { value: '28.5' } })
+    expect(screen.queryByRole('region', { name: /包含的項目/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '中古屋' }))
+    expect(screen.getByRole('region', { name: /^包含的項目/ })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('水電最低金額')).toHaveValue('310,000'))
+    expect(send).toHaveClass('button--primary')
+    expect(document.querySelector('.estimate-bar')).toHaveTextContent('310,000～400,000')
+  })
+
+  it('keeps the trades in sight while a filled estimate gets another size', async () => {
+    stubServer([estimateOf({})])
+    renderPage()
+    fireEvent.change(await screen.findByLabelText('坪數'), { target: { value: '' } })
+    expect(screen.getByRole('region', { name: /^包含的項目/ })).toBeInTheDocument()
+  })
+
   it('understands 萬 and never saves an unreadable amount as 0', async () => {
     const calls = stubServer([estimateOf({})])
     renderPage()

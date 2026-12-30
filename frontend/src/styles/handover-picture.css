@@ -1,0 +1,124 @@
+.handover-picture {
+  display: inline-grid;
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  print-color-adjust: exact;
+}
+
+.handover-picture > svg {
+  width: 64%;
+  height: 64%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.handover-picture[data-shape="other"] {
+  background: #e8ecea;
+  color: #46534e;
+}
+
+.handover-picture--small {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-right: 6px;
+  border-radius: 5px;
+  background: none;
+  vertical-align: middle;
+}
+
+.handover-picture--small > svg {
+  width: 90%;
+  height: 90%;
+}
+
+.photo-grid.handover-photo {
+  display: block;
+  flex: none;
+  width: 3rem;
+}
+
+.photo-grid.handover-photo img {
+  width: 3rem;
+  height: 3rem;
+}
+
+.group__item.handover-row {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 0 12px;
+  padding: 10px 16px;
+}
+
+.handover-row__check {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  cursor: pointer;
+}
+
+.handover-row__check:has(input:disabled) {
+  cursor: default;
+}
+
+.handover-row__check > input {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  accent-color: var(--primary);
+}
+
+.handover-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.handover-row__received {
+  color: var(--ok);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.handover-row:has(input:checked) {
+  background: var(--primary-soft);
+}
+
+.handover-row:has(input:checked) .handover-picture {
+  background: var(--surface);
+}
+
+.handover-row--listed {
+  min-height: 68px;
+}
+
+.handover-row > .delete-confirm {
+  flex-basis: 100%;
+}
+
+.sign-here {
+  display: grid;
+  min-height: 96px;
+  margin: 0;
+  place-items: center;
+  padding: 12px;
+  border: 2px dashed var(--rule);
+  border-radius: var(--radius-group);
+  color: var(--muted);
+  font-weight: 700;
+  text-align: center;
+}

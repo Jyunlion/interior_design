@@ -1,0 +1,80 @@
+.statement-line {
+  padding: 0 16px;
+}
+
+.statement-line summary {
+  gap: 0 10px;
+  min-height: 48px;
+  padding: 4px 0;
+  font-weight: 400;
+}
+
+.share-fold .statement-lines {
+  border: 0;
+  border-radius: 0;
+}
+
+.share-fold .statement-line {
+  padding-inline: 0;
+}
+
+.statement-line summary .money {
+  font-weight: 700;
+}
+
+.statement-line__about {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statement-line__about--dated {
+  white-space: normal;
+}
+
+.statement-line details[open] .statement-line__about {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.statement-line__when {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.statement-line__more {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 12px;
+}
+
+.statement-line__more p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.statement-line > .notice {
+  margin-bottom: 12px;
+}
+
+.statement-case {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+html.share-large .statement-line summary {
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
+
+html.share-large .statement-line__about {
+  flex-basis: 100%;
+}
+
+html.share-large .statement-line summary .money {
+  margin-left: auto;
+}

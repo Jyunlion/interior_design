@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { logIn, skipStudioGateIfShown } from './designer.ts'
-import { failedApiCalls, openClient, seedSentQuote, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
+import { failedApiCalls, openClient, openFold, seedSentQuote, signOnPad, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('designer splits a sent quote into 3 periods, client sees them before signing, a change order lands in period 1', async ({ page, browser }) => {
   const caseName = `E2E 張宅分期 ${uniqueSuffix()}`
@@ -65,12 +65,14 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
     await page.goto(`/cases/${caseId}?tab=changes`)
     await page.getByRole('link', { name: '開變更單' }).click()
     await expect(page.getByRole('heading', { name: '新增變更單' })).toBeVisible()
-    await page.getByLabel('標題').fill('加做玄關收納櫃')
+    await page.getByLabel('為什麼要改').fill('加做玄關收納櫃')
     await page.getByLabel('項目名稱').fill('玄關收納櫃')
     await page.getByLabel('單價（元）').fill('12000')
     await page.getByRole('button', { name: '完成這一項' }).click()
     await expect(page.getByText('同意後這筆追加會併入工程款第 1 期（簽約）請款')).toBeVisible()
     await page.getByRole('button', { name: '送給業主簽認' }).click()
+    await page.getByRole('group', { name: '玄關收納櫃的工種' }).getByRole('button', { name: '系統櫃', exact: true }).click()
+    await page.getByRole('button', { name: '送出', exact: true }).click()
     const shareCard = page.getByRole('region', { name: '業主連結' })
     await skipStudioGateIfShown(page, shareCard)
     await expect(page.getByText('同意後這筆追加會併入工程款第 1 期（簽約）請款')).toBeVisible()
@@ -93,7 +95,9 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
   const paymentLink = await test.step('designer requests period 1 with the addition merged', async () => {
     await page.goto(`/cases/${caseId}?tab=payments`)
     const first = page.getByRole('listitem').filter({ hasText: '簽約' })
-    await expect(first.getByText('30%：NT$ 24,000＋追加 NT$ 12,000')).toBeVisible()
+    const sum = first.getByRole('list', { name: '金額怎麼來的' })
+    await expect(sum).toContainText('原本 30% NT$ 24,000')
+    await expect(sum).toContainText('+NT$ 12,000')
     await page.getByRole('button', { name: '請款：工程款（簽約） NT$ 36,000' }).click()
     const requested = first.filter({ hasText: /(還沒|已)傳給業主/ })
     await skipStudioGateIfShown(page, requested)
@@ -105,6 +109,7 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
   await test.step('client payment link keeps 30% and marks the addition', async () => {
     await clientPage.goto(paymentLink)
     await expect(clientPage.getByText('請款通知')).toBeVisible()
+    await openFold(clientPage, '工程款分期')
     const billed = clientPage.getByRole('region', { name: '工程款分期' })
     const rows = billed.getByRole('listitem')
     await expect(rows).toHaveCount(3)

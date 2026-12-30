@@ -112,6 +112,22 @@ describe('CaseCrewClaims', () => {
     expect(JSON.parse(record?.body ?? '{}')).toEqual({ amount: 36000, spentOn: todayInTaipei(), payee: '阿明', note: '全室配管第一期', paid: true, paidOn: '2026-12-01', expectedPayOn: '', adjustReason: '' })
   })
 
+  it('puts the opened claim in the bottom bar and leaves nothing else to press', async () => {
+    const second = { ...pending, id: 5, trade: '木作', crewName: '阿土', claimant: '阿土', amount: 20000 }
+    vi.stubGlobal('fetch', vi.fn(() => json([pending, second])))
+    const { container } = render(<CaseCrewClaims caseId={7} />)
+    fireEvent.click((await screen.findAllByRole('button', { name: '記成支出' }))[0])
+    const bar = container.querySelector<HTMLElement>('.action-bar--alone')!
+    expect(within(bar).getByRole('button', { name: '確定記成支出' })).toBeVisible()
+    expect(bar).toHaveTextContent('水電・阿明 NT$ 36,000')
+    expect(screen.queryByRole('button', { name: '記成支出' })).toBeNull()
+    fireEvent.click(within(bar).getByRole('button', { name: '取消' }))
+    expect(container.querySelector('.action-bar')).toBeNull()
+    fireEvent.click(screen.getAllByRole('button', { name: '退回' })[1])
+    expect(container.querySelector('.action-bar--alone')).toHaveTextContent('退回 木作・阿土 NT$ 20,000')
+    expect(container.querySelectorAll('.action-bar')).toHaveLength(1)
+  })
+
   it('needs a reason to return a claim', async () => {
     const calls = stubApi()
     render(<CaseCrewClaims caseId={7} />)

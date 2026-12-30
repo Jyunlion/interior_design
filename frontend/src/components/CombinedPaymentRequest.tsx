@@ -22,18 +22,47 @@ type Props = {
   clientName: string
   items: CombinedPaymentItem[]
   gate: StudioGate
+  owedBefore?: number
   onRequested?: (milestones: PaymentMilestone[]) => void
   onDone?: () => void
 }
 
+type SendProps = Pick<Props, 'caseName' | 'clientName' | 'owedBefore' | 'onDone'> & { requested: PaymentMilestone[]; error?: string; lineTone?: SendTone; reveal?: boolean; onSent?: () => void }
+
+export function CombinedPaymentSend({ caseName, clientName, requested, owedBefore = 0, error = '', lineTone, reveal = false, onSent, onDone }: SendProps) {
+  return (
+    <div className="stack">
+      <ErrorText message={error} />
+      <ShareActions
+        reveal={reveal}
+        message={combinedPaymentMessage({ name: caseName, clientName }, requested, owedBefore)}
+        title={`已請款 ${requested.length} 期，共 ${formatMoney(combinedPaymentTotal(requested))}，傳一則給業主`}
+        extra={<p className="muted">{requested.map(installmentLabel).join('、')}</p>}
+        lineLabel={`傳到 LINE：${requested.length} 期請款`}
+        lineTone={lineTone}
+        onShared={() => {
+          requested.forEach(({ shareToken }) => markLinkSent(shareToken))
+          onSent?.()
+        }}
+      />
+      {onDone && (
+        <button type="button" className="button button--quiet button--small" onClick={onDone}>
+          完成
+        </button>
+      )}
+    </div>
+  )
+}
+
 type FormProps = Omit<Props, 'gate'> & { onCancel: () => void; lineTone?: SendTone }
 
-export function CombinedPaymentForm({ caseName, clientName, items, onRequested, onCancel, onDone, lineTone }: FormProps) {
+export function CombinedPaymentForm({ caseName, clientName, items, owedBefore = 0, onRequested, onCancel, onDone, lineTone }: FormProps) {
   const today = todayInTaipei()
   const latest = addDays(today, maxPaymentDueDaysAway)
   const [dueOn, setDueOn] = useState(defaultPaymentDue(today))
   const [busy, setBusy] = useState(false)
   const [requested, setRequested] = useState<PaymentMilestone[]>([])
+  const [owedThen, setOwedThen] = useState(owedBefore)
   const [error, setError] = useState('')
   const { form } = useKeepTyping<HTMLDivElement>({ value: requested.length === 0 && dueOn !== defaultPaymentDue(today), saved: false, what: '一起請款的付款期限' })
 
@@ -52,31 +81,14 @@ export function CombinedPaymentForm({ caseName, clientName, items, onRequested, 
     setBusy(false)
     setError(failure && done.length > 0 ? `${failure}。前面已請款的 ${done.length} 期可以先傳給業主。` : failure)
     if (done.length > 0) {
+      setOwedThen(owedBefore)
       setRequested(done)
       onRequested?.(done)
     }
   }
 
   if (requested.length > 0) {
-    return (
-      <div className="stack">
-        <ErrorText message={error} />
-        <ShareActions
-          reveal
-          message={combinedPaymentMessage({ name: caseName, clientName }, requested)}
-          title={`已請款 ${requested.length} 期，共 ${formatMoney(combinedPaymentTotal(requested))}，傳一則給業主`}
-          extra={<p className="muted">{requested.map(installmentLabel).join('、')}</p>}
-          lineLabel={`傳到 LINE：${requested.length} 期請款`}
-          lineTone={lineTone}
-          onShared={() => requested.forEach(({ shareToken }) => markLinkSent(shareToken))}
-        />
-        {onDone && (
-          <button type="button" className="button button--quiet button--small" onClick={onDone}>
-            完成
-          </button>
-        )}
-      </div>
-    )
+    return <CombinedPaymentSend reveal caseName={caseName} clientName={clientName} requested={requested} owedBefore={owedThen} error={error} lineTone={lineTone} onDone={onDone} />
   }
 
   return (

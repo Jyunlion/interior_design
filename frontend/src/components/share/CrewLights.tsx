@@ -2,6 +2,7 @@ import type { CrewLightLine, ShareCrewLights } from '../../api/types.ts'
 import { isRequestedLight, lightMissing, lightPending, lightsTotalText } from '../../lib/lights.ts'
 import { confirmedStanding } from '../../lib/crewStanding.ts'
 import CrewListFold from './CrewListFold.tsx'
+import { LightTotals } from './EquipmentSymbols.tsx'
 import LightLineText from './LightLineText.tsx'
 
 const words = { waiting: '業主還沒確認種類和數量，先不要開孔裝燈。確認後，這裡會列出每個空間的燈。', hold: '先不要開孔裝燈' }
@@ -24,10 +25,11 @@ function CrewLights({ lights, changed }: { lights?: ShareCrewLights; changed: bo
   return (
     <CrewListFold
       id="crew-lights-title"
+      shape="lights"
       title="燈具"
       standing={confirmedStanding(lights, lines.filter(lightPending).length, words, lines.filter((line) => !lightPending(line) && lightMissing(line).length > 0).length)}
       changed={changed}
-      intro={lines.length > 0 && lightsTotalText(lines)}
+      intro={lightsTotalText(lines) && <LightTotals lines={lines} />}
       lines={lines}
       show={(line) => <LightLineText line={line} />}
       waitsFor={pendingText}

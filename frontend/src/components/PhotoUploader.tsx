@@ -1,6 +1,7 @@
 import { useContext, useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import ErrorText from './ErrorText.tsx'
 import PhotoMarkup from './PhotoMarkup.tsx'
+import TileIcon from './TileIcon.tsx'
 import UndoNotice from './UndoNotice.tsx'
 import { DimensionsContext } from '../lib/dimensionContext.ts'
 import { shrinkPhoto } from '../lib/photoResize.ts'
@@ -36,6 +37,7 @@ type Props = {
   tiles?: ReactNode
   gridClass?: string
   camera?: boolean
+  startTiles?: (onFiles: (files: File[]) => void) => ReactNode
 }
 
 const noPhotos: number[] = []
@@ -97,6 +99,7 @@ function PhotoUploader({
   tiles,
   gridClass = 'photo-grid',
   camera = false,
+  startTiles,
 }: Props) {
   const { carry } = useContext(DimensionsContext)
   const send = upload ?? ((file: File) => photosApi.uploadPhoto(caseId ?? 0, file))
@@ -160,7 +163,7 @@ function PhotoUploader({
   const addChosen = useEffectEvent(() => {
     const chosen = takeChosen?.() ?? []
     if (chosen.length > 0) {
-      void enqueue(chosen)
+      void add(chosen)
     }
   })
 
@@ -280,13 +283,17 @@ function PhotoUploader({
     }
   }
 
-  async function handleFiles(event: ChangeEvent<HTMLInputElement>) {
+  function handleFiles(event: ChangeEvent<HTMLInputElement>) {
     const chosen = Array.from(event.target.files ?? [])
     event.target.value = ''
     if (chosen.length > 0) {
-      forgetRemoved()
-      await add(chosen)
+      choose(chosen)
     }
+  }
+
+  function choose(chosen: File[]) {
+    forgetRemoved()
+    void add(chosen)
   }
 
   function add(chosen: File[]) {
@@ -347,13 +354,14 @@ function PhotoUploader({
       forgetRemoved()
     },
   }
+  const starting = startTiles !== undefined && photoIds.length + waiting === 0
   const failed = pending.filter((item) => item.status === 'failed').length
   const busy = pending.length - failed
   const allKept = pending.every((item) => item.kept)
 
   return (
     <div className="stack">
-      <div className={gridClass}>
+      <div className={gridClass} hidden={starting}>
         {tiles}
         {!tiles && photoIds.map((id, index) => (
           <figure key={id} className="photo-grid__item">
@@ -390,15 +398,18 @@ function PhotoUploader({
         ))}
       </div>
       <UndoNotice removal={removal} />
-      {!disabled && !full && (
+      {!disabled && starting && startTiles(choose)}
+      {!disabled && !full && !starting && (
         <div className={camera ? 'photo-sources' : 'stack'}>
           {camera && (
             <label className="button button--secondary photo-sources__camera">
+              <TileIcon shape="camera" />
               拍照
               <input className="visually-hidden" type="file" accept="image/*" capture="environment" onChange={handleFiles} />
             </label>
           )}
           <label className="button button--secondary">
+            {camera && <TileIcon shape="album" />}
             {addLabel}
             <input className="visually-hidden" type="file" accept="image/*" multiple aria-label={inputLabel} onChange={handleFiles} />
           </label>

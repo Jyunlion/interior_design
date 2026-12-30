@@ -206,7 +206,6 @@ function WaitingOnClient({ caseData, open = true, onChanged, onAlerts }: Props) 
                   <span className={todo.overdue ? 'text-danger' : todoExpiresIn(todo, today) !== null ? 'text-warning' : 'muted'}>{dueText(todo, today)}</span>
                 )}
                 {cannotSign(todo) && <span className="text-warning">設計費折抵變了，要先更新報價，業主才能簽</span>}
-                {todo.transferReported && <span className="text-warning">業主已回報匯款，請確認收款</span>}
                 <span className={todo.openedAt || todo.kind === 'task' || todo.kind === 'client_item' || (todo.kind === 'item_sizes' && !todo.unsent) ? 'muted' : 'text-warning'}>{waitingText(todo)}</span>
                 {canRemindTodo(todo, today) && todo.lastRemindedAt && <span className="muted">{remindedOnText(todo.lastRemindedAt, todo.remindCount)}</span>}
               </span>

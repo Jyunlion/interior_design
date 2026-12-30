@@ -1,0 +1,10 @@
+.sheet-sketch {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}

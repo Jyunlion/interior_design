@@ -88,6 +88,11 @@ type CaseSummary struct {
 	OpenAgreementQuestions int `json:"openAgreementQuestions,omitempty"`
 	OpenContractQuestions  int `json:"openContractQuestions,omitempty"`
 	OpenSelectionQuestions int `json:"openSelectionQuestions,omitempty"`
+	OpenDrawingQuestions   int `json:"openDrawingQuestions,omitempty"`
+	OpenMeetingQuestions   int `json:"openMeetingQuestions,omitempty"`
+
+	QuestionedDrawings []int64 `json:"-"`
+	QuestionedMeetings []int64 `json:"-"`
 
 	DepositsOutstanding int64 `json:"depositsOutstanding,omitempty"`
 	OverdueDeposits     int   `json:"overdueDeposits,omitempty"`
@@ -122,6 +127,8 @@ type CaseSummary struct {
 	ChangeDrafts      []int64 `json:"changeDrafts,omitempty"`
 	CrewResultsToTell []int64 `json:"crewResultsToTell,omitempty"`
 
+	ChangeOrdersToShift []int64 `json:"changeOrdersToShift,omitempty"`
+
 	CrewFixes []CrewFixWait `json:"crewFixes,omitempty"`
 
 	SelectionsToRedo  int         `json:"selectionsToRedo,omitempty"`
@@ -148,6 +155,8 @@ type CaseSummary struct {
 	CrewPricesOpenIn int64 `json:"crewPricesOpenIn,omitempty"`
 
 	WorkOrdersQuestioned []int64 `json:"workOrdersQuestioned,omitempty"`
+
+	CrewPayUnset []int64 `json:"crewPayUnset,omitempty"`
 
 	CrewReschedules []CrewRescheduleAsk `json:"crewReschedules,omitempty"`
 	StandInAnswers  []StandInAnswer     `json:"standInAnswers,omitempty"`

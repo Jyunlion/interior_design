@@ -43,6 +43,7 @@ describe('CrewScheduleView', () => {
     expect(within(card).queryByRole('button', { name: '確認會到' })).toBeNull()
     expect(within(card).queryByText(/NT\$/)).toBeNull()
     expect(within(card).getByText('會以「阿明」回報；更早的日子請打開進場連結。')).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: '打開進場連結', hidden: true }).closest('details')).not.toHaveAttribute('open')
     fireEvent.click(within(card).getByRole('button', { name: '多一人' }))
     fireEvent.click(within(card).getByRole('button', { name: '多一人' }))
     fireEvent.click(within(card).getByRole('button', { name: '回報今天出工 3 人' }))
@@ -66,7 +67,7 @@ describe('CrewScheduleView', () => {
       expect(fold.querySelector('details')).not.toHaveAttribute('open')
       expect(fold.querySelector('a')).toHaveAttribute('href', path)
     }
-    expect(screen.getByText('設計師改了交代事項，請打開進場連結看')).toBeInTheDocument()
+    expect(screen.getByText('設計師改了交代事項')).toBeInTheDocument()
   })
 
   it('asks first about visits whose last day has passed', () => {
@@ -109,8 +110,34 @@ describe('CrewScheduleView', () => {
   it('names the earlier date and asks to confirm again only where the crew can', () => {
     const moved = { ...visit, dateChange: { startsOn: '2026-12-01', endsOn: '2026-12-03' } }
     render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [moved, { ...moved, id: 8, caseName: '王宅', rescheduling: true }] }} onUpdated={() => {}} />)
-    expect(within(screen.getByRole('listitem', { name: '林宅 泥作' })).getByText('日期改了：原本 12/1～12/3，改成 11/28～12/3，請重新確認')).toBeInTheDocument()
-    expect(within(screen.getByRole('listitem', { name: '王宅 泥作' })).getByText('日期改了：原本 12/1～12/3，改成 11/28～12/3')).toBeInTheDocument()
+    const mine = screen.getByRole('listitem', { name: '林宅 泥作' })
+    expect(mine.querySelector('del')).toHaveTextContent('原本 12/1～12/3')
+    expect(mine.querySelector('ins')).toHaveTextContent('改成 11/28（六）～12/3（四）')
+    expect(within(mine).getByText('請重新確認')).toBeInTheDocument()
+    expect(within(mine).getByRole('link', { name: '這天不行，申請改期 ›' })).toHaveAttribute('href', '/s/crewtok')
+    const waiting = screen.getByRole('listitem', { name: '王宅 泥作' })
+    expect(waiting.querySelector('del')).toHaveTextContent('原本 12/1～12/3')
+    expect(within(waiting).queryByText('請重新確認')).toBeNull()
+  })
+
+  it('says so without striking anything out when the date went back', () => {
+    render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [{ ...visit, dateChange: { startsOn: visit.startsOn, endsOn: visit.endsOn } }] }} onUpdated={() => {}} />)
+    expect(screen.getByText('改回原本的日期')).toBeInTheDocument()
+    expect(document.querySelector('del')).toBeNull()
+  })
+
+  it('starts with which case the crew is at on each of the next two weeks', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T02:00:00Z') })
+    const later = { ...visit, id: 9, caseName: '王宅', trade: '防水', startsOn: '2026-12-10', endsOn: '2026-12-10', confirmed: true }
+    render(<CrewScheduleView token="tok" schedule={{ crewName: '阿明', visits: [visit, later] }} onUpdated={() => {}} />)
+    const tape = screen.getByRole('region', { name: '這兩週在哪一案' })
+    expect(tape.compareDocumentPosition(screen.getByRole('listitem', { name: '林宅 泥作' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(tape).getAllByRole('link').map((lane) => [lane.textContent, lane.getAttribute('href')])).toEqual([
+      ['林宅・還沒確認：泥作 11/28（六）～12/3（四），還沒確認', '#visit-7'],
+      ['王宅：防水 12/10（四）', '#visit-9'],
+    ])
+    expect(document.getElementById('visit-9')).toHaveTextContent('防水・王宅')
+    vi.useRealTimers()
   })
 
   it('keeps the confirm button on visits without a labor report', () => {

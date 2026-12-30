@@ -1,0 +1,144 @@
+.crew-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--primary-soft);
+  border-radius: var(--radius-control);
+  color: var(--primary);
+}
+
+.crew-icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.crew-share .share-fold {
+  padding: 0;
+  overflow: hidden;
+}
+
+.crew-share .share-fold > .notice {
+  margin: 12px 12px 0;
+}
+
+.crew-share .share-fold__body {
+  padding: 0 12px 12px;
+}
+
+.crew-share > .share-fold:has(+ .share-fold) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.crew-share > .share-fold + .share-fold {
+  margin-top: -11px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.crew-share .share-fold__summary {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 40px 8px 12px;
+}
+
+.crew-share .share-fold__summary::after {
+  top: calc(50% - 0.7em);
+  right: 12px;
+}
+
+.share-fold__text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.share-fold__text > .share-fold__title {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+
+.share-fold__text > .share-fold__meta {
+  flex: 0 1 auto;
+  margin-left: 0;
+  text-align: left;
+}
+
+.share-fold__detail {
+  flex: 1 0 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-fold__changed {
+  margin-right: 6px;
+  padding: 0 6px;
+  background: var(--due);
+  border-radius: 6px;
+  color: var(--ink);
+}
+
+.share-fold__meta[class*="--"] {
+  font-weight: 700;
+}
+
+.share-fold__meta--stop,
+.share-fold__meta--revising {
+  padding: 2px 10px;
+  border: 2px solid var(--danger);
+  border-radius: 999px;
+}
+
+.share-page--crew .share-fold__meta--stop {
+  background: var(--danger);
+  color: #fff;
+}
+
+.share-page--crew .share-fold__meta--revising {
+  border-style: dashed;
+}
+
+.share-page--crew .share-fold__meta--revising,
+.share-page--crew .share-fold__meta--part {
+  color: var(--danger);
+}
+
+:is(.share-fold__meta--stop, .share-fold__meta--revising, .share-fold__meta--part)::before {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 5px;
+  background: linear-gradient(var(--surface) 0 0) center / 60% 20% no-repeat var(--danger);
+  border-radius: 50%;
+  content: "";
+  vertical-align: -0.1em;
+}
+
+.share-fold__meta--stop::before {
+  background: linear-gradient(var(--danger) 0 0) center / 60% 20% no-repeat var(--surface);
+}
+
+.share-fold__meta--todo::before {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 6px;
+  background: var(--due);
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  content: "";
+}
+
+.crew-share .returned-claims {
+  border-left: 4px solid var(--due);
+}

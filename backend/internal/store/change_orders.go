@@ -500,6 +500,7 @@ func (s *Store) DecideChangeOrder(ctx context.Context, id int64, approve bool, r
 			if err := saveSignature(ctx, tx, SignChangeOrder, id, caseID, by.Signature, now); err != nil {
 				return err
 			}
+			offerShiftForChangeOrder(tx, id, now)
 			if err := s.extendFinishForChangeOrder(ctx, tx, caseID, id); err != nil {
 				return err
 			}

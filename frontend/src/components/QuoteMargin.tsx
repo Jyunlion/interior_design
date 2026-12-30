@@ -16,16 +16,16 @@ function QuoteMargin({ name = quotedMarginName, drafts, discount, editable }: Pr
   const unpricedText = unpriced > 0 ? `還有 ${unpriced} 項沒填單價，填了才算進毛利` : ''
   if (cost === 0 && unpriced > 0 && drafts.some(({ unitCost }) => unitCost?.trim())) {
     return (
-      <section className="stack" aria-label={name}>
+      <section className="stack no-print" aria-label={name}>
         <p className="hint">{unpricedText}</p>
       </section>
     )
   }
   if (cost === 0) {
-    return editable ? <p className="hint">{wide ? '打開「成本與毛利」填成本單價' : '點項目填「成本單價」'}，算出{name}（只有你看得到）。</p> : null
+    return editable ? <p className="hint no-print">{wide ? '打開「成本與毛利」填成本單價' : '點項目填「成本單價」'}，算出{name}（只有你看得到）。</p> : null
   }
   return (
-    <section className="stack" aria-label={name}>
+    <section className="stack no-print" aria-label={name}>
       <dl className="figure-list">
         <div>
           <dt>{missingCost > 0 ? '報價成本（已填的）' : '報價成本'}</dt>

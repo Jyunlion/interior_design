@@ -33,7 +33,7 @@ const summary: AnnualSummary = {
     { method: '', amount: 100000, count: 1 },
   ],
   cases: [
-    { caseId: 1, caseName: '王宅', contractTotal: 1050000, received: 300000, spent: 50000, net: 250000 },
+    { caseId: 1, caseName: '王宅', contractTotal: 1050000, received: 300000, spent: 50000, net: 250000, accepted: true, costsIncomplete: true },
     { caseId: 2, caseName: '林宅', contractTotal: 0, received: 0, spent: 80000, net: -80000 },
   ],
 }
@@ -87,7 +87,7 @@ describe('AnnualSummaryPage', () => {
     expect(screen.getByText('小林設計')).toBeInTheDocument()
 
     const totals = within(screen.getByLabelText('全年合計'))
-    expect(totals.getByText('NT$ 300,000')).toBeInTheDocument()
+    expect(totals.getByText('全年收款').parentElement).toHaveTextContent('全年收款NT$ 300,000')
     expect(totals.getByText('NT$ 170,000')).toBeInTheDocument()
     expect(totals.getByText(/其中幫業主代墊/)).toBeInTheDocument()
 
@@ -103,8 +103,24 @@ describe('AnnualSummaryPage', () => {
     const cases = within(screen.getByRole('region', { name: '各案本年收支' }))
     expect(cases.getByText('王宅')).toBeInTheDocument()
     expect(cases.getAllByText('1,050,000')).toHaveLength(2)
+    expect(cases.getAllByText('支出還沒記齊').map((note) => note.closest('tr')?.textContent)).toEqual([expect.stringContaining('王宅')])
+    expect(cases.getByRole('link', { name: '王宅' })).toHaveAttribute('href', '/cases/1/lookback')
+    expect(cases.getByRole('link', { name: '林宅' })).toHaveAttribute('href', '/cases/2?tab=expenses#profit')
+    expect(totals.getByText('1 案支出還沒記齊')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '下載年度 CSV' })).toHaveAttribute('href', '/api/reports/annual.csv?year=2026')
     expect(screen.getByRole('link', { name: '各師傅與廠商付了多少（扣繳憑單）' })).toHaveAttribute('href', '/money/payees?year=2026')
+  })
+
+  it('draws the year month by month and leaves quiet months out of the table on screen only', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(summary), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/year?year=2026')
+    const chart = within(await screen.findByRole('group', { name: '每月收支長條圖' }))
+    expect(chart.getAllByRole('link')).toHaveLength(2)
+    expect(chart.getByRole('link', { name: '3 月：已收 NT$ 300,000，支出 NT$ 50,000，看月報' })).toHaveAttribute('href', '/money/report?month=2026-03')
+    expect(screen.getByLabelText('全年合計')).toHaveTextContent(/^全年現金毛利NT\$ 170,000/)
+    const rows = within(screen.getByRole('region', { name: '每月收支' })).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(13)
+    expect(rows.filter((row) => !row.classList.contains('print-row')).map((row) => row.textContent)).toEqual(['3 月300,00050,000250,000', '6 月080,000-80,000', '合計300,000130,000170,000'])
   })
 
   it('defaults to last year in January', async () => {

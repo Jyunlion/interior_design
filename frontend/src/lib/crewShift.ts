@@ -7,6 +7,7 @@ export type ShiftTarget = {
   dates: CrewDates
   crewName?: string
   edited?: CrewAssignmentInput
+  changeOrderIds?: number[]
 }
 
 const oldestStart = '2000-01-01'

@@ -26,8 +26,9 @@ import { differs, useGuardedClose, useGuardedSend, useUnsavedEdit } from '../../
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ClientWaitReminder from '../ClientWaitReminder.tsx'
 import ErrorText from '../ErrorText.tsx'
+import { HandoverIcon, HandoverPhoto } from '../HandoverPicture.tsx'
+import HeldRetentionLine from '../HeldRetentionLine.tsx'
 import OpenedForm from '../OpenedForm.tsx'
-import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import ShareActions from '../ShareActions.tsx'
 import SignatureImage from '../SignatureImage.tsx'
@@ -37,9 +38,11 @@ import { punchApi } from '../../api/punch.ts'
 import { signatureUrl, photoUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
 import '../../styles/handover-steps.css'
+import '../../styles/acceptance-steps.css'
+import ActionBar from '../ActionBar.tsx'
 import { recordLinkSent } from '../../lib/sentLinks.ts'
 
-type Props = { caseData: Case }
+type Props = { caseData: Case; shown?: boolean; leads?: boolean; onLoaded?: (handover: CaseHandoverData) => void }
 
 type FormProps = {
   caseId: number
@@ -174,14 +177,14 @@ function HandoverRow({ caseId, item, locked, run }: RowProps) {
   }
 
   return (
-    <li className="group__item handover-item">
-      <div className="card-head">
+    <li className="group__item handover-row handover-row--listed">
+      {item.photoId ? <HandoverPhoto item={item} srcFor={photoUrl} /> : <HandoverIcon name={item.name} />}
+      <span className="handover-row__text">
         <span className="group__title">{label}</span>
-        <span className={`badge ${item.receivedAt ? 'badge--paid' : ''}`}>{item.receivedAt ? '業主已收到' : '業主未勾'}</span>
-        {!locked && menu}
-      </div>
-      {item.note && <p className="pre-wrap muted">{item.note}</p>}
-      {item.photoId && <PhotoLinks ids={[item.photoId]} srcFor={photoUrl} alt={`${item.name} 照片`} />}
+        {item.note && <span className="pre-wrap muted">{item.note}</span>}
+        {item.receivedAt && <span className="handover-row__received">✓ 業主已收到</span>}
+      </span>
+      {!locked && menu}
       {confirm}
     </li>
   )
@@ -198,7 +201,7 @@ function currentHandoverStep({ signedAt, sharedAt, items }: CaseHandoverData): n
 
 function HandoverSteps({ current }: { current: number }) {
   return (
-    <ol className="handover-steps" aria-label="點交三步驟">
+    <ol className="handover-steps handover-steps--inner" aria-label="點交三步驟">
       {handoverSteps.map((step, index) => (
         <li key={step} className={index < current ? 'handover-steps__step handover-steps__step--done' : 'handover-steps__step'} aria-current={index === current ? 'step' : undefined}>
           <span className="handover-steps__mark" aria-hidden="true">
@@ -212,7 +215,7 @@ function HandoverSteps({ current }: { current: number }) {
   )
 }
 
-function CaseHandover({ caseData }: Props) {
+function CaseHandover({ caseData, shown = true, leads = true, onLoaded }: Props) {
   const [data, setData] = useState<CaseHandoverData | null>(null)
   const [error, setError] = useState('')
   const [adding, setAdding] = useState('')
@@ -233,6 +236,12 @@ function CaseHandover({ caseData }: Props) {
     },
     (failure) => setError(errorMessage(failure)),
   )
+
+  useEffect(() => {
+    if (data) {
+      onLoaded?.(data)
+    }
+  }, [data, onLoaded])
 
   useEffect(() => {
     if (targeted && loaded) {
@@ -296,7 +305,7 @@ function CaseHandover({ caseData }: Props) {
 
   return (
     <section ref={section} id={handoverAnchor} className="card stack handover" aria-labelledby="case-handover-title">
-      <h2 id="case-handover-title" className="section-title">
+      <h2 id="case-handover-title" className="visually-hidden">
         交屋點交
       </h2>
       <HandoverSteps current={currentHandoverStep(data)} />
@@ -306,6 +315,7 @@ function CaseHandover({ caseData }: Props) {
             {data.signedBy} 已於 {formatNearDateTime(data.signedAt)} 簽收 {data.items.length} 項，清單已鎖定。
           </p>
           {data.signed && <SignatureImage src={signatureUrl('handover', caseData.id)} name={data.signedBy} />}
+          {data.heldRetention && <HeldRetentionLine held={data.heldRetention} left="還沒收" when="可以請款" />}
         </>
       )}
       {!locked && data.token && data.items.length > 0 && (
@@ -354,7 +364,7 @@ function CaseHandover({ caseData }: Props) {
               <div className="chip-row">
                 {keysToAdd.map(({ name, quantity }) => (
                   <button key={name} type="button" className="chip-link" disabled={adding !== ''} onClick={() => void quickAdd(name, quantity)}>
-                    ＋ {handoverItemLabel({ name, quantity })}
+                    <HandoverIcon name={name} small />＋ {handoverItemLabel({ name, quantity })}
                   </button>
                 ))}
               </div>
@@ -366,7 +376,7 @@ function CaseHandover({ caseData }: Props) {
               <div className="chip-row">
                 {choices.map((name) => (
                   <button key={name} type="button" className="chip-link" disabled={adding !== ''} onClick={() => void quickAdd(name)}>
-                    ＋ {name}
+                    <HandoverIcon name={name} small />＋ {name}
                   </button>
                 ))}
               </div>
@@ -392,9 +402,13 @@ function CaseHandover({ caseData }: Props) {
                 onShared={() => void run(() => recordLinkSent(data.token))}
               />
             ) : (
-              <button type="button" className="button button--secondary" onClick={() => createLink()}>
-                點交連結給業主
-              </button>
+              shown && (
+                <ActionBar>
+                  <button type="button" className={`button acceptance-steps__send ${leads && !writing ? 'button--primary' : 'button--secondary'}`} onClick={() => createLink()}>
+                    點交連結給業主
+                  </button>
+                </ActionBar>
+              )
             ))}
           <div className="handover-links">
             <Link className="button button--quiet button--small" to={caseFormPath(caseData.id, 'warranty')}>

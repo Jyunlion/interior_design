@@ -20,9 +20,9 @@ describe('crewWhereabouts', () => {
     expect(crewWhereabouts([visit('2026-12-24', today)], today)).toBe('今天在 王宅')
     expect(crewWhereabouts([visit(today, '2026-12-26'), visit(today, today, '林宅')], today)).toBe('在 王宅，到 12/26（六），另外 1 處')
     expect(crewWhereabouts([visit('2027-01-07', '2027-01-08')], today)).toBe('1/7（四）進 王宅')
-    expect(crewWhereabouts([visit('2027-01-08', '2027-01-08')], today)).toBe('這兩週沒排，1/8（五）進 王宅')
-    expect(crewWhereabouts([], today, '林宅')).toBe('這兩週沒排，上次 林宅')
-    expect(crewWhereabouts([], today)).toBe('這兩週沒排')
+    expect(crewWhereabouts([visit('2027-01-08', '2027-01-08')], today)).toBe('1/8（五）進 王宅')
+    expect(crewWhereabouts([], today, '林宅')).toBe('沒排，上次 林宅')
+    expect(crewWhereabouts([], today)).toBe('沒排')
   })
 })
 
@@ -68,6 +68,9 @@ describe('crewSections', () => {
     expect(names(crewSections(crews, { trade: '水電', query: '' }, today))).toEqual([['水電', '老張', '阿明']])
     expect(names(crewSections(crews, { trade: '', query: '小林' }, today))).toEqual([['找到的師傅', '小林']])
     expect(crewSections(crews, { trade: '泥作', query: '小林' }, today)).toEqual([])
+    const booked = (contactId: number, startsOn: string): CrewBookEntry => ({ contactId, visits: [visit(startsOn, startsOn)], unpaid: 0, lastCase: '' })
+    const free = crewListings([1, 2, 3].map((id) => contact(id, `師傅${id}`, ['油漆'], '')), [booked(1, '2027-01-14'), booked(2, '2027-02-11')])
+    expect(names(crewSections(free, { trade: '油漆', query: '' }, today))).toEqual([['油漆', '師傅3', '師傅2', '師傅1']])
   })
 
   it('keeps six recent crews and leaves the rest under their trade', () => {
@@ -76,6 +79,16 @@ describe('crewSections', () => {
       ['最近合作', '師傅1', '師傅2', '師傅3', '師傅4', '師傅5', '師傅6'],
       ['木作', '師傅7', '師傅8'],
     ])
+    expect(crewSections(many, { trade: '', query: '' }, today).some(({ folded }) => folded)).toBe(false)
+  })
+
+  it('folds the trades of a long book, whoever is free first, but never the recent crews or what was searched', () => {
+    const book: CrewBookEntry[] = [{ contactId: 8, visits: [visit(today, '2026-12-28')], unpaid: 0, lastCase: '' }]
+    const long = crewListings(Array.from({ length: 11 }, (_, i) => contact(i + 1, `師傅${i + 1}`, ['木作'], `2026-12-${String(20 - i).padStart(2, '0')}`)), book)
+    const sections = crewSections(long, { trade: '', query: '' }, today)
+    expect(sections.map(({ title, folded = false }) => [title, folded])).toEqual([['最近合作', false], ['木作', true]])
+    expect(crewSections(long, { trade: '木作', query: '' }, today).every(({ folded }) => !folded)).toBe(true)
+    expect(crewSections(long, { trade: '', query: '師傅1' }, today).every(({ folded }) => !folded)).toBe(true)
   })
 })
 

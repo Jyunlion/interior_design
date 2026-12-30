@@ -5,9 +5,11 @@ import CopyInvoiceDetails from './CopyInvoiceDetails.tsx'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import MoneyFold from './MoneyFold.tsx'
-import { formatDate } from '../lib/format.ts'
+import PeriodStepper from './PeriodStepper.tsx'
+import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { invoiceCopyText, invoiceInfoSummary } from '../lib/invoiceInfo.ts'
 import { useReceiptNoInput } from '../lib/receiptNo.ts'
+import { monthChoices, type PeriodChoice } from '../lib/reportPeriods.ts'
 import { gridAction } from '../lib/gridKeys.ts'
 import { isWideScreen } from '../lib/useWideScreen.ts'
 import { useGuardedClose, useKeepTyping } from '../lib/unsavedEdits.ts'
@@ -16,6 +18,10 @@ import { paymentsApi } from '../api/payments.ts'
 import { errorMessage } from '../api/request.ts'
 import { installmentPath } from '../lib/casePlaces.ts'
 import { installmentLabel } from '../lib/installments.ts'
+
+function uninvoicedMonths(today: string): PeriodChoice[] {
+  return [{ value: '', label: '全部月份' }, ...monthChoices(today, today.slice(0, 7))]
+}
 
 function UninvoicedRow({ payment, onFilled }: { payment: UninvoicedPayment; onFilled: () => void }) {
   const [busy, setBusy] = useState(false)
@@ -154,10 +160,7 @@ function UninvoicedPayments({ open, onOpenChange }: Props) {
         onOpenChange={onOpenChange}
         hint={ready > 0 ? `${ready} 筆已有業主發票資訊` : undefined}
       >
-      <label className="field">
-        <span>收款月份（不選就是全部）</span>
-        <input className="input" type="month" value={month} onChange={(e) => showMonth(/^\d{4}-\d{2}$/.test(e.target.value) ? e.target.value : '')} />
-      </label>
+      <PeriodStepper label="收款月份" unit="個月" value={month} newestFirst={uninvoicedMonths(todayInTaipei())} onChange={showMonth} />
       <ErrorText message={error} />
       {payments &&
         (payments.length === 0 ? (

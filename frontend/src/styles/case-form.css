@@ -2,8 +2,7 @@
   border-top: 1px solid var(--rule);
 }
 
-.form-fold,
-.case-warranty {
+.form-fold {
   scroll-margin-top: calc(var(--header-height) + 12px);
 }
 
@@ -51,4 +50,57 @@
 
 .form-fold[open] .form-fold__later {
   display: none;
+}
+
+.case-more {
+  margin-top: 24px;
+}
+
+.case-more > .form-fold:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.download-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.download-link > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.download-link > span:not(.badge) {
+  display: grid;
+  flex: 1;
+}
+
+.download-link:active {
+  background: var(--paper);
+}
+
+.budget-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.budget-field > .input {
+  flex: 1;
+  min-width: 0;
 }

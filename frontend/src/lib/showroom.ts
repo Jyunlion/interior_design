@@ -30,7 +30,6 @@ export type WalkGroup = { name: string; stop: string; items: WalkItem[]; left: n
 export type PlanRow = ShowroomItem & { key: string; title: string; detail: string; open: boolean; picked: boolean }
 
 export const priceUnits = ['片', '坪', '才', '尺', '支', '組']
-export const usualItems = ['地磚', '壁磚', '木地板', '檯面', '系統板材', '面盆', '龍頭', '馬桶', '燈具', '窗簾', '油漆色']
 
 const everyStop = '每家都看'
 const noSpace = '沒寫位置'

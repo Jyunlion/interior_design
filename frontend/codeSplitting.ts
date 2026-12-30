@@ -4,10 +4,16 @@ type ModuleInfo = { importedIds: string[]; dynamicallyImportedIds: string[] }
 type ModuleGraph = { getModuleInfo: (id: string) => ModuleInfo | null }
 type Reach = Record<'entry' | 'routes' | 'share' | 'home' | 'case' | 'sharePage' | 'laterDesigner' | 'commonTools' | 'laterScreens', Set<string>>
 
-const chunkNames = ['core', 'routes', 'shared', 'designer', 'home-tools', 'case-tools', 'case-tabs', 'case-parts', 'home', 'case', 'share', 'anywhere'] as const
+const chunkNames = ['core', 'routes', 'shared', 'shared-later', 'designer', 'stage-marks', 'home-tools', 'case-tools', 'case-tabs', 'case-parts', 'home', 'case', 'share', 'anywhere'] as const
 type ChunkName = (typeof chunkNames)[number]
 
 const photoSlides = ['components/PhotoMarks.tsx', 'components/present/PhotoViewer.tsx', 'components/present/SwipeTrack.tsx', 'lib/proposalCaptions.ts', 'lib/useWakeLock.ts']
+
+const caseMarks = ['components/PlanTile.tsx', 'components/StageBadge.tsx', 'lib/casePlace.ts']
+
+const photoLinks = 'components/PhotoLinks.tsx'
+
+const photoSizes = 'lib/photoSizes.ts'
 
 const dialogKeys = 'lib/useDialogKeys.ts'
 
@@ -71,6 +77,9 @@ function chunkOf(id: string, reach: Reach): ChunkName | null {
   if (reach.routes.has(id)) {
     return reach.share.has(id) ? 'core' : 'routes'
   }
+  if (id === sourceId(photoSizes)) {
+    return 'shared'
+  }
   if (id === sourceId(caseTabList)) {
     return 'case-tabs'
   }
@@ -80,7 +89,10 @@ function chunkOf(id: string, reach: Reach): ChunkName | null {
     return laterChunkOf(id, reach)
   }
   if (reach.share.has(id)) {
-    return 'shared'
+    return onHome ? 'shared' : 'shared-later'
+  }
+  if (caseMarks.some((path) => sourceId(path) === id)) {
+    return 'stage-marks'
   }
   if (onHome && onCase) {
     return 'designer'
@@ -121,5 +133,6 @@ export function firstLoadGroups() {
   }))
   const firstReads = { name: (id: string) => (id === sourceId('api/firstReads.ts') ? 'first-reads' : null), debugName: 'first-reads', priority: chunkNames.length + 2 }
   const everyDialog = { name: (id: string) => (id === sourceId(dialogKeys) ? 'dialog-keys' : null), debugName: 'dialog-keys', priority: 1.5 }
-  return [firstReads, ...firstLoads, everyDialog, { name: (id: string) => (photoSlides.some((path) => sourceId(path) === id) ? 'photo-slides' : null), debugName: 'photo-slides', priority: 1 }]
+  const photoLinkRow = { name: (id: string) => (id === sourceId(photoLinks) ? 'photo-links' : null), debugName: 'photo-links', priority: 1.2 }
+  return [firstReads, ...firstLoads, everyDialog, photoLinkRow, { name: (id: string) => (photoSlides.some((path) => sourceId(path) === id) ? 'photo-slides' : null), debugName: 'photo-slides', priority: 1 }]
 }

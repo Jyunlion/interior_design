@@ -36,12 +36,12 @@
 }
 
 .spec-picture__box {
-  fill: var(--tape-soft);
+  fill: var(--primary-soft);
   stroke: var(--ink);
 }
 
 .spec-picture__you {
-  fill: var(--tape);
+  fill: var(--amount);
   stroke: none;
 }
 

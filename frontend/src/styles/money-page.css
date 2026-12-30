@@ -1,5 +1,5 @@
 .money-act {
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
 }
 
 .money-act .group__title {
@@ -34,116 +34,76 @@
   font-size: 1.125rem;
 }
 
-.month-result__key {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.money-tools {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
 }
 
-.month-result__key::before {
-  content: "";
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
-}
-
-.month-result__key--received::before,
-.money-trend__bar--received {
-  background:
-    repeating-linear-gradient(0deg, transparent 0 5px, rgb(28 43 45 / 55%) 5px 6px) left / 45% 100% no-repeat,
-    var(--tape);
-}
-
-.month-result__key--spent::before,
-.money-trend__bar--spent {
-  background: var(--primary);
-}
-
-.money-trend {
-  position: relative;
+.money-tools__group {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  padding-top: 20px;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 24px;
+  padding: 10px 16px 6px;
 }
 
-.money-trend::before {
-  content: "";
-  position: absolute;
-  top: 20px;
-  right: 0;
-  left: 0;
+.money-tools__group + .money-tools__group {
   border-top: 1px solid var(--rule);
 }
 
-.money-trend__peak {
-  position: absolute;
-  top: 0;
-  right: 0;
+.money-tools__title {
+  grid-column: 1 / -1;
+  margin: 0;
   color: var(--muted);
   font-size: 0.8125rem;
-  line-height: 18px;
+  font-weight: 400;
 }
 
-.money-trend__month {
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 0 0 var(--radius-control) var(--radius-control);
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.8125rem;
-  cursor: pointer;
-}
-
-.money-trend__month[aria-pressed='true'] {
-  background: linear-gradient(var(--primary-soft), var(--primary-soft)) bottom / 100% 28px no-repeat;
-  color: var(--primary);
-  font-weight: 700;
-}
-
-.money-trend__bars {
+.money-tools__link,
+.money-tools__due {
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2px;
-  height: 88px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--ink);
-}
-
-.money-trend__month > span:last-child {
-  display: block;
-  line-height: 24px;
-}
-
-.money-trend__bar {
-  width: 14px;
-  border-radius: 4px 4px 0 0;
-}
-
-.money-tools {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
   gap: 8px;
-}
-
-.money-tools__link {
-  display: grid;
-  place-items: center;
-  min-height: 48px;
-  padding: 4px;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-control);
+  min-height: 44px;
   color: var(--ink);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 700;
-  text-align: center;
   text-decoration: none;
 }
 
-.money-tools__link:active {
+.money-tools__due {
+  min-height: 52px;
+  padding: 0 16px 0 12px;
+  border-bottom: 1px solid var(--rule);
+  border-left: 4px solid var(--due);
+}
+
+.money-tools__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.money-tools .chevron {
+  font-weight: 400;
+}
+
+.money-tools__deadline {
+  font-size: 0.875rem;
+}
+
+.money-tools__due:active {
   background: var(--paper);
+}
+
+@media (hover: hover) {
+  .money-tools__link:hover > .money-tools__name {
+    color: var(--primary);
+  }
+
+  .money-tools__due:hover {
+    background: var(--paper);
+  }
 }
 
 .month-result ~ section .group__link > .group__aside {

@@ -52,6 +52,19 @@ describe('DocumentQuestions', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
   })
 
+  it.each([
+    ['drawing_approval', '平面圖', '業主簽名前的提問', '圖面的問題：平面圖', '回覆業主（會顯示在圖面連結）'],
+    ['meeting', '第一次會議', '業主確認前的提問', '會議紀錄的問題：第一次會議', '回覆業主（會顯示在會議紀錄連結）'],
+  ] as const)('says which %s a question is about and where the reply shows', async (kind, location, heading, title, label) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([question, { ...question, id: 6, location, sourceKind: kind, sourceId: 9 }]))))
+    render(<MemoryRouter><DocumentQuestions caseId={7} kind={kind} /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(await screen.findByText(title)).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: '回覆業主' }))
+    expect(screen.getByLabelText(label)).toBeInTheDocument()
+  })
+
   it('names the version each question is about in the list', async () => {
     serve()
     render(<MemoryRouter><DocumentQuestions caseId={7} kind="quote" versions={[{ id: 4, version: 2 }, { id: 3, version: 1 }]} /></MemoryRouter>)

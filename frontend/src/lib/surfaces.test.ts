@@ -61,7 +61,7 @@ describe('gaps', () => {
 
   it('says when every surface is settled', () => {
     const settled = schedule({ rooms: [bath], finishes: (['floor', 'wall', 'ceiling', 'skirting'] as const).map((surface) => finish('主浴', surface, { skipped: true })) })
-    expect(scheduleSummary(settled)).toBe('1 個空間・每一面都定了')
+    expect(scheduleSummary(settled)).toBe('1 個空間都定了')
   })
 })
 

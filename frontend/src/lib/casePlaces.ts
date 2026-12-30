@@ -23,6 +23,14 @@ export function scheduleAnchor(scheduleId: number): string {
   return `schedule-${scheduleId}`
 }
 
+export function crewPayAnchor(scheduleId: number): string {
+  return `crew-pay-${scheduleId}`
+}
+
+export function crewPayPath(caseId: number, scheduleId: number): string {
+  return `/cases/${caseId}?tab=schedule#${crewPayAnchor(scheduleId)}`
+}
+
 export type VisitEdit = 'date' | 'pay'
 
 export function schedulePath(caseId: number, scheduleId: number): string {
@@ -91,7 +99,7 @@ export function estimatePath(caseId: number): string {
 export const moveInAnchor = 'move-in'
 export const moveInPath = (caseId: number) => `/cases/${caseId}?tab=schedule#${moveInAnchor}`
 
-export type CaseFormPart = 'dates' | 'permit' | 'site' | 'invoice' | 'warranty'
+export type CaseFormPart = 'dates' | 'permit' | 'site' | 'invoice' | 'warranty' | 'lifecycle'
 
 export function caseFormPath(caseId: number, part: CaseFormPart, returnTo = ''): string {
   return `/cases/${caseId}/edit${returnTo && `?return=${encodeURIComponent(returnTo)}`}#case-${part}`

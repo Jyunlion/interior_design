@@ -1,0 +1,134 @@
+.report-result {
+  display: grid;
+  gap: 16px;
+}
+
+.report__rows {
+  display: contents;
+}
+
+.report-result__total {
+  display: grid;
+  margin: 0;
+  color: var(--primary);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.report-result__total > .money {
+  font-size: clamp(2rem, 10vw, 2.75rem);
+  line-height: 1.15;
+}
+
+.report-result__warning {
+  font-size: 0.8125rem;
+}
+
+.report-flows,
+.report-figures {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.report-flow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.report-flow > dt,
+.report-figures dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.report-flow > dd {
+  display: contents;
+}
+
+.report-flow > dd > .money {
+  text-align: right;
+}
+
+.report-flow__track {
+  grid-area: 2 / 1 / auto / -1;
+  height: 20px;
+}
+
+.report-flow__bar {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  print-color-adjust: exact;
+}
+
+.report-flow__bar--received {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 5px, var(--tick-on-done) 5px 6px) left / 100% 45% no-repeat,
+    var(--done);
+}
+
+.report-flow__bar--spent {
+  background: var(--amount);
+  box-shadow: var(--edge);
+}
+
+.report-flow__bar--studio {
+  background: var(--muted);
+}
+
+.report-flow__note {
+  grid-column: 1 / -1;
+  text-align: right;
+  font-size: 0.8125rem;
+}
+
+.report-flows--beside {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+
+.report-flows--beside > .report-flow {
+  display: block;
+}
+
+.report-flows--beside > .report-flow > dd {
+  display: block;
+  margin: 0;
+}
+
+.report-flows--beside > .report-flow > dd > .money {
+  text-align: start;
+}
+
+.report-flows--beside .report-flow__note {
+  display: block;
+  text-align: start;
+}
+
+.report-figures {
+}
+
+.report-figures > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.report-figures dd {
+  display: grid;
+  margin: 0;
+  text-align: right;
+}
+
+.report-figures__note {
+  font-size: 0.8125rem;
+}
+
+@media screen {
+  .print-row {
+    display: none !important;
+  }
+}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Settlement, SettlementRecord, ShareView } from '../../api/types.ts'
@@ -66,7 +66,7 @@ describe('SettlementView', () => {
     renderShare(vi.fn(() => Promise.resolve(jsonResponse(view({ settlement: taxed })))))
     expect(await screen.findByText('營業稅 5%')).toBeInTheDocument()
     expect(screen.getByText('合約金額（含稅）')).toBeInTheDocument()
-    expect(screen.getByText('NT$ 525,000')).toBeInTheDocument()
+    expect(screen.getAllByText('NT$ 525,000')).not.toHaveLength(0)
   })
 
   it('shows the contract, change orders, payments and balance and lets the client sign', async () => {
@@ -92,9 +92,9 @@ describe('SettlementView', () => {
     expect(screen.getByText('變更單 #1 追加層板')).toBeInTheDocument()
     expect(screen.getAllByText('+NT$ 30,000')).toHaveLength(2)
     expect(screen.getAllByText('-NT$ 12,000')).toHaveLength(2)
-    expect(screen.getByText('NT$ 518,000')).toBeInTheDocument()
+    expect(screen.getAllByText('NT$ 518,000')).not.toHaveLength(0)
     expect(screen.getByText('2026/11/02 收款・發票／收據 AB-1')).toBeInTheDocument()
-    expect(screen.getByText('NT$ 305,000')).toBeInTheDocument()
+    expect(screen.getAllByText('NT$ 305,000')).not.toHaveLength(0)
     expect(screen.getByText('設計費（另計，不含在工程款）')).toBeInTheDocument()
     expect(screen.queryByText('代墊款（另計，不含在工程款）')).not.toBeInTheDocument()
 
@@ -106,6 +106,21 @@ describe('SettlementView', () => {
     fireEvent.click(screen.getByRole('button', { name: '我確認結算金額' }))
     expect(await screen.findByText(/王大明 已於 .* 確認這份結算單/)).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '王大明 的簽名' })).toHaveAttribute('src', '/api/share/abc/signature')
+  })
+
+  it('opens with the amount to pay and how it adds up, with the details folded until printing', async () => {
+    renderShare(vi.fn(() => Promise.resolve(jsonResponse(view()))))
+    const summary = await screen.findByRole('region', { name: '本次應付尾款' })
+    expect(summary).toHaveTextContent('本次應付尾款NT$ 305,000')
+    expect(summary).toHaveTextContent('工程合約NT$ 500,000')
+    expect(summary).toHaveTextContent('－已收NT$ 200,000')
+    expect(summary).toHaveTextContent('－保留款，之後再結NT$ 13,000')
+    expect(summary.compareDocumentPosition(screen.getByRole('button', { name: '我確認結算金額' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    const folds = [...document.querySelectorAll('.statement details')]
+    expect(folds.length).toBeGreaterThanOrEqual(3)
+    folds.forEach((fold) => expect(fold).not.toHaveAttribute('open'))
+    act(() => void window.dispatchEvent(new Event('beforeprint')))
+    folds.forEach((fold) => expect(fold).toHaveAttribute('open'))
   })
 
   it('holds confirmation while the designer updates the numbers', async () => {
@@ -129,9 +144,9 @@ describe('SettlementView', () => {
     renderShare(vi.fn(() => Promise.resolve(jsonResponse({ ...view(), settlement: { ...record, settlement: withAdvances } }))))
     expect(await screen.findByText('代墊款（另計，不含在工程款）')).toBeInTheDocument()
     expect(screen.getByText('全國電子 冰箱')).toBeInTheDocument()
-    expect(screen.getByText('NT$ 38,000')).toBeInTheDocument()
+    expect(screen.getAllByText('NT$ 38,000')).not.toHaveLength(0)
+    expect(screen.getByRole('region', { name: '本次應付尾款' })).toHaveTextContent('另計：代墊款尚餘NT$ 6,000')
     expect(screen.getByText('已收 代墊款')).toBeInTheDocument()
-    expect(screen.getByText('NT$ 518,000')).toBeInTheDocument()
   })
 
   it('lets the client report the final transfer from a confirmed settlement and then shows the waiting status', async () => {
@@ -171,5 +186,64 @@ describe('SettlementView', () => {
     renderShare(vi.fn(() => Promise.resolve(jsonResponse({ ...confirmed, settlementTransfer: { lines: [], reportable: 0, reported: 0 } }))))
     expect(await screen.findByText('設計師傳請款給您後，匯款完成就能在這裡按「我已匯款」。')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '我已匯款' })).not.toBeInTheDocument()
+  })
+
+  describe('after the client paid', () => {
+    const studio = { name: '', phone: '', lineId: '', address: '', bankName: '國泰世華', bankAccount: '123-456', accountName: '' }
+    const signed = { confirmedAt: '2026-12-02T03:00:00Z', confirmedBy: '王大明' }
+    const noBills = { lines: [], reportable: 0, reported: 0 }
+    const payment = { name: '尾款', amount: 305000, paidOn: '2026-12-09', receiptNo: 'AB-2' }
+
+    function show(patch: Partial<SettlementRecord>, transfer: ShareView['settlementTransfer'] = noBills) {
+      renderShare(vi.fn(() => Promise.resolve(jsonResponse({ ...view({ ...signed, ...patch }), studio, settlementTransfer: transfer }))))
+    }
+
+    it('says it is paid, folds the signed copy away and stops asking for money', async () => {
+      show({ paid: { payments: [payment], total: 305000, due: 0, retentionHeld: 13000 } })
+      const card = await screen.findByRole('region', { name: '已付清' })
+      expect(card.querySelector('.settlement-paid__amount')).toHaveTextContent('一共付了NT$ 565,000')
+      expect(card).toHaveTextContent('結算前已付NT$ 260,000')
+      expect(card).toHaveTextContent('NT$ 305,000')
+      expect(card).toHaveTextContent('2026/12/09 收款')
+      expect(card).toHaveTextContent('保留款，日後再付驗收後 12 個月NT$ 13,000')
+      expect(screen.queryByText('123-456')).not.toBeInTheDocument()
+      expect(screen.queryByText(/我已匯款/)).not.toBeInTheDocument()
+      const fold = screen.getByRole('region', { name: '簽名的結算單' })
+      expect(fold.querySelector('details')).not.toHaveAttribute('open')
+      expect(fold).toHaveTextContent('本次應付尾款結算當時的金額，已付清NT$ 305,000')
+    })
+
+    it('opens the signed copy for printing', async () => {
+      show({ paid: { payments: [payment], total: 305000, due: 0 } })
+      const fold = (await screen.findByRole('region', { name: '簽名的結算單' })).querySelector('details')
+      act(() => void window.dispatchEvent(new Event('beforeprint')))
+      expect(fold).toHaveAttribute('open')
+    })
+
+    it('shows what is left after a partial payment and keeps the account', async () => {
+      show({ paid: { payments: [{ ...payment, amount: 100000 }], total: 100000, due: 205000 } })
+      const card = await screen.findByRole('region', { name: '尾款還剩' })
+      expect(card).toHaveTextContent('NT$ 205,000')
+      expect(card).toHaveTextContent('已付尾款')
+      expect(screen.getByText('結算當時的金額，還剩 NT$ 205,000')).toBeInTheDocument()
+      expect(screen.getByText('123-456')).toBeInTheDocument()
+    })
+
+    it('keeps the account while a retention bill is still open', async () => {
+      show({ paid: { payments: [payment], total: 305000, due: 0, retentionHeld: 13000 } }, { lines: [{ name: '保固金', due: 13000, reported: 0 }], reportable: 13000, reported: 0 })
+      expect(await screen.findByText('123-456')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '我已匯款' })).toBeInTheDocument()
+    })
+
+    it('does not say everything is paid while another fee is open', async () => {
+      show({ paid: { payments: [payment], total: 305000, due: 0, advanceDue: 6000 } })
+      expect(await screen.findByRole('region', { name: '尾款已付清' })).toHaveTextContent('代墊款尚餘NT$ 6,000')
+    })
+
+    it('holds the account back when the content changed after signing', async () => {
+      show({ changed: true })
+      expect(await screen.findByText('簽名後內容有變動，設計師會傳新版結算單給您。')).toBeInTheDocument()
+      expect(screen.queryByText('123-456')).not.toBeInTheDocument()
+    })
   })
 })

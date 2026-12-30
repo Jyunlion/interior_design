@@ -6,6 +6,7 @@ import ChangeOrderRecoveryNotice from '../components/ChangeOrderRecoveryNotice.t
 import ActionBar from '../components/ActionBar.tsx'
 import AmountInClientWords from '../components/AmountInClientWords.tsx'
 import ChangeOrderReminder from '../components/ChangeOrderReminder.tsx'
+import ChangeOrderShift from '../components/ChangeOrderShift.tsx'
 import CrewResultNotice from '../components/CrewResultNotice.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -18,7 +19,10 @@ import PageHeader from '../components/PageHeader.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import ProposalDelete from '../components/ProposalDelete.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
-import PhotoUploader from '../components/PhotoUploader.tsx'
+import ChangePhotos from '../components/changes/ChangePhotos.tsx'
+import ChangeReason from '../components/changes/ChangeReason.tsx'
+import UntradedNotice from '../components/changes/UntradedNotice.tsx'
+import ItemFacts from '../components/ItemFacts.tsx'
 import SeenBy from '../components/SeenBy.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
 import StudioGateNotice from '../components/StudioGateNotice.tsx'
@@ -36,9 +40,10 @@ import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { changeOrderNeedsReminder } from '../lib/clientReminders.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
-import { formatDateTime, formatShortDateTime, todayInTaipei } from '../lib/format.ts'
+import { formatDateTime, formatShortDateTime, todayInTaipei, unbrokenMoney } from '../lib/format.ts'
 import { selectionPath, selectionsFromChangeOrder } from '../lib/selections.ts'
-import { blankItem, draftAmount, isUntouchedBlank, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+import { blankItem, crewCostItem, draftAmount, isUntouchedBlank, lumpSumUnit, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+import { untradedItems } from '../lib/changeTrades.ts'
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
@@ -56,6 +61,7 @@ import { BUSINESS_TAX_PERCENT, businessTax } from '../lib/tax.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { leaveQuietly } from '../lib/leaving.ts'
 import '../styles/quote-desk.css'
+import '../styles/change-start.css'
 import { casePageApi } from '../api/casePage.ts'
 import { quotesApi } from '../api/quotes.ts'
 import { changeOrderXlsxUrl } from '../api/exportUrls.ts'
@@ -120,7 +126,9 @@ function ChangeOrderPage() {
   const createdHere = useRef<number | null>(null)
   const saving = useSingleRun()
   const [sending, setSending] = useState(false)
+  const [askingTrades, setAskingTrades] = useState(false)
   const editor = useRef<LineItemsEditorHandle>(null)
+  const titleInput = useRef<HTMLInputElement>(null)
   const amountNotice = useRef<HTMLDivElement>(null)
   const wide = useWideScreen()
   const [deskNote, setDeskNote] = useState<HTMLElement | null>(null)
@@ -148,7 +156,7 @@ function ChangeOrderPage() {
       .getChangeOrder(orderId)
       .then((loaded) => {
         const { title, reason, photoIds, replyDays } = loaded
-        const drafts = toDraftItems(loaded.items)
+        const drafts = loaded.crewAsked ? [crewCostItem(loaded.crewAsked, title)] : toDraftItems(loaded.items)
         const extraDays = loaded.extraDays > 0 ? String(loaded.extraDays) : ''
         setOrder(loaded)
         setCaseId(loaded.caseId)
@@ -219,7 +227,8 @@ function ChangeOrderPage() {
       return null
     }
     if (!title.trim()) {
-      setError('請填寫變更單標題')
+      setError('請寫一句為什麼要改')
+      revealField(titleInput.current)
       return null
     }
     return { title: title.trim(), reason: typed.reason.trim(), items: toLineItems(typed.drafts).items, photoIds, extraDays: days, replyDays }
@@ -359,9 +368,24 @@ function ChangeOrderPage() {
       revealField(amountNotice.current)
       return
     }
-    if (buildInput()) {
-      studioGate.guard(guardUnits)
+    if (!buildInput()) {
+      return
     }
+    if (untradedItems(drafts).length > 0) {
+      unitGuard.close()
+      setAskingTrades(true)
+      return
+    }
+    goOnSending()
+  }
+
+  function goOnSending() {
+    setAskingTrades(false)
+    studioGate.guard(guardUnits)
+  }
+
+  function pickTrade(key: string, trade: string) {
+    setDrafts(drafts.map((item) => (item.key === key ? { ...item, trade } : item)))
   }
 
   function dropAmount() {
@@ -376,6 +400,12 @@ function ChangeOrderPage() {
   function settleCrewResult() {
     caseInfo.reload()
     setNotice('已記下，首頁不再提醒')
+  }
+
+  function settleShift(text: string) {
+    setOrder((current) => current && { ...current, shift: undefined })
+    caseInfo.reload()
+    setNotice(text)
   }
 
   async function park() {
@@ -473,6 +503,7 @@ function ChangeOrderPage() {
         </p>
       )}
       {order && crewResultUntold && <CrewResultNotice caseId={caseId} orderId={order.id} onSettled={settleCrewResult} />}
+      {order?.shift && <ChangeOrderShift order={order} shift={order.shift} quiet={crewResultUntold} onSettled={settleShift} />}
       {remindedAtHome && (
         <div className="notice notice--warning notice--action">
           <span>{stopsCrew ? '師傅停工等這張變更單，還沒傳給業主。' : '這張草稿還沒傳給業主。'}</span>
@@ -499,58 +530,46 @@ function ChangeOrderPage() {
       {restored && orderId === null && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restored.savedAt)} 還沒儲存的變更單。`} action="清空重寫" onDiscard={discardRestored} />}
       {editable ? (
         <div ref={editing} className="stack">
-          <label className="field">
-            <span>標題</span>
-            <input className="input" value={title} placeholder="例：拆除後發現給水管老舊" onChange={(e) => setTitle(e.target.value)} />
-          </label>
+          <div className="quote-desk change-start">
+            <div className="quote-desk__column">
+              {caseId > 0 && <ChangePhotos key={uploaderRound} caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} onPendingChange={setPhotosPending} persistKey={startsNew && orderId === null ? `changeOrder:${caseId}` : undefined} />}
+            </div>
+            <div className="quote-desk__column">
+              <ChangeReason inputRef={titleInput} title={title} reason={reason} onTitle={setTitle} onReason={setReason} />
+              {amountToCheck && <AmountInClientWords noticeRef={amountNotice} words={amountToCheck} onDrop={dropAmount} onKeep={() => setAmountAllowed(amountToCheck)} />}
+            </div>
+          </div>
           {takenBackToEdit && <TakenBackNotice resendLabel="送給業主簽認" />}
-          <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} caseId={caseId} startWithLater={addsLater} allowDeduction spaces={spaces} needSpaces={needSpaces} deskNote={deskNote} />
+          <LineItemsEditor editorRef={editor} restored={restored !== null} items={drafts} onChange={setDrafts} caseId={caseId} startWithLater={addsLater} allowDeduction spaces={spaces} needSpaces={needSpaces} deskNote={deskNote} Facts={ItemFacts} />
+          {order?.crewAsked && (
+            <p className="hint no-print">
+              成本填了師傅報的 {unbrokenMoney(order.crewAsked.amount)}
+              {order.crewAsked.unit !== lumpSumUnit && `／${order.crewAsked.unit}`} <SeenBy who="me" />
+            </p>
+          )}
           {draftBillingText && <p className="notice">{draftBillingText}</p>}
           {afterSign && (
             <p className={`budget-after ${afterSign.state === 'within' ? 'muted' : afterSign.state === 'over' ? 'text-danger' : 'text-warning'}`} data-state={afterSign.state}>
               {afterSignText(afterSign)}
             </p>
           )}
-          <div className="quote-desk">
-            <div className="quote-desk__column">
-              <label className="field">
-                <span className="row">
-                  原因說明 <SeenBy who="client" />
-                </span>
-                <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
-              </label>
-              {amountToCheck && <AmountInClientWords noticeRef={amountNotice} words={amountToCheck} onDrop={dropAmount} onKeep={() => setAmountAllowed(amountToCheck)} />}
-              <label className="field">
-                <span>工期增加（天，選填）</span>
-                <input className="input" inputMode="numeric" placeholder="0" value={extraDays} onChange={(e) => setExtraDays(e.target.value)} />
-              </label>
-              <label className="field">
-                <span>請業主回覆期限</span>
-                <select className="input" value={replyDays} onChange={(e) => setReplyDays(Number(e.target.value))}>
-                  {replyDayOptions.map((days) => (
-                    <option key={days} value={days}>
-                      {days === 0 ? '不設期限' : `送出後 ${days} 天內`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延。</p>}
-            </div>
-            <div className="quote-desk__column">
-              <h2>現場照片</h2>
-              <p className="hint">業主簽認時看得到。</p>
-              {caseId > 0 && (
-                <PhotoUploader
-                  key={uploaderRound}
-                  caseId={caseId}
-                  photoIds={photoIds}
-                  onChange={setPhotoIds}
-                  onPendingChange={setPhotosPending}
-                  persistKey={startsNew && orderId === null ? `changeOrder:${caseId}` : undefined}
-                />
-              )}
-            </div>
+          <div className="change-days">
+            <label className="field">
+              <span>工期增加（天）</span>
+              <input className="input" inputMode="numeric" placeholder="0" value={extraDays} onChange={(e) => setExtraDays(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>請業主回覆期限</span>
+              <select className="input" value={replyDays} onChange={(e) => setReplyDays(Number(e.target.value))}>
+                {replyDayOptions.map((days) => (
+                  <option key={days} value={days}>
+                    {days === 0 ? '不設期限' : `送出後 ${days} 天內`}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
+          {extraDays.trim() !== '' && <p className="hint">業主同意後，預計完工日會自動往後延。</p>}
         </div>
       ) : (
         order && (
@@ -593,6 +612,7 @@ function ChangeOrderPage() {
         </p>
       )}
       </div>
+      {editable && askingTrades && <UntradedNotice caseId={caseId} title={title} drafts={drafts} onPick={pickTrade} onSend={goOnSending} />}
       {editable && <StudioGateNotice gate={studioGate} />}
       {editable && unitGuard.failed && (
         <LoadRetryNotice text="項目庫沒載入，不確定單位和單價有沒有漏改，所以還沒送出。" onRetry={guardUnits} skipLabel="不檢查，照樣傳" onSkip={sendDespiteUnits} />
@@ -606,7 +626,7 @@ function ChangeOrderPage() {
               還沒有項目，加了才能送給業主
             </p>
           ) : (
-            editable && <UnpricedNotice wrong={wrongCells(drafts)} onJump={(cells) => editor.current?.revealCells(cells)} />
+            editable && <UnpricedNotice wrong={wrongCells(drafts)} onJump={(cells) => editor.current?.goFill(cells)} />
           )
         }>
         <span className="action-bar__total">

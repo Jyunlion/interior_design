@@ -1,11 +1,12 @@
-import type { ShareView, Studio, Warranty } from '../../api/types.ts'
+import type { ShareView, Studio } from '../../api/types.ts'
 import { warrantyCardId } from '../../lib/afterAcceptance.ts'
 import { telHref } from '../../lib/contactLinks.ts'
 import { slashDate } from '../../lib/dateText.ts'
 import { longestWarranty } from '../../lib/warranty.ts'
+import { warrantyLines } from '../../lib/warrantyTape.ts'
+import WarrantyTape from './WarrantyTape.tsx'
 
 type CardWarranty = NonNullable<NonNullable<ShareView['progress']>['warranty']>
-type CardLine = Warranty & { trade: string; months: number; note: string }
 
 type WarrantyCardProps = {
   warranty: CardWarranty
@@ -31,42 +32,13 @@ function remaining(warranty: CardWarranty): string {
   return `還有 ${warranty.daysLeft} 天`
 }
 
-function lineLeft(line: Warranty): string {
-  if (line.status === 'expired') {
-    return '已到期'
-  }
-  if (line.daysLeft === 0) {
-    return '今天到期'
-  }
-  return `還有 ${line.daysLeft} 天`
-}
-
-function WarrantyLines({ lines }: { lines: CardLine[] }) {
-  return (
-    <ul className="warranty-card__items">
-      {lines.map((line) => (
-        <li key={line.trade} className={`warranty-card__item warranty-card__item--${line.status}`}>
-          <span className="warranty-card__item-trade">
-            {line.trade} {line.months} 個月
-          </span>
-          <span className="warranty-card__item-left">{lineLeft(line)}</span>
-          <span className="warranty-card__item-meta">
-            到期日 {slashDate(line.endsOn)}
-            {line.note && `・${line.note}`}
-          </span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 function uniqueTrades(trades: string[]): string[] {
   return [...new Set(trades.map((trade) => trade.trim()).filter(Boolean))]
 }
 
 function WarrantyCard({ warranty, trades, studio, canRepair, onReport }: WarrantyCardProps) {
-  const itemized = warranty.items.length > 0
-  const lines: CardLine[] = [...warranty.items, { ...warranty, trade: '其他工程', note: '' }]
+  const lines = warrantyLines(warranty)
+  const itemized = lines.length > 0
   const overall = itemized ? longestWarranty(lines) : warranty
   const label = statusLabels[overall.status]
   const covered = uniqueTrades(trades)
@@ -77,39 +49,8 @@ function WarrantyCard({ warranty, trades, studio, canRepair, onReport }: Warrant
         <h2 id={warrantyCardId}>保固卡</h2>
         <span className={`badge badge--${label.badge}`}>{label.text}</span>
       </div>
-      {itemized ? (
-        <>
-          <p>
-            <span className="muted">起算日：</span>
-            {slashDate(warranty.startsOn)}
-            <span className="muted">，各工種保固期如下</span>
-          </p>
-          <WarrantyLines lines={lines} />
-          <p>
-            <span className="muted">保固到期日：</span>
-            {slashDate(overall.endsOn)}
-            <span className="muted">（最長的一項）</span>
-          </p>
-        </>
-      ) : (
-        <>
-          <p className="warranty-card__remaining">{remaining(warranty)}</p>
-          <dl className="warranty-card__dates">
-            <div>
-              <dt>起算日</dt>
-              <dd>{slashDate(warranty.startsOn)}</dd>
-            </div>
-            <div>
-              <dt>保固到期日</dt>
-              <dd>{slashDate(warranty.endsOn)}</dd>
-            </div>
-            <div>
-              <dt>保固期</dt>
-              <dd>{warranty.months} 個月</dd>
-            </div>
-          </dl>
-        </>
-      )}
+      {!itemized && <p className="warranty-card__remaining">{remaining(warranty)}</p>}
+      <WarrantyTape warranty={warranty} />
       {!itemized && covered.length > 0 && (
         <p>
           <span className="muted">本案施作工種：</span>

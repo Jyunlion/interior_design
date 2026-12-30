@@ -1,0 +1,166 @@
+.installment-tape {
+  --paid: 0%;
+  --reported: var(--paid);
+
+  position: relative;
+  height: 34px;
+  background: var(--later);
+  border-radius: 4px;
+  overflow: hidden;
+  print-color-adjust: exact;
+}
+
+.installment-tape::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--edge);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 2px), var(--tick-on-done) calc(2% - 2px) calc(2% - 1px), var(--tick-ink) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
+}
+
+.installment-tape__stage {
+  position: absolute;
+  inset-block: 0;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 3px;
+  box-shadow: inset -2px 0 0 var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  background: linear-gradient(90deg, var(--done) var(--paid), transparent var(--paid));
+}
+
+.installment-tape__stage:last-child {
+  box-shadow: none;
+}
+
+.installment-tape__stage--ready {
+  background: var(--due-soft);
+}
+
+.installment-tape__stage--billed {
+  background:
+    linear-gradient(90deg, var(--done) var(--paid), transparent var(--paid)),
+    linear-gradient(90deg, transparent var(--reported), var(--due) var(--reported)),
+    var(--tentative);
+}
+
+.installment-tape__stage--split > span {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.installment-tape__stage--paid {
+  background: var(--done);
+  color: var(--on-done);
+}
+
+.stage-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--later);
+  box-shadow: var(--edge);
+  print-color-adjust: exact;
+}
+
+.stage-swatch--ready {
+  background: var(--due-soft);
+}
+
+.stage-swatch--billed,
+.stage-swatch--due {
+  background: var(--due);
+}
+
+.stage-swatch--reported,
+.stage-swatch--tentative {
+  background: var(--tentative);
+}
+
+.stage-swatch--paid,
+.stage-swatch--done {
+  background: var(--done);
+}
+
+.tape-legend {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.tape-legend > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.tape-legend dt {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.tape-legend dd {
+  margin: 0 0 0 auto;
+}
+
+.tape-legend__now {
+  font-weight: 700;
+}
+
+.statement-tape__bar {
+  position: relative;
+  display: flex;
+  height: 34px;
+  background: var(--later);
+  border-radius: 4px;
+  overflow: hidden;
+  print-color-adjust: exact;
+}
+
+.statement-tape__bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--edge);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 2px), var(--tick-on-done) calc(2% - 2px) calc(2% - 1px), var(--tick-ink) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
+}
+
+.statement-tape__part {
+  flex: 1 1 0;
+  min-width: 6px;
+}
+
+.statement-tape__part + .statement-tape__part {
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+
+.statement-tape__part--done {
+  background: var(--done);
+}
+
+.statement-tape__part--due {
+  background: var(--due);
+}
+
+.statement-tape__part--tentative {
+  background: var(--tentative);
+}
+
+.statement-tape__unpaid {
+  font-weight: 700;
+}
+
+.statement-tape__unpaid dd {
+  font-size: 1.75rem;
+  font-weight: 800;
+}

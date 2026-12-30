@@ -23,6 +23,8 @@ export function roomsToInspect(rooms: string[]): string[] {
   return own.length >= enoughRooms ? own : ownRoomsFirst(own)
 }
 
+export const samePlace = (choice: string, place: string) => choice === place.trim()
+
 export function spaceChoices(used: string[], rooms: string[] = []): string[] {
   return [...ownRoomsFirst([...rooms, ...used]), wholeHome]
 }

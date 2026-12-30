@@ -6,7 +6,7 @@
 }
 
 .timeline__step--due {
-  box-shadow: inset 4px 0 0 var(--tape);
+  box-shadow: inset 4px 0 0 var(--due);
 }
 
 .timeline__step {

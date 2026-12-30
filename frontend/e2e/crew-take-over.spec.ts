@@ -26,6 +26,7 @@ test('the next trade looks at what the previous one left, and the designer can t
     await expect(crewPage.getByRole('button', { name: '做完了，回報完工' })).toBeEnabled()
     await check.getByRole('button', { name: '都沒問題' }).click()
     await expect(crewPage.getByText(`${painter}看過木作做好的地方，都沒問題`)).toBeInViewport()
+    await expect(crewPage.getByRole('region', { name: '進場資訊' })).toContainText('到工地')
   })
 
   await test.step('it was a wrong tap: there is a crack to report', async () => {
@@ -88,6 +89,7 @@ test('the crew that did the previous work is asked back to fix it, and the crew 
   await test.step('the carpenter finds the crooked box and reports it', async () => {
     await carpenterPage.goto(`/s/${token}`)
     await carpenterPage.getByRole('button', { name: '可以進場，確認' }).click()
+    await expect(carpenterPage.getByRole('region', { name: '進場資訊' })).toContainText('已確認進場')
     await carpenterPage.getByRole('button', { name: '有問題，拍照回報' }).click()
     await carpenterPage.getByLabel('發生什麼事').fill(crooked)
     await carpenterPage.getByRole('button', { name: '送給設計師' }).click()

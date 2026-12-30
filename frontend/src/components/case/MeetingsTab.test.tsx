@@ -94,6 +94,20 @@ describe('MeetingsTab', () => {
     }
   })
 
+  it('leads with an unanswered question and stops nudging the client about that note', async () => {
+    const note: MeetingNote = {
+      id: 1, caseId: 7, heldOn: '2026-12-10', title: '廚房現場討論', attendees: '王先生', body: '水槽靠窗', status: 'sent',
+      createdAt: '', sentAt: '2026-12-12T02:00:00Z', confirmedAt: null, confirmedBy: '', shareToken: 'mtok',
+    }
+    const question = { id: 5, caseId: 7, location: '廚房現場討論', description: '水槽不是靠牆嗎？', requester: '王太太', status: 'received', reply: '', changeOrderId: null, createdAt: '2026-12-13T02:00:00Z', resolvedAt: null, photoIds: [], sourceKind: 'meeting', sourceId: 1 }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/client-requests') ? [question] : String(input).endsWith('/appointments') ? { appointments: [], progressToken: '' } : [note]))))
+    render(<MeetingsTab caseData={caseData} />, { wrapper: MemoryRouter })
+    const asked = await screen.findByRole('region', { name: '業主確認前的提問' })
+    expect(within(asked).getByText('水槽不是靠牆嗎？')).toBeInTheDocument()
+    await screen.findByRole('heading', { name: '廚房現場討論' })
+    expect(screen.queryByRole('region', { name: '會議紀錄確認提醒' })).toBeNull()
+  })
+
   it('books and shows visits here before the quote is signed', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/appointments') ? { appointments: [], progressToken: '' } : []))))
     render(
@@ -106,6 +120,35 @@ describe('MeetingsTab', () => {
     expect(screen.queryByRole('region', { name: '下次見面' })).toBeNull()
     expect(screen.getByRole('link', { name: '準備這次要談的' })).toBeVisible()
     await waitFor(() => expect(screen.getByText('還沒有會議紀錄')).toBeVisible())
+  })
+
+  it('makes saving the visit the one button at the bottom until it is saved, and then offers a meeting note again', async () => {
+    const posted: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          posted.push(String(input))
+          return Promise.resolve(jsonResponse({ id: 1, caseId: 7, startsOn: '2099-01-02', startsAt: '', title: '見面', place: '', note: '', agreed: false, reply: null }, 201))
+        }
+        return Promise.resolve(jsonResponse(String(input).endsWith('/appointments') ? { appointments: [], progressToken: '' } : []))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/7?tab=visits&visit=meet']}>
+        <MeetingsTab caseData={{ ...caseData, summary: { confirmedQuoteTotal: 0 } } as Case} />
+      </MemoryRouter>,
+    )
+    await screen.findByText('還沒有會議紀錄')
+    const primary = () => [...document.querySelectorAll('.button--primary')].map(({ textContent }) => textContent)
+    expect(primary()).toEqual(['加入行程'])
+    expect(document.querySelector('.action-bar')).toHaveTextContent('取消加入行程')
+    fireEvent.click(screen.getByRole('button', { name: '加入行程' }))
+    await waitFor(() => expect(primary()).toEqual(['新增會議紀錄']))
+    expect(posted).toEqual(['/api/cases/7/appointments'])
+
+    fireEvent.click(screen.getByRole('button', { name: '新增會議紀錄' }))
+    expect(primary()).toEqual(['儲存'])
   })
 
   it('starts with the next meeting and reminds of several notes in one message', async () => {

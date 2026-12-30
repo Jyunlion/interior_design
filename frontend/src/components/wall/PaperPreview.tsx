@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
 const paperWidth = (210 / 25.4) * 96
 
-function PaperPreview({ children }: { children: ReactNode }) {
+function PaperPreview({ children, unfinished = false }: { children: ReactNode; unfinished?: boolean }) {
   const desk = useRef<HTMLDivElement>(null)
   const papers = useRef<HTMLDivElement>(null)
 
@@ -18,7 +18,7 @@ function PaperPreview({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <div ref={desk} className="wall-preview">
+    <div ref={desk} className={`wall-preview${unfinished ? ' no-print' : ''}`}>
       <div ref={papers} className="wall-preview__papers">
         {children}
       </div>

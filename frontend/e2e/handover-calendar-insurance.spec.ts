@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openCrewForm } from './designer.ts'
+import { logIn, openAcceptanceStep, openCrewForm, typeTradeAndCrew } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, signOnPad, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const items = [{ trade: '拆除', name: '室內拆除', unit: '式', quantity: 1, unitPrice: 30000 }]
@@ -26,6 +26,7 @@ test('client ticks every handover item and signs, then the designer sees it sign
 
   const handoverUrl = await test.step('designer adds a quick-add item and a custom item, then creates the link', async () => {
     await page.goto(`/cases/${caseId}?tab=punch`)
+    await openAcceptanceStep(page, '交屋點交')
     await expect(card).toBeVisible()
     await expect(card.getByRole('list', { name: '點交三步驟' }).locator('[aria-current=step]')).toContainText('列品項')
     await card.getByRole('button', { name: '＋ 大門鑰匙' }).click()
@@ -44,16 +45,16 @@ test('client ticks every handover item and signs, then the designer sees it sign
 
   await test.step('client cannot sign before ticking everything', async () => {
     await clientPage.goto(handoverUrl)
-    await expect(clientPage.getByText('共 2 項，已確認收到 0 項')).toBeVisible()
+    await expect(clientPage.getByRole('region', { name: '共 2 項，已收到 0 項' })).toBeVisible()
     await expect(clientPage.getByRole('button', { name: '我確認都收到了' })).toHaveCount(0)
     await clientPage.getByRole('checkbox', { name: '大門鑰匙 ×1' }).click()
-    await expect(clientPage.getByText('共 2 項，已確認收到 1 項')).toBeVisible()
+    await expect(clientPage.getByRole('region', { name: '共 2 項，已收到 1 項' })).toBeVisible()
     await expect(clientPage.getByRole('button', { name: '我確認都收到了' })).toHaveCount(0)
   })
 
   await test.step('client ticks the rest and signs', async () => {
     await clientPage.getByRole('checkbox', { name: '陽台門遙控器 ×2' }).click()
-    await expect(clientPage.getByText('共 2 項，已確認收到 2 項')).toBeVisible()
+    await expect(clientPage.getByRole('region', { name: '共 2 項，已收到 2 項' })).toBeVisible()
     await clientPage.getByLabel('您的姓名').fill('林美華')
     await signOnPad(clientPage)
     await clientPage.getByRole('button', { name: '我確認都收到了' }).click()
@@ -64,6 +65,7 @@ test('client ticks every handover item and signs, then the designer sees it sign
 
   await test.step('designer sees it signed and the list locked', async () => {
     await page.reload()
+    await openAcceptanceStep(page, '交屋點交')
     await expect(card.getByText(/林美華 已於 .+簽收 2 項，清單已鎖定/)).toBeVisible()
     await expect(card.getByRole('img', { name: '林美華 的簽名' })).toBeVisible()
     await expect(card.getByRole('button', { name: '加入點交清單' })).toHaveCount(0)
@@ -106,8 +108,7 @@ test('work calendar with Saturday off warns on a crew schedule that spans it and
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
     await openCrewForm(page)
-    await page.getByLabel('工種', { exact: true }).fill('拆除')
-    await page.getByLabel('師傅', { exact: true }).fill(crewName)
+    await typeTradeAndCrew(page, '拆除', crewName)
     await page.getByLabel('進場日').fill(friday)
     await page.getByLabel('完成日（選填）').fill(sunday)
     await expect(page.getByText('共 1 個可施工日')).toBeVisible()

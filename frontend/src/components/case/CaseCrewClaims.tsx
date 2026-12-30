@@ -4,6 +4,7 @@ import { crewClaimAlerts } from '../../lib/caseAlertSources.ts'
 import type { ReportCaseAlerts } from '../../lib/caseAlerts.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
 import { needsNetworkMessage } from '../../lib/network.ts'
+import { announceRecorded } from '../../lib/recorded.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ErrorText from '../ErrorText.tsx'
 import { casePageApi } from '../../api/casePage.ts'
@@ -18,6 +19,7 @@ function CaseCrewClaims({ caseId, open = true, onChanged, onAlerts }: Props) {
   const [claims, setClaims] = useState<CrewClaim[]>([])
   const [resolved, setResolved] = useState<ReadonlyMap<number, CrewClaim>>(new Map())
   const [error, setError] = useState('')
+  const [workingId, setWorkingId] = useState<number | null>(null)
 
   const { load } = useFreshLoad(
     `${caseId}:${open}`,
@@ -41,11 +43,13 @@ function CaseCrewClaims({ caseId, open = true, onChanged, onAlerts }: Props) {
   }
   const pending = claims.filter((claim) => claim.status === 'pending')
   const done = claims.filter((claim) => claim.status !== 'pending')
+  const working = pending.some(({ id }) => id === workingId) ? workingId : null
   const waiting = pending.filter((claim) => !resolved.has(claim.id)).length
   const markResolved = (claim: CrewClaim) => {
     setResolved((current) => new Map(current).set(claim.id, claim))
     setError('')
     onChanged?.()
+    announceRecorded(caseId)
   }
   const changed = () => {
     void load()
@@ -53,13 +57,14 @@ function CaseCrewClaims({ caseId, open = true, onChanged, onAlerts }: Props) {
   }
   const conflicted = (message: string) => {
     changed()
+    announceRecorded(caseId)
     setError(message)
   }
   const replacedBy = (claim: CrewClaim) => claims.find((earlier) => earlier.id === claim.resubmittedFrom)
   return (
     <>
       {folded && <ErrorText message={error} />}
-      <section id={crewClaimsAnchor} className="stack" aria-label="師傅請款" hidden={folded}>
+      <section id={crewClaimsAnchor} className="stack case-claims" aria-label="師傅請款" hidden={folded}>
         {open && (
           <h2 className="section-title">
             師傅請款{waiting > 0 && <span className="muted">（{waiting} 筆待核對）</span>}
@@ -70,7 +75,7 @@ function CaseCrewClaims({ caseId, open = true, onChanged, onAlerts }: Props) {
           {pending.length > 0 && (
             <ul className="group">
               {pending.map((claim) => (
-                <CrewClaimItem key={claim.id} claim={claim} before={replacedBy(claim)} resolved={resolved.get(claim.id)} onResolved={markResolved} onChanged={changed} onConflict={conflicted} />
+                <CrewClaimItem key={claim.id} claim={claim} waiting={working !== null && working !== claim.id} onWorking={(open) => setWorkingId(open ? claim.id : null)} before={replacedBy(claim)} resolved={resolved.get(claim.id)} onResolved={markResolved} onChanged={changed} onConflict={conflicted} />
               ))}
             </ul>
           )}

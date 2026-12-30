@@ -7,10 +7,11 @@ import { formatDay, addDays } from './dateText.ts'
 export const bookDays = 14
 const recentDays = 90
 const maxRecent = 6
+const shortList = 10
 
 export type CrewListing = { contact: CrewContact; visits: CrewBookVisit[]; unpaid: number; lastCase: string }
 
-export type CrewSection = { title: string; crews: CrewListing[] }
+export type CrewSection = { title: string; crews: CrewListing[]; folded?: boolean }
 
 export type StripSpan = { from: number; days: number; confirmed: boolean }
 
@@ -28,10 +29,9 @@ export function crewWhereabouts(visits: CrewBookVisit[], today: string, lastCase
   }
   const next = visits.find((visit) => visit.startsOn > today)
   if (!next) {
-    return lastCase ? `這兩週沒排，上次 ${lastCase}` : '這兩週沒排'
+    return lastCase ? `沒排，上次 ${lastCase}` : '沒排'
   }
-  const entry = `${formatDay(next.startsOn)}進 ${next.caseName}`
-  return next.startsOn < addDays(today, bookDays) ? entry : `這兩週沒排，${entry}`
+  return `${formatDay(next.startsOn)}進 ${next.caseName}`
 }
 
 export function stripSpans(visits: Pick<CrewBookVisit, 'startsOn' | 'endsOn' | 'confirmed'>[], today: string): StripSpan[] {
@@ -40,6 +40,10 @@ export function stripSpans(visits: Pick<CrewBookVisit, 'startsOn' | 'endsOn' | '
     const to = Math.min(bookDays - 1, daysBetween(today, endsOn))
     return to < from ? [] : [{ from, days: to - from + 1, confirmed }]
   })
+}
+
+export function bookedSoon({ visits }: Pick<CrewListing, 'visits'>, today: string): boolean {
+  return stripSpans(visits, today).length > 0
 }
 
 export function stripMondays(today: string): { at: number; day: string }[] {
@@ -76,8 +80,13 @@ function doesTrade(contact: CrewContact, key: string): boolean {
   return tradesOf(contact).some((trade) => tradeKey(trade) === key)
 }
 
+function bookedAgain(crew: CrewListing, today: string): string {
+  const free = freeFrom(crew, today)
+  return crew.visits.find(({ startsOn }) => startsOn > free)?.startsOn ?? '9999'
+}
+
 function byFreeDay(crews: CrewListing[], today: string): CrewListing[] {
-  return [...crews].sort((a, b) => freeFrom(a, today).localeCompare(freeFrom(b, today)))
+  return [...crews].sort((a, b) => freeFrom(a, today).localeCompare(freeFrom(b, today)) || bookedAgain(b, today).localeCompare(bookedAgain(a, today)))
 }
 
 function recentlyWorked(crews: CrewListing[], today: string): CrewListing[] {
@@ -100,9 +109,11 @@ export function crewSections(crews: CrewListing[], { trade, query }: { trade: st
   }
   const recent = recentlyWorked(found, today)
   const others = found.filter((crew) => !recent.includes(crew))
+  const folded = crews.length > shortList
   const sections = tradeChoices(others.map(({ contact }) => contact)).map(({ key, label }) => ({
     title: label,
-    crews: others.filter(({ contact }) => tradeKey(tradesOf(contact)[0]) === key),
+    crews: byFreeDay(others.filter(({ contact }) => tradeKey(tradesOf(contact)[0]) === key), today),
+    folded,
   }))
   return [{ title: '最近合作', crews: recent }, ...sections].filter((section) => section.crews.length > 0)
 }

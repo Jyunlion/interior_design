@@ -156,8 +156,8 @@
   min-height: 44px;
   padding: 8px 12px;
   border: 0;
-  border-left: 4px solid var(--tape);
-  background: var(--tape-soft);
+  border-left: 4px solid var(--due);
+  background: var(--due-soft);
   color: var(--ink);
   font: inherit;
   font-size: 0.9375rem;
@@ -178,7 +178,7 @@
 .quote-opening__left-out {
   min-height: 44px;
   padding: 8px 12px;
-  border: 1.5px dashed var(--muted);
+  border: 1.5px solid var(--muted);
   border-radius: var(--radius-control);
   background: none;
   color: var(--ink);
@@ -266,6 +266,11 @@
 .tape-cut .tape__track {
   height: 8px;
   border-radius: 2px;
+}
+
+.tape-cut .tape__fill {
+  background: var(--amount);
+  border-right: 2px solid var(--ink);
 }
 
 .tape-cut__share {

@@ -1,0 +1,9 @@
+.spec-part {
+  min-width: 0;
+}
+
+.spec-part:focus {
+  border-radius: var(--radius-control);
+  outline: 2px solid var(--primary);
+  outline-offset: 6px;
+}

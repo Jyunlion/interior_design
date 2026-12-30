@@ -7,6 +7,7 @@ import { glideTo } from '../../lib/reveal.ts'
 import { differs, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { shareUrlAt } from '../../lib/share.ts'
 import { isSizeOnly } from '../../lib/itemSizes.ts'
+import DesignIcon from '../DesignIcon.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import CaseItemSizes from './CaseItemSizes.tsx'
@@ -103,7 +104,10 @@ function ClientItemForm({ initial, undoable = false, trades, onSave, onDelete, o
         </datalist>
       </label>
       <label className="field">
-        <span>需送到工地日期（選填）</span>
+        <span>
+          需送到工地日期（選填）
+          <SeenBy who="client" />
+        </span>
         <input className="input" type="date" value={input.neededBy} onChange={(e) => set('neededBy', e.target.value)} />
       </label>
       {tradeStart && suggestion !== input.neededBy && (
@@ -269,7 +273,8 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
       )}
       <section ref={section} id={clientItemsAnchor} className="client-items stack" aria-labelledby="client-items-heading">
         <div className="row">
-          <h2 id="client-items-heading" className="section-title">
+          <h2 id="client-items-heading" className="section-title section-title--icon">
+            <DesignIcon shape="own-items" />
             業主自備品{open > 0 && <span className="muted"> {open} 項未送到</span>}
           </h2>
           {!adding && (
@@ -278,7 +283,6 @@ function CaseClientItems({ caseData, onChanged }: { caseData: Case; onChanged: (
             </button>
           )}
         </div>
-        {tracked.length === 0 && !adding && <p className="hint">燈具、家電、衛浴等業主自己買的東西；業主會在進度連結看到期限。</p>}
         {due.length > 0 && (
           <div className="notice notice--warning stack" role="status">
             {clientItemsDueSummary(due, today).map((line) => (

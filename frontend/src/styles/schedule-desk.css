@@ -130,7 +130,7 @@
 
 .board--desk .board__cell[data-free]:hover,
 .board--desk .board__cell[data-free]:focus-visible {
-  background: var(--tape-soft);
+  background: var(--primary-soft);
 }
 
 .board--desk .board__cell:focus-visible {
@@ -159,8 +159,8 @@
 
 .board--desk .board__bar--proposed {
   z-index: 2;
-  border: 2px solid var(--primary);
-  background: var(--tape-soft);
+  border: 2px dashed var(--primary);
+  background: var(--primary-soft);
   pointer-events: none;
 }
 
@@ -174,7 +174,7 @@
   margin: 2px 1px;
   border: 2px solid var(--primary);
   border-radius: 8px;
-  background: var(--tape-soft);
+  background: var(--primary-soft);
   pointer-events: none;
 }
 
@@ -202,6 +202,29 @@
   .board--desk .board__state {
     display: block;
     grid-column: 1 / -1;
+  }
+
+  .board--desk .board__label--icon:has(.board__state) {
+    grid-template-columns: auto auto 1fr;
+  }
+
+  .board--desk .board__label--icon > :not(.trade-icon) {
+    grid-column: auto;
+  }
+
+  .board--desk .board__label--icon > .board__state {
+    grid-column: 2 / -1;
+  }
+}
+
+@container (max-width: 6.49rem) {
+  .board--desk .board__label--icon {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .board--desk .board__label--icon > .trade-icon {
+    display: none;
   }
 }
 

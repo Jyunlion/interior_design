@@ -22,7 +22,7 @@
 
 .dimension-line > path {
   fill: none;
-  stroke: var(--tape);
+  stroke: var(--marker);
   stroke-linecap: round;
   stroke-width: 3;
 }
@@ -43,7 +43,7 @@
 .dimension-tag {
   position: absolute;
   padding: 0 6px;
-  background: var(--tape);
+  background: var(--marker);
   border-radius: 4px;
   box-shadow: 0 0 0 1px var(--ink);
   color: var(--ink);

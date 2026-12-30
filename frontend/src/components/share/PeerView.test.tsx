@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import type { Case, PeerCase, Quote } from '../../api/types.ts'
 import PeerView from './PeerView.tsx'
@@ -69,6 +70,12 @@ describe('PeerView', () => {
     expect(screen.getByText(/^報價成本/)).toHaveTextContent(/^報價成本 NT\$ 700,000・報價毛利 NT\$ 230,000$/)
   })
 
+  it('takes off what is not recorded yet and gives no percentage', () => {
+    render(<PeerView token="peer-token" peer={{ ...peer, case: { ...caseData, acceptedAt: '2026-12-20T00:00:00Z' }, finishedMargin: { cost: 700000, costsIncomplete: true } }} />)
+    expect(screen.queryByText(/實際毛利/)).toBeNull()
+    expect(screen.getByText('毛利（支出還沒記齊）').parentElement).toHaveTextContent('約 NT$ 300,000')
+  })
+
   it('says what the latest drawing version changed, but not the first version note', () => {
     const drawing = { id: 9, caseId: 7, groupId: 1, title: '配電圖', category: 'drawing', version: 2, contentType: 'application/pdf', size: 1, note: '位置：廚房插座右移', clientVisible: false, createdAt: '2026-12-05T02:00:00Z', latest: true } as const
     const first = { ...drawing, id: 10, groupId: 2, title: '平面圖', version: 1, note: '內部備註' }
@@ -76,5 +83,29 @@ describe('PeerView', () => {
     render(<PeerView token="peer-token" peer={{ ...peer, documents: [old, drawing, first] }} />)
     expect(screen.getByText('這版改了：位置：廚房插座右移')).toBeInTheDocument()
     expect(screen.queryByText(/內部備註|初版/)).toBeNull()
+  })
+
+  it('shows each drawing as a picture that opens it', () => {
+    const drawing = { id: 9, caseId: 7, groupId: 1, title: '客廳立面', category: 'drawing', version: 1, contentType: 'image/png', size: 1, note: '', clientVisible: false, createdAt: '2026-12-05T02:00:00Z', latest: true } as const
+    const documents = [drawing, { ...drawing, id: 10, groupId: 2, title: '合約', contentType: 'application/pdf' }]
+    const { container } = render(<PeerView token="peer-token" peer={{ ...peer, documents }} />, { wrapper: MemoryRouter })
+    expect(container.querySelector('img.own-drawing__preview')).toHaveAttribute('src', expect.stringContaining('/api/share/peer-token/documents/9'))
+    expect(screen.getByRole('button', { name: '客廳立面' })).toBeInTheDocument()
+    expect(screen.getByText('PDF')).toHaveClass('own-drawing__preview--file')
+  })
+
+  it.each([
+    [1000000, 300000, ['100%', '30%', '38%']],
+    [190000, 95000, ['50%', '25%', '100%']],
+    [0, 0, ['0%', '0%', '100%']],
+  ])('draws contract %d, received %d and spent on one scale', (contractTotal, paidTotal, widths) => {
+    const { container } = render(<PeerView token="peer-token" peer={{ ...peer, case: { ...caseData, summary: { ...caseData.summary, contractTotal, paidTotal } } }} />)
+    expect([...container.querySelectorAll<HTMLElement>('.peer-tape__lane')].map((lane) => lane.style.width)).toEqual(widths)
+    expect(screen.getByText('合約金額').closest('dl')).toHaveTextContent('支出NT$ 380,000')
+  })
+
+  it('draws no tape while there is no money yet', () => {
+    const { container } = render(<PeerView token="peer-token" peer={{ ...peer, expenses: [], case: { ...caseData, summary: { ...caseData.summary, contractTotal: 0, paidTotal: 0 } } }} />)
+    expect(container.querySelector('.peer-tape__lanes')).toBeNull()
   })
 })

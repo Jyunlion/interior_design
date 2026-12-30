@@ -17,6 +17,8 @@ type caseHandover struct {
 	OpenedAt       *time.Time `json:"openedAt"`
 	LastRemindedAt *time.Time `json:"lastRemindedAt"`
 	RemindCount    int        `json:"remindCount"`
+
+	HeldRetention *store.HeldRetention `json:"heldRetention,omitempty"`
 }
 
 type handoverReceivedRequest struct {
@@ -58,6 +60,11 @@ func (a *api) caseHandoverView(ctx context.Context, caseID int64) (caseHandover,
 		return caseHandover{}, err
 	}
 	view := caseHandover{Handover: handover, Token: share.Token, SharedAt: share.SharedAt, LastRemindedAt: share.LastRemindedAt, RemindCount: share.RemindCount}
+	if handover.SignedAt != nil {
+		if view.HeldRetention, err = a.store.HeldRetention(ctx, caseID); err != nil {
+			return view, err
+		}
+	}
 	if share.Token == "" {
 		return view, nil
 	}

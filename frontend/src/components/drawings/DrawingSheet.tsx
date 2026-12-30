@@ -15,6 +15,7 @@ import type { CaseDrawings, useDrawingReviews } from '../../lib/useCaseDrawings.
 import { useDrawingApproval } from '../../lib/useDrawingApproval.ts'
 import { type SheetPlan, useEarlierPins } from '../../lib/useSheetPins.ts'
 import ActionBar from '../ActionBar.tsx'
+import DocumentQuestions from '../case/DocumentQuestions.tsx'
 import DrawingReviewPanel from '../case/DrawingReviewPanel.tsx'
 import ClampedNote from '../ClampedNote.tsx'
 import DeleteConfirm from '../DeleteConfirm.tsx'
@@ -86,6 +87,7 @@ function DrawingSheet({ caseData, sheets, at, drawings: { groups, crews, crewVie
   const { plan } = sheetPlan
   const earlier = useEarlierPins(compared?.id ?? (shown.id === latest.id ? 0 : shown.id))
   const [pinsOn, setPinsOn] = useState(true)
+  const [questions, setQuestions] = useState(0)
   const [hiddenKinds, setHiddenKinds] = useState<PlanPinKind[]>([])
   const track = useRef<HTMLDivElement>(null)
   const approval = useDrawingApproval(caseData, latest, onChanged)
@@ -98,7 +100,7 @@ function DrawingSheet({ caseData, sheets, at, drawings: { groups, crews, crewVie
   const closePanel = () => change({ panel: '' })
   const isLatest = shown.id === latest.id
   const editing = sheet.panel === 'upload' || sheet.panel === 'trades'
-  const next = !isLatest ? 'latest' : approval.stage === 'unsent' ? 'send' : crewToTell && !sheet.askedCrew ? 'crew' : approval.stage === 'late' ? 'remind' : approval.stage === 'none' && latest.clientVisible ? 'ask' : 'pins'
+  const next = !isLatest ? 'latest' : approval.stage === 'unsent' ? 'send' : crewToTell && !sheet.askedCrew ? 'crew' : approval.stage === 'late' && questions === 0 ? 'remind' : approval.stage === 'none' && latest.clientVisible ? 'ask' : 'pins'
 
   async function openLink() {
     try {
@@ -217,6 +219,7 @@ function DrawingSheet({ caseData, sheets, at, drawings: { groups, crews, crewVie
             {sheet.done}
           </p>
         )}
+        <DocumentQuestions key={groupId} caseId={caseData.id} clientName={caseData.clientName} kind="drawing_approval" documentId={latest.id} replacedIds={older.map(({ id }) => id)} versions={older.length > 0 ? versions : undefined} onWaiting={setQuestions} />
         {isPdf && !compared && (picture.pages > 0 || shown.preview) && <SheetPages page={picture.page} pages={picture.pages} onPage={(page) => change({ page })} />}
         {!compared && (
           <SheetPinSwitch

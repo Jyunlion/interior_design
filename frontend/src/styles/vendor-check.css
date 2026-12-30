@@ -1,24 +1,3 @@
-.vendor-month {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 1.125rem;
-}
-
-.vendor-month > strong {
-  min-width: 8em;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.vendor-month > .button {
-  width: 48px;
-  min-height: 48px;
-  padding: 0;
-  font-size: 1.5rem;
-}
-
 .vendor-choose .group__link > .money {
   margin-left: auto;
 }
@@ -258,7 +237,7 @@ input:focus-visible + .pen-tick {
 
 .vendor-line__differs {
   padding-left: 12px;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
   font-size: 0.9375rem;
 }
 
@@ -481,7 +460,7 @@ input:focus-visible + .pen-tick {
 
 .vendor-bar [data-gap='some'] {
   padding: 0 6px;
-  background: var(--tape-soft);
+  background: var(--due-soft);
 }
 
 .vendor-bar [data-gap='none'] {

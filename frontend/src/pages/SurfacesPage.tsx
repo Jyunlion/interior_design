@@ -6,6 +6,7 @@ import HelpFold from '../components/HelpFold.tsx'
 import ListImport from '../components/ListImport.tsx'
 import ListQuoteCard from '../components/ListQuoteCard.tsx'
 import EmptySketch, { type SketchRow } from '../components/EmptySketch.tsx'
+import DesignIcon from '../components/DesignIcon.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import NoticeStack from '../components/sheet/NoticeStack.tsx'
 import SharedSpecsCard from '../components/sheet/SharedSpecsCard.tsx'
@@ -100,7 +101,7 @@ function SurfacesPage() {
     glideTo(document.getElementById(`surface-${surfaceRowKey(next)}`), { block: 'start' })
   }
 
-  const header = <PageHeader title="面材表" backTo={spaceBackPath(params, caseId) ?? quoteBackPath(params, caseId) ?? (params.get('via') === 'final' ? finalPath(caseId, finalEntry(params)) : null) ?? `/cases/${caseId}?tab=${params.get('from') === 'selections' ? 'selections' : 'design'}`} />
+  const header = <PageHeader title="面材表" icon={<DesignIcon shape="surfaces" />} backTo={spaceBackPath(params, caseId) ?? quoteBackPath(params, caseId) ?? (params.get('via') === 'final' ? finalPath(caseId, finalEntry(params)) : null) ?? `/cases/${caseId}?tab=${params.get('from') === 'selections' ? 'selections' : 'design'}`} />
   if (!schedule) {
     return (
       <main className="page">

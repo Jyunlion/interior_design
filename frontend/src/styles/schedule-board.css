@@ -2,7 +2,7 @@
   --board-day: 2.875rem;
   --board-site: 4.75rem;
   --board-lane: 3rem;
-  --board-hatch: repeating-linear-gradient(135deg, transparent 0 5px, #b9c4bf 5px 6.5px);
+  --board-hatch: linear-gradient(var(--later), var(--later));
 
   display: flex;
   flex-direction: column;
@@ -277,7 +277,7 @@
 
 .board__key--off {
   border: 1px solid var(--rule);
-  background: repeating-linear-gradient(135deg, transparent 0 5px, #b9c4bf 5px 6.5px) var(--paper);
+  background: var(--later);
 }
 
 .board__key--clash {
@@ -416,4 +416,19 @@
   min-height: 44px;
   color: var(--ink);
   font-weight: 700;
+}
+
+.board__label--icon {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 5px;
+}
+
+.board__label--icon > .trade-icon {
+  grid-row: 1 / span 2;
+}
+
+.board__label--icon > :not(.trade-icon) {
+  grid-column: 2;
 }

@@ -50,7 +50,7 @@ function WarrantyItemsEditor({ items, onChange }: WarrantyItemsEditorProps) {
       <button type="button" className="button button--quiet button--small" onClick={() => onChange([...items, { trade: '', months: '', note: '' }])}>
         ＋ 新增一項
       </button>
-      <p className="hint">沒列到的工程照上面的保固月數，到期提醒也以它為準。</p>
+      {items.length > 0 && <p className="hint">沒列到的工程和到期提醒，都照上面的保固月數。</p>}
     </div>
   )
 }

@@ -1,0 +1,131 @@
+.settlement-summary__result {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font-weight: 700;
+}
+
+.settlement-summary__result .money {
+  color: var(--primary);
+  font-size: min(1.875rem, 9vw);
+  line-height: 1.2;
+}
+
+.settlement-summary--settled .settlement-summary__result,
+.settlement-summary--settled .settlement-summary__result .money {
+  color: var(--ok);
+}
+
+.settlement-summary__apart {
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.settlement-tape {
+  display: grid;
+  gap: 3px;
+}
+
+.settlement-tape__row {
+  display: flex;
+  height: 1.75rem;
+  overflow: hidden;
+  border-radius: 4px;
+  print-color-adjust: exact;
+}
+
+.settlement-tape__piece {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.settlement-tape__piece + .settlement-tape__piece {
+  border-left: 2px solid var(--ink);
+}
+
+.settlement-tape__swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.settlement-tape__piece--contract {
+  background: var(--amount);
+  box-shadow: var(--edge);
+}
+
+.settlement-tape__piece--added {
+  background: var(--primary-soft);
+}
+
+.settlement-tape__swatch.settlement-tape__piece--added {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.settlement-tape__piece--deducted,
+.settlement-tape__piece--waived,
+.settlement-tape__piece--refunded {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+
+.settlement-tape__piece--received {
+  background: var(--done);
+  color: var(--on-done);
+}
+
+.settlement-tape__piece--held {
+  background: var(--later);
+  box-shadow: var(--edge);
+}
+
+.settlement-tape__piece--due {
+  background: var(--due);
+  box-shadow: var(--edge);
+}
+
+.settlement-tape__piece--overpaid {
+  background: var(--danger-soft);
+}
+
+.statement:has(> .statement__fold) {
+  gap: 8px;
+}
+
+.statement__fold {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+}
+
+.statement__fold > summary {
+  gap: 4px 12px;
+  padding: 8px 14px;
+}
+
+.statement__fold > summary > .statement__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.statement__fold > .statement__rows {
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+@media print {
+  .statement__fold {
+    break-inside: avoid;
+    border: 0;
+  }
+
+  .statement__fold > summary {
+    padding-inline: 0;
+  }
+}

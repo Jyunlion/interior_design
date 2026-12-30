@@ -28,6 +28,7 @@ describe('EstimateView', () => {
     expect(screen.getByRole('region', { name: '不包含哪些' })).toHaveTextContent('冷氣')
     expect(within(screen.getByRole('region', { name: '什麼會讓費用改變' })).getAllByRole('listitem')).toHaveLength(3)
     expect(screen.queryByRole('button')).toBeNull()
+    expect(decodeURIComponent(screen.getByRole('link', { name: '有想調整的，用 LINE 跟設計師說' }).getAttribute('href') ?? '')).toContain('裝修概算第 1 版，想請您改：')
   })
 
   it('points to the new version and to the formal quote', () => {

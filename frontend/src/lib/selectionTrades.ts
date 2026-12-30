@@ -1,7 +1,7 @@
 import type { CrewAssignment, Selection } from '../api/types.ts'
 import { sameTrade, tradeKey } from './tradeKey.ts'
 
-const commonTrades = ['泥作', '油漆', '木作', '水電', '系統櫃']
+export const commonTrades = ['泥作', '油漆', '木作', '水電', '系統櫃']
 
 const tradeRules: { words: string[]; trades: string[] }[] = [
   { words: ['窗簾', '捲簾', '百葉'], trades: ['窗簾'] },
@@ -10,6 +10,7 @@ const tradeRules: { words: string[]; trades: string[] }[] = [
   { words: ['磚', '門檻', '填縫', '石材', '大理石', '馬賽克'], trades: ['泥作'] },
   { words: ['木地板', '超耐磨', '地板'], trades: ['地板', '木地板', '木作'] },
   { words: ['龍頭', '馬桶', '面盆', '臉盆', '花灑', '淋浴', '浴缸', '衛浴', '插座', '開關'], trades: ['水電', '衛浴'] },
+  { words: ['水管', '給水', '排水', '迴路', '配線'], trades: ['水電'] },
   { words: ['燈'], trades: ['燈具', '水電'] },
   { words: ['漆', '塗料'], trades: ['油漆'] },
   { words: ['系統', '櫃', '五金', '把手', '鉸鏈', '滑軌', '門片'], trades: ['系統櫃', '木作'] },

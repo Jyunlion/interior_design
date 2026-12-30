@@ -166,7 +166,9 @@
   background: var(--paper);
 }
 
-.items-grid .items-grid__trade > * {
+.items-grid .items-grid__trade > *,
+.items-grid__trade-name,
+.items-grid__trade-name ~ * {
   vertical-align: middle;
 }
 
@@ -244,7 +246,7 @@
 }
 
 .items-grid .items-grid__row > .items-grid__cell--missing {
-  background: var(--tape-soft);
+  background: var(--due-soft);
 }
 
 .items-grid .items-grid__row--deduction > .items-grid__amount {
@@ -423,7 +425,7 @@
 .items-grid .name-suggest__option:hover,
 .choice-cell__option:hover,
 .choice-cell__option[aria-selected='true'] {
-  background: var(--tape-soft);
+  background: var(--primary-soft);
 }
 
 .choice-cell__list {

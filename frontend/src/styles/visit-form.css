@@ -1,0 +1,294 @@
+.who-ask,
+.visit-dates {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.visit-ask__title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.visit-ask__title > .muted {
+  margin-left: 4px;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.visit-ask__from {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.trade-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+  gap: 8px;
+}
+
+.trade-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 84px;
+  padding: 8px 4px;
+  background: var(--surface);
+  border: 1.5px solid var(--primary);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.trade-tile[aria-pressed='true'],
+.crew-pick[aria-pressed='true'] {
+  background: var(--primary-soft);
+}
+
+.chip-link--add {
+  border-style: dashed;
+}
+
+.visit-answer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 44px;
+}
+
+.visit-answer + .visit-answer {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.visit-answer--crew {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.visit-answer--crew > .weeks-tape {
+  grid-column: 1 / -1;
+}
+
+.visit-answer__name {
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+
+.visit-typed {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.visit-typed > .field {
+  width: 100%;
+}
+
+.visit-typed__back {
+  justify-self: start;
+}
+
+.crew-picks > .weeks-scale {
+  margin: 0 16px 2px;
+}
+
+.crew-pick {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-height: 56px;
+  align-content: center;
+  padding: 10px 16px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.crew-pick__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+
+.crew-pick__who > .muted {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.crew-pick__memo {
+  flex-basis: 100%;
+}
+
+.visit-dates {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.visit-dates__asked > .input {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.visit-calendar {
+  margin-inline: -8px;
+}
+
+:is(.who-ask, .visit-answer):focus {
+  outline: none;
+}
+
+.visit-calendar__legend {
+  padding-inline: 8px;
+}
+
+.visit-calendar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.visit-calendar__head > .button {
+  min-width: 44px;
+  font-size: 1.25rem;
+}
+
+.visit-calendar table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0 2px;
+}
+
+.visit-calendar th {
+  padding: 2px 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.visit-calendar td {
+  padding: 0;
+}
+
+.visit-calendar .visit-day--in {
+  background: var(--primary-soft);
+}
+
+.visit-calendar .visit-day--first {
+  border-top-left-radius: 10px;
+  border-bottom-left-radius: 10px;
+}
+
+.visit-calendar .visit-day--last {
+  border-top-right-radius: 10px;
+  border-bottom-right-radius: 10px;
+}
+
+.visit-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  height: 3.375rem;
+  padding: 3px 0 0;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.visit-day__number {
+  min-width: 1.75rem;
+  white-space: nowrap;
+  padding: 0 4px;
+  border-radius: 999px;
+  line-height: 1.5rem;
+  text-align: center;
+}
+
+.visit-day--gone {
+  color: var(--muted);
+}
+
+.visit-day--off,
+.visit-calendar__off {
+  background-image: linear-gradient(var(--later), var(--later));
+}
+
+.visit-day[aria-current] > .visit-day__number {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.visit-day--off > .visit-day__number {
+  background: var(--surface);
+}
+
+.visit-day--edge > .visit-day__number {
+  background: var(--primary);
+  color: #fff;
+  font-weight: 700;
+}
+
+.visit-day__trades {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-height: 1rem;
+  font-size: 0.6875rem;
+}
+
+.visit-day__trades > .trade-icon {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  border-radius: 4px;
+}
+
+.visit-day__elsewhere {
+  position: absolute;
+  inset: auto 0 0;
+}
+
+.visit-day__elsewhere,
+.visit-calendar__tape {
+  height: 6px;
+  background: var(--amount);
+  border: solid var(--muted);
+  border-width: 1.5px 0;
+}
+
+.visit-calendar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  padding-block: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.visit-calendar__tape,
+.visit-calendar__off {
+  width: 1.375rem;
+}
+
+.visit-calendar__off {
+  height: 1.375rem;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+}

@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
 import { apiCall, expectLinkText, expectNoSidewaysScroll, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, sendToLine, taipeiToday, uniqueSuffix, worksEveryDay } from './journey.ts'
@@ -16,12 +17,17 @@ function nextDay(isoDate: string): string {
   return new Date(Date.parse(`${isoDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
 }
 
+async function seesMovedDates(crew: Page, before: string, now: string) {
+  await expect(crew.locator('del')).toContainText(monthDay(before))
+  await expect(crew.locator('ins')).toContainText(monthDay(now))
+  await expect(crew.getByText('請重新確認', { exact: true })).toBeVisible()
+}
+
 test('crew sees what the date was after the designer moves it, confirms again, finishes and claims from the reopened link', async ({ page, browser }) => {
   const suffix = uniqueSuffix()
   const crewName = `阿強${suffix}`
   const confirmed = taipeiDaysFromToday(9)
   const moved = taipeiDaysFromToday(4)
-  const changeText = `日期改了：原本 ${monthDay(confirmed)}，改成 ${monthDay(moved)}，請重新確認`
   const designerFailures = failedApiCalls(page)
   await logIn(page)
   const caseId = await seedConfirmedQuote(page, `E2E 磁磚改期 ${suffix}`, [{ trade: '磁磚', name: '浴室地壁磚', unit: '坪', quantity: 4, unitPrice: 9000 }], '新北市板橋區文化路一段 10 號', worksEveryDay)
@@ -56,9 +62,9 @@ test('crew sees what the date was after the designer moves it, confirms again, f
 
   await test.step('both crew links name the old date until the crew confirms', async () => {
     await crewPage.goto(`/s/${schedule.token}`)
-    await expect(crewPage.getByText(changeText)).toBeVisible()
+    await seesMovedDates(crewPage, confirmed, moved)
     await crewPage.goto(`/s/${crewLink.token}`)
-    await expect(crewPage.getByText(changeText)).toBeVisible()
+    await seesMovedDates(crewPage, confirmed, moved)
     await page.reload()
     await expect(row.getByText(/看過新日期，還沒確認進場/)).toBeVisible()
     await crewPage.setViewportSize({ width: 360, height: 640 })
@@ -162,7 +168,7 @@ test('designer moves a visit on the two-week board and the crew sees the new dat
   await expect(bar).not.toHaveAccessibleName(/撞期/)
 
   await clientPage.reload()
-  await expect(clientPage.getByText(`日期改了：原本 ${monthDay(starts)}，改成 ${monthDay(moved)}，請重新確認`)).toBeVisible()
+  await seesMovedDates(clientPage, starts, moved)
   await client.close()
 
   await page.getByRole('link', { name: `看板乙${suffix} ${monthDay(moved)}（` }).click()
@@ -245,7 +251,7 @@ test('designer shifts every later trade from the board, takes it back, and tells
     await expect(notify.getByText('還有 3 位沒傳')).toBeVisible()
     await expectLinkText(notify.getByRole('link', { name: `傳 LINE給阿華${suffix}` }), `改成 ${monthDay(day(4))}`)
     await clientPage.reload()
-    await expect(clientPage.getByText('日期改了：')).toContainText(`改成 ${monthDay(day(4))}`)
+    await expect(clientPage.locator('ins')).toContainText(monthDay(day(4)))
     await clientPage.getByRole('button', { name: '可以進場，確認' }).click()
     await expect(clientPage.getByRole('region', { name: '進場資訊' }).getByText('已確認進場')).toBeVisible()
     await notify.getByRole('button', { name: '關閉' }).click()

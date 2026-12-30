@@ -9,6 +9,7 @@ import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import { IssueForm, issuesTitleId } from './CrewIssues.tsx'
 import FoldLink from './FoldLink.tsx'
+import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
@@ -16,6 +17,7 @@ import '../../styles/crew-take-over.css'
 
 const titleId = 'crew-take-over-title'
 const title = '開工前先看一眼'
+const arrivedWords = '✓ 已告訴設計師你到了，都沒問題'
 const refreshed = '要看的地方剛剛改過，已更新成最新的，請再看一次'
 
 function Checks({ takeOver }: { takeOver: ShareTakeOver }) {
@@ -78,6 +80,9 @@ function CrewTakeOver({ token, crew, today, main, onUpdated }: Props) {
     }
   }
 
+  const arriving = crew.startsOn === today
+  const ahead = crew.startsOn > today
+
   async function sayFine() {
     const name = signer.name.trim()
     if (!name) {
@@ -89,15 +94,13 @@ function CrewTakeOver({ token, crew, today, main, onUpdated }: Props) {
       const view = await send({ name, description: '', waiting: false, photoIds: [] }, true)
       signer.remember(name)
       setError('')
-      onUpdated(view)
+      onUpdated(view, arriving ? arrivedWords : undefined)
     } catch (failure) {
       setError(errorMessage(failure))
     }
     setBusy(false)
   }
 
-  const arriving = crew.startsOn === today
-  const ahead = crew.startsOn > today
   if (takeOver.answer && !reporting) {
     return <Answered takeOver={takeOver} today={today} onProblem={arriving ? () => setReporting(true) : undefined} />
   }
@@ -113,7 +116,7 @@ function CrewTakeOver({ token, crew, today, main, onUpdated }: Props) {
       <ErrorText message={error} />
       <div className="crew-take-over__buttons no-print">
         <button type="button" className={`button ${main ? 'button--primary button--large' : 'button--secondary'} button--block`} disabled={busy} onClick={() => void sayFine()}>
-          都沒問題
+          {arriving ? '我到了，都沒問題' : '都沒問題'}
         </button>
         <button type="button" className="button button--secondary button--block" disabled={busy} onClick={() => setReporting(true)}>
           有問題，拍照回報
@@ -133,7 +136,7 @@ function CrewTakeOver({ token, crew, today, main, onUpdated }: Props) {
   )
   if (!arriving) {
     return (
-      <ShareFold id={titleId} title={title} meta={ahead ? '明天' : asksTakeOver(crew) ? '還沒回覆' : undefined} className="crew-take-over">
+      <ShareFold icon={<CrewIcon shape="look" />} id={titleId} title={title} meta={ahead ? '明天' : asksTakeOver(crew) ? '還沒回覆' : undefined} className="crew-take-over">
         {body}
       </ShareFold>
     )

@@ -27,6 +27,7 @@ function CrewDoors({ doors, changed }: { doors?: ShareCrewDoors; changed: boolea
   return (
     <CrewListFold
       id="crew-doors-title"
+      shape="doors"
       title="室內門"
       standing={confirmedStanding(doors, lines.filter(doorPending).length, words, lines.filter((line) => !doorPending(line) && doorMissing(line).length > 0).length)}
       changed={changed}

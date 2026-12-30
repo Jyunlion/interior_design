@@ -103,10 +103,10 @@ describe('PayeeAnnualPage', () => {
     const chen = screen.getByRole('button', { name: /陳大明/ })
     expect(chen).toHaveAttribute('aria-expanded', 'false')
     expect(within(chen).getByText('木作・也記作 陳師傅')).toBeInTheDocument()
-    expect(within(chen).getByText('單筆超過 2 萬 ×2')).toBeInTheDocument()
+    expect(within(chen).getByText(/超過 2 萬 ×2/)).toHaveTextContent('單筆超過 2 萬 ×2')
     expect(within(chen).getByText('3 筆')).toBeInTheDocument()
     const supplier = screen.getByRole('button', { name: /冠軍建材/ })
-    expect(within(supplier).queryByText(/單筆超過/)).not.toBeInTheDocument()
+    expect(within(supplier).queryByText(/超過 2 萬/)).not.toBeInTheDocument()
     expect(within(supplier).getByText(/其中代墊/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '下載付款對象 CSV' })).toHaveAttribute('href', '/api/reports/payees.csv?year=2026')
   })
@@ -129,6 +129,22 @@ describe('PayeeAnnualPage', () => {
     const supplier = within(screen.getByRole('table', { name: '冠軍建材 的付款明細' }))
     expect(supplier.getByText('幫業主代墊')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '看師傅資料' })).not.toBeInTheDocument()
+  })
+
+  it('names two trades in the row, and all of them once opened or printed', async () => {
+    const [chen, supplier] = payees.payees
+    const trades = ['拆除', '泥作', '木作', '油漆']
+    const expenses = trades.map((trade, index) => ({ ...chen.expenses[1], expenseId: 10 + index, trade, amount: 1000 * (index + 1) }))
+    stub(() => ({ ...payees, payees: [{ ...chen, aliases: [], trades, expenses }, supplier] }))
+    renderPage('/money/payees?year=2026')
+    const row = await screen.findByRole('button', { name: /陳大明/ })
+    expect(within(row).getByText('油漆、木作 等 4 種')).toBeInTheDocument()
+    fireEvent(window, new Event('beforeprint'))
+    expect(within(row).getByText('油漆、木作、泥作、拆除')).toBeInTheDocument()
+    fireEvent(window, new Event('afterprint'))
+    expect(within(row).getByText('油漆、木作 等 4 種')).toBeInTheDocument()
+    fireEvent.click(row)
+    expect(within(row).getByText('油漆、木作、泥作、拆除')).toBeInTheDocument()
   })
 
   it('switches year through the address and shows the empty state', async () => {

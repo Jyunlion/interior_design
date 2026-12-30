@@ -2,32 +2,8 @@
   grid-template-columns: 1fr 1.6fr 1fr 1fr 1fr;
 }
 
-.site-shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--rule);
-}
-
-.site-shortcuts > :is(a, button) {
-  display: grid;
-  flex: 1 1 30%;
-  place-items: center;
-  min-height: 44px;
-  border: 0;
-  background: none;
-  color: var(--primary);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-@media screen and (min-width: 768px) {
-  .site-shortcuts > :is(a, button) {
-    flex: none;
-    padding: 0 16px;
-  }
+.tabs--case + .case-tab-panel > .segmented:first-child {
+  margin-top: 0;
 }
 
 .design-view-head {

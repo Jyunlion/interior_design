@@ -69,8 +69,8 @@ describe('CrewClaims', () => {
       { ...claim, id: 4, amount: 1200, status: 'recorded' },
     ]
     renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, claims }} onUpdated={() => {}} />)
-    const meta = screen.getByText('1 筆被退回，請看原因・1 筆待核對・已記帳 1 筆・已付款 1 筆')
-    expect(meta).toHaveClass('share-fold__meta--danger')
+    const meta = screen.getByText('1 筆被退回・1 筆待核對・已記帳 1 筆・已付款 1 筆')
+    expect(meta).toHaveClass('share-fold__meta--todo')
     expect(screen.getByRole('group')).not.toHaveAttribute('open')
     expect(screen.getByText('NT$ 36,000')).toBeInTheDocument()
     expect(screen.getByText('待核對')).toBeInTheDocument()
@@ -209,7 +209,7 @@ describe('CrewClaims', () => {
     const claims: ShareCrewClaim[] = [{ ...claim, status: 'paid' }, { ...claim, id: 2, status: 'returned', returnReason: '舊的', resubmitted: true }]
     renderWithSigner(<CrewClaims token="abc" crew={{ ...crew, claims }} onUpdated={() => {}} />)
     const meta = screen.getByText('已付款 1 筆')
-    expect(meta).not.toHaveClass('share-fold__meta--danger')
+    expect(meta).not.toHaveClass('share-fold__meta--todo')
     expect(screen.getByRole('group')).not.toHaveAttribute('open')
   })
 

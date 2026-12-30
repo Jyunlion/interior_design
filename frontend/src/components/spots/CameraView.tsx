@@ -4,9 +4,12 @@ import { screenUrl } from '../../lib/photoSizes.ts'
 import { type Camera, captureFrame, isHandheld } from '../../lib/useCamera.ts'
 import { useWakeLock } from '../../lib/useWakeLock.ts'
 import CameraBar from './CameraBar.tsx'
+import CameraIcon from './CameraIcon.tsx'
 import { thumbUrl } from '../../api/fileUrls.ts'
 
 export type Reference = { url: string; label: string; day: string }
+
+type Aside = { shape: 'clear' | 'next'; label: string; pressed?: boolean; onPress: () => void }
 
 type Props = {
   camera: Camera
@@ -19,7 +22,7 @@ type Props = {
   skipLabel?: string
   blank?: string
   strip?: ReactNode
-  aside?: ReactNode
+  aside?: Aside
   swipe?: HTMLAttributes<HTMLDivElement>
   onClose: () => void
 }
@@ -92,6 +95,12 @@ function CameraView({ camera: { phase, stream, supported, restart }, title, plac
     onKeyUp: () => setHolding(false),
     onBlur: () => setHolding(false),
   }
+  const handheld = isHandheld()
+  const retry = !live && supported && (
+    <button type="button" className="spot-camera__retry" onClick={restart}>
+      再開一次相機
+    </button>
+  )
   const opacity = !live || holding ? 1 : ghost / 100
 
   return (
@@ -110,9 +119,14 @@ function CameraView({ camera: { phase, stream, supported, restart }, title, plac
             )}
             {phase === 'starting' && !taking && <p className="spot-camera__hint">開相機中…</p>}
             {turned && <p className="spot-camera__hint">{ratio > 1 ? '手機轉橫拍' : '手機轉直拍'}</p>}
+            {retry}
           </div>
         ) : (
-          <p className="spot-camera__blank">{supported ? '相機沒有打開' : blank}</p>
+          <div className="spot-camera__blank">
+            <CameraIcon shape={supported ? 'off' : 'photos'} />
+            <p>{supported ? '相機沒有打開' : blank}</p>
+            {retry}
+          </div>
         )}
         {taking && (
           <p className="spot-camera__hint" role="status">
@@ -138,41 +152,45 @@ function CameraView({ camera: { phase, stream, supported, restart }, title, plac
             <span>濃</span>
           </label>
         )}
-        {live ? (
-          <div className="spot-camera__shoot">
+        <div className="spot-camera__shoot">
+          {live || handheld ? (
             <label className="spot-camera__side">
+              <CameraIcon shape="photos" />
               選照片
               <input className="visually-hidden" type="file" accept="image/*" onChange={(event) => void pick(event)} />
             </label>
+          ) : (
+            <span />
+          )}
+          {live ? (
             <button type="button" className="spot-camera__shutter" aria-label="拍照" disabled={size === null || phase !== 'live' || taking} onClick={() => void shoot()} />
-            {reference ? (
-              <button type="button" className="spot-camera__side" aria-pressed={holding} {...hold} {...holdByKey}>
-                按住對照
-              </button>
-            ) : (
-              (aside ?? <span />)
-            )}
-          </div>
-        ) : (
-          <div className="spot-camera__pick">
-            {isHandheld() && (
-              <label className="button button--primary button--block">
-                用手機相機拍
-                <input className="visually-hidden" type="file" accept="image/*" capture="environment" onChange={(event) => void pick(event)} />
-              </label>
-            )}
-            <label className={`button button--block ${isHandheld() ? 'button--secondary' : 'button--primary'}`}>
+          ) : handheld ? (
+            <label className="spot-camera__shutter">
+              <CameraIcon shape="camera" />
+              <span className="visually-hidden">用手機相機拍</span>
+              <input className="visually-hidden" type="file" accept="image/*" capture="environment" onChange={(event) => void pick(event)} />
+            </label>
+          ) : (
+            <label className="spot-camera__choose">
+              <CameraIcon shape="photos" />
               選照片
               <input className="visually-hidden" type="file" accept="image/*" onChange={(event) => void pick(event)} />
             </label>
-            {aside}
-            {supported && (
-              <button type="button" className="spot-camera__text-button" onClick={restart}>
-                再開一次相機
+          )}
+          {live && reference ? (
+            <button type="button" className="spot-camera__side" aria-pressed={holding} {...hold} {...holdByKey}>
+              <CameraIcon shape="compare" />
+              按住對照
+            </button>
+          ) : (
+            aside && (
+              <button type="button" className="spot-camera__side" aria-pressed={aside.pressed} onClick={aside.onPress}>
+                <CameraIcon shape={aside.shape} />
+                {aside.label}
               </button>
-            )}
-          </div>
-        )}
+            )
+          )}
+        </div>
       </div>
     </main>
   )

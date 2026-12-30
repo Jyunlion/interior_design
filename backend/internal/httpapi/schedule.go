@@ -16,6 +16,7 @@ func (a *api) registerSchedule(mux *http.ServeMux) {
 		"POST /api/cases/{id}/schedule":                   a.createCrewAssignment,
 		"PUT /api/schedule/{id}":                          a.updateCrewAssignment,
 		"PUT /api/schedule/{id}/agreed-pay":               a.setCrewAgreedPay,
+		"POST /api/schedule/{id}/pay-skipped":             a.skipCrewPay,
 		"PUT /api/schedule/{id}/phone-confirmation":       a.setPhoneConfirmation,
 		"DELETE /api/schedule/{id}":                       a.deleteCrewAssignment,
 		"GET /api/schedule/{id}/work-order-draft":         a.crewWorkOrderDraft,
@@ -172,6 +173,15 @@ func (a *api) setCrewAgreedPay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, crewAgreedPaySaved{CrewAssignment: assignment, ShareToken: a.store.ActiveShareToken(r.Context(), store.ShareCrew, id)})
+}
+
+func (a *api) skipCrewPay(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	assignment, err := a.store.SkipCrewPay(r.Context(), id)
+	respond(w, http.StatusOK, assignment, err)
 }
 
 type crewAgreedPaySaved struct {

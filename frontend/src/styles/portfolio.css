@@ -7,10 +7,6 @@
   list-style: none;
 }
 
-.page:has(.work-cards):has(.inspirations__add) {
-  padding-bottom: calc(148px + env(safe-area-inset-bottom));
-}
-
 .work-card {
   display: flex;
   flex-direction: column;
@@ -131,7 +127,7 @@
   align-items: flex-start;
   gap: 12px;
   padding: 12px 0 12px 14px;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
 }
 
 .work-consent > .stack {
@@ -279,8 +275,8 @@
 }
 
 .work-photos__mark--earlier {
-  background: var(--tape);
-  color: var(--ink);
+  background: var(--ink);
+  color: #fff;
 }
 
 .work-photo-sheet__split {
@@ -332,10 +328,6 @@
 @media screen and (min-width: 1024px) {
   .page--wide > .library-switch {
     width: min(640px, 100%);
-  }
-
-  .page--wide > .inspirations__add {
-    right: max(16px, calc((100% - var(--rail-width) - var(--page-width)) / 2 + 16px));
   }
 
   .portfolio-list--sent {

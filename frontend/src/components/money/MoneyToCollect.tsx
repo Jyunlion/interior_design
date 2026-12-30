@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import type { StopNotice } from '../../api/types.ts'
 import { foldRows } from '../../lib/foldRows.ts'
 import { formatMoney } from '../../lib/format.ts'
-import { type OwedGroup, sumOf, type UnaskedRow } from '../../lib/moneyDue.ts'
+import { type OwedGroup, sumOf, type UnaskedRow, unreportedDue } from '../../lib/moneyDue.ts'
 import { preBreakBillingTotal } from '../../lib/stopNotices.ts'
 import { type StudioGate, useStudioGate } from '../../lib/useStudioGate.ts'
 import CombinedPaymentRequest from '../CombinedPaymentRequest.tsx'
@@ -39,7 +39,7 @@ function namesOf(items: { name: string }[]): string {
   return items.length === 1 ? items[0].name : `${items.length} 期`
 }
 
-function BillableRow({ row, gate, onChanged }: { row: Extract<UnaskedRow, { kind: 'billable' }>; gate: StudioGate; onChanged: () => void }) {
+function BillableRow({ row, owedBefore, gate, onChanged }: { row: Extract<UnaskedRow, { kind: 'billable' }>; owedBefore: number; gate: StudioGate; onChanged: () => void }) {
   const [requestedIds, setRequestedIds] = useState<number[]>([])
   const [sending, setSending] = useState(false)
   const pending = row.items.filter(({ milestoneId }) => !requestedIds.includes(milestoneId))
@@ -53,6 +53,7 @@ function BillableRow({ row, gate, onChanged }: { row: Extract<UnaskedRow, { kind
             clientName={row.items[0].clientName}
             items={pending.map(({ milestoneId, name, amount }) => ({ milestoneId, name, amount }))}
             gate={gate}
+            owedBefore={owedBefore}
             onRequested={(milestones) => {
               setRequestedIds((current) => [...current, ...milestones.map(({ id }) => id)])
               setSending(true)
@@ -91,7 +92,7 @@ function PreBreakRow({ notice, today }: { notice: StopNotice; today: string }) {
 
 const unaskedShown = 3
 
-type Props = { groups: OwedGroup[]; rows: UnaskedRow[]; notices: StopNotice[]; onChanged: () => void } & Omit<OwedRowProps, 'receivable' | 'sendsFirst'>
+type Props = { groups: OwedGroup[]; rows: UnaskedRow[]; notices: StopNotice[]; onChanged: () => void } & Omit<OwedRowProps, 'receivable' | 'dueTogether' | 'sendsFirst'>
 
 function MoneyToCollect({ groups, rows, notices, onChanged, ...owed }: Props) {
   const [allShown, setAllShown] = useState(false)
@@ -112,7 +113,7 @@ function MoneyToCollect({ groups, rows, notices, onChanged, ...owed }: Props) {
           <ul className="group">
             {(allShown ? rows : first).map((row) =>
               row.kind === 'billable' ? (
-                <BillableRow key={`billable-${row.caseId}`} row={row} gate={gate} onChanged={onChanged} />
+                <BillableRow key={`billable-${row.caseId}`} row={row} owedBefore={unreportedDue(groups.flatMap(({ items }) => items), row.caseId)} gate={gate} onChanged={onChanged} />
               ) : (
                 <li key={`advance-${row.caseId}`}>
                   <RowLink row={row} what="代墊款還沒請" detail={`${row.count} 筆`} />

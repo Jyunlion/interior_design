@@ -160,7 +160,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
     <Link className="group__link measure-link" to={estimatePath(caseData.id)}>
       <span className="group__main">
         <span className="group__title">概算{estimate && <> <StatusBadge {...estimateStatus(estimate)} /></>}</span>
-        <span className="muted">{estimate ? estimateSummary(estimate) : '第一次見面先給價格範圍，不是報價'}</span>
+        {estimate ? <span className="muted">{estimateSummary(estimate)}</span> : !shown && <span className="muted">第一次見面先給價格範圍，不是報價</span>}
         {estimate?.status === 'sent' && estimate.givenAt && <span className="muted">{openedLabel(findOpen('estimate', estimate.id))}</span>}
       </span>
       <span aria-hidden="true">›</span>
@@ -175,10 +175,10 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
       {caseData.summary && showsContract && <ContractNow summary={caseData.summary} />}
       {quotes && <DocumentQuestions caseId={caseData.id} clientName={caseData.clientName} kind="quote" versions={quotes} onChanged={onChanged} />}
       {shown && (
-        <QuoteCard quote={shown} caseData={caseData} replacedVersion={revisedVersion} signedVersion={signed?.version ?? 0} blocked={blocked} link={findOpen('quote', shown.id)} today={today}>
+        <QuoteCard quote={shown} caseData={caseData} replacedVersion={revisedVersion} signedVersion={signed?.version ?? 0} totalAbove={showsContract && shown.status === 'confirmed'} blocked={blocked} link={findOpen('quote', shown.id)} today={today}>
           {canRevise ? (
             <button type="button" className="button button--secondary button--small" onClick={() => void handleCreate()}>
-              建立新版本報價（複製已確認版）
+              照這份做第 {shown.version + 1} 版
             </button>
           ) : (
             billingFirst && quoteAction('button--small')
@@ -189,11 +189,7 @@ function QuotesTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => 
         <details className="fold-list">
           <summary>
             <h2 className="fold-list__title">之前 {older.length} 版</h2>
-            {signed && (
-              <span className="muted">
-                第 {signed.version} 版已簽 <Money amount={signed.total} />
-              </span>
-            )}
+            {signed && <span className="muted">第 {signed.version} 版已簽</span>}
           </summary>
           <ul className="group">
             {older.map((quote) => (

@@ -133,6 +133,15 @@ describe('marking what needs fixing on the acceptance page', () => {
     expect(screen.getByRole('button', { name: '我確認驗收完成' })).toBeInTheDocument()
   })
 
+  it('measures what is fixed, what waits for a check and what is left', () => {
+    const item = (id: number, patch: Partial<PunchItem>) => ({ id, location: '廚房', trade: '木作', description: '門片歪', status: 'open', photoIds: [], ...patch }) as PunchItem
+    const { container } = show({ items: [item(1, { status: 'fixed' }), item(2, { reportedFixed: true }), item(3, {})] })
+    const tape = within(screen.getByRole('region', { name: '共 3 項' }))
+    expect(tape.getAllByRole('definition').map((count) => count.textContent)).toEqual(['1 項', '1 項', '1 項'])
+    expect(tape.getAllByRole('term').map((state) => state.textContent)).toEqual(['已改善', '師傅說改好了', '待改善'])
+    expect(container.querySelectorAll('.statement-tape__part')).toHaveLength(3)
+  })
+
   it('names a listed defect that came from the client, and has no form once signed', () => {
     const item: PunchItem = { id: 1, caseId: 1, location: '廚房', description: '抽屜卡卡的', trade: '木作', status: 'fixed', createdAt: '2026-12-25T02:00:00Z', fixedAt: '2026-12-26T02:00:00Z', photoIds: [], fixReport: null, fromClient: true }
     show({ items: [item], canReport: false, acceptedAt: '2026-12-27T02:00:00Z', acceptedBy: '林太太' })

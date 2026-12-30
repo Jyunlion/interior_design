@@ -44,7 +44,11 @@ type remindsDue struct {
 func withoutBlocked(todos []clientTodo, summary *store.CaseSummary) []clientTodo {
 	blocked := map[clientTodoKind]bool{todoQuote: summary.OpenQuoteQuestions > 0 || len(summary.OutdatedCreditQuotes) > 0, todoDesignAgreement: summary.OpenAgreementQuestions > 0,
 		todoContract: summary.OpenContractQuestions > 0}
-	return slices.DeleteFunc(slices.Clone(todos), func(todo clientTodo) bool { return blocked[todo.Kind] })
+	return slices.DeleteFunc(slices.Clone(todos), func(todo clientTodo) bool {
+		return blocked[todo.Kind] ||
+			(todo.Kind == todoDrawing && slices.Contains(summary.QuestionedDrawings, todo.targetID)) ||
+			(todo.Kind == todoMeeting && slices.Contains(summary.QuestionedMeetings, todo.targetID))
+	})
 }
 
 func countRemindsDue(todos []clientTodo, today string) remindsDue {

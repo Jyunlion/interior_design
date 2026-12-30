@@ -39,6 +39,9 @@ test('prospect fills the intake link with a photo and the designer turns it into
     await prospectPage.getByRole('button', { name: '中古屋' }).click()
     await prospectPage.getByLabel('室內坪數').fill('28.5')
     await prospectPage.getByLabel('裝修預算（萬元）').fill('180')
+    await prospectPage.getByRole('button', { name: '6 個月內' }).click()
+    await prospectPage.getByRole('button', { name: '6 個月內' }).click()
+    await prospectPage.getByRole('button', { name: '更衣室' }).click()
     await prospectPage.getByLabel('空間需求').fill('三房兩廳，廚房改開放式')
     await prospectPage.getByLabel('加入現況照片（最多 10 張）').setInputFiles(photo)
     await expect(prospectPage.getByRole('img', { name: '現況照片' })).toHaveCount(1)
@@ -112,6 +115,7 @@ test('prospect fills the intake link with a photo and the designer turns it into
     await expect(page.getByRole('textbox', { name: '坪數', exact: true })).toHaveValue('28.5')
     await expect(page.getByRole('textbox', { name: '想怎麼住、備註', exact: true })).toHaveValue(/預算：約 NT\$ 1,800,000（180 萬）/)
     await expect(page.getByRole('textbox', { name: '想怎麼住、備註', exact: true })).toHaveValue(/下廚：幾乎每天\n收納習慣：衣服鞋包多\n保留或沿用：鋼琴\n喜歡的風格：北歐\n不喜歡的風格：工業風\n風格補充：不要太暗/)
+    await expect(page.getByRole('textbox', { name: '想怎麼住、備註', exact: true })).toHaveValue(/想要的空間：更衣室/)
     await page.getByRole('button', { name: '建立案件' }).click()
     await expect(page).toHaveURL(/\/cases\/\d+\/first-meeting$/)
     await expect(page.getByRole('heading', { name: '第一次見面要問的', level: 1 })).toBeVisible()
@@ -165,7 +169,8 @@ test('prospect fills the intake link with a photo and the designer turns it into
 
   await test.step('prospect link is locked after the case is created', async () => {
     await prospectPage.reload()
-    await expect(prospectPage.getByText(/設計師已經收到並依這份需求建立案件/)).toBeVisible()
+    await expect(prospectPage.getByText('設計師已經收到，並依這份需求建立案件。')).toBeVisible()
+    await expect(prospectPage.getByRole('link', { name: '要補充或修改，用 LINE 跟設計師說' })).toBeVisible()
     await expect(prospectPage.getByRole('button', { name: '修改內容' })).toHaveCount(0)
   })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Case, DesignOverview, OpenFinalItem } from '../api/types.ts'
+import type { Case, DesignOverview, DesignStage, OpenFinalItem } from '../api/types.ts'
 import { designRows } from './designOverview.ts'
 
 const today = '2026-12-24'
@@ -27,6 +27,11 @@ const open = (gap: Partial<OpenFinalItem> & Pick<OpenFinalItem, 'kind'>): OpenFi
 function states(overview: Partial<DesignOverview>, summary: Partial<Case['summary']> = {}, unsaved = false) {
   const rows = designRows(caseOf(summary), { ...blank, ...overview }, today, unsaved).flatMap((group) => group.rows)
   return Object.fromEntries(rows.map(({ key, text, mark }) => [key, `${mark}:${text}`]))
+}
+
+function nextRows(designStage: DesignStage | null) {
+  const rows = designRows(caseOf({}, { designStage }), blank, today, false).flatMap((group) => group.rows)
+  return rows.flatMap(({ key, next }) => (next ? [[key, next.text]] : []))
 }
 
 const final = (change: Partial<DesignOverview['final']>) => ({ final: { ...blank.final, absent: [], ...change } })
@@ -65,11 +70,37 @@ describe('design overview', () => {
 
   it.each([
     [{ kind: 'needs' }, 'started:還沒傳給業主'],
-    [{ kind: 'needs', sent: true }, 'started:等業主確認'],
+    [{ kind: 'needs', sent: true }, 'waiting:等業主確認'],
     [{ kind: 'needs', edited: true }, 'act:改過還沒傳'],
     [{ kind: 'needs', asked: true }, 'act:業主請你修改'],
   ] as const)('tells how far a list is: %j', (gap, state) => {
     expect(states(final({ open: [open(gap)] })).needs).toBe(state)
+  })
+
+  it('tells what waits for the client apart from what waits for the designer', () => {
+    const chosen = (sent: boolean) => states(final({ open: [open({ kind: 'selections', names: ['主浴 壁磚'], sent })] })).selections
+    expect([chosen(true), chosen(false)]).toEqual(['waiting:1 項沒定', 'started:1 項沒定'])
+    expect(states({ meetings: 1, meetingsWaiting: 1 }).meetings).toBe('waiting:1 份等業主確認')
+    expect(states(final({ open: [open({ kind: 'proposal', sent: true })] })).proposals).toBe('waiting:等業主選')
+  })
+
+  it.each([
+    [{ key: 'meet' }, 'meetings', '約見面'],
+    [{ key: 'meet', on: '2026-12-28', unsent: true }, 'meetings', '把見面時間傳給業主'],
+    [{ key: 'meet', on: '2026-12-28' }, 'first-meeting', '12/28 見面，看要問的問題'],
+    [{ key: 'estimate' }, 'estimate', '抓概算'],
+    [{ key: 'agreement' }, 'agreement', '準備設計委託單'],
+    [{ key: 'measure' }, 'measurements', '丈量現場'],
+    [{ key: 'needs' }, 'needs', '整理需求清單'],
+    [{ key: 'proposal', state: 'asked' }, 'proposals', '照業主的意見改設計提案'],
+    [{ key: 'choices' }, 'final', '定插座、櫃體和選材'],
+  ] as const)('puts the next step of the design stage on its own row (%j)', (step, row, text) => {
+    expect(nextRows({ steps: [{ state: 'todo', ...step }], next: step.key })).toEqual([[row, text]])
+  })
+
+  it('has no next row while quoting, after the design stage, or when nothing is left for the designer', () => {
+    const quote: DesignStage = { steps: [{ key: 'quote', state: 'todo' }], next: 'quote' }
+    expect([quote, null, { steps: [{ key: 'needs', state: 'waiting' }] } as DesignStage, { ...quote, dismissed: true }].map(nextRows)).toEqual([[], [], [], []])
   })
 
   it('puts what the client added above the state of the list', () => {
@@ -79,7 +110,7 @@ describe('design overview', () => {
 
   it('tells about proposals, drawings and selections by what is still open', () => {
     const shown = states(final({ open: [open({ kind: 'proposal', id: 6, asked: true }), open({ kind: 'drawing', id: 3, sent: true }), open({ kind: 'selections', names: ['主浴 壁磚', '主浴 地磚'] })] }))
-    expect([shown.proposals, shown.drawings, shown.selections, shown.final]).toEqual(['act:業主請你修改', 'started:1 份等業主簽名', 'started:2 項沒定', 'started:還有 3 件沒定'])
+    expect([shown.proposals, shown.drawings, shown.selections, shown.final]).toEqual(['act:業主請你修改', 'waiting:1 份等業主簽名', 'started:2 項沒定', 'started:還有 3 件沒定'])
     const settled = states(final({ settled: [{ kind: 'proposal', records: [{ id: 6, title: '', ...signed }] }, { kind: 'drawings', records: [{ id: 3, title: '', ...signed }] }, { kind: 'selections', records: [{ id: 8, title: '', ...signed }] }] }))
     expect([settled.proposals, settled.drawings, settled.selections, settled.final]).toEqual(['done:業主已選定', 'done:1 份已簽名', 'done:1 項都定了', 'done:都定案了'])
     expect(states(final({ unsigned: [{ id: 1, title: '平面圖' }] })).drawings).toBe('started:1 份')
@@ -93,9 +124,11 @@ describe('design overview', () => {
   })
 
   it('tells about the agreement, meetings, steps and measured spaces', () => {
-    expect(states({ agreement: { status: 'sent' } }).agreement).toBe('started:等業主簽名')
+    expect(states({ agreement: { status: 'sent' } }).agreement).toBe('waiting:等業主簽名')
     expect(states({ agreement: { status: 'sent', expired: true } }).agreement).toBe('act:已過期')
     expect(states({ agreement: { status: 'sent' } }, { openAgreementQuestions: 1 }).agreement).toBe('act:業主有 1 則提問')
+    expect(states({ nextVisit: { startsOn: '2026-12-27', startsAt: '14:00', title: '看提案' } }, { openMeetingQuestions: 2 }).meetings).toBe('act:業主有 2 則提問')
+    expect(states(final({ open: [open({ kind: 'drawing', id: 3, sent: true })] }), { openDrawingQuestions: 1 }).drawings).toBe('act:業主有 1 則提問')
     expect(states({ nextVisit: { startsOn: '2026-12-27', startsAt: '14:00', title: '看提案' }, meetings: 2 }).meetings).toBe('started:12/27 看提案')
     expect(states({ meetings: 2 }).meetings).toBe('done:2 份紀錄')
     expect(states({ steps: { total: 5, finished: 2, nextName: '平面配置', nextOn: '2026-12-23' } }).steps).toBe('act:12/23 平面配置，過了')

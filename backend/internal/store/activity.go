@@ -164,7 +164,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   FROM `+siteVisits+` a JOIN cases c ON c.id = a.case_id
 		   WHERE a.reschedule_requested_at > ? AND a.done_at IS NULL AND c.archived_at IS NULL
 		   UNION ALL
-		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.source_kind = 'quote' THEN '報價單的問題' WHEN cr.source_kind = 'design_agreement' THEN '設計委託單的問題' WHEN cr.source_kind = 'construction_contract' THEN '工程合約書的問題' WHEN cr.source_kind = 'selections' THEN '選材的問題：' || cr.location WHEN `+listNameOf("cr.source_kind")+` IS NOT NULL THEN `+listNameOf("cr.source_kind")+` || '的問題' WHEN cr.location = '' THEN '提問或調整' ELSE '提問或調整：' || cr.location END,
+		   SELECT CAST(? AS TEXT), c.id, c.name, CASE WHEN cr.source_kind = 'quote' THEN '報價單的問題' WHEN cr.source_kind = 'design_agreement' THEN '設計委託單的問題' WHEN cr.source_kind = 'construction_contract' THEN '工程合約書的問題' WHEN cr.source_kind = 'selections' THEN '選材的問題：' || cr.location WHEN cr.source_kind = 'drawing_approval' THEN '圖面的問題：' || cr.location WHEN cr.source_kind = 'meeting' THEN '會議紀錄的問題：' || cr.location WHEN `+listNameOf("cr.source_kind")+` IS NOT NULL THEN `+listNameOf("cr.source_kind")+` || '的問題' WHEN cr.location = '' THEN '提問或調整' ELSE '提問或調整：' || cr.location END,
 		          cr.requester, cr.created_at, cr.description, cr.id
 		   FROM client_requests cr JOIN cases c ON c.id = cr.case_id
 		   WHERE cr.created_at > ? AND c.archived_at IS NULL

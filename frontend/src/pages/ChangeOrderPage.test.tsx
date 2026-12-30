@@ -5,6 +5,7 @@ import { forgetTargetMargin } from '../lib/targetMargin.ts'
 import ChangeOrderPage from './ChangeOrderPage.tsx'
 import { completeStudio } from '../test/studio.ts'
 import { settleEffects } from '../test/settle.ts'
+import { printedText } from '../test/printed.ts'
 
 const saved = {
   id: 9,
@@ -63,14 +64,72 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.queryByRole('checkbox', { name: /次臥衣櫃/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '加入 1 項' }))
     fireEvent.click(await screen.findByRole('button', { name: '完成（1）' }))
-    expect(screen.getByLabelText('標題')).toHaveValue('加做之前延後的項目')
+    expect(screen.getByLabelText(/^為什麼要改/)).toHaveValue('加做之前延後的項目')
     expect(screen.getAllByText('NT$ 92,000').length).toBeGreaterThan(0)
+  })
+
+  it('fills the cost with what the crew named and leaves the price for the designer', async () => {
+    const asked = { ...saved, title: '水管爛掉，要兩工', crewAsked: { trade: '水電', amount: 3500, unit: '工', quantityMilli: 2000 } }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => respond(String(input).endsWith('/change-orders/9') ? asked : String(input).endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '' } : [])))
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/成本填了師傅報的 NT\$\s3,500／工/)).toHaveTextContent('只有你')
+    fireEvent.click(screen.getByRole('button', { name: /水管爛掉，要兩工/ }))
+    expect(screen.getByText(/^成本 NT\$\s3,500$/)).toBeInTheDocument()
+    expect(screen.getByLabelText('單價（元）')).toHaveValue('')
+    expect(screen.getByLabelText('數量')).toHaveValue('2')
+  })
+
+  it('asks for the photo first, then one sentence of why, then the items, and saves without a photo', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => respond(init?.method === 'POST' || String(input).endsWith('/change-orders/9') ? saved : String(input).endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '' } : []))
+    vi.stubGlobal('fetch', fetchMock)
+    renderNew()
+    const camera = screen.getByLabelText('拍照')
+    const why = screen.getByLabelText(/^為什麼要改/)
+    const name = screen.getByLabelText('項目名稱')
+    expect(camera).toHaveAttribute('capture', 'environment')
+    expect(camera.compareDocumentPosition(why)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(why.compareDocumentPosition(name)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.queryByLabelText('補充說明')).toBeNull()
+
+    fireEvent.change(name, { target: { value: '更換給水管' } })
+    fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '12000' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('請寫一句為什麼要改')).toBeInTheDocument()
+    expect(why).toHaveFocus()
+
+    fireEvent.change(why, { target: { value: '給水管老舊' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true))
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ title: '給水管老舊', reason: '', photoIds: [] })
+  })
+
+  it('opens a draft made from a client request with its photo and its explanation showing', async () => {
+    const asked = { ...saved, title: '插座移位', reason: '業主想把插座往左移', photoIds: [41] }
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => respond(String(input).endsWith('/change-orders/9') ? asked : String(input).endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '' } : [])))
+    render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByLabelText('補充說明')).toHaveValue('業主想把插座往左移')
+    expect(screen.getByLabelText(/^為什麼要改/)).toHaveValue('插座移位')
+    expect(within(screen.getByRole('region', { name: '現場照片' })).getByRole('button', { name: /移除/ })).toBeInTheDocument()
+    expect(screen.queryByText('從相簿選')).toBeNull()
   })
 
   it('restores an unsaved new change order after leaving the page', () => {
     vi.stubGlobal('fetch', vi.fn(() => respond({ id: 7, name: '王宅', clientName: '' })))
     const first = renderNew()
-    fireEvent.change(screen.getByLabelText('標題'), { target: { value: '更換給水管' } })
+    fireEvent.change(screen.getByLabelText(/^為什麼要改/), { target: { value: '更換給水管' } })
     first.unmount()
 
     renderNew()
@@ -197,8 +256,8 @@ describe('ChangeOrderPage new order draft', () => {
 
   it('saves what was typed as a new draft after the client take back deleted this one', async () => {
     const writes = openDraftWhileTheClientTakesBack(404, [selection(1, '檯面', 'draft', null), selection(2, '水槽', 'draft', null)])
-    fireEvent.change(await screen.findByLabelText('標題'), { target: { value: '廚房追加' } })
-    fireEvent.change(screen.getByLabelText(/^原因說明/), { target: { value: '業主確認的選材和原報價有價差：\n廚房 檯面：石英石\n牆面要補平' } })
+    fireEvent.change(await screen.findByLabelText(/^為什麼要改/), { target: { value: '廚房追加' } })
+    fireEvent.change(screen.getByLabelText('補充說明'), { target: { value: '業主確認的選材和原報價有價差：\n廚房 檯面：石英石\n牆面要補平' } })
     fireEvent.click(screen.getByRole('button', { name: /廚房 水槽/ }))
     fireEvent.change(screen.getByLabelText('項目名稱'), { target: { value: '水槽開孔' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
@@ -206,7 +265,7 @@ describe('ChangeOrderPage new order draft', () => {
     expect(offer).toHaveTextContent('你打的內容都還在這一頁')
     expect(offer).toHaveTextContent('「廚房・檯面」、「廚房・水槽」業主已收回')
     expect(offer).toHaveTextContent('你改過的「水槽開孔」會留著')
-    expect(screen.getByLabelText('標題')).toHaveValue('廚房追加')
+    expect(screen.getByLabelText(/^為什麼要改/)).toHaveValue('廚房追加')
     fireEvent.click(within(offer).getByRole('button', { name: '存成新的草稿' }))
     expect(await screen.findByText('已存成新的草稿')).toBeInTheDocument()
     expect(writes[1]).toMatchObject({ method: 'POST', url: '/api/cases/7/change-orders', body: { title: '廚房追加', reason: '業主確認的選材和原報價有價差：\n牆面要補平' } })
@@ -217,7 +276,7 @@ describe('ChangeOrderPage new order draft', () => {
 
   it('saves what was typed without the one line the client took back', async () => {
     const writes = openDraftWhileTheClientTakesBack(409, [selection(1, '檯面', 'draft', null), selection(2, '水槽', 'confirmed', 9)])
-    fireEvent.change(await screen.findByLabelText('標題'), { target: { value: '廚房追加' } })
+    fireEvent.change(await screen.findByLabelText(/^為什麼要改/), { target: { value: '廚房追加' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     fireEvent.click(await screen.findByRole('button', { name: '留著我打的，再存一次' }))
     await waitFor(() => expect(writes).toHaveLength(2))
@@ -309,7 +368,7 @@ describe('ChangeOrderPage new order draft', () => {
     expect(sentPaths).toEqual([])
 
     fireEvent.click(within(warning).getByRole('button', { name: '刪掉這句' }))
-    expect(screen.getByLabelText(/^原因說明/)).toHaveValue('排水管爛掉')
+    expect(screen.getByLabelText('補充說明')).toHaveValue('排水管爛掉')
     expect(warning).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
     expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
@@ -419,11 +478,11 @@ describe('ChangeOrderPage new order draft', () => {
       JSON.stringify({ title: '追加壁磚', reason: '', drafts: [item], photoIds: [], extraDays: '7', savedAt: '2026-12-09T08:00:00Z' }),
     )
     renderNew()
-    expect(screen.getByLabelText('工期增加（天，選填）')).toHaveValue('7')
-    fireEvent.change(screen.getByLabelText('工期增加（天，選填）'), { target: { value: '400' } })
+    expect(screen.getByLabelText('工期增加（天）')).toHaveValue('7')
+    fireEvent.change(screen.getByLabelText('工期增加（天）'), { target: { value: '400' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByText('工期增加天數請填 0 到 365 的整數')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('工期增加（天，選填）'), { target: { value: '7' } })
+    fireEvent.change(screen.getByLabelText('工期增加（天）'), { target: { value: '7' } })
     fireEvent.change(screen.getByLabelText('請業主回覆期限'), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     await screen.findByText('已儲存')
@@ -516,6 +575,7 @@ describe('ChangeOrderPage new order draft', () => {
     localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '追加壁磚', reason: '', drafts: [item], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
     renderNew()
     expect(screen.getByText('變更單毛利（15.6%）')).toBeInTheDocument()
+    expect(printedText()).not.toMatch(/成本|毛利/)
     expect(screen.getByText('變更單毛利低於 20%，送出前再確認一次單價。')).toBeInTheDocument()
   })
 
@@ -767,12 +827,12 @@ describe('ChangeOrderPage new order draft', () => {
     )
 
     expect(screen.getByText('載入中…')).toBeInTheDocument()
-    expect(screen.queryByLabelText('標題')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^為什麼要改/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '儲存' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '送給業主簽認' })).not.toBeInTheDocument()
 
     await act(async () => answerOrder?.())
-    expect(await screen.findByLabelText('標題')).toHaveValue('更換給水管')
+    expect(await screen.findByLabelText(/^為什麼要改/)).toHaveValue('更換給水管')
     expect(screen.queryByText('載入中…')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '儲存' })).toBeInTheDocument()
   })
@@ -847,6 +907,61 @@ describe('ChangeOrderPage default unit reminder', () => {
   })
 })
 
+describe('ChangeOrderPage items without a trade', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+    forgetTargetMargin()
+  })
+
+  function start(schedule: unknown[] = [{ trade: '水電工程', doneAt: null }, { trade: '拆除', doneAt: null }]) {
+    const created: { items: { name: string; trade: string }[] }[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        if (url.endsWith('/change-orders')) {
+          created.push(JSON.parse(String(init.body)))
+        }
+        return respond({ ...saved, status: url.endsWith('/send') ? 'sent' : 'draft', shareToken: url.endsWith('/send') ? 'tok' : '' }, 201)
+      }
+      if (url.endsWith('/studio')) {
+        return respond(completeStudio)
+      }
+      return respond(url.endsWith('/schedule') ? schedule : url.endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '王太太' } : [])
+    }))
+    const item = { key: 'x', trade: '', name: '更換給水管', unit: '組', quantity: '1', unitPrice: '9000', brandModel: '', note: '', deduction: false }
+    localStorage.setItem('changeOrderDraft:7', JSON.stringify({ title: '管線太舊', reason: '', drafts: [item, { ...item, key: 'y', name: '清運' }, { ...item, key: 'z', name: '補漆', trade: '油漆' }], photoIds: [], savedAt: '2026-12-09T08:00:00Z' }))
+    renderNew()
+    fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
+    return created
+  }
+
+  it('names them before sending and sets each trade in one tap', async () => {
+    const created = start()
+    const notice = await screen.findByRole('alert')
+    expect(notice).toHaveTextContent('2 項還沒選工種，師傅的「施工項目」看不到')
+    const pipes = await within(notice).findByRole('group', { name: '更換給水管的工種' })
+    expect(within(pipes).getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['水電工程', '別的工種'])
+    fireEvent.click(within(pipes).getByRole('button', { name: '水電工程' }))
+    fireEvent.click(within(within(notice).getByRole('group', { name: '清運的工種' })).getByRole('button', { name: '拆除' }))
+    expect(created).toEqual([])
+    expect(notice).toHaveTextContent('工種都選好了')
+    fireEvent.click(within(notice).getByRole('button', { name: '送出' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
+    expect(created[0].items.map(({ name, trade }) => [name, trade])).toEqual([['更換給水管', '水電工程'], ['清運', '拆除'], ['補漆', '油漆']])
+  })
+
+  it('offers every trade when the suggestion is wrong, and sends as is only when told to', async () => {
+    const created = start()
+    const pipes = await screen.findByRole('group', { name: '更換給水管的工種' })
+    fireEvent.click(within(pipes).getByRole('button', { name: '別的工種' }))
+    expect(within(pipes).getByRole('button', { name: '拆除' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '照樣送出' }))
+    expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
+    expect(created[0].items.map(({ trade }) => trade)).toEqual(['', '', '油漆'])
+  })
+})
+
 describe('ChangeOrderPage follow-ups', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -916,7 +1031,7 @@ describe('ChangeOrderPage follow-ups', () => {
     expect(posts).toEqual([])
     fireEvent.click(within(notice).getByRole('button', { name: '改工錢並告訴師傅' }))
     const line = await within(notice).findByRole('link', { name: '傳到 LINE' })
-    expect(posts).toEqual(['/api/schedule/5/agreed-pay {"agreedPay":91000}', '/api/schedule/5/link'])
+    expect(posts).toEqual(['/api/schedule/5/agreed-pay {"agreedPay":91000,"extras":[{"issueId":4,"included":true}]}', '/api/schedule/5/link'])
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('工錢加 NT$ 3,000，議定工錢改為 NT$ 91,000，請在連結裡確認。')
   })
 
@@ -933,6 +1048,26 @@ describe('ChangeOrderPage follow-ups', () => {
     fireEvent.click(await screen.findByRole('button', { name: '不用通知' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: '告訴師傅業主的決定' })).toBeNull())
     expect(posts).toEqual(['/api/crew-issues/4/dismiss-result'])
+  })
+
+  it('offers to shift the later crews once the client agreed to more days, and drops it when told no', async () => {
+    const posts = openOrder({ ...approved, extraDays: 3, shift: { visitId: 5, caseName: '王宅', startsOn: '2026-12-14', endsOn: '2026-12-19', orderIds: [9], extraDays: 3 } } as never, { changeOrdersToShift: [9] })
+    const offered = await screen.findByRole('region', { name: '順延排程' })
+    expect(offered).toHaveTextContent('業主同意加 3 天，後面的師傅還是原本的日期')
+    expect(within(offered).getByRole('button', { name: '看順延後的日期' })).toHaveClass('button--primary')
+    expect(posts).toEqual([])
+    fireEvent.click(within(offered).getByRole('button', { name: '不用順延' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: '順延排程' })).toBeNull())
+    expect(posts).toEqual(['/api/change-orders/9/shift-settled'])
+  })
+
+  it('asks once about two change orders that both add days', async () => {
+    const posts = openOrder({ ...approved, extraDays: 3, shift: { visitId: 5, caseName: '王宅', startsOn: '2026-12-14', endsOn: '2026-12-21', orderIds: [8, 9], extraDays: 5 } } as never, { changeOrdersToShift: [8, 9] })
+    const offered = await screen.findByRole('region', { name: '順延排程' })
+    expect(offered).toHaveTextContent('業主同意 2 張變更單共加 5 天，後面的師傅還是原本的日期')
+    fireEvent.click(within(offered).getByRole('button', { name: '不用順延' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: '順延排程' })).toBeNull())
+    expect(posts).toEqual(['/api/change-orders/8/shift-settled', '/api/change-orders/9/shift-settled'])
   })
 
   it('says a crew is standing still behind the draft and lets the designer drop it', async () => {

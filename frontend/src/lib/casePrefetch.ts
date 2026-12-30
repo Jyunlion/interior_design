@@ -24,6 +24,7 @@ function designRequests(caseId: number, view: DesignView): void {
     casePageApi.getDesignSchedule(caseId)
   } else if (view === 'meetings') {
     casePageApi.listMeetings(caseId)
+    casePageApi.listClientRequests(caseId)
     casePageApi.listCaseAppointments(caseId)
   } else if (view === 'selections') {
     casePageApi.listSelections(caseId)
@@ -37,6 +38,7 @@ function designRequests(caseId: number, view: DesignView): void {
     plansApi.spots(caseId)
   } else if (view === 'documents') {
     casePageApi.listDocuments(caseId)
+    casePageApi.listClientRequests(caseId)
     casePageApi.listDrawingReviews(caseId)
     casePageApi.listDrawingViews(caseId)
     casePageApi.drawingSet(caseId)
@@ -52,6 +54,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     designRequests(caseId, designView)
   } else if (tab === 'quotes' && quoteView === 'changes') {
     casePageApi.listChangeOrders(caseId)
+    casePageApi.listCrewIssues(caseId)
     casePageApi.listClientRequests(caseId)
     casePageApi.listLinkStates(caseId)
   } else if (tab === 'quotes') {
@@ -87,6 +90,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     leftoverVisitsApi.list(caseId)
     casePageApi.listCaseKeys(caseId)
     casePageApi.moveIn(caseId)
+    casePageApi.listLineDays(caseId)
   } else if (tab === 'site') {
     casePageApi.listSiteLogs(caseId)
     casePageApi.listCaseSchedule(caseId)
@@ -94,7 +98,6 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     casePageApi.listLineDays(caseId)
     photoSpotsApi.list(caseId)
     keptPhotosApi.listOfCase(caseId)
-    casePageApi.concealedPhotos(caseId)
   } else if (tab === 'punch') {
     casePageApi.listPunchItems(caseId)
     acceptanceApi.record(caseId)

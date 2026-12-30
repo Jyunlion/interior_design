@@ -2,16 +2,20 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { PaymentMilestone, StopNotice, StopNoticeBilling } from '../api/types.ts'
 import { requestLineLabel } from '../lib/activeSend.ts'
-import { billingByCase, paymentMessage } from '../lib/payments.ts'
+import { billingByCase, paymentMessage, totalBilledDue } from '../lib/payments.ts'
 import { preBreakBillingTotal, preBreakReadyText } from '../lib/stopNotices.ts'
 import { formatMoney } from '../lib/format.ts'
+import { unreportedDue } from '../lib/moneyDue.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 import { useStudioGate } from '../lib/useStudioGate.ts'
 import CombinedPaymentRequest from './CombinedPaymentRequest.tsx'
+import LookupNote from './LookupNote.tsx'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import ShareActions from './ShareActions.tsx'
 import StudioGateNotice from './StudioGateNotice.tsx'
 import { paymentsApi } from '../api/payments.ts'
+import { reportsApi } from '../api/reports.ts'
 import { errorMessage } from '../api/request.ts'
 
 type Props = { notice: Pick<StopNotice, 'cases' | 'billing'> }
@@ -25,6 +29,7 @@ function PreBreakBilling({ notice }: Props) {
   const [togetherIds, setTogetherIds] = useState<number[]>([])
   const studioGate = useStudioGate('payment')
   const [checkingId, setCheckingId] = useState<number | null>(null)
+  const billedBefore = useLoaded(notice.billing.length > 0 ? 'billed-before-break' : null, reportsApi.receivables)
   const caseOf = (caseId: number) => notice.cases.find((c) => c.caseId === caseId)
 
   async function request(item: StopNoticeBilling) {
@@ -46,6 +51,11 @@ function PreBreakBilling({ notice }: Props) {
     setCombinedCases((current) => [...current, caseId])
     setLatestId(null)
     setTogetherIds((current) => [...current, ...milestones.map((m) => m.id)])
+  }
+
+  function dueTogether(caseId: number): number {
+    const before = (billedBefore.value?.receivables ?? []).filter(({ milestoneId }) => !requested[milestoneId])
+    return unreportedDue(before, caseId) + totalBilledDue(notice.billing.filter((item) => item.caseId === caseId).flatMap(({ milestoneId }) => requested[milestoneId] ?? []))
   }
 
   const combinable = billingByCase(notice.billing.filter((item) => item.readyNow && !requested[item.milestoneId])).filter((group) => group.items.length >= 2)
@@ -76,11 +86,11 @@ function PreBreakBilling({ notice }: Props) {
                 </span>
                 <Money amount={item.amount} />
               </div>
-              {milestone && togetherIds.includes(item.milestoneId) ? null : milestone ? (
+              {milestone && (togetherIds.includes(item.milestoneId) || billedBefore.phase !== 'ready') ? null : milestone ? (
                 <ShareActions
                   reveal
                   token={milestone.shareToken}
-                  message={paymentMessage({ name: caseName, clientName: linked?.clientName ?? '' }, milestone)}
+                  message={paymentMessage({ name: caseName, clientName: linked?.clientName ?? '' }, milestone, dueTogether(item.caseId))}
                   title="請款通知連結"
                   previewLabel="預覽請款連結"
                   lineTone={latestId === item.milestoneId ? 'primary' : 'secondary'}
@@ -108,7 +118,8 @@ function PreBreakBilling({ notice }: Props) {
           )
         })}
       </ul>
-      {combinedGroups.map((group) => {
+      <LookupNote need={billedBefore} loading="正在加總還沒付的款…" failed="之前請了還沒付的款沒載入，載入後才能傳請款。" />
+      {billedBefore.phase === 'ready' && combinedGroups.map((group) => {
         const linked = caseOf(group.caseId)
         return (
           <CombinedPaymentRequest
@@ -117,6 +128,7 @@ function PreBreakBilling({ notice }: Props) {
             clientName={linked?.clientName ?? ''}
             items={group.items.map((item) => ({ milestoneId: item.milestoneId, name: `第 ${item.ordinal} 期 ${item.name}`, amount: item.amount }))}
             gate={studioGate}
+            owedBefore={dueTogether(group.caseId)}
             onRequested={(milestones) => requestedTogether(group.caseId, milestones)}
             onDone={() => setCombinedCases((current) => current.filter((caseId) => caseId !== group.caseId))}
           />

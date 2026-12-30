@@ -65,7 +65,7 @@ function caseTask(key: TodayFocus, entries: CaseCount[], label: string, suffix =
   return cases.length === 1 ? { key, label, detail, to: singleCasePaths[key](cases[0]) } : { key, label, detail }
 }
 
-const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts', 'quoteCredit', 'transferReports', 'crewPrices', 'workOrders', 'addedWork', 'crewReports', 'defectReports', 'repairs', 'punch', 'overdueDeposits', 'depositDates', 'noticeOutdated'] as const
+const countedTasks = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults', 'crewIssues', 'selectionsToRedo', 'selectionsToPrice', 'changeDrafts', 'changeShifts', 'quoteCredit', 'transferReports', 'crewPrices', 'workOrders', 'addedWork', 'crewReports', 'defectReports', 'repairs', 'punch', 'overdueDeposits', 'depositDates', 'noticeOutdated'] as const
 
 function lateText(dueOn: string | undefined, today: string): string {
   const late = dueOn ? daysBetween(dueOn, today) : 0
@@ -335,6 +335,10 @@ export function todayTasks(
   const crewDone = countsBy(cases, crewDoneToConfirmCount)
   if (crewDone.length > 0) {
     tasks.push(caseTask('crewDone', crewDone, `${focusLabels.crewDone} ${total(crewDone)} 項`))
+  }
+  const payUnset = countsBy(cases, focusCounts.crewPayUnset)
+  if (payUnset.length > 0) {
+    tasks.push(caseTask('crewPayUnset', payUnset, `${focusLabels.crewPayUnset} ${total(payUnset)} 位`))
   }
   const insurance = countsBy(cases, crewInsuranceDueCount)
   if (insurance.length > 0) {

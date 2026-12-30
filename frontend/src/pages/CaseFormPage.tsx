@@ -1,4 +1,4 @@
-import MoneyField from '../components/MoneyField.tsx'
+import WanInput from '../components/WanInput.tsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { intakeApi } from '../api/intakes.ts'
@@ -18,7 +18,7 @@ import { safeReturnPath } from '../lib/studioProfile.ts'
 import MissingCasePage from '../components/MissingCasePage.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import SeenBy from '../components/SeenBy.tsx'
-import { askedFormPart, datesNow, invoiceNow, permitNow, siteNow } from '../lib/caseFormParts.ts'
+import { askedFormPart, datesNow, invoiceNow, permitNow, siteNow, warrantyNow } from '../lib/caseFormParts.ts'
 import { caseDraftFromIntake, meetingText } from '../lib/clientIntakes.ts'
 import { autoCaseName, clientInCaseName, districtHome } from '../lib/crewCaseName.ts'
 import { firstMeetingPath } from '../lib/agendaPath.ts'
@@ -78,6 +78,23 @@ async function loadStopDays(id: number) {
   return { days: stops.days ?? [], lastChangeOn: stops.lastChangeOn ?? '' }
 }
 
+type DownloadLinkProps = { href: string; name: string; kind: string; leavesOut: string }
+
+function DownloadLink({ href, name, kind, leavesOut }: DownloadLinkProps) {
+  return (
+    <a className="download-link" href={href} download>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M4.5 19.5h15" />
+      </svg>
+      <span>
+        <strong>{name}</strong>
+        <span className="hint">{leavesOut}</span>
+      </span>
+      <span className="badge">{kind}</span>
+    </a>
+  )
+}
+
 function CaseFormPage() {
   const { caseId } = useParams()
   const id = caseId ? Number(caseId) : null
@@ -106,6 +123,8 @@ function CaseFormPage() {
   const askedPart = askedFormPart(useLocation().hash)
   const [openParts, setOpenParts] = useState<(CaseFormPart | 'later')[]>(askedPart ? [askedPart] : adjustStops ? ['dates'] : [])
   const [invoiceProblem, setInvoiceProblem] = useState('')
+  const [warrantyProblem, setWarrantyProblem] = useState('')
+  const [downloadsOpen, setDownloadsOpen] = useState(false)
   const intakeId = id === null && intakeParam ? Number(intakeParam) : null
   const clientParam = id === null && intakeId === null ? searchParams.get('client') : null
   const clientCaseId = clientParam ? Number(clientParam) : null
@@ -164,6 +183,9 @@ function CaseFormPage() {
     setBudget(wanFromBudget(c.budget ?? 0))
     setWarrantyItems(warrantyItemDrafts(items))
     setInvoiceInfo(c.invoiceInfo ?? emptyInvoiceInfo)
+    if (c.archivedAt) {
+      showParts('lifecycle')
+    }
   }
 
   useEffect(() => {
@@ -258,6 +280,7 @@ function CaseFormPage() {
     }
     const warrantyMonths = Number(months)
     if (!Number.isInteger(warrantyMonths) || warrantyMonths < 1 || warrantyMonths > 120) {
+      showParts('warranty')
       fields.fail('months', '保固月數請填 1 到 120 的整數')
       return false
     }
@@ -268,8 +291,9 @@ function CaseFormPage() {
       return false
     }
     const parsedItems = parseWarrantyItems(warrantyItems)
+    setWarrantyProblem('error' in parsedItems ? parsedItems.error : '')
     if ('error' in parsedItems) {
-      setError(parsedItems.error)
+      showParts('warranty')
       return false
     }
     setBusy(true)
@@ -500,28 +524,24 @@ function CaseFormPage() {
             />
             <ErrorText id={fields.errorId('area')} message={fields.message('area')} />
           </label>
-          <MoneyField
-            label={
-              <>
-                業主預算
-                <SeenBy who="me" />
-              </>
-            }
-            inputMode="decimal"
-            placeholder="例：120 萬"
-            value={budget}
-            {...fields.control('budget')}
-            onChange={(text) => {
-              setBudget(text)
-              fields.clear('budget')
-            }}
-          >
-            {fields.message('budget') ? (
-              <ErrorText id={fields.errorId('budget')} message={fields.message('budget')} />
-            ) : (
-              budgetText && <span className="hint">{budgetText}</span>
-            )}
-          </MoneyField>
+          <label className="field">
+            <span>
+              業主預算
+              <SeenBy who="me" />
+            </span>
+            <span className="budget-field">
+              <WanInput
+                placeholder="例：120"
+                value={budget}
+                {...fields.control('budget')}
+                onChange={(text) => {
+                  setBudget(text)
+                  fields.clear('budget')
+                }}
+              />
+            </span>
+            {fields.message('budget') ? <ErrorText id={fields.errorId('budget')} message={fields.message('budget')} /> : budgetText && <span className="hint">{budgetText}</span>}
+          </label>
         </div>
         {measuredTenths > 0 && (
           <div className="row">
@@ -556,8 +576,7 @@ function CaseFormPage() {
           laterFields
         )}
         {existing && (
-          <fieldset id="case-warranty" className="stack fieldset case-warranty">
-            <legend>保固</legend>
+          <FormFold title="保固" now={warrantyNow(form, months, warrantyItems.length)} {...fold('warranty')}>
             <div className="grid-2">
               <label className="field">
                 <span>保固起算日</span>
@@ -578,9 +597,16 @@ function CaseFormPage() {
                 <ErrorText id={fields.errorId('months')} message={fields.message('months')} />
               </label>
             </div>
-            <p className="hint">留空時以業主在驗收連結簽認的日期起算。</p>
-            <WarrantyItemsEditor items={warrantyItems} onChange={setWarrantyItems} />
-          </fieldset>
+            {!form.warrantyStart && <p className="hint">沒填起算日，就從業主簽驗收那天起算。</p>}
+            <WarrantyItemsEditor
+              items={warrantyItems}
+              onChange={(items) => {
+                setWarrantyItems(items)
+                setWarrantyProblem('')
+              }}
+            />
+            <ErrorText message={warrantyProblem} reveal />
+          </FormFold>
         )}
         <ErrorText message={error} reveal />
         <ActionBar>
@@ -590,24 +616,18 @@ function CaseFormPage() {
         </ActionBar>
       </form>
       {existing && (
-        <section className="stack">
-          <a className="button button--secondary button--block" href={caseExportUrl(existing.id)} download>
-            下載案件資料（JSON）
-          </a>
-          <p className="hint">不含照片。</p>
-          <a className="button button--secondary button--block" href={casePhotosUrl(existing.id)} download>
-            下載案件照片（zip）
-          </a>
-          <p className="hint">不含支出收據，可以整包交給業主。</p>
+        <section className="stack case-more" aria-label="下載、分享與封存">
+          <FormFold id="case-download" title="下載" now="資料、照片" open={downloadsOpen} onOpen={setDownloadsOpen}>
+            <DownloadLink href={caseExportUrl(existing.id)} name="案件資料" kind="JSON" leavesOut="不含照片" />
+            <DownloadLink href={casePhotosUrl(existing.id)} name="案件照片" kind="ZIP" leavesOut="不含支出收據，可以交給業主" />
+          </FormFold>
+          <PeerShareCard caseId={existing.id} caseName={existing.name} />
+          {!existing.sample && (
+            <FormFold title="封存與刪除" now={existing.archivedAt ? '已封存' : '使用中'} {...fold('lifecycle')}>
+              <CaseLifecycle caseData={existing} onChanged={setExisting} onDeleted={() => leaveQuietly(() => navigate('/', { replace: true }))} />
+            </FormFold>
+          )}
         </section>
-      )}
-      {existing && <PeerShareCard caseId={existing.id} caseName={existing.name} />}
-      {existing && !existing.sample && (
-        <CaseLifecycle
-          caseData={existing}
-          onChanged={setExisting}
-          onDeleted={() => leaveQuietly(() => navigate('/', { replace: true }))}
-        />
       )}
     </main>
   )

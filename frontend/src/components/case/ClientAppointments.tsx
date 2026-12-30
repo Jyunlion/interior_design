@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import type { Appointment, AppointmentInput, Case } from '../../api/types.ts'
 import { appointmentMessage, appointmentTitles, appointmentWhen, isFirstAsk, lacksExactPlace, replyStatusText } from '../../lib/appointments.ts'
@@ -6,6 +6,7 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { sentAtText } from '../../lib/linkOpens.ts'
 import { shareUrl } from '../../lib/share.ts'
+import ActionBar from '../ActionBar.tsx'
 import AwayWarning from '../AwayWarning.tsx'
 import AppointmentReplyActions from '../AppointmentReplyActions.tsx'
 import AppointmentReplyBadge from '../AppointmentReplyBadge.tsx'
@@ -16,6 +17,7 @@ import { useLatestCallback } from '../../lib/useLatestCallback.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import LineShareLink from '../LineShareLink.tsx'
 import RowEditor from '../RowEditor.tsx'
+import '../../styles/visits.css'
 import SeenBy from '../SeenBy.tsx'
 import TakeBackSent from '../TakeBackSent.tsx'
 import VisitDayField, { VisitDayChips } from '../VisitDayField.tsx'
@@ -37,7 +39,9 @@ function toInput(appointment: Appointment): AppointmentInput {
   return { startsOn, startsAt, title, place, note, agreed: agreed && !appointment.moving }
 }
 
-function ClientAppointments({ caseData, asked = '', onChanged }: { caseData: Case; asked?: string; onChanged?: () => void }) {
+type Props = { caseData: Case; asked?: string; onChanged?: () => void; restingBar?: ReactNode }
+
+function ClientAppointments({ caseData, asked = '', onChanged, restingBar }: Props) {
   const bookMeeting = asked === 'meet'
   const moveVisit = Number(asked) || undefined
   const [appointments, setAppointments] = useState<Appointment[]>([])
@@ -118,7 +122,7 @@ function ClientAppointments({ caseData, asked = '', onChanged }: { caseData: Cas
 
   return (
     <section ref={section} className="appointments stack" aria-label="業主到場">
-      <div className="row">
+      <div className="row appointments__head">
         <h2 className="section-title">
           業主到場{upcoming.length > 0 && <span className="muted"> {upcoming.length} 個行程</span>}
           <SeenBy who="client" />
@@ -136,7 +140,7 @@ function ClientAppointments({ caseData, asked = '', onChanged }: { caseData: Cas
         </p>
       )}
       <RowEditor rows={rows} row="new">
-        <AppointmentForm initial={emptyInput(today, firstTitle)} submitLabel="加入行程" onSubmit={(input) => save('new', '已加入', () => visitsApi.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
+        <AppointmentForm initial={emptyInput(today, firstTitle)} submitLabel="加入行程" submitInBar={restingBar !== undefined} onSubmit={(input) => save('new', '已加入', () => visitsApi.createAppointment(caseData.id, input))} onCancel={() => rows.close('new')} />
       </RowEditor>
       {upcoming.length === 0 && !rows.isOpen('new') && (
         <div className="chip-row" role="group" aria-label="約業主到場">
@@ -186,6 +190,7 @@ function ClientAppointments({ caseData, asked = '', onChanged }: { caseData: Cas
           {showPast ? '隱藏已過的行程' : `顯示已過的行程（${past.length}）`}
         </button>
       )}
+      {!rows.anyOpen && restingBar}
       {showPast && past.length > 0 && (
         <ul className="group">
           {past.map((appointment) => (
@@ -282,11 +287,12 @@ type FormProps = {
   submitLabel: string
   replyNotice?: boolean
   moving?: boolean
+  submitInBar?: boolean
   onSubmit: (input: AppointmentInput) => Promise<boolean>
   onCancel: () => void
 }
 
-function AppointmentForm({ initial: current, submitLabel, replyNotice = false, moving = false, onSubmit, onCancel }: FormProps) {
+function AppointmentForm({ initial: current, submitLabel, replyNotice = false, moving = false, submitInBar = false, onSubmit, onCancel }: FormProps) {
   const [initial] = useState(current)
   const [input, setInput] = useState(initial)
   const [busy, setBusy] = useState(false)
@@ -306,6 +312,17 @@ function AppointmentForm({ initial: current, submitLabel, replyNotice = false, m
   }
 
   const { form, submit } = useKeepTyping({ value: [input, ticked], what: input.title.trim() ? `業主到場：${input.title.trim()}` : '業主到場', save: store })
+
+  const cancel = (
+    <button type="button" className="button button--secondary" onClick={onCancel}>
+      取消
+    </button>
+  )
+  const save = (
+    <button type="submit" className="button button--primary" disabled={busy || !input.title.trim() || !input.startsOn}>
+      {submitLabel}
+    </button>
+  )
 
   return (
     <form ref={form} className="card stack" onSubmit={submit}>
@@ -355,14 +372,17 @@ function AppointmentForm({ initial: current, submitLabel, replyNotice = false, m
         </span>
         <input className="input" maxLength={500} placeholder="例：約 1 小時，請帶印章" value={input.note} onChange={(e) => set({ note: e.target.value })} />
       </label>
-      <div className="button-row button-row--split">
-        <button type="button" className="button button--secondary" onClick={onCancel}>
-          取消
-        </button>
-        <button type="submit" className="button button--primary" disabled={busy || !input.title.trim() || !input.startsOn}>
-          {submitLabel}
-        </button>
-      </div>
+      {submitInBar ? (
+        <ActionBar>
+          {cancel}
+          {save}
+        </ActionBar>
+      ) : (
+        <div className="button-row button-row--split">
+          {cancel}
+          {save}
+        </div>
+      )}
     </form>
   )
 }

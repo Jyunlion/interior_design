@@ -78,6 +78,8 @@ function stubApi(items: PunchItem[], onRequest: (url: string, init?: RequestInit
   return fetchMock
 }
 
+const openStep = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }))
+
 describe('PunchTab', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -124,7 +126,7 @@ describe('PunchTab', () => {
     })
     render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
 
-    expect(await screen.findByText('1 項師傅說好了')).toBeInTheDocument()
+    expect(await screen.findByText('1 項待複驗')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '複驗 1 項' })).toHaveAttribute('href', '/cases/7/walk/recheck')
     expect(screen.queryByRole('button', { name: /傳給木作師傅/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /門關不緊/ }))
@@ -287,6 +289,50 @@ describe('PunchTab', () => {
     expect(screen.queryByRole('region', { name: '驗收簽名提醒' })).toBeNull()
   })
 
+  describe('the way to handing over', () => {
+    const fixed: PunchItem = { ...crack, status: 'fixed', fixedAt: '2026-12-11T02:00:00Z' }
+    const stepNow = () => screen.getByRole('list', { name: '驗收三步驟' }).querySelector('[aria-current="step"]')?.textContent
+    const solid = () => [...document.querySelectorAll('.button--primary')].map(({ textContent }) => textContent)
+
+    it('starts at the defects while one is open and keeps the later steps one tap away', async () => {
+      stubApi([crack])
+      render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+      expect(await screen.findByText('1 項待改善')).toBeInTheDocument()
+      expect(stepNow()).toBe('1缺失改善1 項待改善')
+      expect(solid()).toEqual(['逐間拍缺失'])
+      await openStep('業主驗收')
+      expect(screen.getByRole('button', { name: '驗收連結給業主' })).toHaveClass('button--secondary')
+      fireEvent.click(screen.getByRole('button', { name: /^缺失\s?1 項還沒改好/ }))
+      expect(screen.getByRole('link', { name: '逐間拍缺失' })).toBeInTheDocument()
+    })
+
+    it('opens on asking the client once every defect is fixed', async () => {
+      stubApi([fixed])
+      render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+      await waitFor(() => expect(solid()).toEqual(['驗收連結給業主']))
+      expect(stepNow()).toBe('2業主驗收')
+      await openStep('缺失改善')
+      expect(solid()).toEqual(['下一步：業主驗收'])
+    })
+
+    it('stays on the board when the last defect passes and points to the next step', async () => {
+      let status: PunchItem['status'] = 'open'
+      const item = () => ({ ...door, status })
+      stubApi([], (url, init) => {
+        if (init?.method === 'POST') {
+          status = 'fixed'
+          return item()
+        }
+        return url.endsWith('/punch-items') ? [item()] : undefined
+      })
+      render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+      fireEvent.click(await screen.findByRole('button', { name: /門關不緊/ }))
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '通過' }))
+      fireEvent.click(await screen.findByRole('button', { name: '下一步：業主驗收', hidden: true }))
+      expect(await screen.findByRole('button', { name: '驗收連結給業主', hidden: true })).toHaveClass('button--primary')
+    })
+  })
+
   describe('acceptance', () => {
     const accepted: Case = { ...caseData, acceptedAt: '2026-12-20T02:00:00Z', acceptedBy: '林美華' }
     const requestsOf = (fetchMock: ReturnType<typeof stubApi>) => fetchMock.mock.calls.filter(([, init]) => init?.method && init.method !== 'GET').map(([url, init]) => `${init?.method} ${String(url)} ${init?.body ?? ''}`.trim())
@@ -305,6 +351,7 @@ describe('PunchTab', () => {
         }
       })
       render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+      await openStep('業主驗收')
       fireEvent.click(await screen.findByRole('button', { name: '驗收連結給業主' }))
 
       const warning = await screen.findByRole('group', { name: '還沒做完就傳驗收連結' })
@@ -322,6 +369,7 @@ describe('PunchTab', () => {
         url.endsWith('/acceptance-link') ? { token: 'acc', canClose: false, workLeft: { notStarted: true, visits: [{ trade: '拆除', startsOn: '2027-01-05', endsOn: '2027-01-06', coming: true }] } } : undefined,
       )
       render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+      await openStep('業主驗收')
       fireEvent.click(await screen.findByRole('button', { name: '驗收連結給業主' }))
       const warning = await screen.findByRole('group', { name: '還沒做完就傳驗收連結' })
       expect(within(warning).getByText('還沒開工，業主現在不能簽驗收')).toBeInTheDocument()
@@ -330,6 +378,27 @@ describe('PunchTab', () => {
       fireEvent.click(within(warning).getByRole('button', { name: '先只給業主看改善進度' }))
       const line = await screen.findByRole('link', { name: '傳到 LINE' })
       expect(line).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('工程全部做完後，我會再請您簽認驗收')))
+      expect(requestsOf(fetchMock)).toEqual(['POST /api/cases/7/acceptance-link'])
+    })
+
+    it('points to the schedule while crews are still coming, and a hurried tap calls nobody off', async () => {
+      const visit = { caseName: '林宅', crewPhone: '', endsOn: '2027-01-05', startsOn: '2027-01-05', calledOffAt: null, toldOffAt: null, seenOffAt: null, workerDays: 0, told: null, shareToken: '', claimedPay: 0 }
+      const fetchMock = stubApi([], (url) => {
+        if (url.endsWith('/acceptance-link')) {
+          return { token: 'acc', canClose: false, workLeft: { visits: [{ trade: '油漆', crewName: '阿德', startsOn: '2027-01-05', endsOn: '2027-01-05', coming: true }] } }
+        }
+        return url.includes('/leftover-visits') ? { coming: [{ ...visit, id: 1, trade: '油漆', crewName: '阿德' }], calledOff: [] } : undefined
+      })
+      render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+      await openStep('業主驗收')
+      fireEvent.click(await screen.findByRole('button', { name: '驗收連結給業主' }))
+      const warning = await screen.findByRole('group', { name: '還沒做完就傳驗收連結' })
+      const picker = await screen.findByRole('group', { name: '哪些不用再進場？', hidden: true })
+      expect(within(warning).getByText(/1\/5 才進場$/)).toBeInTheDocument()
+      expect([...warning.querySelectorAll('.button--primary')].map(({ textContent }) => textContent)).toEqual(['看工地排程'])
+      expect(within(warning).getByRole('link', { name: '看工地排程' })).toHaveAttribute('href', '/cases/7?tab=schedule')
+      expect(picker.closest('details')).not.toHaveAttribute('open')
+      picker.querySelectorAll('button').forEach((button) => fireEvent.click(button))
       expect(requestsOf(fetchMock)).toEqual(['POST /api/cases/7/acceptance-link'])
     })
 
@@ -357,11 +426,15 @@ describe('PunchTab', () => {
         return url.includes('/leftover-visits') ? state : undefined
       })
       render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+      await openStep('業主驗收')
       fireEvent.click(await screen.findByRole('button', { name: '驗收連結給業主' }))
+      fireEvent.click(await screen.findByText('有人不用再進場？'))
       const picker = await screen.findByRole('group', { name: '哪些不用再進場？' })
-      expect(within(picker).getByRole('checkbox', { name: /油漆・阿德.*跟他說過 1\/4.*會留著：請款 NT\$.*5,000/ })).toBeChecked()
-      expect(screen.queryByText('1/5 才進場')).not.toBeInTheDocument()
-      fireEvent.click(within(picker).getByRole('checkbox', { name: /搬運/ }))
+      const painterBox = within(picker).getByRole('checkbox', { name: /油漆・阿德.*跟他說過 1\/4.*會留著：請款 NT\$.*5,000/ })
+      expect(within(picker).getAllByRole('checkbox', { checked: false })).toHaveLength(3)
+      expect(within(picker).getByRole('button', { name: '先選不用再進場的' })).toBeDisabled()
+      fireEvent.click(painterBox)
+      fireEvent.click(within(picker).getByRole('checkbox', { name: /清潔/ }))
       fireEvent.click(within(picker).getByRole('button', { name: '這 2 次不用再進場' }))
 
       const closed = await screen.findByRole('region', { name: '不用再進場的師傅' })
@@ -390,6 +463,7 @@ describe('PunchTab', () => {
       })
       const onChanged = vi.fn()
       render(<PunchTab caseData={accepted} onChanged={onChanged} />)
+      await openStep('業主驗收')
       fireEvent.click(await screen.findByRole('button', { name: '取消驗收' }))
       const confirm = await screen.findByRole('alertdialog', { name: '取消驗收' })
       fireEvent.click(within(confirm).getByRole('button', { name: '確定取消驗收' }))
@@ -407,6 +481,7 @@ describe('PunchTab', () => {
     it('says what has to be undone first', async () => {
       stubApi([], (url) => (url.endsWith('/acceptance') ? { holds: [{ kind: 'payment_requested', name: '第 3 期 驗收款', milestoneId: 12 }], cancelled: [] } : undefined))
       render(<PunchTab caseData={accepted} onChanged={() => undefined} />)
+      await openStep('業主驗收')
       fireEvent.click(await screen.findByRole('button', { name: '取消驗收' }))
       const blocked = await screen.findByRole('group', { name: '不能取消驗收' })
       expect(within(blocked).getByText('「第 3 期 驗收款」已經請款，先撤回請款')).toBeInTheDocument()

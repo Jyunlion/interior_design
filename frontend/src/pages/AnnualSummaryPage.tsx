@@ -1,27 +1,31 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import type { AnnualSummary } from '../api/types.ts'
+import type { AnnualMonth, AnnualSummary } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
-import Money from '../components/Money.tsx'
+import MoneyTrend, { TrendBars } from '../components/money/MoneyTrend.tsx'
+import ReportResult, { type ReportFlow } from '../components/money/ReportResult.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
-import StudioCostSummary from '../components/StudioCostSummary.tsx'
 import ReportYearSelect from '../components/ReportYearSelect.tsx'
 import { defaultAnnualYear, isAnnualYear } from '../lib/annualSummary.ts'
+import { caseMarginPath } from '../lib/casePlaces.ts'
 import { monthName } from '../lib/dateText.ts'
+import { unfinishedCostsText } from '../lib/expenses.ts'
 import { formatDate, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel } from '../lib/payments.ts'
+import { monthResultText } from '../lib/monthTrend.ts'
 import { useMoneyLoad } from '../lib/useMoneyLoad.ts'
 import { reportsApi } from '../api/reports.ts'
 import { annualSummaryExportUrl } from '../api/exportUrls.ts'
 import { errorMessage } from '../api/request.ts'
 import '../styles/report-phone.css'
 
-function NetCell({ value, lead }: { value: number; lead?: string }) {
+function NetCell({ value, lead, unfinished = false }: { value: number; lead?: string; unfinished?: boolean }) {
   return (
     <td className={`num${lead ? ' report-table__lead' : ''}${value < 0 ? ' text-danger' : ''}`} data-lead={lead}>
       <ReportAmount value={value} />
+      {unfinished && <span className="report-table__sub text-warning">{unfinishedCostsText}</span>}
     </td>
   )
 }
@@ -37,39 +41,55 @@ function Section({ title, note, children }: { title: string; note?: string; chil
   )
 }
 
-function Summary({ summary }: { summary: AnnualSummary }) {
+const monthActive = ({ received, spent, studioCosts = 0 }: AnnualMonth) => received !== 0 || spent !== 0 || studioCosts !== 0
+
+function YearTrend({ months }: { months: AnnualMonth[] }) {
   return (
-    <dl className="report-summary" aria-label="全年合計">
-      <div>
-        <dt>全年收款</dt>
-        <dd>
-          <Money amount={summary.received} />
-          {summary.advanceIn > 0 && (
-            <span className="muted report-summary__note">
-              其中代墊款收回 <Money amount={summary.advanceIn} />
-            </span>
-          )}
-        </dd>
-      </div>
-      <div>
-        <dt>全年已付支出</dt>
-        <dd>
-          <Money amount={summary.spent} />
-          {summary.advanceOut > 0 && (
-            <span className="muted report-summary__note">
-              其中幫業主代墊 <Money amount={summary.advanceOut} />
-            </span>
-          )}
-        </dd>
-      </div>
-      <div className="report-summary__total">
-        <dt>全年現金毛利</dt>
-        <dd>
-          <Money amount={summary.net} />
-        </dd>
-      </div>
-      <StudioCostSummary period="全年" total={summary.studioCosts ?? 0} after={summary.afterStudioCosts ?? summary.net} />
-    </dl>
+    <MoneyTrend label="每月收支長條圖" months={months}>
+      {(month, peak) =>
+        monthActive(month) ? (
+          <Link key={month.month} className="money-trend__month" to={`/money/report?month=${month.month}`} aria-label={`${monthResultText(month)}，看月報`}>
+            <TrendBars month={month} peak={peak} />
+            <span>{Number(month.month.slice(5))}</span>
+          </Link>
+        ) : (
+          <span key={month.month} className="money-trend__month money-trend__month--quiet" aria-hidden="true">
+            <TrendBars month={month} peak={peak} />
+            <span>{Number(month.month.slice(5))}</span>
+          </span>
+        )
+      }
+    </MoneyTrend>
+  )
+}
+
+function Summary({ summary }: { summary: AnnualSummary }) {
+  const unfinished = summary.cases.filter(({ costsIncomplete }) => costsIncomplete).length
+  const studioCosts = summary.studioCosts ?? 0
+  const afterStudioCosts = summary.afterStudioCosts ?? summary.net
+  const flows: ReportFlow[] = [
+    { key: 'received', label: '全年收款', amount: summary.received, notes: [{ label: '其中代墊款收回', amount: summary.advanceIn }] },
+    { key: 'spent', label: '全年已付支出', amount: summary.spent, notes: [{ label: '其中幫業主代墊', amount: summary.advanceOut }] },
+  ]
+  return (
+    <ReportResult
+      name="全年合計"
+      label="全年現金毛利"
+      amount={summary.net}
+      warning={unfinished > 0 ? `${unfinished} 案${unfinishedCostsText}` : undefined}
+      flows={flows}
+      barred={false}
+      figures={
+        studioCosts > 0
+          ? [
+              { label: '全年工作室開銷', amount: studioCosts },
+              { label: '扣掉工作室開銷後', amount: afterStudioCosts, danger: afterStudioCosts < 0 },
+            ]
+          : []
+      }
+    >
+      {summary.months.some(monthActive) && <YearTrend months={summary.months} />}
+    </ReportResult>
   )
 }
 
@@ -86,7 +106,7 @@ function MonthsTable({ summary }: { summary: AnnualSummary }) {
       </thead>
       <tbody>
         {summary.months.map((month) => (
-          <tr key={month.month}>
+          <tr key={month.month} className={monthActive(month) ? undefined : 'print-row'}>
             <td>{monthName(month.month)}</td>
             <td className="num">
               <ReportAmount value={month.received} />
@@ -127,7 +147,7 @@ function StudioCostsTable({ summary }: { summary: AnnualSummary }) {
       </thead>
       <tbody>
         {summary.months.map((month) => (
-          <tr key={month.month}>
+          <tr key={month.month} className={monthActive(month) ? undefined : 'print-row'}>
             <td>{monthName(month.month)}</td>
             <NetCell value={month.net} />
             <td className="num">
@@ -202,7 +222,9 @@ function CasesTable({ summary }: { summary: AnnualSummary }) {
         {summary.cases.map((c) => (
           <tr key={c.caseId}>
             <td>
-              {c.caseName}
+              <Link className="report-table__case" to={caseMarginPath(c.caseId, c.accepted ?? false)}>
+                {c.caseName}
+              </Link>
               <span className="report-table__sub">
                 合約 <ReportAmount value={c.contractTotal} />
               </span>
@@ -213,7 +235,7 @@ function CasesTable({ summary }: { summary: AnnualSummary }) {
             <td className="num" data-label="已付支出">
               <ReportAmount value={c.spent} />
             </td>
-            <NetCell lead="現金毛利" value={c.net} />
+            <NetCell lead="現金毛利" value={c.net} unfinished={c.costsIncomplete} />
           </tr>
         ))}
       </tbody>
@@ -306,9 +328,7 @@ function AnnualSummaryPage() {
           </button>
         }
       />
-      <div className="stack no-print">
-        <ReportYearSelect year={year} today={today} />
-      </div>
+      <ReportYearSelect year={year} today={today} />
       <ErrorText message={error} />
       {shown && <SummaryBody summary={shown} />}
     </main>

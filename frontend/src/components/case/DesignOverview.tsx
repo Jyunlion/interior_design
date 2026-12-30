@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { Case, DesignOverview as Overview, DesignStage, DesignStageStep, Measurement } from '../../api/types.ts'
 import type { CaseTabTarget } from '../../lib/caseTabs.ts'
-import { designRows, type DesignRow } from '../../lib/designOverview.ts'
+import { designRows, type DesignRow, type DesignRowGroup, type NextStep } from '../../lib/designOverview.ts'
 import { designStageStepNames, openQuoteId, visibleDesignStage } from '../../lib/designStage.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { loadLocalMeasurements } from '../../lib/localDrafts.ts'
@@ -10,37 +10,85 @@ import { matchesSaved } from '../../lib/measurements.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import ActionBar from '../ActionBar.tsx'
+import DesignIcon from '../DesignIcon.tsx'
 import ErrorText from '../ErrorText.tsx'
 import '../../styles/design-overview.css'
 import { casePageApi } from '../../api/casePage.ts'
 import { casesApi } from '../../api/cases.ts'
 import { errorMessage } from '../../api/request.ts'
 
-type Props = { caseData: Case; onShowTab: (tab: CaseTabTarget) => void; onChanged: (caseData: Case) => void }
+type Props = { caseData: Case; onShowTab: (tab: CaseTabTarget) => void; onChanged: (caseData: Case) => void; nextAbove?: boolean }
 
-function OverviewRow({ row, onShowTab }: { row: DesignRow; onShowTab: Props['onShowTab'] }) {
-  const { opens, title, text, mark } = row
-  const body: ReactNode = (
-    <>
-      <span className="design-row__mark" aria-hidden="true">
-        {mark === 'done' ? '✓' : ''}
-      </span>
-      <span className="design-row__title">{title}</span>
-      <span className="design-row__state">{text}</span>
-      <span className="chevron" aria-hidden="true">
-        ›
-      </span>
-    </>
-  )
-  const className = `design-row design-row--${mark}`
+type OpenProps = { opens: DesignRow['opens'] | NextStep['opens']; className: string; onShowTab: Props['onShowTab']; children: ReactNode }
+
+function Open({ opens, className, onShowTab, children }: OpenProps) {
   return 'to' in opens ? (
     <Link className={className} to={opens.to}>
-      {body}
+      {children}
     </Link>
   ) : (
-    <button type="button" className={className} onClick={() => onShowTab(opens.tab)}>
-      {body}
+    <button type="button" className={className} onClick={() => onShowTab(opens.tab as CaseTabTarget)}>
+      {children}
     </button>
+  )
+}
+
+function OverviewRow({ row, nextAbove, onShowTab }: { row: DesignRow; nextAbove: boolean; onShowTab: Props['onShowTab'] }) {
+  const { key, opens, title, text, mark, next } = row
+  return (
+    <li className={next && 'design-next'}>
+      <Open opens={opens} className={`design-row design-row--${mark}`} onShowTab={onShowTab}>
+        <DesignIcon shape={key} badge={mark === 'done' || mark === 'waiting' ? mark : undefined} />
+        <span className="design-row__title">{title}</span>
+        <span className="design-row__state">{text}</span>
+        <span className="chevron" aria-hidden="true">
+          ›
+        </span>
+      </Open>
+      {next && !nextAbove && (
+        <Open opens={next.opens} className="button button--primary button--block" onShowTab={onShowTab}>
+          {next.text}
+        </Open>
+      )}
+    </li>
+  )
+}
+
+function LaterRow({ row, onShowTab }: { row: DesignRow; onShowTab: Props['onShowTab'] }) {
+  const { key, opens, title, text, telling } = row
+  return (
+    <li>
+      <Open opens={opens} className="design-later__item" onShowTab={onShowTab}>
+        <DesignIcon shape={key} />
+        <span>{title}</span>{' '}
+        <span className={telling ? 'design-later__state' : 'visually-hidden'}>{text}</span>
+      </Open>
+    </li>
+  )
+}
+
+function RowGroup({ group: { title, rows }, nextAbove, onShowTab }: { group: DesignRowGroup; nextAbove: boolean; onShowTab: Props['onShowTab'] }) {
+  const isLater = ({ mark, next }: DesignRow) => mark === 'none' && !next
+  const later = rows.filter(isLater)
+  const now = rows.filter((row) => !isLater(row))
+  return (
+    <section aria-label={title}>
+      <h2 className="design-overview__title">{title}</h2>
+      {now.length > 0 && (
+        <ul className="group">
+          {now.map((row) => (
+            <OverviewRow key={row.key} row={row} nextAbove={nextAbove} onShowTab={onShowTab} />
+          ))}
+        </ul>
+      )}
+      {later.length > 0 && (
+        <ul className="design-later">
+          {later.map((row) => (
+            <LaterRow key={row.key} row={row} onShowTab={onShowTab} />
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 
@@ -120,7 +168,7 @@ function UnneededSteps({ caseId, steps, onChanged }: StepsProps) {
   )
 }
 
-function DesignOverview({ caseData, onShowTab, onChanged }: Props) {
+function DesignOverview({ caseData, onShowTab, onChanged, nextAbove = false }: Props) {
   const [overview, setOverview] = useState<Overview | null>(null)
   const [unsaved, setUnsaved] = useState(false)
   const [error, setError] = useState('')
@@ -144,18 +192,8 @@ function DesignOverview({ caseData, onShowTab, onChanged }: Props) {
   return (
     <div className="design-overview">
       <ErrorText message={error} />
-      {designRows(caseData, overview, todayInTaipei(), unsaved).map(({ title, rows }) => (
-        <section key={title} aria-label={title}>
-          <h2 className="design-overview__title">{title}</h2>
-          <ul className="group">
-            {rows.map((row) => (
-              <li key={row.key}>
-                <OverviewRow row={row} onShowTab={onShowTab} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {!overview && !error && <p className="muted">載入中…</p>}
+      {(overview || error) && designRows(caseData, overview, todayInTaipei(), unsaved).map((group) => <RowGroup key={group.title} group={group} nextAbove={nextAbove} onShowTab={onShowTab} />)}
       {skippable.length > 0 && <UnneededSteps caseId={caseData.id} steps={skippable} onChanged={onChanged} />}
       {stage && !stage.dismissed && <QuoteBar caseId={caseData.id} stage={stage} />}
     </div>

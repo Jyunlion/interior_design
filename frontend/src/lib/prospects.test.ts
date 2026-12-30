@@ -17,6 +17,7 @@ describe('prospects', () => {
   it('puts what they want on one line in their own words, and falls back to the note', () => {
     expect(prospectWish({ lead, intake })).toBe('32.5 坪・大安區・中古屋・預算 150-180 萬・北歐')
     expect(prospectWish({ lead: { ...lead, budget: 0, budgetText: '還沒想好' }, intake })).toContain('預算 還沒想好')
+    expect(prospectWish({ lead, intake: { ...intake, areaPing: 0, areaText: '30-40 坪' } })).toMatch(/^30-40 坪・/)
     expect(prospectWish({ lead: caseLead })).toMatch(/^28 坪・板橋區・預算 NT\$\s1,234,000$/)
     const unanswered = { ...intake, address: '', areaPing: 0, budget: 0, budgetText: '', houseType: '' as const, lifestyle: emptyLifestyle }
     expect(prospectWish({ lead: { ...lead, budget: 0, budgetText: '' }, intake: unanswered })).toBe('朋友介紹')

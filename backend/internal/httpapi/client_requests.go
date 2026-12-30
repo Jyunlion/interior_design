@@ -82,6 +82,20 @@ func agreementOpen(agreement store.DesignAgreement) bool {
 	return agreement.Status == store.DesignAgreementSent && !agreement.Superseded
 }
 
+func drawingOpen(drawing store.CaseDocument) bool {
+	return drawing.Latest && drawing.Approval != nil && drawing.Approval.ConfirmedAt == nil
+}
+
+func meetingOpen(note store.MeetingNote) bool {
+	return note.Status == store.MeetingSent
+}
+
+func (a *api) questionsRead(caseID int64, link store.ShareLink, questions *[]store.ClientRequest) viewRead {
+	return readInto(questions, func(ctx context.Context) ([]store.ClientRequest, error) {
+		return a.store.ListDocumentQuestions(ctx, caseID, documentSource(link))
+	})
+}
+
 func (a *api) shareQuestions(ctx context.Context, c store.Case, link store.ShareLink, unsigned bool) (*shareQuestions, error) {
 	items, err := a.store.ListDocumentQuestions(ctx, c.ID, documentSource(link))
 	return shareQuestionsFor(c, items, unsigned), err
@@ -114,6 +128,7 @@ func (a *api) clientRequestSource(w http.ResponseWriter, r *http.Request, link s
 	if link.Kind == store.ShareSelections {
 		return a.selectionQuestionSource(w, r, c, selectionID)
 	}
+	source := documentSource(link)
 	var unsigned bool
 	switch link.Kind {
 	case store.ShareQuote:
@@ -125,6 +140,12 @@ func (a *api) clientRequestSource(w http.ResponseWriter, r *http.Request, link s
 	case store.ShareConstructionContract:
 		contract, contractErr := a.store.GetConstructionContract(r.Context(), link.TargetID)
 		unsigned, err = contractOpen(contract), contractErr
+	case store.ShareDrawingApproval:
+		drawing, drawingErr := a.store.GetDocument(r.Context(), link.TargetID)
+		unsigned, err, source = drawingOpen(drawing), drawingErr, source.About(drawing.Title)
+	case store.ShareMeeting:
+		note, noteErr := a.store.GetMeeting(r.Context(), link.TargetID)
+		unsigned, err, source = meetingOpen(note), noteErr, source.About(note.Title)
 	default:
 		writeError(w, http.StatusBadRequest, "not_askable", "這個連結不能提問")
 		return store.ClientRequestSource{}, false
@@ -137,7 +158,7 @@ func (a *api) clientRequestSource(w http.ResponseWriter, r *http.Request, link s
 		writeError(w, http.StatusConflict, "not_askable", "這份文件已經不能在這裡提問，有問題請直接 LINE 設計師")
 		return store.ClientRequestSource{}, false
 	}
-	return documentSource(link), true
+	return source, true
 }
 
 func (a *api) takesListQuestions(w http.ResponseWriter, c store.Case) bool {

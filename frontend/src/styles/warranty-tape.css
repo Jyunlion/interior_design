@@ -1,0 +1,157 @@
+.warranty-tape {
+  display: grid;
+  gap: 6px;
+}
+
+.warranty-tape > p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.warranty-tape__axis {
+  position: relative;
+  height: 1.375rem;
+}
+
+.warranty-tape__today {
+  position: absolute;
+  bottom: 0;
+  padding: 0 8px;
+  transform: translateX(-50%);
+  border-radius: 4px 4px 0 0;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.warranty-tape__today--early {
+  transform: none;
+}
+
+.warranty-tape__today--late {
+  transform: translateX(-100%);
+}
+
+.warranty-tape__track {
+  position: relative;
+  height: 22px;
+  border-radius: 4px;
+  background: var(--surface);
+  print-color-adjust: exact;
+  box-shadow: var(--edge);
+}
+
+.warranty-tape__period {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--done);
+}
+
+.warranty-tape__period::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 10px, var(--tick-on-done) 10px 11px, var(--tick-ink) 11px 12px) top / 100% 7px no-repeat;
+}
+
+.warranty-tape__used {
+  box-sizing: border-box;
+  border: 1px solid var(--muted);
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--later);
+}
+
+.warranty-tape__dates {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 2px 0 0;
+}
+
+.warranty-tape__dates > div:nth-child(2) {
+  text-align: right;
+}
+
+.warranty-tape__dates > div:last-child {
+  display: flex;
+  flex-basis: 100%;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.warranty-tape__dates dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.warranty-tape__dates dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.warranty-tape__lines {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.warranty-tape__line {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 8px;
+  break-inside: avoid;
+}
+
+.warranty-tape__trade {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.warranty-tape__left {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.warranty-tape__line--expired .warranty-tape__left {
+  color: var(--danger);
+}
+
+.warranty-tape__line--expiring .warranty-tape__left {
+  font-weight: 700;
+}
+
+.warranty-tape__line > .warranty-tape__track,
+.warranty-tape__meta {
+  grid-column: 1 / -1;
+}
+
+.warranty-tape__line > .warranty-tape__track {
+  height: 16px;
+}
+
+.warranty-tape__meta {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  .warranty-tape__used {
+    display: none;
+  }
+}

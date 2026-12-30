@@ -1,16 +1,18 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { api } from '../../api/client.ts'
-import type { Case, ChangeOrder, LinkState } from '../../api/types.ts'
+import type { Case, ChangeOrder, CrewIssue, LinkState } from '../../api/types.ts'
 import { signedAmount } from '../../lib/budgetGap.ts'
-import { changeOrderReminderDue, changeOrderWaitedDays, crewWaitsFor, groupChangeOrders } from '../../lib/changeOrderGroups.ts'
+import { changeOrderReminderDue, changeOrderWaitedDays, crewWaitsFor, groupChangeOrders, waitsForShift } from '../../lib/changeOrderGroups.ts'
 import { changeOrderReminderMessage, remindedOnText } from '../../lib/clientReminders.ts'
+import { extraAskText, extraPending } from '../../lib/crewExtras.ts'
 import { monthDay, taipeiDay } from '../../lib/dateText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { openedLabel, sendPhase } from '../../lib/linkOpens.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { longWaitDays } from '../../lib/waitingSince.ts'
 import ActionBar from '../ActionBar.tsx'
+import SeenBy from '../SeenBy.tsx'
 import EmptySketch, { type SketchRow } from '../EmptySketch.tsx'
 import ErrorText from '../ErrorText.tsx'
 import LineShareLink from '../LineShareLink.tsx'
@@ -19,6 +21,8 @@ import ChangeOrderRow from './ChangeOrderRow.tsx'
 import ContractNow from './ContractNow.tsx'
 import '../../styles/list-cards.css'
 import { casePageApi } from '../../api/casePage.ts'
+import { photoUrl, thumbUrl } from '../../api/fileUrls.ts'
+import { visitsApi } from '../../api/visits.ts'
 import { errorMessage } from '../../api/request.ts'
 import { useLinkOpens } from '../../lib/useLinkOpens.ts'
 
@@ -26,23 +30,58 @@ function Waited({ days, text, none }: { days: number; text: string; none: string
   return <span className={days >= longWaitDays ? 'text-warning' : undefined}>{days > 0 ? `${text} ${days} 天` : none}</span>
 }
 
-function YourTurnRow({ order, crewWaits, today }: { order: ChangeOrder; crewWaits: boolean; today: string }) {
+function YourTurnRow({ order, crewWaits, toShift, today }: { order: ChangeOrder; crewWaits: boolean; toShift: boolean; today: string }) {
   const days = changeOrderWaitedDays(order, today)
   const draft = order.status === 'draft'
+  const action = draft ? '看過再傳' : crewWaits ? '去告訴師傅' : '去順延'
   const facts = draft ? (
     <>
       <Waited days={days} text="草稿放了" none="今天開的草稿" />
       {crewWaits && <span className="text-danger">師傅停工等這張</span>}
     </>
   ) : (
-    <span className="text-danger">業主{order.status === 'approved' ? '同意' : '退回'}了，還沒告訴師傅</span>
+    <>
+      {crewWaits && <span className="text-danger">業主{order.status === 'approved' ? '同意' : '退回'}了，還沒告訴師傅</span>}
+      {toShift && <span className="text-warning">業主同意加 {order.extraDays} 天，排程還沒順延</span>}
+    </>
   )
   return (
     <ChangeOrderRow order={order} turn="yours" facts={facts}>
-      <Link className="button button--secondary button--small" to={`/change-orders/${order.id}`} aria-label={`${draft ? '看過再傳' : '去告訴師傅'}：#${order.number} ${order.title}`}>
-        {draft ? '看過再傳' : '去告訴師傅'}
+      <Link className="button button--secondary button--small" to={`/change-orders/${order.id}`} aria-label={`${action}：#${order.number} ${order.title}`}>
+        {action}
       </Link>
     </ChangeOrderRow>
+  )
+}
+
+type CrewExtraRowProps = { issue: CrewIssue; busy: boolean; onOpen: () => void; onDecline: () => void }
+
+function CrewExtraRow({ issue, busy, onOpen, onDecline }: CrewExtraRowProps) {
+  const [photoId] = issue.photoIds
+  const what = `${issue.trade.trim()} ${issue.description}`
+  return (
+    <li className="change-row change-row--yours">
+      {photoId && (
+        <span className="change-row__photo">
+          <img src={thumbUrl(photoUrl(photoId))} alt="" loading="lazy" />
+        </span>
+      )}
+      <div className="change-row__main">
+        <div className="change-row__head">
+          <strong>{extraAskText(issue)}</strong>
+          <SeenBy who="me" />
+        </div>
+        <p className="pre-wrap">{what}</p>
+        <div className="change-row__foot">
+          <button type="button" className="button button--quiet button--small" disabled={busy} aria-label={`不用開：${what}`} onClick={onDecline}>
+            不用開
+          </button>
+          <button type="button" className="button button--secondary button--small" disabled={busy} aria-label={`開變更單：${what}`} onClick={onOpen}>
+            開變更單
+          </button>
+        </div>
+      </div>
+    </li>
   )
 }
 
@@ -82,14 +121,14 @@ function ClientTurnRow({ order, caseData, link, today, onReminded }: ClientTurnP
   )
 }
 
-function OrderGroup({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+function OrderGroup({ title, count, unit = '張', children }: { title: string; count: number; unit?: string; children: ReactNode }) {
   if (count === 0) {
     return null
   }
   return (
     <section className="stack" aria-label={title}>
       <h2 className="change-title">
-        {title} <span className="muted">{count} 張</span>
+        {title} <span className="muted">{count} {unit}</span>
       </h2>
       <ul className="group">{children}</ul>
     </section>
@@ -134,7 +173,10 @@ const sampleRows: SketchRow[] = [
 
 function ChangeOrdersTab({ caseData, onChanged }: { caseData: Case; onChanged?: () => void }) {
   const [orders, setOrders] = useState<ChangeOrder[] | null>(null)
+  const [extras, setExtras] = useState<CrewIssue[]>([])
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const navigate = useNavigate()
   const findOpen = useLinkOpens(caseData.id)
   const today = todayInTaipei()
 
@@ -143,7 +185,35 @@ function ChangeOrdersTab({ caseData, onChanged }: { caseData: Case; onChanged?: 
       .listChangeOrders(caseData.id)
       .then(setOrders)
       .catch((failure) => setError(errorMessage(failure)))
+    casePageApi
+      .listCrewIssues(caseData.id)
+      .then((listed) => setExtras(listed.filter(extraPending)))
+      .catch((failure) => setError(errorMessage(failure)))
   }, [caseData.id])
+
+  async function decideExtra(action: () => Promise<unknown>) {
+    setBusy(true)
+    try {
+      await action()
+      setError('')
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openOrderFor = (issue: CrewIssue) =>
+    decideExtra(async () => {
+      const { changeOrderId } = await visitsApi.convertCrewIssueToChangeOrder(issue.id)
+      await navigate(`/change-orders/${changeOrderId}`)
+    })
+
+  const declineExtra = (issue: CrewIssue) =>
+    decideExtra(async () => {
+      await visitsApi.declineCrewIssueExtra(issue.id)
+      setExtras((current) => current.filter(({ id }) => id !== issue.id))
+    })
 
   async function recordReminder(id: number) {
     try {
@@ -156,16 +226,20 @@ function ChangeOrdersTab({ caseData, onChanged }: { caseData: Case; onChanged?: 
     }
   }
 
+  const toDecide = caseData.archivedAt ? [] : extras
   const { yours, client, signed, returned, parked } = groupChangeOrders(orders ?? [], caseData.summary ?? {}, today)
   return (
     <section className="stack change-tab">
       <ErrorText message={error} />
       {caseData.summary && <ContractNow summary={caseData.summary} />}
       <CaseClientRequests caseId={caseData.id} clientName={caseData.clientName} orders={orders ?? []} onChanged={onChanged}>
-        {orders?.length === 0 && <EmptySketch title="還沒有變更單" rows={sampleRows} />}
-        <OrderGroup title="換你處理" count={yours.length}>
+        {orders?.length === 0 && toDecide.length === 0 && <EmptySketch title="還沒有變更單" rows={sampleRows} />}
+        <OrderGroup title="換你處理" count={toDecide.length + yours.length} unit={toDecide.length > 0 ? '件' : '張'}>
+          {toDecide.map((issue) => (
+            <CrewExtraRow key={`crew-${issue.id}`} issue={issue} busy={busy} onOpen={() => void openOrderFor(issue)} onDecline={() => void declineExtra(issue)} />
+          ))}
           {yours.map((order) => (
-            <YourTurnRow key={order.id} order={order} crewWaits={crewWaitsFor(order, caseData.summary ?? {})} today={today} />
+            <YourTurnRow key={order.id} order={order} crewWaits={crewWaitsFor(order, caseData.summary ?? {})} toShift={waitsForShift(order, caseData.summary ?? {})} today={today} />
           ))}
         </OrderGroup>
         <OrderGroup title="等業主簽" count={client.length}>

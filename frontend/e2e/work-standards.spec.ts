@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openCrewForm } from './designer.ts'
+import { logIn, openCrewForm, openPayAndNotes, typeTradeAndCrew } from './designer.ts'
 import { apiCall, expectLinkText, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('the standards of a trade are saved once, go with the visit, and later changes are marked for the crew', async ({ page, browser }) => {
@@ -29,9 +29,9 @@ test('the standards of a trade are saved once, go with the visit, and later chan
   const assignmentId = await test.step('scheduling ticks them all; one is removed and one is added for this case', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await openCrewForm(page)
-    await page.getByLabel('工種', { exact: true }).fill(trade)
-    await page.getByLabel('師傅', { exact: true }).fill(`阿石${suffix}`)
+    await typeTradeAndCrew(page, trade, `阿石${suffix}`)
     await page.getByLabel('進場日').fill(taipeiDaysFromToday(0))
+    await openPayAndNotes(page)
     await page.getByLabel('備註（會一起傳給師傅）').fill('先做玄關')
     await expect(field.getByRole('checkbox', { checked: true })).toHaveCount(3)
     await field.getByLabel('六面防護').uncheck()
@@ -58,14 +58,15 @@ test('the standards of a trade are saved once, go with the visit, and later chan
 
   await test.step('a line added afterwards is marked as new', async () => {
     await page.reload()
-    await page.getByRole('button', { name: /^更多/ }).click()
+    await page.getByRole('button', { name: /^更多：/ }).click()
     await page.getByRole('menuitem', { name: '改期、編輯' }).click()
+    await openPayAndNotes(page)
     const editing = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '取消' }) }).getByRole('group', { name: '施工要求', exact: true })
     await expect(editing.getByLabel('六面防護')).not.toBeChecked()
     await editing.getByLabel('加一條這次的要求').fill('轉角收邊先問我')
     await editing.getByRole('button', { name: '加入這條要求' }).click()
     await page.getByRole('button', { name: '儲存', exact: true }).click()
-    await expect(page.getByRole('button', { name: /^更多/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^更多：/ })).toBeVisible()
     await expect(page.getByText('施工要求改了，告訴師傅')).toBeVisible()
     await clientPage.reload()
     await expect(clientPage.getByRole('region', { name: '設計師改了內容' }).getByRole('listitem')).toHaveText(['新增「轉角收邊先問我」'])

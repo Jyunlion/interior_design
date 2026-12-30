@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openCrewForm, openHome } from './designer.ts'
+import { logIn, openCrewForm, openHome, typeTradeAndCrew } from './designer.ts'
 import { failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('designer asks the crew for rework, the crew reports it done and the designer confirms the work', async ({ page, browser }) => {
@@ -15,8 +15,7 @@ test('designer asks the crew for rework, the crew reports it done and the design
   const crewLink = await test.step('designer schedules the tiler and generates the crew link', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await openCrewForm(page)
-    await page.getByLabel('工種', { exact: true }).fill('泥作')
-    await page.getByLabel('師傅', { exact: true }).fill(crewName)
+    await typeTradeAndCrew(page, '泥作', crewName)
     await page.getByLabel('進場日').fill(taipeiDaysFromToday(0))
     await page.getByRole('button', { name: '加入排程' }).click()
     await assignment.getByRole('button', { name: '傳給師傅' }).click()
@@ -34,6 +33,7 @@ test('designer asks the crew for rework, the crew reports it done and the design
     await crewPage.getByRole('alertdialog', { name: '確認回報完工' }).getByRole('button', { name: '已經封起來了' }).click()
     await crewPage.getByRole('button', { name: '確定回報' }).click()
     await expect(crewPage.getByText(new RegExp(`^${crewName} 已於 .+ 回報完工$`))).toBeVisible()
+    await expect(crewPage.getByText('等設計師確認完工、填工錢')).toBeVisible()
   })
 
   await test.step('home lists the done report waiting for confirmation', async () => {
@@ -67,8 +67,20 @@ test('designer asks the crew for rework, the crew reports it done and the design
     await expect(review.getByText(new RegExp(`^${crewName} .+ 回報補做完成$`))).toBeVisible()
     await expect(review.getByText('門檻已重新收邊')).toBeVisible()
     await expect(review.getByText('當時請師傅補做：浴室門檻矽利康沒收邊，麻煩重打')).toBeVisible()
-    await review.getByRole('button', { name: '確認完工' }).click()
-    await review.getByRole('alertdialog', { name: '照片還沒拍齊' }).getByRole('button', { name: '仍要確認完工' }).click()
+    const confirmDone = async () => {
+      await review.getByRole('button', { name: '確認完工' }).click()
+      await review.getByRole('alertdialog', { name: '照片還沒拍齊' }).getByRole('button', { name: '仍要確認完工' }).click()
+    }
+    await confirmDone()
+    const pay = review.getByRole('form', { name: `${crewName}的議定工錢` })
+    await expect(pay).toBeVisible()
+    await openHome(page)
+    await page.locator(`a[href^="/cases/${caseId}?tab=schedule#crew-pay-"]`).last().click()
+    await expect(pay.getByRole('textbox')).toBeInViewport()
+    await review.getByRole('button', { name: '取消確認' }).click()
+    await confirmDone()
+    await pay.getByRole('textbox').fill('36000')
+    await pay.getByRole('button', { name: '存工錢' }).click()
     await expect(review.getByText('已確認完工，告訴師傅')).toBeVisible()
     await expect(review.getByText(/^✓ 已確認完工・/)).toBeVisible()
     await review.getByRole('textbox', { name: new RegExp(`記一句${crewName}`) }).fill(privateLine)
@@ -76,8 +88,9 @@ test('designer asks the crew for rework, the crew reports it done and the design
     await expect(review.getByText('✓ 記下了，下次選師傅時會看到')).toBeVisible()
   })
 
-  await test.step('crew link shows the confirmation', async () => {
+  await test.step('crew link shows the confirmation and the claim', async () => {
     await crewPage.reload()
+    await expect(crewPage.getByRole('button', { name: /^請款，還可請 NT\$.36,000$/ })).toBeVisible()
     await expect(crewPage.getByText(/^設計師已確認完工（.+），辛苦了！$/)).toBeVisible()
     await expect(crewPage.getByRole('region', { name: '設計師請您補做' })).toHaveCount(0)
     await expect(crewPage.getByText('設計師當時要求：浴室門檻矽利康沒收邊，麻煩重打')).toBeVisible()

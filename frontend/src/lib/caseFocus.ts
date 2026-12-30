@@ -16,7 +16,7 @@ import { dueDecisionText, dueSelectionTitle, dueSelectionTiming } from './select
 import { unseenChangesPath, unseenCrewCount, unseenCrewsLabel } from './drawingUpdates.ts'
 import { addDays } from './dateText.ts'
 import type { ListKind } from './casePlaces.ts'
-import { siteKeysAnchor, listPath, crewPricesAnchor, caseMarginPath, scheduleAnchor, schedulePath, itemSizesPath, materialOrdersAnchor, crewClaimsAnchor, transferReportPath, crewIssuesPath, selectionOrdersPath, clientItemsAnchor, warrantyCheckinAnchor, caseFeedbackAnchor } from './casePlaces.ts'
+import { siteKeysAnchor, listPath, crewPricesAnchor, caseMarginPath, scheduleAnchor, schedulePath, crewPayPath, itemSizesPath, materialOrdersAnchor, crewClaimsAnchor, transferReportPath, crewIssuesPath, selectionOrdersPath, clientItemsAnchor, warrantyCheckinAnchor, caseFeedbackAnchor } from './casePlaces.ts'
 import { profitDropText } from './profitDrop.ts'
 import { neighborNoticePath } from './neighborNoticePath.ts'
 import { keysOutText } from './keyPlace.ts'
@@ -24,7 +24,7 @@ import { waitingCrewIssues, otherOpenCrewIssues, materialOrderAlertCount } from 
 import { openRequestTab } from './clientRequestNames.ts'
 import { caseVisitsPath } from './agendaPath.ts'
 
-export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'crewFixes' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop' | 'keysToCollect' | 'noticeOutdated'
+export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'crewFixes' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'changeShifts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'crewPayUnset' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop' | 'keysToCollect' | 'noticeOutdated'
 
 export function clientReplyCount(summary: CaseSummary): number {
   return (summary.listsAsked?.length ?? 0) + (summary.proposalsAsked?.length ?? 0) + (summary.openClientRequests ?? 0) + (summary.appointmentRequests ?? 0) + (summary.needsToReview ?? 0) + (summary.outletsToReview ?? 0) + (summary.cabinetsToReview ?? 0) + (summary.lightsToReview ?? 0) + (summary.doorsToReview ?? 0) + (summary.airconsToReview ?? 0) + (summary.sizesToReview ?? 0)
@@ -179,6 +179,7 @@ export const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   selectionsToRedo: (c) => `/cases/${c.id}?tab=selections`,
   selectionsToPrice: selectionPricesPath,
   changeDrafts: (c) => changeOrderPath(c.summary.changeDrafts, `/cases/${c.id}?tab=changes`),
+  changeShifts: (c) => changeOrderPath(c.summary.changeOrdersToShift, `/cases/${c.id}?tab=changes`),
   quoteCredit: (c) => (c.summary.outdatedCreditQuotes?.length === 1 ? quotePath(c.summary.outdatedCreditQuotes[0], c.id) : `/cases/${c.id}?tab=quotes`),
   delayRisk: (c) => `/cases/${c.id}?tab=schedule#${delayRiskAnchor}`,
   crewReadiness: (c) => readinessPath(c.id, homeReadiness(c.summary)),
@@ -196,6 +197,7 @@ export const singleCasePaths: Record<TodayFocus, (c: Case) => string> = {
   clientItems: (c) => `/cases/${c.id}?tab=selections#${clientItemsAnchor}`,
   materialOrders: (c) => `/cases/${c.id}?tab=selections#${materialOrdersAnchor}`,
   crewInsurance: (c) => `/cases/${c.id}?tab=schedule`,
+  crewPayUnset: (c) => crewPayPath(c.id, c.summary.crewPayUnset?.[0] ?? 0),
   crewDone: (c) => `/cases/${c.id}?tab=schedule`,
   designSteps: (c) => `/cases/${c.id}?tab=design-steps`,
   selectionsToOrder: (c) => selectionOrdersPath(c.id),
@@ -233,6 +235,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary, today?: stri
   selectionsToRedo: (summary) => summary.selectionsToRedo ?? 0,
   selectionsToPrice: (summary) => summary.selectionsToPrice ?? 0,
   changeDrafts: (summary) => summary.changeDrafts?.length ?? 0,
+  changeShifts: (summary) => summary.changeOrdersToShift?.length ?? 0,
   quoteCredit: (summary) => summary.outdatedCreditQuotes?.length ?? 0,
   delayRisk: delayRiskCount,
   crewReadiness: (summary, today) => homeReadiness(summary, today).length,
@@ -251,6 +254,7 @@ export const focusCounts: Record<TodayFocus, (summary: CaseSummary, today?: stri
   materialOrders: materialChaseCount,
   crewInsurance: crewInsuranceDueCount,
   crewDone: crewDoneToConfirmCount,
+  crewPayUnset: (summary) => summary.crewPayUnset?.length ?? 0,
   designSteps: designStepsDueCount,
   selectionsToOrder: selectionsToOrderCount,
   overduePayments: overduePaymentCount,
@@ -283,6 +287,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   selectionsToRedo: '業主都不喜歡，要補新選項',
   selectionsToPrice: '業主選的有價差，還沒處理',
   changeDrafts: '變更單草稿還沒傳給業主',
+  changeShifts: '業主同意加工期，排程還沒順延',
   quoteCredit: '設計費折抵變了，報價要更新才能簽',
   delayRisk: '可能延誤',
   crewReadiness: '進場前還缺東西',
@@ -301,10 +306,11 @@ export const focusLabels: Record<TodayFocus, string> = {
   materialOrders: '材料到貨要追',
   crewInsurance: '師傅意外險快到期',
   crewDone: '師傅完工待確認',
+  crewPayUnset: '師傅做完了，等你填工錢',
   designSteps: '設計步驟到期',
   selectionsToOrder: '選材該下訂',
   overduePayments: '請款逾期',
-  transferReports: '業主已回報匯款，待確認',
+  transferReports: '業主已回報匯款，等你確認',
   clientLate: '業主的期限到了',
   crewRequests: '師傅要的東西',
   crewReports: '師傅沒回報完工',
@@ -333,6 +339,7 @@ export const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness
   selectionsToRedo: '項',
   selectionsToPrice: '項',
   changeDrafts: '張',
+  changeShifts: '張',
   quoteCredit: '份',
   drawings: '份',
   crewClaims: '筆',
@@ -343,6 +350,7 @@ export const focusUnits: Record<Exclude<TodayFocus, 'delayRisk' | 'crewReadiness
   clientItems: '項',
   crewInsurance: '位',
   crewDone: '項',
+  crewPayUnset: '位',
   overduePayments: '筆',
   transferReports: '筆',
   crewRequests: '項',
