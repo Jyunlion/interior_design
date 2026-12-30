@@ -262,7 +262,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 工地排程（[site-schedule-tab](plans/2026-12-24-site-schedule-tab.md)）：現場問題一次一件，照片在前、一個主要動作。新增提醒加進 `lib/siteReminders.ts`，不另開黃框；一行提醒的樣式共用 `styles/reminders.css`。
 - 工班看板（[crew-week-board](plans/2026-12-24-crew-week-board.md)、[desk-crew-board](plans/2026-12-24-desk-crew-board.md)）：實線淺綠＝師傅已確認、虛線＝還沒確認、斜線＝不能施工、紅框加底線＝撞期、直角灰框＝材料到貨、點狀格加「不在」＝設計師不在。拖曳只帶入新日期，放開後一律在面板確認才存，並且要有鍵盤與按鈕的做法；存後可復原（[schedule-after-signing](plans/2026-12-24-schedule-after-signing.md)）。「傳下週行程」見 [next-week-to-crews](plans/2026-12-25-next-week-to-crews.md)。
 - 師傅通訊錄（[crew-book](plans/2026-12-24-crew-book.md)）：一人一列，兩週內有排的才畫捲尺（`WeeksTape`：黃＝已確認、淺黃框＝還沒確認、灰＝沒排、黑線＝星期一），沒排的只寫一行下次哪天進場；超過 10 位時「最近合作」以外的工種收合，標題列寫未付與今天幾位沒排，空得越久排越前；師傅頁是名片，「撥打」是主要按鈕，「編輯」直接看得到；改電話會同步到還沒完工的排程。
-- 師傅對帳單（[crew-claims-statement](plans/2026-12-15-crew-claims-statement.md)）：`StatementTape` 黃實底＝已付、斜紋＝未付、淺黃＝核對中；下面依狀態分組，狀態只寫在組名，一筆一行，已付收合。
+- 師傅對帳單（[crew-claims-statement](plans/2026-12-15-crew-claims-statement.md)）：`StatementTape` 黃實底＝已付、斜紋＝未付、淺黃＝核對中（捲尺加圖例的共用元件是 `PartsTape`，業主驗收頁的「已改善／師傅說改好了／待改善」也用它）；下面依狀態分組，狀態只寫在組名，一筆一行，已付收合。
 - 師傅看自己的日子（`VisitTape`，[crew-my-schedule](plans/2026-12-13-crew-my-schedule.md)）：今天起兩週、一案一條，黃＝已確認、虛線＝還沒確認；「我的行程」與「這幾天能不能來」共用。改過的日期一律用 `VisitDates`：舊的刪除線、新的大字，不寫成一段紅字。
 - 選師傅的地方用 `CrewGlance` 顯示一個重點和最近記的一句話，最多兩行，沒有紀錄不佔位置。師傅沒有排程時寫「這幾天沒排」，不寫「有空」。
 - 電話確認（`PhoneConfirm`，[confirmed-by-phone](plans/2026-12-26-confirmed-by-phone.md)）：左邊寫狀態，右邊是「電話確認了」或「復原」，標示文字一律「電話確認」；別人代班的日子用斜線。
