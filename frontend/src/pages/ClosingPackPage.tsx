@@ -4,14 +4,16 @@ import Money from '../components/Money.tsx'
 import SettlementStatement from '../components/SettlementStatement.tsx'
 import PrintButton from '../components/share/PrintButton.tsx'
 import StudioFooter from '../components/StudioFooter.tsx'
+import CareGuides from '../components/share/CareGuides.tsx'
+import WarrantyTape from '../components/share/WarrantyTape.tsx'
 import DocumentList from '../components/share/DocumentList.tsx'
 import ShareLoading from '../components/share/ShareLoading.tsx'
 import ShareTopBar from '../components/share/ShareTopBar.tsx'
 import { slashDate } from '../lib/dateText.ts'
 import { formatDate } from '../lib/format.ts'
 import { signedDueNote } from '../lib/settlementPaid.ts'
-import { longestWarranty } from '../lib/warranty.ts'
 import { useProgressExtra } from '../lib/useProgressExtra.ts'
+import { useSectionHash } from '../lib/useSectionHash.ts'
 import { useStudioLook } from '../lib/useStudioLook.ts'
 import { shareApi } from '../api/share.ts'
 
@@ -22,31 +24,9 @@ function Warranty({ progress, token, studioPhone }: { progress: Progress; token:
   if (!warranty) {
     return <p className="muted">本案沒有保固資料。</p>
   }
-  const lines = [...warranty.items, { ...warranty, trade: '其他工程', note: '' }]
-  const overall = warranty.items.length > 0 ? longestWarranty(lines) : warranty
   return (
     <>
-      <p>
-        起算日 {slashDate(warranty.startsOn)}・保固到期日 {slashDate(overall.endsOn)}
-        {warranty.items.length > 0 && '（最長的一項）'}
-      </p>
-      {warranty.items.length > 0 ? (
-        <ul className="group">
-          {lines.map((line) => (
-            <li key={line.trade} className="group__item">
-              <span className="group__title">
-                {line.trade} {line.months} 個月
-              </span>
-              <span className="muted">
-                到期日 {slashDate(line.endsOn)}
-                {line.note && `・${line.note}`}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted">保固期 {warranty.months} 個月。</p>
-      )}
+      <WarrantyTape warranty={warranty} />
       <p className="hint">保固範圍與條件以合約為準。</p>
       <p>
         保固期間有狀況，請開啟{' '}
@@ -57,23 +37,6 @@ function Warranty({ progress, token, studioPhone }: { progress: Progress; token:
         拍照報修{studioPhone && `，或電話聯絡 ${studioPhone}`}。
       </p>
     </>
-  )
-}
-
-function CareNotes({ guides }: { guides: NonNullable<Progress['careGuides']> }) {
-  return (
-    <div className="stack">
-      {guides.map((guide) => (
-        <div key={guide.trade}>
-          <strong>{guide.trade}</strong>
-          <ul className="closing-pack__tips">
-            {guide.tips.map((tip, index) => (
-              <li key={`${index}:${tip}`}>{tip}</li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
   )
 }
 
@@ -173,6 +136,7 @@ function ClosingPackPage() {
   const { loaded, failure, retry } = useProgressExtra(token, shareApi.getShareClosing, '這個連結沒有結案資料')
 
   useStudioLook(loaded?.view.color)
+  useSectionHash(loaded !== null)
 
   if (!loaded) {
     return <ShareLoading token={token} title="還沒有結案資料" failure={failure} onRetry={retry} />
@@ -202,7 +166,7 @@ function ClosingPackPage() {
       {careGuides.length > 0 && (
         <section className="stack closing-pack__section" aria-labelledby="closing-care">
           <h2 id="closing-care">保養須知</h2>
-          <CareNotes guides={careGuides} />
+          <CareGuides guides={careGuides} />
         </section>
       )}
       {closing.handover && (

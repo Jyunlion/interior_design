@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { CrewCaseRecord, CrewJobRecord, CrewRecord } from '../../api/types.ts'
-import { caseLine, jobLine, recordLines } from '../../lib/crewRecord.ts'
+import { caseLine, jobDots, jobLine, recordTotal } from '../../lib/crewRecord.ts'
 import MoreRows from '../MoreRows.tsx'
+import CrewDots from './CrewDots.tsx'
 import CrewMemoForm from './CrewMemoForm.tsx'
 import '../../styles/crew-record.css'
 import { schedulePath } from '../../lib/casePlaces.ts'
@@ -67,23 +68,26 @@ function CaseRecord({ done, name, today, onChanged }: { done: CrewCaseRecord; na
 
 function CrewRecordPanel({ name, record, today, onChanged }: Props) {
   const [all, setAll] = useState(false)
+  const [picked, setPicked] = useState<number | null>(null)
   if (record.cases.length === 0) {
     return null
   }
+  const dots = jobDots(record)
+  const chosen = dots.find(({ job }) => job.id === picked)?.done
+  const shown = chosen ? [chosen] : all ? record.cases : record.cases.slice(0, shownCases)
   return (
     <section className="crew-part" aria-label="合作紀錄">
       <h3 className="section-title">合作紀錄</h3>
       <div className="group">
         <div className="crew-record__sum">
-          {recordLines(record).map((line) => (
-            <p key={line}>{line}</p>
-          ))}
+          <p>{recordTotal(record)}</p>
+          <CrewDots dots={dots} picked={picked} today={today} onPick={(id) => setPicked(id === picked ? null : id)} />
         </div>
         <ul className="crew-record__cases">
-          {(all ? record.cases : record.cases.slice(0, shownCases)).map((done) => (
+          {shown.map((done) => (
             <CaseRecord key={done.caseId} done={done} name={name} today={today} onChanged={onChanged} />
           ))}
-          <MoreRows hidden={Math.max(0, record.cases.length - shownCases)} open={all} onToggle={() => setAll(!all)} unit="案" />
+          {!chosen && <MoreRows hidden={Math.max(0, record.cases.length - shownCases)} open={all} onToggle={() => setAll(!all)} unit="案" />}
         </ul>
       </div>
     </section>

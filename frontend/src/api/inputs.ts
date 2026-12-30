@@ -24,7 +24,7 @@ export const constructionContractInput = (input: ConstructionContractInput) => c
 export const inspirationFromPhotoInput = only<InspirationFromPhotoInput>({ room: true })
 export const planPinInput = only<PlanPinInput>({ kind: true, itemId: true, note: true, x: true, y: true })
 export const planPinChangeInput = only<PlanPinChangeInput>({ note: true, x: true, y: true })
-const crewShiftFields = only<CrewShiftInput>({ startsOn: true, endsOn: true, picked: true, version: true, finishOn: true, finishReason: true, reason: true, visit: true, changeOrderId: true })
+const crewShiftFields = only<CrewShiftInput>({ startsOn: true, endsOn: true, picked: true, version: true, finishOn: true, finishReason: true, reason: true, visit: true, changeOrderIds: true })
 export const crewShiftInput = (input: CrewShiftInput) => crewShiftFields({ ...input, visit: input.visit && crewAssignmentInput(input.visit) })
 export const crewShiftUndoInput = only<CrewShiftUndoInput>({ key: true })
 export const shiftNoticeInput = only<ShiftNoticeInput>({ key: true, sent: true, done: true })
