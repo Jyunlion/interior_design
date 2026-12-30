@@ -141,11 +141,20 @@ describe('InspirationsPage', () => {
     expect(screen.getByText('1 張')).toBeInTheDocument()
   })
 
-  it('asks for photos before saving', async () => {
+  it('starts with the photo tiles only, and asks for a photo again when the only one is removed', async () => {
     serve()
     open('/catalog/inspiration/new')
+    const start = screen.getByRole('group', { name: '先放照片' })
+    expect(within(start).getByLabelText('拍照')).toHaveAttribute('capture', 'environment')
+    expect(screen.queryByRole('group', { name: '空間' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /圖庫/ })).not.toBeInTheDocument()
+    fireEvent.change(within(start).getByLabelText('從相簿選'), { target: { files: [new File(['a'], 'a.jpg', { type: 'image/jpeg' })] } })
+    expect(await screen.findByRole('group', { name: '空間' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '先放照片' })).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: '移除照片 1' }))
     fireEvent.click(screen.getByRole('button', { name: '存到圖庫' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('請先選照片')
+    expect(screen.getByRole('group', { name: '先放照片' })).toBeInTheDocument()
   })
 })
 

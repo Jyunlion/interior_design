@@ -36,7 +36,7 @@ type Props = {
   tiles?: ReactNode
   gridClass?: string
   camera?: boolean
-  firstTile?: ReactNode
+  startTiles?: (onFiles: (files: File[]) => void) => ReactNode
 }
 
 const noPhotos: number[] = []
@@ -98,7 +98,7 @@ function PhotoUploader({
   tiles,
   gridClass = 'photo-grid',
   camera = false,
-  firstTile,
+  startTiles,
 }: Props) {
   const { carry } = useContext(DimensionsContext)
   const send = upload ?? ((file: File) => photosApi.uploadPhoto(caseId ?? 0, file))
@@ -162,7 +162,7 @@ function PhotoUploader({
   const addChosen = useEffectEvent(() => {
     const chosen = takeChosen?.() ?? []
     if (chosen.length > 0) {
-      void enqueue(chosen)
+      void add(chosen)
     }
   })
 
@@ -282,13 +282,17 @@ function PhotoUploader({
     }
   }
 
-  async function handleFiles(event: ChangeEvent<HTMLInputElement>) {
+  function handleFiles(event: ChangeEvent<HTMLInputElement>) {
     const chosen = Array.from(event.target.files ?? [])
     event.target.value = ''
     if (chosen.length > 0) {
-      forgetRemoved()
-      await add(chosen)
+      choose(chosen)
     }
+  }
+
+  function choose(chosen: File[]) {
+    forgetRemoved()
+    void add(chosen)
   }
 
   function add(chosen: File[]) {
@@ -349,7 +353,7 @@ function PhotoUploader({
       forgetRemoved()
     },
   }
-  const tile = photoIds.length + waiting === 0 && firstTile
+  const starting = startTiles !== undefined && photoIds.length + waiting === 0
   const failed = pending.filter((item) => item.status === 'failed').length
   const busy = pending.length - failed
   const allKept = pending.every((item) => item.kept)
@@ -393,7 +397,8 @@ function PhotoUploader({
         ))}
       </div>
       <UndoNotice removal={removal} />
-      {!disabled && !full && (
+      {!disabled && starting && startTiles(choose)}
+      {!disabled && !full && !starting && (
         <div className={camera ? 'photo-sources' : 'stack'}>
           {camera && (
             <label className="button button--secondary photo-sources__camera">
@@ -401,8 +406,8 @@ function PhotoUploader({
               <input className="visually-hidden" type="file" accept="image/*" capture="environment" onChange={handleFiles} />
             </label>
           )}
-          <label className={tile ? 'picture-tile picture-tile--camera' : 'button button--secondary'}>
-            {tile || addLabel}
+          <label className="button button--secondary">
+            {addLabel}
             <input className="visually-hidden" type="file" accept="image/*" multiple aria-label={inputLabel} onChange={handleFiles} />
           </label>
         </div>

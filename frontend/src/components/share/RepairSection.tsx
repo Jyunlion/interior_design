@@ -85,7 +85,7 @@ function RepairForm({ token, rooms, onUpdated, onCancel }: { token: string; room
         photoIds={photoIds}
         onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
         full={photoIds.length >= maxPhotos}
-        firstTile={<CameraTile />}
+        startTiles={(onFiles) => <CameraTile onFiles={onFiles} />}
         addLabel={`再加照片（最多 ${maxPhotos} 張）`}
         waitingAction="送出"
         alt="報修照片"

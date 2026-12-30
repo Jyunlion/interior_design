@@ -47,6 +47,12 @@
   font-size: 1.25rem;
 }
 
+.picture-tile--camera + .picture-tile:last-child {
+  flex-direction: row;
+  grid-column: 1 / -1;
+  min-height: 64px;
+}
+
 .picture-tile--camera > svg {
   width: 48px;
   height: 48px;

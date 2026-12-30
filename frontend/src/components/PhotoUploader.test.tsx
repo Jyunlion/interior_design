@@ -91,6 +91,19 @@ describe('PhotoUploader', () => {
     vi.restoreAllMocks()
   })
 
+  it('counts photos handed over from another page as waiting until they are sent', async () => {
+    const uploads = heldUploads()
+    const onPending = vi.fn()
+    const handed = [new File(['x'], 'b.jpg', { type: 'image/jpeg' })]
+    render(<PhotoUploader upload={uploads.upload} takeChosen={() => handed.splice(0)} onPendingChange={onPending} />)
+    await flush()
+    expect(uploads.waiting()).toBe(1)
+    expect(onPending).toHaveBeenLastCalledWith(1)
+    uploads.release('b.jpg')
+    await flush()
+    expect(onPending).toHaveBeenLastCalledWith(0)
+  })
+
   it('retries a dropped upload with backoff and keeps the photo', async () => {
     const fetchMock = vi
       .fn()

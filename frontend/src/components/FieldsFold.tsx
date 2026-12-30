@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import '../styles/case-form.css'
 
-type Props = { title: string; summary: string; matters: boolean; mustShow?: boolean; children: ReactNode }
+type Props = { title: ReactNode; summary: string; matters: boolean; mustShow?: boolean; children: ReactNode }
 
 function FieldsFold({ title, summary, matters, mustShow = false, children }: Props) {
   const [choice, setChoice] = useState<boolean | null>(null)
