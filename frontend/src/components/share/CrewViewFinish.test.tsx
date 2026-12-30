@@ -153,7 +153,10 @@ describe('CrewView finish and claim', () => {
 
   it('tells what the date was until the crew confirms the new one', () => {
     const { rerender } = render(<CrewView token="abc" crew={{ ...base, confirmedAt: null, startsOn: '2026-12-22', endsOn: '2026-12-22', dateChange: { startsOn: '2026-12-28', endsOn: '2026-12-28' } }} address="" onUpdated={vi.fn()} />)
-    expect(screen.getByText('日期改了：原本 12/28，改成 12/22，請重新確認')).toBeInTheDocument()
+    const hero = screen.getByRole('region', { name: '進場資訊' })
+    expect(hero.querySelector('del')).toHaveTextContent('原本 12/28')
+    expect(hero.querySelector('ins')).toHaveTextContent('改成 12/22（二）')
+    expect(within(hero).getByText('請重新確認')).toBeInTheDocument()
     rerender(<CrewView token="abc" crew={{ ...base, startsOn: '2026-12-22', endsOn: '2026-12-22' }} address="" onUpdated={vi.fn()} />)
     expect(screen.queryByText(/日期改了/)).toBeNull()
   })

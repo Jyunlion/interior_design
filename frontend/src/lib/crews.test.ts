@@ -6,8 +6,6 @@ import {
   conflictNotice,
   contactForPayee,
   contactFromAssignment,
-  contactPatch,
-  contactsByTrade,
   importNotice,
   parseAliases,
   crewAutofill,
@@ -98,15 +96,6 @@ describe('crews', () => {
       expect(parseTrades('  ')).toEqual([])
     })
 
-    it('groups contacts by trade with untagged ones last', () => {
-      expect(contactsByTrade([lin, ming, chen]).map((group) => [group.trade, group.contacts.map((c) => c.name)])).toEqual([
-        ['水電', ['阿明']],
-        ['冷氣', ['阿明']],
-        ['泥作', ['陳師傅']],
-        ['未分類', ['小林']],
-      ])
-    })
-
     it('searches name, trade and phone digits', () => {
       expect(matchesContact(ming, '冷')).toBe(true)
       expect(matchesContact(ming, '345678')).toBe(true)
@@ -117,12 +106,6 @@ describe('crews', () => {
     it('lists directory crews before past ones and drops duplicates', () => {
       const merged = mergeCrews(directoryCrews([ming, lin]), crews)
       expect(merged.map((crew) => `${crew.name}/${crew.trade}`)).toEqual(['阿明/水電', '阿明/冷氣', '小林/', '陳師傅/泥作'])
-    })
-
-    it('fills the picked trade, name and phone', () => {
-      expect(contactPatch(blank, ming, '冷氣')).toEqual({ crewName: '阿明', crewPhone: '0912-345-678', trade: '冷氣' })
-      expect(contactPatch({ ...blank, trade: '拆除', crewPhone: '02' }, lin, '未分類')).toEqual({ crewName: '小林', crewPhone: '' })
-      expect(contactPatch(blank, chen, '')).toEqual({ crewName: '陳師傅', crewPhone: '', trade: '泥作' })
     })
 
     it('labels past work', () => {

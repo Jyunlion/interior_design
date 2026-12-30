@@ -1,6 +1,6 @@
-import CameraTile from '../CameraTile.tsx'
 import PhotoUploader, { type PhotoIdsChange } from '../PhotoUploader.tsx'
 import SeenBy from '../SeenBy.tsx'
+import PictureTiles from '../selections/PictureTiles.tsx'
 
 type Props = {
   caseId: number
@@ -16,7 +16,7 @@ function ChangePhotos(props: Props) {
       <span className="row">
         現場照片 <SeenBy who="client" />
       </span>
-      <PhotoUploader camera firstTile={<CameraTile label="拍照" />} albumTile={<CameraTile label="從相簿選" shape="album" />} {...props} />
+      <PhotoUploader camera startTiles={(onFiles) => <PictureTiles sideBySide onFiles={onFiles} />} {...props} />
     </section>
   )
 }

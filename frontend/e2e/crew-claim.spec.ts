@@ -1,6 +1,11 @@
 import { expect, test } from './fixtures.ts'
+<<<<<<< HEAD
 import { homeTask, logIn, openCrewForm, openHome } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
+=======
+import { homeTask, logIn, openCrewForm, openHome, openPayAndNotes, typeTradeAndCrew } from './designer.ts'
+import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
+>>>>>>> origin/develop
 
 const receipt = {
   name: 'claim-receipt.png',
@@ -21,8 +26,8 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
     await openCrewForm(page)
-    await page.getByLabel('工種', { exact: true }).fill('水電')
-    await page.getByLabel('師傅', { exact: true }).fill(crewName)
+    await typeTradeAndCrew(page, '水電', crewName)
+    await openPayAndNotes(page)
     await page.getByLabel('議定工錢（選填，NT$）').fill('120000')
     await page.getByRole('button', { name: '加入排程' }).click()
     await expect(assignment).toBeVisible()

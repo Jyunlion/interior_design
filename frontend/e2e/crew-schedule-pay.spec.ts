@@ -1,8 +1,9 @@
+import { accessibilityChecker } from './accessibility.ts'
 import { expect, test } from './fixtures.ts'
-import { logIn } from './designer.ts'
-import { apiCall, expectLinkText, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
+import { logIn, openCrewForm } from './designer.ts'
+import { apiCall, expectLinkText, failedApiCalls, monthDay, openClient, seedConfirmedQuote, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
-const items = [{ trade: '拆除', name: '室內拆除', unit: '式', quantity: 1, unitPrice: 30000 }]
+const demolition = { trade: '拆除', name: '室內拆除', unit: '式', quantity: 1, unitPrice: 30000 }
 
 function assignmentInput(trade: string, crewName: string, pay: { agreedPay: number | null; dayRate: number | null }) {
   return { trade, crewName, crewPhone: '', startsOn: taipeiToday(), endsOn: taipeiDaysFromToday(3), note: '', sundayWork: true, ...pay }
@@ -12,11 +13,14 @@ test('day-rate crew reports today from my-schedule and the designer pays the lab
   const suffix = uniqueSuffix()
   const caseName = `E2E 周宅點工行程 ${suffix}`
   const crewName = `阿川${suffix}`
+  const nextTrade = `弱電${suffix}`
+  const nextCrew = `阿弱${suffix}`
   const designerFailures = failedApiCalls(page)
   await logIn(page)
-  const caseId = await seedConfirmedQuote(page, caseName, items, '台北市大安區和平東路 80 號')
+  const caseId = await seedConfirmedQuote(page, caseName, [demolition, { ...demolition, trade: nextTrade, name: '網路配線' }], '台北市大安區和平東路 80 號')
   await apiCall(page, 'POST', `/cases/${caseId}/schedule`, assignmentInput('拆除', crewName, { agreedPay: null, dayRate: 2800 }))
   const contact = await apiCall<{ id: number }>(page, 'POST', '/crew-contacts', { name: crewName, trades: ['拆除'], phone: '', lineId: '', note: '', aliases: [] })
+  await apiCall(page, 'POST', '/crew-contacts', { name: nextCrew, trades: [nextTrade], phone: '0912-345-678', lineId: '', note: '', aliases: [] })
   const { token } = await apiCall<{ token: string }>(page, 'POST', `/crew-contacts/${contact.id}/schedule-link`)
   const assignment = page.getByRole('listitem').filter({ hasText: `拆除・${crewName}` })
 
@@ -38,6 +42,23 @@ test('day-rate crew reports today from my-schedule and the designer pays the lab
   await test.step('designer sees worker-days and amount payable update', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(assignment.getByText(/出工 1 天・共 2 工・應付 NT\$ 5,600/)).toBeVisible()
+  })
+
+  await test.step('the next trade of the quote is scheduled by tapping: trade, crew, first and last day', async () => {
+    await openCrewForm(page)
+    const form = page.getByRole('group', { name: '排工班', exact: true })
+    await form.getByRole('button', { name: nextTrade }).click()
+    await form.getByRole('button', { name: new RegExp(`^${nextCrew}`) }).click()
+    await expect(form.getByRole('group', { name: `師傅：${nextCrew}` })).toContainText('0912-345-678')
+    const tomorrow = monthDay(taipeiDaysFromToday(1))
+    await expect(form.getByRole('button', { name: new RegExp(`^${tomorrow}（.*拆除在場`) })).toBeVisible()
+    await accessibilityChecker(page).check('排工班')
+    await form.getByRole('button', { name: new RegExp(`^${monthDay(taipeiDaysFromToday(8))}（`) }).click()
+    await form.getByRole('button', { name: new RegExp(`^${monthDay(taipeiDaysFromToday(10))}（`) }).click()
+    await form.getByRole('button', { name: '加入排程' }).click()
+    await expect(page.getByRole('listitem').filter({ hasText: `${nextTrade}・${nextCrew}` })).toBeVisible()
+    const saved: { trade: string; crewPhone: string; startsOn: string; endsOn: string }[] = await (await page.request.get(`/api/cases/${caseId}/schedule`)).json()
+    expect(saved.find((visit) => visit.trade === nextTrade)).toMatchObject({ crewPhone: '0912-345-678', startsOn: taipeiDaysFromToday(8), endsOn: taipeiDaysFromToday(10) })
   })
 
   await test.step('designer records the labor pay and sees it as an expense', async () => {
@@ -62,7 +83,7 @@ test('lump-sum crew pay is prefilled with the agreed amount minus what the crew 
   const crewName = `阿山${suffix}`
   const designerFailures = failedApiCalls(page)
   await logIn(page)
-  const caseId = await seedConfirmedQuote(page, caseName, items, '台北市士林區中山北路六段 12 號')
+  const caseId = await seedConfirmedQuote(page, caseName, [demolition], '台北市士林區中山北路六段 12 號')
   const created = await apiCall<{ id: number }>(page, 'POST', `/cases/${caseId}/schedule`, assignmentInput('拆除', crewName, { agreedPay: 65000, dayRate: null }))
   const { token } = await apiCall<{ token: string }>(page, 'POST', `/schedule/${created.id}/link`)
   await apiCall(page, 'POST', `/share/${encodeURIComponent(token)}/crew-claims`, { name: crewName, amount: 20000, description: '拆除第一期', photoIds: [], resubmittedFrom: null })

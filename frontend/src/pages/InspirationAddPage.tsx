@@ -8,6 +8,7 @@ import InspirationNoteFields from '../components/InspirationNoteFields.tsx'
 import InspirationTagFields from '../components/InspirationTagFields.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import PhotoUploader from '../components/PhotoUploader.tsx'
+import PictureTiles from '../components/selections/PictureTiles.tsx'
 import RestoredDraftNotice from '../components/RestoredDraftNotice.tsx'
 import { formatShortDateTime } from '../lib/format.ts'
 import { addedText, clearLocalInspirations, emptyInspirationBatch, loadLocalInspirations, maxInspirationBatch, saveLocalInspirations, takeChosenPhotos } from '../lib/inspirationBatch.ts'
@@ -24,11 +25,19 @@ function InspirationAddPage() {
   })
   const [round, setRound] = useState(0)
   const [pending, setPending] = useState(0)
+  const [started, setStarted] = useState(restored !== null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const count = batch.photoIds.length
 
   useEffect(() => saveLocalInspirations(batch), [batch])
+
+  function countPending(uploads: number) {
+    setPending(uploads)
+    if (uploads > 0) {
+      setStarted(true)
+    }
+  }
 
   function set(change: Partial<InspirationBatchInput>) {
     setBatch((current) => ({ ...current, ...change }))
@@ -66,6 +75,7 @@ function InspirationAddPage() {
 
   function startOver() {
     setBatch(emptyInspirationBatch)
+    setStarted(false)
     setRestored(null)
     setRound((current) => current + 1)
   }
@@ -80,21 +90,30 @@ function InspirationAddPage() {
           upload={inspirationsApi.uploadPhoto}
           srcFor={inspirationPhotoUrl}
           photoIds={batch.photoIds}
-          onChange={(change) => setBatch((current) => ({ ...current, photoIds: change(current.photoIds) }))}
-          onPendingChange={setPending}
-          addLabel={count + pending > 0 ? '再選幾張' : '選照片（可一次選多張）'}
+          onChange={(change) => {
+            setStarted(true)
+            setBatch((current) => ({ ...current, photoIds: change(current.photoIds) }))
+          }}
+          onPendingChange={countPending}
+          startTiles={(onFiles) => <PictureTiles onFiles={onFiles} />}
+          camera
+          addLabel="從相簿選"
           alt="要加的照片"
           persistKey="inspirations"
           takeChosen={takeChosenPhotos}
           waitingAction="存到圖庫"
         />
-        <InspirationTagFields tags={batch} onChange={set} />
-        <InspirationNoteFields notes={batch} onChange={set} />
-        <ActionBar notice={<ErrorText message={error} reveal />}>
-          <button type="submit" className="button button--primary" disabled={busy || pending > 0}>
-            {pending > 0 ? `還有 ${pending} 張在上傳` : count > 0 ? `存 ${count} 張到圖庫` : '存到圖庫'}
-          </button>
-        </ActionBar>
+        {started && (
+          <>
+            <InspirationTagFields tags={batch} onChange={set} />
+            <InspirationNoteFields notes={batch} onChange={set} />
+            <ActionBar notice={<ErrorText message={error} reveal />}>
+              <button type="submit" className="button button--primary" disabled={busy || pending > 0}>
+                {pending > 0 ? `還有 ${pending} 張在上傳` : count > 0 ? `存 ${count} 張到圖庫` : '存到圖庫'}
+              </button>
+            </ActionBar>
+          </>
+        )}
       </form>
     </main>
   )

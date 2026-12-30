@@ -24,9 +24,10 @@ test('a finished visit stays on my schedule while the crew still has something t
     await expect(crew.getByRole('button', { name: '可以進場，確認' })).toBeVisible()
     await apiCall(page, 'PUT', `/schedule/${assignmentId}`, { ...visit, standards: ['層板倒角', '五金用緩衝'] })
     await crew.goto(`/s/${agenda.token}`)
-    await expect(crew.getByText('設計師改了施工要求，請打開進場連結看')).toBeVisible()
+    await expect(crew.getByText('設計師改了施工要求')).toBeVisible()
     await crew.getByRole('button', { name: '確認會到' }).click()
-    await expect(crew.getByText('已確認進場')).toBeVisible()
+    await expect(crew.getByRole('button', { name: '確認會到' })).toHaveCount(0)
+    await expect(crew.getByText('進行中', { exact: true })).toBeVisible()
   })
 
   await test.step('reporting done brings the result into view, and the visit is folded away', async () => {

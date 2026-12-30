@@ -1,5 +1,5 @@
 import type { Material, MaterialInput, MaterialOrderInput, SelectionInput } from '../api/types.ts'
-import { formatMoney } from './format.ts'
+import { formatMoney, parseMoney } from './format.ts'
 import { sameNameFirst } from './sameNameFirst.ts'
 import { selectionOrderItem } from './materialOrders.ts'
 import { sameTrade, tradeKey } from './tradeKey.ts'
@@ -40,6 +40,11 @@ export function materialPrice({ price, unit }: Pick<Material, 'price' | 'unit'>)
 
 export function materialVendorLine(material: Pick<Material, 'vendor' | 'price' | 'unit'> & { leadDays?: number }): string {
   return [material.vendor, materialPrice(material), material.leadDays ? `交期 ${material.leadDays} 天` : ''].filter(Boolean).join('・')
+}
+
+export function vendorSummary({ vendor, vendorContact, price, unit, leadDays = '', note }: MaterialForm): string {
+  const priced = materialPrice({ price: parseMoney(price) ?? 0, unit }) || price.trim()
+  return [vendor.trim() || vendorContact.trim(), priced, leadDays.trim() && `交期 ${leadDays.trim()} 天`, note.trim() && '有備註'].filter(Boolean).join('・')
 }
 
 export type TradeFilter = { trade: string; count: number }

@@ -121,6 +121,32 @@ func TestStandInListsTheSameTradeWithoutVisitsFirst(t *testing.T) {
 	}
 }
 
+func TestAskedCrewSeesOnlyTheDaysAlreadyBooked(t *testing.T) {
+	t.Parallel()
+	f := newStandInFixture(t)
+	other := f.tc.newCase("林宅")
+	f.tc.newVisit(other, store.CrewAssignmentInput{Trade: "水電", CrewName: f.first.Name, StartsOn: "2026-12-10", EndsOn: "2026-12-14", AgreedPay: agreedPay(18000)})
+	f.tc.newVisit(other, store.CrewAssignmentInput{Trade: "水電", CrewName: f.first.Name, StartsOn: "2027-03-01"})
+	calledOff := f.tc.newVisit(other, store.CrewAssignmentInput{Trade: "水電", CrewName: f.first.Name, StartsOn: "2026-12-16"})
+	f.tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/leftover-visits/call-off", other), map[string]any{"visitIds": []int64{calledOff}}, http.StatusOK, nil)
+	f.tc.newVisit(other, store.CrewAssignmentInput{Trade: "水電", CrewName: f.second.Name, StartsOn: "2026-12-17"})
+	asks := f.ask(f.first, f.second)
+
+	raw := f.tc.anonymous().rawGet("/api/share/" + asks[0].ShareToken)
+	if strings.Contains(raw, "林宅") || strings.Contains(raw, "18000") {
+		t.Fatalf("the other case leaks into the question: %s", raw)
+	}
+	booked := func(ask store.VisitAsk) []string {
+		return f.tc.anonymous().shareView(ask.ShareToken).CrewAsk.BookedDays
+	}
+	if got, want := booked(asks[0]), []string{"2026-12-10", "2026-12-11", "2026-12-12", "2026-12-14"}; !slices.Equal(got, want) {
+		t.Fatalf("booked days = %v, want %v", got, want)
+	}
+	if got, want := booked(asks[1]), []string{"2026-12-17"}; !slices.Equal(got, want) {
+		t.Fatalf("booked days of the other crew = %v, want %v", got, want)
+	}
+}
+
 func TestAskedCrewIsOfferedOnlyDaysTheCaseCanWork(t *testing.T) {
 	t.Parallel()
 	f := newStandInFixture(t)

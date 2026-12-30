@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openHome } from './designer.ts'
+import { logIn, openHome, openPayAndNotes, typeCrew } from './designer.ts'
 import { apiCall, expectNoSidewaysScroll, failedApiCalls, linkText, openClient, sendToLine, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('a crew who takes over never sees the dates or pay of the previous crew, and deleting the visit asks first', async ({ page, browser }) => {
@@ -25,7 +25,9 @@ test('a crew who takes over never sees the dates or pay of the previous crew, an
     await row.getByRole('button', { name: /^更多/ }).click()
     await row.getByRole('menuitem', { name: '改期、編輯' }).click()
     const form = page.locator('form').filter({ has: page.getByRole('button', { name: '儲存' }) })
-    await form.getByLabel('師傅', { exact: true }).fill(second)
+    await form.getByRole('button', { name: '換師傅' }).click()
+    await typeCrew(form, second)
+    await openPayAndNotes(form)
     await expect(form.getByRole('group', { name: '換師傅' })).toContainText(`換掉${first}：他手上的連結會停用`)
     await expect(form.getByLabel('師傅電話（選填）')).toHaveValue('')
     await expect(form.getByLabel('議定工錢（選填，NT$）')).toHaveValue('')

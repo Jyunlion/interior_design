@@ -5,8 +5,10 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { crewGreeting } from '../../lib/greeting.ts'
 import { revealMessage } from '../../lib/reveal.ts'
 import { quickDays } from '../../lib/quickDays.ts'
+import { askedLanes, askedTapeFrom, clashDays, spokenDays } from '../../lib/visitTape.ts'
 import ErrorText from '../ErrorText.tsx'
 import DayRangeText from './DayRangeText.tsx'
+import VisitTape from './VisitTape.tsx'
 import QuickDays from './QuickDays.tsx'
 import '../../styles/crew-ask-share.css'
 import { errorMessage } from '../../api/request.ts'
@@ -51,6 +53,8 @@ function CrewAskView({ token, sheet, onUpdated }: Props) {
   const status = useRef<HTMLDivElement>(null)
   const open = sheet.state === 'open'
   const today = todayInTaipei()
+  const tapeFrom = askedTapeFrom(sheet.startsOn, today)
+  const clashes = clashDays(sheet, sheet.bookedDays ?? [])
 
   async function send(answer: VisitAnswer) {
     if (answer === 'other_dates' && !startsOn) {
@@ -88,7 +92,9 @@ function CrewAskView({ token, sheet, onUpdated }: Props) {
         </p>
         <p className="crew-ask__days"><DayRangeText startsOn={sheet.startsOn} endsOn={sheet.endsOn} /></p>
         {sheet.location && <p>{sheet.location}</p>}
+        {clashes.length > 0 && <p className="crew-ask__clash">{spokenDays(clashes)}您已經排了別的案子</p>}
       </section>
+      {open && <VisitTape label="這次和您已經排的日子" from={tapeFrom} today={today} lanes={askedLanes(sheet, sheet.bookedDays ?? [], tapeFrom)} />}
       <div ref={status} role="status">
         {sheet.state !== 'open' ? (
           <p className={`notice${sheet.state === 'chosen' ? ' notice--done' : ''}`}>{closedText[sheet.state]}</p>
