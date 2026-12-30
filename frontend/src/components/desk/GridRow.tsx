@@ -46,6 +46,7 @@ function GridRow({ item, id, position, first, last, fields, catalog, units, room
   const detail = listDetailOf(item)
   const usual = usualPriceOf(item)
   const notesId = `${id}-notes`
+  const costIssues = [alerted === 'unitCost' && alertText, ...issues.filter(({ field }) => field === 'unitCost').map(({ text }) => text)]
   const messages = [...new Set([alertText, ...issues.map(({ text }) => text)].filter(Boolean))]
   const toDiscount = isNegative(item, 'unitPrice') || isNegative(item, 'quantity') ? onDiscount : undefined
   const actions: ItemAction[] = [
@@ -112,7 +113,7 @@ function GridRow({ item, id, position, first, last, fields, catalog, units, room
 
   function cellState(field: GridField): string | undefined {
     const missing = (field === 'unitPrice' && isUnpriced(item)) || (field === 'quantity' && (lacksQuantity(item) || flagged))
-    return missing ? 'items-grid__cell--missing' : undefined
+    return missing ? 'items-grid__cell--missing' : field === 'unitCost' ? 'no-print' : undefined
   }
 
   const inputs = fields.map((field) => (
@@ -124,9 +125,9 @@ function GridRow({ item, id, position, first, last, fields, catalog, units, room
           {flagged && <span className="badge badge--warning">請檢查數量</span>}
           {quantityFrom && <span className="items-grid__detail">數量是{quantityFrom === '整案坪數' ? quantityFrom : `${quantityFrom}算的`}</span>}
           {detail && <span className="items-grid__detail">{listDetailText(detail)}</span>}
-          {usual > 0 && <span className="items-grid__detail">只降給這位客人，平常 {formatMoney(usual)}</span>}
+          {usual > 0 && <span className="items-grid__detail no-print">只降給這位客人，平常 {formatMoney(usual)}</span>}
           {messages.map((text) => (
-            <span key={text} className={text === alertText ? 'items-grid__issue items-grid__issue--shown' : 'items-grid__issue'}>
+            <span key={text} className={['items-grid__issue', text === alertText && 'items-grid__issue--shown', costIssues.includes(text) && 'no-print'].filter(Boolean).join(' ')}>
               {toDiscount ? text.replace(`，${discountHint}`, '') : text}
             </span>
           ))}

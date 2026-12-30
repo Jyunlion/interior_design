@@ -5,6 +5,7 @@ import type { InstallmentReconciliation, Quote } from '../api/types.ts'
 import { quoteBasis } from '../lib/localDrafts.ts'
 import { serveEmptyLists } from '../test/emptyLists.ts'
 import QuotePage from './QuotePage.tsx'
+import { printedText } from '../test/printed.ts'
 
 const quote: Quote = {
   id: 4,
@@ -45,6 +46,21 @@ function renderPage(state?: unknown) {
     </MemoryRouter>,
   )
 }
+
+describe('QuotePage on paper', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it.each(['draft', 'sent', 'confirmed'] as const)('leaves cost and margin off a printed %s quote', async (status) => {
+    stubServer({ ...quote, status, shareToken: status === 'draft' ? '' : 'tok', items: [{ ...quote.items[0], unitCost: 2100 }] })
+    renderPage()
+    expect(await screen.findByRole('region', { name: '報價毛利' })).toHaveTextContent('報價成本NT$ 21,000')
+    await waitFor(() => expect(printedText()).toContain('天花板'))
+    expect(printedText()).not.toMatch(/成本|毛利|21,000|9,000/)
+  })
+})
 
 describe('QuotePage unsaved edits', () => {
   afterEach(() => {

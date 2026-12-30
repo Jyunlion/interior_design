@@ -12,7 +12,7 @@ function TrialCost({ name, item, change, invalid, onChange }: Props) {
   const asking = moved && original > 0 && !change.cost
   const unknown = change.cost === 'unknown' || (original === 0 && !change.cost)
   return (
-    <div className="trial-cost" role="group" aria-label={`${name}的成本`}>
+    <div className="trial-cost no-print" role="group" aria-label={`${name}的成本`}>
       <MoneyField
         label={`${asking ? '單價改了，成本單價呢？' : '成本單價'}（${original > 0 ? `原本 ${formatAmount(original)}` : '原本沒填'}）`}
         value={changedCost(item, change)}

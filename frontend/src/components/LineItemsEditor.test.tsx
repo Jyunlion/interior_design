@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { blankItem, type DraftItem } from '../lib/items.ts'
 import { useRef } from 'react'
 import LineItemsEditor, { type LineItemsEditorHandle } from './LineItemsEditor.tsx'
+import { printedText } from '../test/printed.ts'
 
 function Harness({ initial = [blankItem('木作')] }: { initial?: DraftItem[] }) {
   const [items, setItems] = useState<DraftItem[]>(initial)
@@ -230,6 +231,31 @@ describe('LineItemsEditor', () => {
     expect(screen.getByRole('button', { name: /天花板/ })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.queryByRole('button', { name: '下一項' })).toBeNull()
     openAddSheet()
+  })
+
+  it('lands 下一項 on the first field that is still empty, without marking it wrong', () => {
+    const named = (name: string, filled: Partial<DraftItem>): DraftItem => ({ ...blankItem('木作'), name, unitPrice: '1000', ...filled })
+    render(<Harness initial={[named('天花板', {}), named('衣櫃', { unitPrice: '' }), named('層板', { quantity: '', unitPrice: '' }), named('踢腳板', {})]} />)
+    fireEvent.click(screen.getByRole('button', { name: /天花板/ }))
+    const next = () => fireEvent.click(screen.getByRole('button', { name: '下一項' }))
+    next()
+    expect(screen.getByLabelText('單價（元）')).toHaveFocus()
+    expect(document.querySelector('[aria-invalid]')).toBeNull()
+    next()
+    expect(screen.getByLabelText('數量')).toHaveFocus()
+    expect(document.querySelector('[aria-invalid]')).toBeNull()
+    next()
+    expect(screen.getByRole('button', { name: /踢腳板/ })).toHaveFocus()
+  })
+
+  it('keeps cost and margin off the printed list', () => {
+    render(<Harness initial={[{ ...blankItem('木作'), name: '天花板', unitPrice: '1000', unitCost: '712', brandModel: '矽酸鈣板' }]} />)
+    fireEvent.click(screen.getByRole('button', { name: /天花板/ }))
+    expect(screen.getByRole('button', { name: /^更多/ })).toHaveTextContent('成本 NT$ 712')
+    expect(printedText()).toContain('規格：矽酸鈣板')
+    expect(printedText()).not.toMatch(/成本|毛利|712/)
+    fireEvent.click(screen.getByRole('button', { name: /^更多/ }))
+    expect(printedText()).not.toMatch(/成本|毛利|712/)
   })
 
   describe('a long quote', () => {
@@ -733,8 +759,11 @@ describe('LineItemsEditor measurements', () => {
       return (
         <>
           <LineItemsEditor editorRef={editor} items={items} onChange={setItems} />
-          <button type="button" onClick={() => editor.current?.revealItem(unpriced.key, 'unitPrice')}>
+          <button type="button" onClick={() => editor.current?.revealCells([{ key: unpriced.key, field: 'unitPrice' }])}>
             跳過去
+          </button>
+          <button type="button" onClick={() => editor.current?.goFill([{ key: unpriced.key, field: 'unitPrice' }])}>
+            去填
           </button>
         </>
       )
@@ -744,8 +773,13 @@ describe('LineItemsEditor measurements', () => {
     expect(within(screen.getByRole('button', { name: /全室乳膠漆/ })).queryByText('未定價')).toBeNull()
     expect(screen.getByText('1 坪 × 未填單價')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '跳過去' }))
+    fireEvent.click(screen.getByRole('button', { name: '去填' }))
     const price = screen.getByLabelText('單價（元）')
+    expect(price).toHaveFocus()
+    expect(price).not.toHaveAttribute('aria-invalid')
+    expect(screen.queryByText('送出前要填單價，免費贈送請填 0')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '跳過去' }))
     expect(price).toHaveFocus()
     expect(price).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText('送出前要填單價，免費贈送請填 0')).toBeInTheDocument()

@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LineItem, Quote } from '../api/types.ts'
 import QuoteTrialPage from './QuoteTrialPage.tsx'
+import { printedText } from '../test/printed.ts'
 
 const line = (trade: string, name: string, quantityMilli: number, unitPrice: number, unitCost: number): LineItem => ({ trade, name, unit: '尺', quantityMilli, unitPrice, unitCost, brandModel: '', note: '' })
 
@@ -58,6 +59,17 @@ describe('QuoteTrialPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     localStorage.clear()
+  })
+
+  it('leaves cost and margin off the printed trial', async () => {
+    serve()
+    show()
+    await screen.findByRole('region', { name: '離業主的預算還差多少' })
+    choose(/^主臥衣櫃/, /^改便宜/)
+    expect(screen.getByRole('group', { name: '主臥衣櫃的成本' })).toBeInTheDocument()
+    expect(screen.getAllByText(/毛利/).length).toBeGreaterThan(0)
+    expect(printedText()).toContain('主臥衣櫃')
+    expect(printedText()).not.toMatch(/成本|毛利/)
   })
 
   it('shrinks the gap as items go, keeps the trial after leaving, and touches nothing on the server', async () => {

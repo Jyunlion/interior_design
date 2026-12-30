@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { blankItem, type DraftItem } from '../../lib/items.ts'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../LineItemsEditor.tsx'
+import { printedText } from '../../test/printed.ts'
 
 const catalog = [{ id: 1, trade: '水電', name: '插座新增', unit: '處', unitPrice: 1500, brandModel: '星光', unitCost: 800, useCount: 5 }]
 
@@ -141,6 +142,7 @@ describe('the item table on a wide screen', () => {
     await waitFor(() => expect(cell(2, '成本單價')).toHaveFocus())
     expect(screen.getByRole('button', { name: '成本與毛利' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(screen.getByRole('row', { name: /天花板|^第 1 項/ })).getByText('30%')).toBeInTheDocument()
+    expect(printedText()).not.toMatch(/成本單價|毛利|700|30%/)
   })
 
   it('adds a pasted block straight away when it is clear, and takes it back', async () => {
