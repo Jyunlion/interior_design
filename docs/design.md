@@ -224,7 +224,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 一位一位處理的流程（[pay-crews-in-one-go](plans/2026-12-26-pay-crews-in-one-go.md)）：目前這位放一張大卡，底部「先跳過」加主按鈕（小字寫對象與金額），換人後 0.7 秒內主按鈕按不到，進度存伺服器。要貼到別的 App 的值用 `CopyRows`：整列可點，顯示分段、複製純數字。
 - 不是每天要處理的長清單（收支頁的還沒開發票、最近已付、本月已收、匯出給會計）用 `MoneyFold` 預設收合，標題列寫筆數與合計；從提醒或 `#錨點` 進來時自動展開。
 - 各工種的範本共用 `TradeTemplates`（[trade-templates-list](plans/2026-12-25-trade-templates-list.md)）：一個工種一列、點開一條一格，換列自動存。
-- 工作室資料（[studio-settings-in-sections](plans/2026-12-25-studio-settings-in-sections.md)）：新設定加成 `StudioPartList` 的一列，寫一行現況；只有會讓業主看不到的才標黃點。
+- 工作室資料（[studio-settings-in-sections](plans/2026-12-25-studio-settings-in-sections.md)）：新設定加成 `StudioPartList` 的一列，左邊放 `StudioIcon`，寫一行現況；範本依現場用到的時間排（進場前到驗收後，不分時間的放最後）；只有會讓業主看不到的才標黃點。
 - 空間選項一律用 `lib/roomOffers.ts` 與 `useCaseRooms`，這案的空間在前。補寫以前的日誌不寫「今日」，只預先勾選當天有回報的師傅。
 - 快速新增（[quick-capture](plans/2026-12-24-quick-capture.md)）：儲存按鈕一定寫案名；表單用 `kept` 把草稿留在手機，不詢問就能關；新增一種可以記的內容時加進 `quickKinds`，顯示它的清單用 `useWhenRecorded` 重讀。按過儲存的草稿離線也會自動補存（[quick-capture-offline-send](plans/2026-12-24-quick-capture-offline-send.md)），結果用下方的 `QuickSender` 通知。
 - 離線（[open-offline](plans/2026-12-24-open-offline.md)）：離線資料一律在頂端標「12/24 14:05 的資料」，有網路時旁邊放「更新」；不能離線看的地方顯示「這裡要連線才看得到」（灰字，不是紅色錯誤）。
@@ -250,7 +250,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 空間總覽（[one-page-per-space](plans/2026-12-24-one-page-per-space.md)）：設計分頁「圖面與定案」第一列，一間一頁集中所有清單；從空間頁點出去的網址帶 `space=`（`lib/spacePaths.ts`），返回回到那一間。還沒定的事用黃點加粗字（`.space-open`），已定的不標；沒照片的空間用照比例的平面外框（`RoomOutline`），不用捲尺刻度。
 - 選材頁（[material-wall](plans/2026-12-24-material-wall.md)）：照片牆在前，每格一個狀態；沒有照片的畫成樣品卡，不用虛線框；待處理收成一行。手機上選項蓋滿畫面並可切上下一項，1024px 以上開在牆的右邊。沒有照片用文字卡或一行，不留空位；新增時先問照片，再點位置與項目，其他收在「更多」；沒傳過的寫「還沒請業主選」，傳了才寫「業主還在選」。放進報價前先列出要改的行、前後金額與含稅總額（[selection-price-to-quote](plans/2026-12-26-selection-price-to-quote.md)）。今天去挑、面材表、軟裝採購是牆上方一排三格（`SelectionTools`，圖示加名稱，面材表另寫進度）；材料下訂、家電家具尺寸、業主自備品空著時各只留一列標題與「＋」，說明寫在打開的表單裡。
 - 材料庫與「從材料庫帶入」面板（[material-library-photos](plans/2026-12-25-material-library-photos.md)）：照片格在前，沒有照片畫成樣品卡；看完回到清單，搜尋、篩選與位置不變。素材庫各頁的搜尋與新增用 `.library-find` 放同一列，篩選用一列 `.chip-strip`。
-- 材料下訂的列一律用 `MaterialOrderRow`（[late-materials-first](plans/2026-12-25-late-materials-first.md)），晚到的說法只用 `materialOrderAlert`。跨案的「還沒到場的料」（[materials-at-risk](plans/2026-12-25-materials-at-risk.md)）分「會拖到師傅」（紅）與「快來不及」（琥珀），整頁只有一件標「先處理這件」並用主要按鈕（`FirstMark`）。
+- 材料下訂的列一律用 `MaterialOrderRow`（[late-materials-first](plans/2026-12-25-late-materials-first.md)），晚到的說法只用 `materialOrderAlert`。跨案的「還沒到場的料」（[materials-at-risk](plans/2026-12-25-materials-at-risk.md)）分「會拖到師傅」（紅）與「快來不及」（琥珀），整頁只有一件標「先處理這件」並用主要按鈕（`FirstMark`）。每列用 `MaterialTimeline` 畫「決定、下訂、到貨、師傅進場」和今天（步驟由 `lib/materialSteps.ts` 算），晚了的步驟標紅色「!」和晚幾天，沒日期的是虛線「？」；原本的日期句子留給螢幕閱讀器，畫不出時間軸時才顯示。
 - 今天去挑（[showroom-trip](plans/2026-12-26-showroom-trip.md)）：每項右側一顆相機鈕，主按鈕是「存好，再拍一款」；候選兩欄並排、左上標 A／B／C。
 - 借來的樣品（[borrowed-samples](plans/2026-12-26-borrowed-samples.md)）：依廠商分組，最早該還的在前，逾期或兩天內到期的左側加黃邊；按「還了」後留在原位可復原。
 - 材質板（[material-board](plans/2026-12-24-material-board.md)）：入口一律用 `BoardLink`，放在頁首或標題旁。預覽與輸出是同一張 canvas，版面只改 `lib/boardLayout.ts`；不放價格、廠商、業主與地址。

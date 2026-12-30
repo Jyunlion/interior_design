@@ -4205,18 +4205,6 @@ button.before-after-pick__slot {
   justify-content: center;
 }
 
-.handover-item__check {
-  width: 100%;
-  min-height: 48px;
-  cursor: pointer;
-}
-
-.handover-item__check input {
-  flex: none;
-  width: 32px;
-  height: 32px;
-}
-
 .crew-roster__text {
   white-space: pre-wrap;
 }
