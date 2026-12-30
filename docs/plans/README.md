@@ -25,7 +25,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [warranty-reminders](2026-12-10-warranty-reminders.md) | 保固到期提醒 | #4 |
 | [dependency-security](2026-12-10-dependency-security.md) | 相依套件漏洞檢查與 Go 1.26 升級 | #5 |
 | [copy-quote-from-past-case](2026-12-10-copy-quote-from-past-case.md) | 從過去案件複製報價 | #6 |
-| [crew-schedule](2026-12-10-crew-schedule.md) | 工班排程與傳給師傅 | #7 |
+| [crew-schedule](2026-12-10-crew-schedule.md) | 工班排程與傳給師傅 | #7、#796 |
 | [case-export](2026-12-10-case-export.md) | 案件資料下載 | #8 |
 | [punch-items-to-crew](2026-12-10-punch-items-to-crew.md) | 驗收缺失依工種傳給師傅 | #9 |
 | [progress-upcoming-schedule](2026-12-10-progress-upcoming-schedule.md) | 業主進度連結顯示近期進場 | #10 |
@@ -52,7 +52,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [client-transfer-status](2026-12-13-client-transfer-status.md) | 業主回報匯款後顯示等待確認 | #199 |
 | [e2e-flaky-steps](2026-12-13-e2e-flaky-steps.md) | 修正端對端測試偶發失敗 | #203 |
 | [settlement-transfer-report](2026-12-13-settlement-transfer-report.md) | 結算單「我已匯款」分配到已請款各期，照簽名付清後不用重簽；先確認匯款、補少掉的一期、捲尺 | #206、#758、#752、#777、#783、#792、#794、#813、#822 |
-| [crew-my-schedule](2026-12-13-crew-my-schedule.md) | 師傅「我的行程」連結（跨案進場列表）與行事曆訂閱 | #205 |
+| [crew-my-schedule](2026-12-13-crew-my-schedule.md) | 師傅「我的行程」連結（跨案進場列表）與行事曆訂閱 | #205、#823 |
 | [crew-schedule-confirm](2026-12-13-crew-schedule-confirm.md) | 「我的行程」每筆直接「確認會到」 | #215 |
 | [edit-forms-load-guard](2026-12-13-edit-forms-load-guard.md) | 編輯頁載入完成前不給輸入 | #207 |
 | [client-change-order-clarity](2026-12-13-client-change-order-clarity.md) | 業主進度頁註明變更單加減 | #204 |
@@ -71,7 +71,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [crew-link-e2e](2026-12-15-crew-link-e2e.md) | 師傅連結端對端測試 | #223 |
 | [client-intake-link](2026-12-15-client-intake-link.md) | 新客需求調查連結 | #219、#224、#414、#428（附件與預算區間） |
 | [quote-valid-until](2026-12-15-quote-valid-until.md) | 報價送出自動訂有效期限 | #222 |
-| [crew-claims-statement](2026-12-15-crew-claims-statement.md) | 師傅請款併入通訊錄與對帳單 | #225 |
+| [crew-claims-statement](2026-12-15-crew-claims-statement.md) | 師傅請款併入通訊錄與對帳單 | #225、#824 |
 | [invoice-not-needed](2026-12-15-invoice-not-needed.md) | 收款可標「不用開發票」 | #226 |
 | [quote-expiry-reminder](2026-12-15-quote-expiry-reminder.md) | 報價 3 天內到期提醒 | #227 |
 | [date-bomb-sweep](2026-12-15-date-bomb-sweep.md) | 日期炸彈掃描（時鐘往後推 30／90／400 天） | #228 |
@@ -134,7 +134,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [share-page-preload](2026-12-16-share-page-preload.md) | `/s/` 分享連結的 HTML 依 Vite manifest 預載分享頁程式檔 | #292 |
 | [default-unit-warning](2026-12-16-default-unit-warning.md) | 送出前提醒仍是預設單位「式」的項目 | #289 |
 | [schedule-sunday-work](2026-12-16-schedule-sunday-work.md) | 排程可勾「週日也上工」 | #290 |
-| [crew-statement-pay-date](2026-12-16-crew-statement-pay-date.md) | 對帳單寫預計匯款日 | #288 |
+| [crew-statement-pay-date](2026-12-16-crew-statement-pay-date.md) | 對帳單寫預計匯款日 | #288、#824 |
 | [business-tax](2026-12-16-business-tax.md) | 報價可加 5% 營業稅 | #293 |
 | [quote-diff-line-message](2026-12-16-quote-diff-line-message.md) | 報價 LINE 文字附和上一版的差額 | #291 |
 | [crew-day-labor](2026-12-19-crew-day-labor.md) | 點工師傅每天在進場連結回報出工人數 | #296 |
@@ -169,7 +169,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [stop-work-notice](2026-12-19-stop-work-notice.md) | 停工公告、停工前請款、復工清單 | #331 |
 | [progress-paid-consistency](2026-12-19-progress-paid-consistency.md) | 進度連結「已付」不一致（seedbig 資料問題） | #336 |
 | [warranty-expiry-checkin](2026-12-19-warranty-expiry-checkin.md) | 保固到期前邀業主檢查 | #341 |
-| [combined-payment-request](2026-12-19-combined-payment-request.md) | 同案多期一起請款 | #343 |
+| [combined-payment-request](2026-12-19-combined-payment-request.md) | 同案多期一起請款 | #343、#829 |
 | [bank-statement-match](2026-12-19-bank-statement-match.md) | 網銀對帳：收款與支出 | #348 |
 | [progress-week-ahead](2026-12-19-progress-week-ahead.md) | 進度連結「接下來 7 天」 | #346、#720 |
 | [share-large-text](2026-12-19-share-large-text.md) | 分享頁「字放大」 | #349、#455 |
@@ -182,7 +182,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [year-end-close-check](2026-12-19-year-end-close-check.md) | 收支頁 11–2 月「年底結帳檢查」 | #373 |
 | [todo-templates](2026-12-19-todo-templates.md) | 待辦範本與依開工、完工日帶到期日 | #378、#390 |
 | [client-refund-record](2026-12-19-client-refund-record.md) | 業主溢收退款：結算單、報表、進度連結、折讓證明單 | #379、#387、#393、#404 |
-| [crew-done-confirmation](2026-12-19-crew-done-confirmation.md) | 設計師確認完工或請師傅補做 | #380、#388、#786、#790 |
+| [crew-done-confirmation](2026-12-19-crew-done-confirmation.md) | 設計師確認完工或請師傅補做 | #380、#388、#786、#790、#830、#831 |
 | [material-order-tracking](2026-12-19-material-order-tracking.md) | 材料下訂與到貨追蹤 | #377 |
 | [crew-material-status](2026-12-20-crew-material-status.md) | 師傅連結顯示同工種材料到貨狀態 | #382 |
 | [trade-name-matching](2026-12-20-trade-name-matching.md) | 工種名稱寫法不同視為同一工種 | #384、#392、#396 |
@@ -196,7 +196,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [design-proposal-board](2026-12-22-design-proposal-board.md) | 設計提案：業主用連結挑風格 | #412 |
 | [design-service-agreement](2026-12-22-design-service-agreement.md) | 設計委託單：業主簽名後自動列出設計費各期；刪除、超收處理 | #420、#421、#436 |
 | [crew-confirmed-selections](2026-12-22-crew-confirmed-selections.md) | 師傅連結顯示業主確認過的選材 | #419 |
-| [material-library](2026-12-22-material-library.md) | 材料庫：選材與下訂帶入 | #411 |
+| [material-library](2026-12-22-material-library.md) | 材料庫：選材與下訂帶入 | #411、#799 |
 | [proposal-to-selections](2026-12-22-proposal-to-selections.md) | 設計提案轉成選材、從材料庫加入提案 | #413 |
 | [crew-site-issues](2026-12-22-crew-site-issues.md) | 師傅從進場連結回報現場問題，設計師回覆、轉待辦或轉變更單 | #422、#441、#760、#785 |
 | [public-write-hardening-r9](2026-12-22-public-write-hardening-r9.md) | 第九輪公開端點安全與查詢次數檢查 | #423、#431 |
@@ -208,7 +208,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [lead-pipeline](2026-12-22-lead-pipeline.md) | 洽談中的客人：走到哪、停多久、下一步、第一次見面 | #432、#459、#467 |
 | [studio-logo](2026-12-22-studio-logo.md) | 工作室標誌顯示在業主頁、列印與 Excel | #438 |
 | [case-page-lazy-tabs](2026-12-22-case-page-lazy-tabs.md) | 案件頁少用分頁延遲載入 | #439 |
-| [payment-request-clarity](2026-12-22-payment-request-clarity.md) | 請款單列出其他已請款的款、付款期限可改、過期單據先延長 | #442、#463、#782、#803 |
+| [payment-request-clarity](2026-12-22-payment-request-clarity.md) | 請款單列出其他已請款的款、付款期限可改、過期單據先延長 | #442、#463、#782、#803、#829 |
 | [home-pending-followups](2026-12-22-home-pending-followups.md) | 做到一半的事留在首頁直到傳出去 | #440 |
 | [home-load-and-link-hardening-r10](2026-12-22-home-load-and-link-hardening-r10.md) | 首頁與搜尋加速、第九輪後半公開端點檢查 | #448、#468 |
 | [design-fee-credit](2026-12-22-design-fee-credit.md) | 設計費折抵工程款 | #446、#453 |
@@ -223,8 +223,8 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [rough-estimate](2026-12-22-rough-estimate.md) | 畫圖前的工程概算範圍，之後對照正式報價 | #456、#465 |
 | [stale-page-confirm](2026-12-22-stale-page-confirm.md) | 按下同意的一定是螢幕上看到的內容 | #460 |
 | [client-needs-list](2026-12-22-client-needs-list.md) | 需求清單：依空間整理、業主確認、逐項核對 | #462、#473、#481 |
-| [crew-date-change](2026-12-22-crew-date-change.md) | 改日期後師傅看得到原本與新的日期，完工後隨時能請款 | #466、#483 |
-| [switch-outlet-list](2026-12-22-switch-outlet-list.md) | 開關插座表：依空間列出、業主確認、水電照著做 | #469 |
+| [crew-date-change](2026-12-22-crew-date-change.md) | 改日期後師傅看得到原本與新的日期，完工後隨時能請款 | #466、#483、#823 |
+| [switch-outlet-list](2026-12-22-switch-outlet-list.md) | 開關插座表：依空間列出、業主確認、水電照著做 | #469、#802 |
 | [trade-work-standards](2026-12-22-trade-work-standards.md) | 各工種施工要求存一次，排程帶入，師傅連結逐條看 | #470 |
 | [client-decision-dates](2026-12-22-client-decision-dates.md) | 業主看得到每項選材哪天前要決定，跟著排程走，設計師可改 | #472、#481 |
 | [outlets-to-quote](2026-12-22-outlets-to-quote.md) | 開關插座數量帶進草稿報價、表改了提醒、搜尋開關插座與需求清單 | #473 |
@@ -270,7 +270,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [quote-revision-installment-diff](2026-12-24-quote-revision-installment-diff.md) | 改版比較列出付款分期、改版期間進度連結寫明等設計師、折抵過期改成下一版 | #527 |
 | [construction-contract](2026-12-24-construction-contract.md) | 工程合約書：從簽回的報價帶出，審閱期後業主手寫簽名 | #529 |
 | [round10-speed-and-upgrade](2026-12-24-round10-speed-and-upgrade.md) | 第十輪速度比較與修正、升級與退回測試結果 | #530 |
-| [one-transfer-many-bills](2026-12-24-one-transfer-many-bills.md) | 一次匯款付多期：業主報一次、看得到分到各期多少，設計師整筆確認、修改或刪除 | #531、#782 |
+| [one-transfer-many-bills](2026-12-24-one-transfer-many-bills.md) | 一次匯款付多期：業主報一次、看得到分到各期多少，設計師整筆確認、修改或刪除 | #531、#782、#829 |
 | [crew-pay-summary](2026-12-24-crew-pay-summary.md) | 師傅與設計師看同一張每期工錢表、少記的原因、發包單每期金額、案名含業主稱呼時提醒 | #532 |
 | [next-step-stays-right](2026-12-24-next-step-stays-right.md) | 下一步的順序、開工後仍提醒報價、存好行程的確認 | #533 |
 | [first-meeting-questions](2026-12-24-first-meeting-questions.md) | 第一次見面的問題清單，問完變成需求與案件資料 | #534 |
@@ -279,13 +279,13 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [case-page-design-tab](2026-12-24-case-page-design-tab.md) | 案件頁第一個畫面精簡、設計工作集中到「設計」分頁、案件封面 | #537 |
 | [quick-capture](2026-12-24-quick-capture.md) | 底部「＋」：拍照記日誌、支出（和帳務同一張表單）、待辦、缺失，猜案件、離線留在手機 | #538、#797 |
 | [lists-before-forms](2026-12-24-lists-before-forms.md) | 分頁先列現況再新增，次要按鈕收進「更多」，項目庫依工種收合 | #539 |
-| [inspiration-library](2026-12-24-inspiration-library.md) | 靈感圖庫：跨案存參考圖與完工照，用空間和風格篩，做提案時直接挑 | #540 |
+| [inspiration-library](2026-12-24-inspiration-library.md) | 靈感圖庫：跨案存參考圖與完工照，用空間和風格篩，做提案時直接挑 | #540、#799 |
 | [floor-plan-pins](2026-12-24-floor-plan-pins.md) | 在圖面上標插座、櫃體、選材、缺失與照片的位置 | #541 |
 | [crew-week-board](2026-12-24-crew-week-board.md) | 工班行程改成兩週看板：一案一列，看得出空檔與撞期 | #542 |
 | [proposal-present-mode](2026-12-24-proposal-present-mode.md) | 當面簡報設計提案：翻頁、當場標喜歡與選定，提案頁並排比較 | #543 |
 | [compact-design-sheets](2026-12-24-compact-design-sheets.md) | 丈量、櫃體、插座、需求、面材表改成摘要列，丈量連續輸入 | #544 |
 | [money-act-first](2026-12-24-money-act-first.md) | 收支頁與業主請款先列該做的事，已收的收成一列 | #545 |
-| [quote-edit-by-trade](2026-12-24-quote-edit-by-trade.md) | 報價編輯依工種分組、加項目集中在一個面板、送出後先看狀態與明細 | #546 |
+| [quote-edit-by-trade](2026-12-24-quote-edit-by-trade.md) | 報價編輯依工種分組、加項目集中在一個面板、送出後先看狀態與明細 | #546、#800 |
 | [portfolio-like-proposal](2026-12-24-portfolio-like-proposal.md) | 業主的提案頁像作品集：滿版封面、全螢幕看照片、從照片吸色 | #548 |
 | [quick-capture-offline-send](2026-12-24-quick-capture-offline-send.md) | 「＋」離線按過儲存的自動補存、支出說明還缺什麼與店家快選、缺失用點的 | #549 |
 | [pin-changes-tell-crew](2026-12-24-pin-changes-tell-crew.md) | 圖釘改了會告訴師傅、號碼各自連號、圖上當場記缺失、圖面清單有縮圖 | #550 |
@@ -308,7 +308,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [proposal-from-liked-photos](2026-12-24-proposal-from-liked-photos.md) | 用業主喜歡的照片長出提案初稿，提案編輯改成排版 | #565 |
 | [one-page-per-space](2026-12-24-one-page-per-space.md) | 空間總覽與一個空間一頁：定了多少、還差什麼、直接加、上一間／下一間 | #568 |
 | [open-offline](2026-12-24-open-offline.md) | 沒網路也能打開 App 看今天的案件，登出就清掉 | #570 |
-| [quote-book](2026-12-24-quote-book.md) | 報價連結與列印版像報價書：先看家與花費分配，再看明細 | #567 |
+| [quote-book](2026-12-24-quote-book.md) | 報價連結與列印版像報價書：先看家與花費分配，再看明細 | #567、#814 |
 | [small-gaps-round-10](2026-12-24-small-gaps-round-10.md) | 返回準備單、提醒語氣、照片打包去掉地點、iPad 橫放等小缺口 | #571 |
 | [weekly-home-report](2026-12-24-weekly-home-report.md) | 新家週報：挑好照片與初稿、放上進度頁、每一週可回顧、沒傳會提醒 | #569 |
 | [sample-case](2026-12-24-sample-case.md) | 範例案件：一鍵建立、不混進真的資料、五個建議先看的地方、一鍵刪除 | #572 |
@@ -357,17 +357,17 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [faster-sample-case](2026-12-25-faster-sample-case.md) | 範例案件建立快三倍，搜尋與第一天引導找得到 | #624 |
 | [crew-reschedule-in-tasks](2026-12-25-crew-reschedule-in-tasks.md) | 師傅要改期列進首頁與案件提醒，會卡住工地的先列，件數寫總數 | #619 |
 | [told-dates-and-leftover-crews](2026-12-25-told-dates-and-leftover-crews.md) | 「原本」日期以師傅最後知道的為準，不來的工班一次收掉、紀錄留著 | #623、#787 |
-| [signed-off-client-page](2026-12-25-signed-off-client-page.md) | 簽完驗收的業主頁是完工畫面，不再催選材簽圖 | #622 |
+| [signed-off-client-page](2026-12-25-signed-off-client-page.md) | 簽完驗收的業主頁是完工畫面，不再催選材簽圖 | #622、#821 |
 | [cash-flow-same-basis](2026-12-25-cash-flow-same-basis.md) | 現金流的收款與工錢用同一份排程，沒算進去的每筆列原因 | #620 |
 | [materials-at-risk](2026-12-25-materials-at-risk.md) | 還沒到場的料一張表，問過廠商記日期 | #621 |
 | [dimensions-on-photos](2026-12-25-dimensions-on-photos.md) | 丈量與現場照片直接標尺寸，一點帶入丈量 | #628 |
 | [studio-settings-in-sections](2026-12-25-studio-settings-in-sections.md) | 工作室資料分段，一段一行現況、各自儲存 | #609 |
 | [family-choose-together](2026-12-25-family-choose-together.md) | 業主家人在選材與提案連結各自標喜歡，再一起決定 | #626 |
-| [find-stand-in-crew](2026-12-25-find-stand-in-crew.md) | 師傅不能來時問同工種誰可以，選定後逐位通知 | #627 |
+| [find-stand-in-crew](2026-12-25-find-stand-in-crew.md) | 師傅不能來時問同工種誰可以，選定後逐位通知 | #627、#823 |
 | [cash-flow-what-if](2026-12-25-cash-flow-what-if.md) | 現金流試算晚收、先付或多一筆，不改紀錄 | #625 |
 | [home-summary-query](2026-12-25-home-summary-query.md) | 首頁案件摘要少讀七成資料 | #629 |
 | [case-history](2026-12-26-case-history.md) | 確認紀錄：哪天誰確認了什麼，可搜尋、分類、列印 | #630、#721 |
-| [lighting-schedule](2026-12-26-lighting-schedule.md) | 燈具表：估亮度、和開關插座表對帳、業主確認、數量帶進報價 | #631 |
+| [lighting-schedule](2026-12-26-lighting-schedule.md) | 燈具表：估亮度、和開關插座表對帳、業主確認、數量帶進報價 | #631、#805 |
 | [pay-crews-in-one-go](2026-12-26-pay-crews-in-one-go.md) | 一頁選好這次要付的師傅，逐位轉帳記帳再通知 | #632 |
 | [site-wall-sheet](2026-12-26-site-wall-sheet.md) | 貼在工地牆上的 A4 施工單，掃 QR code 看最新日期 | #634 |
 | [upgrade-rehearsal](2026-12-26-upgrade-rehearsal.md) | 上線前自動演練升級與退回 | #635 |
@@ -443,7 +443,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [storage-check](2026-12-28-storage-check.md) | 收納夠不夠：家裡的東西對照櫃體表，少多少、在哪個空間 | #706 |
 | [design-cases-board](2026-12-28-design-cases-board.md) | 設計中的案件排在一起：做到哪、換誰、等幾天，會拖到開工的在前 | #707 |
 | [year-goal](2026-12-28-year-goal.md) | 今年賺到哪了：目標、已經留下、手上的案子、還差幾案 | #708、#776 |
-| [leave-site-check](2026-12-28-leave-site-check.md) | 師傅離場前按一下確認水電門，沒人確認列進今天收尾 | #709 |
+| [leave-site-check](2026-12-28-leave-site-check.md) | 師傅離場前按一下確認水電門，沒人確認列進今天收尾 | #709、#831 |
 | [before-moving-in](2026-12-28-before-moving-in.md) | 搬進來之前要辦的事：業主打勾，設計師可改 | #710 |
 | [steadier-under-load](2026-12-28-steadier-under-load.md) | 測試不看運氣；離開後不被上一頁帶走；同名師傅在收支也分開 | #711 |
 | [one-client-discount](2026-12-28-one-client-discount.md) | 殺價只算那位客人：降價不進項目庫、舊案帶平常價，試算與報價用同一個毛利 | #712、#718 |
@@ -452,5 +452,5 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [check-before-sending](2026-12-28-check-before-sending.md) | 送出報價前對一次：表上沒進報價的、沒定的、要先墊的列在同一處 | #715 |
 | [days-off-everywhere](2026-12-28-days-off-everywhere.md) | 告訴過要改時間就不再催；看板看得到不在；新功能都搜尋得到 | #716 |
 | [first-words-become-needs](2026-12-28-first-words-become-needs.md) | 新增案件寫的內容一鍵變成需求初稿；一定要／不要照選的顯示；換誰處理同一個判斷 | #717 |
-| [screens-that-guide](2026-12-29-screens-that-guide.md) | 用畫面引導：空白畫面示意、表單先問哪一間、開向與櫃型用圖選、誰看得到標記、結帳報表手機版面；展開箭頭、分享頁先看到要做的事、滑過才顯示 | #729～#742；第十五輪的畫面項目（#756、#761～#766、#768～#771、#773、#774、#778、#780、#781）與 #801 規則在 [design.md](../design.md) |
+| [screens-that-guide](2026-12-29-screens-that-guide.md) | 用畫面引導：空白畫面示意、表單先問哪一間、開向與櫃型用圖選、誰看得到標記、結帳報表手機版面；展開箭頭、分享頁先看到要做的事、滑過才顯示 | #729～#742；第十五輪的畫面項目（#756、#761～#766、#768～#771、#773、#774、#778、#780、#781）與 #801、#802、#804 規則在 [design.md](../design.md) |
 | [first-time-unaided](2026-12-29-first-time-unaided.md) | 第一次用不看說明：傳了沒看得出來、從來電到見面、數量不偷填、日誌只給自己看、業主待辦一份清單、師傅頁常用按鈕固定、還沒定的只有一份、結算後請款、師傅到場與改期 | #743～#751、#753 |
