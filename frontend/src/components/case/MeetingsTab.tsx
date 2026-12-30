@@ -81,12 +81,21 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
     onChanged?.()
   }
 
+  const booksHere = beforeSigning(caseData)
+  const addNoteBar = (
+    <ActionBar>
+      <button type="button" className="button button--primary" onClick={() => setAdding(true)}>
+        新增會議紀錄
+      </button>
+    </ActionBar>
+  )
+
   return (
     <section className="stack">
       <ErrorText message={error} />
-      {beforeSigning(caseData) ? (
+      {booksHere ? (
         <>
-          <ClientAppointments key={booking.arrival} caseData={caseData} asked={booking.visit} onChanged={onChanged} />
+          <ClientAppointments key={booking.arrival} caseData={caseData} asked={booking.visit} onChanged={onChanged} restingBar={adding ? undefined : addNoteBar} />
           <Link className="button button--secondary" to={agendaPath(caseData.id)}>
             準備這次要談的
           </Link>
@@ -112,11 +121,7 @@ function MeetingsTab({ caseData, onChanged }: { caseData: Case; onChanged?: () =
           />
         </OpenedForm>
       ) : (
-        <ActionBar>
-          <button type="button" className="button button--primary" onClick={() => setAdding(true)}>
-            新增會議紀錄
-          </button>
-        </ActionBar>
+        !booksHere && addNoteBar
       )}
       {loaded && notes.length === 0 && !adding && (
         <EmptySketch title="還沒有會議紀錄" rows={sampleRows} />
