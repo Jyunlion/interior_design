@@ -99,6 +99,14 @@ describe('ClosingPackPage', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('says how much of a partly paid installment has arrived', async () => {
+    const progress = view.progress as NonNullable<ShareView['progress']>
+    const partly = { ...section, lines: [line, { name: '尾款', amount: 100000, status: 'partial' as const, paidAmount: 34000 }], paid: 334000, remaining: 66000 }
+    show({ ...view, progress: { ...progress, money: { ...progress.money, construction: partly, paidTotal: 334000, remainingTotal: 66000 } } }, closing)
+    expect(await screen.findByText(/已收 NT\$.34,000，還差 NT\$.66,000/)).toBeInTheDocument()
+    expect(screen.queryByText(/尚未收款/)).toBeNull()
+  })
+
   it('prints through window.print', async () => {
     const print = vi.fn()
     vi.stubGlobal('print', print)

@@ -8,7 +8,7 @@ import { expectedPayOnError } from '../../lib/expenses.ts'
 import { parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import type { KeptForm } from '../../lib/keptForm.ts'
 import { inputInvoiceError, parseInputInvoiceNo, useInvoiceSetting } from '../../lib/receiptNo.ts'
-import { sameOpenClaim } from '../../lib/openClaims.ts'
+import { sameClaim } from '../../lib/openClaims.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import type { PayeeChoices } from '../../lib/useUsualPayees.ts'
@@ -60,7 +60,7 @@ function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onS
   const payOnError = input.paid ? '' : expectedPayOnError(input.expectedPayOn, input.spentOn)
   const complete = (photosPending === 0 || kept) && !missing && payOnError === ''
 
-  const claim = sameOpenClaim(payees.claims ?? [], payees.contacts, input.payee, validAmount)
+  const claim = sameClaim(payees.claims ?? [], payees.contacts, input.payee, validAmount)
 
   function pickPayee(payee: string) {
     fields.clear('payee')
@@ -239,10 +239,10 @@ function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onS
             <strong>
               {claimPayee(claim)}請款 {unbrokenMoney(claim.amount)}
             </strong>
-            還沒核對，是同一筆就不要再記一次。
+            {claim.status === 'pending' ? '還沒核對' : '已經記成支出'}，是同一筆就不要再記一次。
           </p>
           <Link className="button button--primary" to={`/cases/${caseId}?tab=expenses#${crewClaimsAnchor}`} replace onClick={onCancel}>
-            去記那筆請款
+            {claim.status === 'pending' ? '去記那筆請款' : '看那筆請款'}
           </Link>
         </div>
       )}
