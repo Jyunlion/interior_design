@@ -234,7 +234,7 @@
 }
 
 .agreed-settled > h2,
-.agreed-space h3 {
+.agreed-space h4 {
   margin: 0;
 }
 
@@ -246,7 +246,7 @@
   border-left: 4px solid var(--tape);
 }
 
-.agreed-space h3 {
+.agreed-space h4 {
   color: var(--muted);
   font-size: 0.875rem;
 }
