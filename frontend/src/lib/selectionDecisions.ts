@@ -77,6 +77,10 @@ export function missesOnlyLeadTime({ by, ruleDay, source, crewSupplied, crewStar
   return !by && !ruleDay && source !== 'cleared' && !crewSupplied && Boolean(crewStartsOn)
 }
 
+export function asksForLeadTime(decision: SelectionDecision, leadDays: number | undefined): boolean {
+  return (leadDays !== undefined || missesOnlyLeadTime(decision)) && Boolean(decision.crewStartsOn)
+}
+
 export function suggestedDecideDay(decision: Pick<SelectionDecision, 'ruleDay' | 'crewStartsOn'> | null | undefined, today: string): string {
   if (decision?.ruleDay && decision.ruleDay >= today) {
     return decision.ruleDay

@@ -1,44 +1,19 @@
-import { useEffect, useState } from 'react'
-import type { SelectionDeadline, SelectionDecision, SelectionInput } from '../../api/types.ts'
+import type { SelectionDeadline, SelectionDecision } from '../../api/types.ts'
 import { todayInTaipei } from '../../lib/format.ts'
-import { missesOnlyLeadTime, suggestedDecideDay, whyNoDecideDay } from '../../lib/selectionDecisions.ts'
+import { asksForLeadTime, suggestedDecideDay, whyNoDecideDay } from '../../lib/selectionDecisions.ts'
 import LeadTimePicks from './LeadTimePicks.tsx'
 import '../../styles/selection-decisions.css'
-import { selectionsApi } from '../../api/selections.ts'
 import { formatDay } from '../../lib/dateText.ts'
 
-const typingPauseMs = 300
-
-type Props = { caseId: number; planned: Pick<SelectionInput, 'location' | 'item' | 'spec' | 'trade'>; value: SelectionDeadline; onChange: (value: SelectionDeadline) => void }
+type Props = { known: SelectionDecision | null; value: SelectionDeadline; onChange: (value: SelectionDeadline) => void }
 
 function dayText({ by, placement }: SelectionDecision, today: string): string {
   return by < today ? `照${placement ? '擺場日' : '進場日'}算，${formatDay(by)}前就該決定了` : `請業主 ${formatDay(by)}前決定`
 }
 
-function NewSelectionDeadline({ caseId, planned: { location, item, spec, trade }, value, onChange }: Props) {
+function NewSelectionDeadline({ known, value, onChange }: Props) {
   const today = todayInTaipei()
-  const [decision, setDecision] = useState<SelectionDecision | null>(null)
   const { decideBy, leadDays } = value
-  const named = item.trim() !== ''
-
-  useEffect(() => {
-    if (!named) {
-      return
-    }
-    let active = true
-    const timer = window.setTimeout(() => {
-      selectionsApi
-        .previewSelectionDecision(caseId, { location, item, spec, trade }, leadDays)
-        .then((found) => active && setDecision(typeof found?.by === 'string' ? found : null))
-        .catch(() => active && setDecision(null))
-    }, typingPauseMs)
-    return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
-  }, [caseId, named, location, item, spec, trade, leadDays])
-
-  const known = named ? decision : null
 
   if (decideBy !== undefined) {
     return (
@@ -53,7 +28,7 @@ function NewSelectionDeadline({ caseId, planned: { location, item, spec, trade }
       </div>
     )
   }
-  const asksLeadTime = known !== null && (leadDays !== undefined || missesOnlyLeadTime(known)) && Boolean(known.crewStartsOn)
+  const asksLeadTime = known !== null && asksForLeadTime(known, leadDays)
   return (
     <div className="stack decide-by-new" role="group" aria-label="決定期限">
       <div className="row decide-by">
