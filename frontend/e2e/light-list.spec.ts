@@ -26,10 +26,10 @@ test('the light list goes from presets to the client, to the electrician only on
     await living.getByLabel('長度（cm）').fill('320')
     await living.getByRole('button', { name: '儲存' }).click()
     await expect(living).toContainText('320 cm')
-    await expect(living).toContainText('大概夠亮')
+    await expect(living.getByRole('img', { name: '亮度剛好' })).toBeVisible()
     await expect(living).toContainText('開關插座表寫 4 處出線，也沒有開關')
-    await living.getByText('怎麼算的').click()
-    await expect(living.getByText(/客廳一般抓 150 到 300 lux/)).toBeVisible()
+    await page.getByText('亮度怎麼算').click()
+    await expect(page.getByText(/客廳一般抓 150 到 300 lux/)).toBeVisible()
   })
 
   await test.step('the electrician waits until the client confirms', async () => {

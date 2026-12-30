@@ -114,6 +114,7 @@ const everyKind: Record<Exclude<TaskGroup, 'leads' | 'crewWeek' | 'samplesDue' |
   crewReports: [{ summary: { overdueCrewReports: 1 }, urgent: 0 }],
   crewClaims: [{ summary: { pendingCrewClaims: 5 }, urgent: 0 }],
   crewPrices: [{ summary: { crewPricesBack: 1, crewPricesOpenIn: 6 }, urgent: 0 }],
+  crewPayUnset: [{ summary: { crewPayUnset: [8] }, urgent: 0 }],
   crewDone: [{ summary: { crewDoneToConfirm: 1 }, urgent: 0 }],
   unpaidLabor: [{ summary: { unpaidLabor: 1, unpaidLaborAmount: 2500 }, urgent: 0 }],
   clientReplies: [{ summary: { openClientRequests: 3, openQuoteQuestions: 1, appointmentRequests: 1, listsAsked: ['cabinets'], proposalsAsked: [4], needsToReview: 2 }, urgent: 1 }],

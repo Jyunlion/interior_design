@@ -5,7 +5,7 @@ import { formatNearDateTime } from '../lib/format.ts'
 import { openedLabel } from '../lib/linkOpens.ts'
 import StatusBadge from './StatusBadge.tsx'
 
-type StatusProps = { list: SharedListState; decided?: Decided; summary: string; opened?: LinkState; children?: ReactNode }
+type StatusProps = { list: SharedListState; decided?: Decided; summary: ReactNode; opened?: LinkState; children?: ReactNode }
 
 export function ClientListStatus({ list, decided, summary, opened, children }: StatusProps) {
   const [latest] = list.confirmations

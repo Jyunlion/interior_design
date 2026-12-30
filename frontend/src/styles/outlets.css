@@ -1,18 +1,12 @@
-.outlet-kinds,
 .outlet-heights {
   display: grid;
   gap: 8px;
-}
-
-.outlet-kinds {
-  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
 }
 
 .outlet-heights {
   grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr));
 }
 
-.outlet-kinds .chip-link,
 .outlet-heights .chip-link {
   justify-content: center;
   padding-inline: 4px;

@@ -11,6 +11,7 @@ import PlanSpots from '../components/plan/PlanSpots.tsx'
 import OutletRow from '../components/OutletRow.tsx'
 import OutletSpec from '../components/OutletSpec.tsx'
 import OutletVersion from '../components/OutletVersion.tsx'
+import { OutletTotals } from '../components/share/EquipmentSymbols.tsx'
 import { useListCrews } from '../components/useListCrews.ts'
 import { circuitGaps, circuitsListed } from '../lib/airconCircuits.ts'
 import { listPath } from '../lib/casePlaces.ts'
@@ -47,7 +48,7 @@ function OutletsPage() {
         backTo={(id) => listBackPath(params, id)}
         calls={outletsApi}
         itemsOf={(list) => list.outlets}
-        summary={outletsTotalText}
+        summary={(outlets) => outletsTotalText(outlets) && <OutletTotals lines={outlets} />}
         gaps={outletGaps}
         countOf={(outlets) => (outletCount(outlets) > 0 ? `${outletCount(outlets)} 個` : '')}
         shared={sharedOutletSpecs}

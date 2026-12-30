@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type ComponentType, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { laterItemsApi } from '../api/laterItems.ts'
 import type { CatalogItem, LaterItems, Measurement, QuoteBundle, QuoteBundleItems, QuoteSource, SurfaceSchedule } from '../api/types.ts'
@@ -21,6 +21,7 @@ import DeskNote from './DeskNote.tsx'
 import DeskGrid from './DeskGrid.tsx'
 import type { CellRequest } from './desk/ItemsGrid.tsx'
 import ItemActionsMenu, { type ItemAction } from './ItemActionsMenu.tsx'
+import type { ItemFactsProps } from './ItemFacts.tsx'
 import ItemForm, { type FieldAlert } from './ItemForm.tsx'
 import LaterItemsSheet from './LaterItemsSheet.tsx'
 import ListItemsSheet from './ListItemsSheet.tsx'
@@ -65,6 +66,7 @@ type Props = {
   onDiscount?: () => void
   offersStart?: boolean
   onAreaPing?: (areaPing: number) => Promise<void>
+  Facts?: ComponentType<ItemFactsProps>
 }
 
 type Sheet = 'none' | 'add' | 'bundle' | 'saveBundle' | 'measured' | 'past' | 'later' | 'order' | QuoteList
@@ -119,6 +121,7 @@ function LineItemsEditor({
   onDiscount,
   offersStart = false,
   onAreaPing,
+  Facts,
 }: Props) {
   const [firstOpen] = useState(() => (restored ? undefined : items.find((item) => !item.name.trim())))
   const [openKey, setOpenKey] = useState<string | null>(firstOpen?.key ?? null)
@@ -678,6 +681,7 @@ function LineItemsEditor({
             alert={fieldAlert?.key === item.key ? fieldAlert : null}
             nameFocus={nameFocus?.key === item.key ? nameFocus.seq : 0}
             footer={footer(item)}
+            Facts={Facts}
             onUpdate={(patch) => update(item.key, patch)}
             onPickCatalog={(picked) => fillFromCatalog(item, picked)}
           />

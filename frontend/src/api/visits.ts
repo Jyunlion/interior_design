@@ -44,6 +44,7 @@ export const visitsApi = {
     request<CrewAssignment>('PUT', `/schedule/${id}/handoff-hidden`, crewHandoffHiddenInput(input)),
   setCrewDoneConfirmed: (id: number, input: CrewDoneConfirmInput) =>
     request<ConfirmedCrewDone>('PUT', `/schedule/${id}/done-confirmed`, crewDoneConfirmInput(input)),
+  skipCrewPay: (id: number) => request<CrewAssignment>('POST', `/schedule/${id}/pay-skipped`),
   requestCrewRework: (id: number, input: CrewReworkInput) => request<CrewAssignment>('POST', `/schedule/${id}/rework`, crewReworkInput(input)),
   createAppointment: (caseId: number, input: AppointmentInput) =>
     request<Appointment>('POST', `/cases/${caseId}/appointments`, appointmentInput(input)),

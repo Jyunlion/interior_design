@@ -33,7 +33,7 @@ export const blankLightRequest: LightAdditionInput = { space: wholeHome, purpose
 const stripPattern = /燈條|燈帶|線燈|間接光/
 const pluggedInPattern = /落地燈|檯燈|桌燈|立燈/
 
-type Sized = Pick<LightInput, 'kind' | 'quantity' | 'lengthCm'>
+export type TotalledLight = Pick<LightInput, 'kind' | 'quantity' | 'lengthCm'>
 
 export function isStripKind(kind: string): boolean {
   return stripPattern.test(kind)
@@ -100,7 +100,7 @@ export function lightRequestTitle({ space, purpose }: LightAdditionInput): strin
   return `${space}：${purpose}`
 }
 
-export function amountText(light: Sized): string {
+export function amountText(light: TotalledLight): string {
   if (lengthMissing(light)) {
     return '長度未定'
   }
@@ -161,15 +161,15 @@ export function lightRequestListed(listed: Pick<LightInput, 'space' | 'purpose'>
   return listed.some((line) => foldText(line.space) === foldText(space.trim() || wholeHome) && foldText(line.purpose) === foldText(purpose))
 }
 
-export function lightCount(lights: Sized[]): number {
+export function lightCount(lights: TotalledLight[]): number {
   return lights.filter((light) => !isStripLight(light) && !isRequestedLight(light)).reduce((sum, { quantity }) => sum + quantity, 0)
 }
 
-function stripLength(lights: Sized[]): number {
+function stripLength(lights: TotalledLight[]): number {
   return lights.reduce((sum, { lengthCm }) => sum + (lengthCm ?? 0), 0)
 }
 
-export function lightAmountText(lights: Sized[]): string {
+export function lightAmountText(lights: TotalledLight[]): string {
   const count = lightCount(lights)
   const length = stripLength(lights)
   return [count > 0 && `${count} 盞`, length > 0 && `燈條 ${length} cm`].filter(Boolean).join('、')
@@ -180,12 +180,15 @@ function kindOrder(kind: string): number {
   return index < 0 ? lightKinds.length : index
 }
 
-export function lightsTotalText(lights: Sized[]): string {
+export function lightTotals(lights: TotalledLight[]): { count: number; kinds: { kind: string; count: number }[]; stripCm: number } {
   const kinds = [...new Set(lights.filter((light) => !isStripLight(light) && !isRequestedLight(light)).map(({ kind }) => kind))].sort((a, b) => kindOrder(a) - kindOrder(b))
-  const each = kinds.map((kind) => `${kind} ${lightCount(lights.filter((light) => light.kind === kind))}`).join('、')
-  const count = lightCount(lights)
-  const length = stripLength(lights)
-  return [count > 0 && `共 ${count} 盞：${each}`, length > 0 && `燈條共 ${length} cm`].filter(Boolean).join('；')
+  return { count: lightCount(lights), kinds: kinds.map((kind) => ({ kind, count: lightCount(lights.filter((light) => light.kind === kind)) })), stripCm: stripLength(lights) }
+}
+
+export function lightsTotalText(lights: TotalledLight[]): string {
+  const { count, kinds, stripCm } = lightTotals(lights)
+  const each = kinds.map((known) => `${known.kind} ${known.count}`).join('、')
+  return [count > 0 && `共 ${count} 盞：${each}`, stripCm > 0 && `燈條共 ${stripCm} cm`].filter(Boolean).join('；')
 }
 
 function changed(label: string, before: string, after: string): string {

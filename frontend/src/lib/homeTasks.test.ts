@@ -51,6 +51,7 @@ const oneCase: Expected[] = [
   ['crewPrices', 'reply', '師傅報價回來了 2 份', lin({ crewPricesBack: 2, crewPricesOpenIn: 6 })],
   ['workOrders', 'now', '師傅說發包單不對 1 份', lin({ workOrdersQuestioned: [8] })],
   ['addedWork', 'prepare', '做完又追加，還沒排師傅 1 項', lin({ addedAfterDone: [{ trade: '木作', changeOrders: [2] }] })],
+  ['crewPayUnset', 'reply', '師傅做完了，等你填工錢 2 位', lin({ crewPayUnset: [8, 9] })],
   ['crewDone', 'reply', '師傅完工待確認 1 項', lin({ crewDoneToConfirm: 1 })],
   ['defectReports', 'now', '業主圈了要修的地方 2 處', lin({ openDefectReports: 2 })],
   ['repairs', 'reply', '業主報修 1 項', lin({ openRepairs: 1 })],

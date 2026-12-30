@@ -3,6 +3,7 @@ import type { OutletInput } from '../api/types.ts'
 import { commonHeights, heightText, maxOutletKind, maxOutletNote, maxOutletPurpose, maxOutletQuantity, outletHeightRule, outletKinds, usualHeight } from '../lib/outlets.ts'
 import CountStepper from './CountStepper.tsx'
 import SeenBy from './SeenBy.tsx'
+import { OutletSymbol } from './share/EquipmentSymbols.tsx'
 import SizeQuestions from './SizeQuestions.tsx'
 import { useCmFields } from './useCmFields.ts'
 
@@ -22,13 +23,15 @@ function KindPicker({ value, onChange }: { value: string; onChange: (kind: strin
       <p id={titleId} className="outlet-kinds__title">
         種類
       </p>
-      <div className="outlet-kinds" role="group" aria-labelledby={titleId}>
+      <div className="symbol-picks" role="group" aria-labelledby={titleId}>
         {outletKinds.map(({ kind }) => (
           <button key={kind} type="button" className={`chip-link${!custom && value === kind ? ' chip-link--active' : ''}`} aria-pressed={!custom && value === kind} onClick={() => pick(kind, false)}>
+            <OutletSymbol kind={kind} />
             {kind}
           </button>
         ))}
         <button type="button" className={`chip-link${custom ? ' chip-link--active' : ''}`} aria-pressed={custom} onClick={() => pick('', true)}>
+          <OutletSymbol kind="" />
           其他種類
         </button>
       </div>

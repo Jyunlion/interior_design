@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import type { CatalogItem, Measurement } from '../api/types.ts'
 import { withPercent } from '../lib/expenses.ts'
 import { formatMoney, parseMoney } from '../lib/format.ts'
@@ -7,6 +7,7 @@ import { draftMargin, lacksQuantity, usualPriceOf, type DraftItem, type ItemFiel
 import { itemSpaceChoices, measuredSpace } from '../lib/itemSpaces.ts'
 import { revealField } from '../lib/reveal.ts'
 import ErrorText from './ErrorText.tsx'
+import type { ItemFactsProps } from './ItemFacts.tsx'
 import ItemNameField from './ItemNameField.tsx'
 import ItemSpaceField from './ItemSpaceField.tsx'
 import ItemTradeField from './ItemTradeField.tsx'
@@ -33,6 +34,7 @@ type Props = {
   alert: FieldAlert | null
   nameFocus: number
   footer: ReactNode
+  Facts?: ComponentType<ItemFactsProps>
   onUpdate: (patch: Partial<DraftItem>) => void
   onPickCatalog: (picked: CatalogItem) => void
 }
@@ -65,14 +67,16 @@ function ItemMargin({ item }: { item: DraftItem }) {
   )
 }
 
-function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, spaces, allowDeduction, inheritedTrade, alert, nameFocus, footer, onUpdate, onPickCatalog }: Props) {
+function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, spaces, allowDeduction, inheritedTrade, alert, nameFocus, footer, Facts, onUpdate, onPickCatalog }: Props) {
   const [moreOverride, setMoreOverride] = useState<boolean | null>(null)
-  const fields = useRef<Partial<Record<ItemField, HTMLInputElement | null>>>({})
+  const fields = useRef<Partial<Record<ItemField, HTMLElement | null>>>({})
   const revealedAlert = useRef(0)
   const moreOpen = moreOverride ?? alert?.field === 'unitCost'
   const extras = extrasSummary(item)
   const moreId = `item-more-${item.key}`
   const currentTrade = item.trade.trim()
+  const tradeInherited = currentTrade !== '' && currentTrade === inheritedTrade
+  const spaceChoices = itemSpaceChoices(otherItems, item.key, rooms)
 
   useEffect(() => {
     const input = alert && fields.current[alert.field]
@@ -89,7 +93,7 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
   }, [nameFocus])
 
   function bindField(field: ItemField) {
-    return (input: HTMLInputElement | null) => {
+    return (input: HTMLElement | null) => {
       fields.current[field] = input
     }
   }
@@ -106,6 +110,10 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
     return <ErrorText id={`item-${field}-error-${item.key}`} message={fieldError(field)} />
   }
 
+  const measurementPicker = spaces.length > 0 && (
+    <MeasurementPicker spaces={spaces} unit={item.unit} onPick={(patch, measured) => onUpdate({ ...patch, space: measuredSpace(item.space, measured, spaces.map(({ name }) => name)) })} />
+  )
+
   return (
     <fieldset className="item-row__form">
       <legend className="visually-hidden">第 {position} 項</legend>
@@ -120,15 +128,17 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
         onPick={onPickCatalog}
       />
       {fieldErrorText('name')}
-      <div className={`item-row__numbers${allowDeduction ? ' item-row__numbers--deductible' : ''}`}>
+      <div className={`item-row__numbers${allowDeduction ? ' item-row__numbers--deductible' : ''}${Facts ? ' item-row__numbers--unitless' : ''}`}>
         <label className="field">
           <span>數量</span>
           <input ref={bindField('quantity')} className={lacksQuantity(item) ? 'input input--unfilled' : 'input'} placeholder={lacksQuantity(item) ? '未填' : undefined} inputMode="decimal" value={item.quantity} {...errorProps('quantity')} onChange={(event) => onUpdate({ quantity: event.target.value })} />
         </label>
-        <label className="field">
-          <span>單位</span>
-          <input ref={bindField('unit')} className="input" value={item.unit} {...errorProps('unit')} onChange={(event) => onUpdate({ unit: event.target.value })} />
-        </label>
+        {!Facts && (
+          <label className="field">
+            <span>單位</span>
+            <input ref={bindField('unit')} className="input" value={item.unit} {...errorProps('unit')} onChange={(event) => onUpdate({ unit: event.target.value })} />
+          </label>
+        )}
         <MoneyField label="單價（元）" inputRef={bindField('unitPrice')} value={item.unitPrice} {...errorProps('unitPrice')} onChange={(unitPrice) => onUpdate({ unitPrice })} />
         {allowDeduction && (
           <button
@@ -147,18 +157,36 @@ function ItemForm({ item, position, catalog, units, trades, rooms, otherItems, s
       <MoneyReading text={item.unitPrice} explained={fieldError('unitPrice') !== ''} />
       {usualPriceOf(item) > 0 && <p className="hint">只降給這位客人，平常 {formatMoney(usualPriceOf(item))}，項目庫不變。</p>}
       <ItemMargin item={item} />
-      <div className="item-row__units">
-        {spaces.length > 0 && <MeasurementPicker spaces={spaces} unit={item.unit} onPick={(patch, measured) => onUpdate({ ...patch, space: measuredSpace(item.space, measured, spaces.map(({ name }) => name)) })} />}
-        <div className="unit-picks" role="group" aria-label="常用單位">
-          {units.map((unit) => (
-            <button key={unit} type="button" className={`chip-link${item.unit.trim() === unit ? ' chip-link--active' : ''}`} aria-pressed={item.unit.trim() === unit} onClick={() => onUpdate({ unit })}>
-              {unit}
-            </button>
-          ))}
-        </div>
-      </div>
-      <ItemTradeField itemKey={item.key} value={item.trade} choices={trades} inherited={currentTrade !== '' && currentTrade === inheritedTrade} onChange={(trade) => onUpdate({ trade })} />
-      <ItemSpaceField itemKey={item.key} value={item.space ?? ''} choices={itemSpaceChoices(otherItems, item.key, rooms)} onChange={(space) => onUpdate({ space })} />
+      {Facts && (
+        <Facts
+          item={item}
+          catalog={catalog}
+          units={units}
+          trades={trades}
+          spaces={spaceChoices}
+          inheritedTrade={tradeInherited}
+          unitRef={bindField('unit')}
+          unitError={errorProps('unit')}
+          onUpdate={onUpdate}
+        />
+      )}
+      {Facts && measurementPicker && <div className="item-row__units">{measurementPicker}</div>}
+      {!Facts && (
+        <>
+          <div className="item-row__units">
+            {measurementPicker}
+            <div className="unit-picks" role="group" aria-label="常用單位">
+              {units.map((unit) => (
+                <button key={unit} type="button" className={`chip-link${item.unit.trim() === unit ? ' chip-link--active' : ''}`} aria-pressed={item.unit.trim() === unit} onClick={() => onUpdate({ unit })}>
+                  {unit}
+                </button>
+              ))}
+            </div>
+          </div>
+          <ItemTradeField itemKey={item.key} value={item.trade} choices={trades} inherited={tradeInherited} onChange={(trade) => onUpdate({ trade })} />
+          <ItemSpaceField itemKey={item.key} value={item.space ?? ''} choices={spaceChoices} onChange={(space) => onUpdate({ space })} />
+        </>
+      )}
       <button type="button" className="item-row__more" aria-expanded={moreOpen} aria-controls={moreOpen ? moreId : undefined} onClick={() => setMoreOverride(!moreOpen)}>
         <span className="item-row__more-label">更多（規格、備註、成本）</span>
         {!moreOpen && extras && <span className="item-row__more-summary">{extras}</span>}
