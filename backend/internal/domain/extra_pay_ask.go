@@ -8,6 +8,20 @@ type ExtraPayAsk struct {
 	Total int64
 }
 
+func ExtraCostOf(text string, amount int64) (SpokenCost, bool) {
+	if amount > 0 {
+		return SpokenCost{Amount: amount, Unit: lumpSumUnit, QuantityMilli: 1000}, true
+	}
+	return SpokenCostIn(text)
+}
+
+func ExtraPayAskOf(text string, amount int64) (ExtraPayAsk, bool) {
+	if amount > 0 {
+		return ExtraPayAsk{Total: amount}, true
+	}
+	return ExtraPayAskIn(text)
+}
+
 func ExtraPayAskIn(text string) (ExtraPayAsk, bool) {
 	cost, named := SpokenCostIn(text)
 	if named {

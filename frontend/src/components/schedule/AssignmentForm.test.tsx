@@ -9,12 +9,12 @@ const demolition = { id: 3, caseId: 7, caseName: '陳宅', trade: '拆除', crew
 const contact = { id: 5, name: '阿明', trades: ['水電'], phone: '0912-345-678', lineId: '', note: '', aliases: [], lastWorkedOn: '2026-11-01', caseCount: 2 }
 const booked = { id: 9, caseId: 2, caseName: '林辦公室', trade: '水電', startsOn: '2027-01-11', endsOn: '2027-01-12', confirmed: true }
 
-function show(props: Partial<AssignmentFormProps> = {}, trades = ['拆除', '水電', '油漆']) {
+function show(props: Partial<AssignmentFormProps> = {}, trades = ['拆除', '水電', '油漆'], schedule: CrewAssignment[] = []) {
   const saved: CrewAssignmentInput[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
-      const body = String(input).endsWith('/crew-book') ? [{ contactId: 5, visits: [booked], unpaid: 0, lastCase: '' }] : String(input).includes('crew-last-pay') ? {} : []
+      const body = String(input).endsWith('/crew-book') ? [{ contactId: 5, visits: [booked], unpaid: 0, lastCase: '' }] : String(input).includes('crew-last-pay') ? {} : /\/api\/schedule\?/.test(String(input)) ? schedule : []
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
     }),
   )
@@ -80,6 +80,17 @@ describe('AssignmentForm', () => {
     expect(within(screen.getByRole('list', { name: '日曆上的標記' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['拆除', '阿明在別案', '不能施工'])
     fireEvent.click(screen.getByRole('checkbox', { name: '週日也上工' }))
     expect(day(/^1\/10（日）/)).toHaveAccessibleName('1/10（日）')
+  })
+
+  it('marks the days a crew outside the contacts is booked elsewhere', async () => {
+    const visit = { ...demolition, id: 20, caseId: 2, caseName: '王宅', trade: '木作', crewName: '小張 ', startsOn: '2027-01-11', endsOn: '2027-01-13', offDays: [{ date: '2027-01-12', reason: '週日' }] }
+    show({ startWith: { trade: '木作', crewName: '小張', startsOn: '2027-01-04', endsOn: '' } }, undefined, [visit, { ...visit, id: 21, crewName: '小陳', startsOn: '2027-01-14', endsOn: '2027-01-14' }, { ...visit, id: 22, caseId: 7, startsOn: '2027-01-15', endsOn: '2027-01-15' }, { ...visit, id: 23, startsOn: '2027-01-18', endsOn: '2027-01-18', doneAt: '2027-01-02T02:00:00Z' }])
+    await vi.waitFor(() => expect(day(/^1\/11（一）/)).toHaveAccessibleName('1/11（一），小張在王宅'))
+    expect(day(/^1\/13（三）/)).toHaveAccessibleName('1/13（三），小張在王宅')
+    for (const free of ['1/12（二）', '1/14（四）', '1/15（五）', '1/18（一）']) {
+      expect(day(new RegExp(`^${free}`))).toHaveAccessibleName(free)
+    }
+    expect(screen.getByText('小張在別案')).toBeInTheDocument()
   })
 
   it('takes an earlier second tap as a new first day, and asks only for the last day when the first is given', () => {

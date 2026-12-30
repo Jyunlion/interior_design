@@ -129,6 +129,18 @@ describe('CrewView finish and claim', () => {
     expect(screen.queryByRole('button', { name: '請款' })).toBeNull()
   })
 
+  it('keeps 請款 in the bottom bar after the finish report while photos are missing, and opens one claim form', async () => {
+    stubDone({ ...finished, photoItems: [{ id: 1, name: '水管', photoIds: [] }] })
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: '做完了，回報完工' }))
+    fireEvent.click(screen.getByRole('button', { name: '送出完工回報' }))
+    expect(await screen.findByText(/要一起請款嗎/)).toBeInTheDocument()
+    const bar = screen.getByRole('group', { name: '現場回報' })
+    fireEvent.click(within(bar).getByRole('button', { name: '請款' }))
+    expect(screen.queryByText(/要一起請款嗎/)).toBeNull()
+    expect(screen.getAllByRole('form', { name: '回報請款' })).toHaveLength(1)
+  })
+
   it('drops the claim button once everything is claimed or paid', () => {
     const claim = { id: 1, amount: 65000, description: '', claimant: '阿明', status: 'pending' as const, returnReason: '', createdAt: base.confirmedAt ?? '', resolvedAt: null, photoIds: [], resubmitted: false, resubmission: false }
     const page = (status: 'pending' | 'recorded' | 'paid') => <CrewView token="abc" crew={{ ...finished, doneConfirmedAt: finished.doneAt, pay: { agreed: 65000, claimed: 65000 }, claims: [{ ...claim, status }] }} address="" onUpdated={vi.fn()} />

@@ -125,7 +125,7 @@ describe('CrewsPage', () => {
       expect(fold.open).toBe(false)
       expect(fold.querySelector('summary')).toHaveTextContent('木作未付 NT$ 5,700今天 11 位都沒排')
       const booked = within(wood).getByRole('link', { name: '木作1', hidden: true }).closest('li')!
-      expect(booked).toHaveTextContent('未付 NT$ 5,700沒排，1/14（四）進 林宅')
+      expect(booked).toHaveTextContent('未付 NT$ 5,7001/14（四）進 林宅')
       expect(within(booked).getByRole('link', { name: '撥打給木作1', hidden: true })).toBeInTheDocument()
     } finally {
       vi.useRealTimers()

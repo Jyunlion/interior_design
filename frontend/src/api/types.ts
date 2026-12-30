@@ -2695,13 +2695,14 @@ export type ShareCrewIssue = {
   photoIds: number[]
   extraPay?: CrewIssuePay
   fixTrade?: string
+  extraAmount?: number
 }
 
 export type CrewIssueStatus = 'open' | 'handled' | 'dismissed' | 'withdrawn'
 
 export type CrewIssuePayOffer = { agreedPay: number; added: number; included?: number }
 
-export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay' | 'fixTrade'> & {
+export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay' | 'fixTrade' | 'extraAmount'> & {
   caseId: number
   crewAssignmentId: number
   trade: string
@@ -2730,6 +2731,7 @@ export type CrewIssueInput = {
   description: string
   waiting: boolean
   photoIds: number[]
+  extraAmount?: number
 }
 
 export type CrewIssueReplyInput = {

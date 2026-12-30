@@ -18,8 +18,12 @@ type crewExtraEnv struct {
 }
 
 func newCrewExtraEnv(t *testing.T) crewExtraEnv {
+	return newCrewExtraEnvFor(t, store.CrewIssueInput{Name: "阿明", Description: "廚房排水管爛掉，追加 6000 元，可以做嗎？"})
+}
+
+func newCrewExtraEnvFor(t *testing.T, input store.CrewIssueInput) crewExtraEnv {
 	env := newCrewIssueEnv(t)
-	reported := env.report(store.CrewIssueInput{Name: "阿明", Description: "廚房排水管爛掉，追加 6000 元，可以做嗎？"})
+	reported := env.report(input)
 	return crewExtraEnv{crewIssueEnv: env, issue: env.issue(reported.ID)}
 }
 
@@ -168,5 +172,53 @@ func TestDesignerDecidesNotToChargeForACrewExtra(t *testing.T) {
 	env.do(http.MethodGet, fmt.Sprintf("/api/change-orders/%d", *converted.ChangeOrderID), nil, http.StatusOK, &order)
 	if order.CrewAsked == nil || order.CrewAsked.Amount != 6000 || strings.Contains(order.Title+order.Reason, "6000") {
 		t.Fatalf("the draft starts from the crew's cost and keeps it out of the client's words: %+v", order)
+	}
+}
+
+func TestTheExtraAmountACrewFillsInCountsOnce(t *testing.T) {
+	t.Parallel()
+	env := newCrewExtraEnvFor(t, store.CrewIssueInput{Name: "阿明", Description: "廚房排水管爛掉，追加 6000 元", ExtraAmount: 7313})
+	if !env.issue.AsksExtra || env.issue.ExtraTotal != 7313 {
+		t.Fatalf("the designer sees one ask: %+v", env.issue)
+	}
+	if seen := env.seenByCrew(env.issue.ID); seen.ExtraAmount != 7313 {
+		t.Fatalf("the crew sees their own amount: %+v", seen)
+	}
+	ask := store.CrewExtraAsk{IssueID: env.issue.ID, Description: env.issue.Description, Amount: 7313, State: store.CrewExtraPending}
+	env.expectAsks("reported", []store.CrewExtraAsk{ask})
+	env.setPay(72313, true)
+	ask.Included = true
+	env.expectAsks("already in the pay", []store.CrewExtraAsk{ask})
+
+	converted := env.act(env.issue.ID, "change-order", nil, http.StatusOK)
+	path := fmt.Sprintf("/api/change-orders/%d", *converted.ChangeOrderID)
+	var draft designerChangeOrder
+	env.do(http.MethodGet, path, nil, http.StatusOK, &draft)
+	if want := (store.CrewCost{Trade: "水電", Amount: 7313, Unit: "式", QuantityMilli: 1000}); draft.CrewAsked == nil || *draft.CrewAsked != want {
+		t.Fatalf("cost offered = %+v, want %+v", draft.CrewAsked, want)
+	}
+	env.clientAnswers(7313, "confirm")
+	env.expectOffer("the approved cost is already in the pay", nil)
+
+	var sent store.ChangeOrder
+	env.do(http.MethodGet, path, nil, http.StatusOK, &sent)
+	var client json.RawMessage
+	env.crew.do(http.MethodGet, "/api/share/"+sent.ShareToken, nil, http.StatusOK, &client)
+	if strings.Contains(string(client), "7313") || strings.Contains(string(client), "extraAmount") {
+		t.Fatalf("the client sees what the crew asked for: %s", client)
+	}
+}
+
+func TestTheExtraAmountIsOptionalAndBounded(t *testing.T) {
+	t.Parallel()
+	env := newCrewIssueEnv(t)
+	if plain := env.issue(env.report(store.CrewIssueInput{Name: "阿明", Description: "牆角漏水"}).ID); plain.AsksExtra {
+		t.Fatalf("no extra was asked: %+v", plain)
+	}
+	if filled := env.issue(env.report(store.CrewIssueInput{Name: "阿明", Description: "牆角漏水", ExtraAmount: 3000}).ID); !filled.AsksExtra || filled.ExtraTotal != 3000 {
+		t.Fatalf("filled in: %+v", filled)
+	}
+	for _, amount := range []int64{-1, store.MaxCrewClaimAmount + 1} {
+		env.crew.do(http.MethodPost, "/api/share/"+env.token+"/crew-issues", store.CrewIssueInput{Name: "阿明", Description: "牆角漏水", ExtraAmount: amount}, http.StatusBadRequest, nil)
 	}
 }

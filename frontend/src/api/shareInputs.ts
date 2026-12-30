@@ -28,7 +28,7 @@ export const crewReworkDoneInput = only<CrewReworkDoneInput>({ name: true, note:
 const proposalReactionInput = only<ProposalReactionInput>({ itemId: true, reaction: true })
 const proposalReplyFields = only<ProposalReplyInput>({ name: true, optionId: true, asksChange: true, comment: true, reactions: true })
 export const proposalReplyInput = (input: ProposalReplyInput) => proposalReplyFields({ ...input, reactions: input.reactions.map(proposalReactionInput) })
-export const crewIssueInput = only<CrewIssueInput>({ name: true, description: true, waiting: true, photoIds: true })
+export const crewIssueInput = only<CrewIssueInput>({ name: true, description: true, waiting: true, photoIds: true, extraAmount: true })
 export const selectionReplyInput = only<SelectionReplyInput>({ selectionId: true, none: true, comment: true })
 export const selectionTakeBackInput = only<SelectionTakeBackInput>({ name: true })
 const seenDesignDate = only<SeenDesignDate>({ stepId: true, dueOn: true })
@@ -112,6 +112,6 @@ const askAirconsChangeFields = only<AskAirconsChangeInput>({ message: true, name
 
 export const askAirconsChangeInput = (input: AskAirconsChangeInput) =>
   askAirconsChangeFields({ ...input, notes: input.notes.map(listNoteInput), added: input.added.map(airconAdditionInput) })
-export const takeOverInput = only<TakeOverInput>({ name: true, description: true, waiting: true, photoIds: true, fine: true, seen: true })
+export const takeOverInput = only<TakeOverInput>({ name: true, description: true, waiting: true, photoIds: true, extraAmount: true, fine: true, seen: true })
 export const leaveInput = only<LeaveInput>({ name: true, last: true, seen: true })
 export const arrangementDoneInput = only<ArrangementDoneInput>({ key: true, done: true, movingOn: true })
