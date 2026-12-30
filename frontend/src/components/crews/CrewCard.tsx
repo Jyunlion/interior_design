@@ -66,7 +66,7 @@ function CrewCard({ contact, visits, today, scheduleToken, schedule, scheduleOpe
         )}
         {!scheduleOpen &&
           (scheduleToken ? (
-            <LineShareLink className="button button--line" message={crewScheduleMessage(contact.name, shareUrl(scheduleToken))}>
+            <LineShareLink className="button button--secondary" message={crewScheduleMessage(contact.name, shareUrl(scheduleToken))}>
               LINE 傳行程
             </LineShareLink>
           ) : (

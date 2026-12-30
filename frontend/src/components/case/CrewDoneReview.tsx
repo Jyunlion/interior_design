@@ -35,7 +35,7 @@ import { photoUrl } from '../../api/fileUrls.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
-type Props = { assignment: CrewAssignment; run: Run; payArrival?: string }
+type Props = { assignment: CrewAssignment; run: Run; payArrival?: string; onTelling?: (telling: boolean) => void }
 
 type Reply = { title: string; message: (link: string) => string; token: string }
 
@@ -124,7 +124,7 @@ function OpenPunchConfirm({ assignment, text, onCancel, onConfirm }: { assignmen
   )
 }
 
-function CrewDoneReview({ assignment, run, payArrival = '' }: Props) {
+function CrewDoneReview({ assignment, run, payArrival = '', onTelling }: Props) {
   const [reworking, setReworking] = useState(false)
   const [asking, setAsking] = useState<'photos' | 'punch' | null>(null)
   const [reply, setReply] = useState<Reply | null>(null)
@@ -139,6 +139,7 @@ function CrewDoneReview({ assignment, run, payArrival = '' }: Props) {
 
   function clearReply() {
     setReply(null)
+    onTelling?.(false)
     setUnprepared(null)
     setMemo(null)
     setAskingPay(false)
@@ -149,6 +150,7 @@ function CrewDoneReview({ assignment, run, payArrival = '' }: Props) {
     const link = await casePageApi.crewAssignmentLink(assignment.id).catch(() => null)
     if (link) {
       setReply({ title, message, token: link.token })
+      onTelling?.(true)
     } else {
       setUnprepared({ title, message })
     }

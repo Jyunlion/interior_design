@@ -4,9 +4,37 @@ import { unbrokenMoney } from './format.ts'
 
 export const maxCrewMemo = 60
 
-function dateFacts({ jobs, kept, asked }: CrewTrack): string {
-  const unknown = jobs - kept - asked
-  return [kept > 0 && `${kept} 次照排定日期做完`, asked > 0 && `${asked} 次請求改期`, unknown > 0 && `${unknown} 次看不出有沒有照日期`].filter(Boolean).join('，')
+export type JobMark = 'onTime' | 'late' | 'moved' | 'rework' | 'unknown'
+
+export const jobMarks: Record<JobMark, { sign: string; name: string }> = {
+  onTime: { sign: '✓', name: '準時' },
+  late: { sign: '!', name: '較晚回報' },
+  moved: { sign: '→', name: '請求改期' },
+  rework: { sign: '↺', name: '補做' },
+  unknown: { sign: '?', name: '沒回報完工' },
+}
+
+export function jobMark({ rework, dates, reported }: CrewJobRecord): JobMark {
+  if (rework) {
+    return 'rework'
+  }
+  if (dates === 'asked') {
+    return 'moved'
+  }
+  if (dates === 'kept') {
+    return 'onTime'
+  }
+  return reported ? 'late' : 'unknown'
+}
+
+export type JobDot = { job: CrewJobRecord; done: CrewCaseRecord; mark: JobMark }
+
+export function jobDots({ cases }: CrewRecord): JobDot[] {
+  return cases.flatMap((done) => done.jobs.map((job) => ({ job, done, mark: jobMark(job) }))).sort((a, b) => b.job.startsOn.localeCompare(a.job.startsOn) || b.job.id - a.job.id)
+}
+
+export function markCounts(dots: JobDot[]): { mark: JobMark; count: number }[] {
+  return (Object.keys(jobMarks) as JobMark[]).map((mark) => ({ mark, count: dots.filter((dot) => dot.mark === mark).length })).filter(({ count }) => count > 0)
 }
 
 function defectFacts({ defects, failedRechecks }: Pick<CrewTrack, 'defects' | 'failedRechecks'>): string {
@@ -16,19 +44,12 @@ function defectFacts({ defects, failedRechecks }: Pick<CrewTrack, 'defects' | 'f
   return failedRechecks > 0 ? `缺失 ${defects} 項，${failedRechecks} 項複驗沒過` : `缺失 ${defects} 項`
 }
 
-export function recordLines(record: CrewRecord): string[] {
-  const shared = record.cases.filter(({ defectsShared }) => defectsShared).length
-  const quality = [defectFacts(record), record.reworks > 0 && `補做 ${record.reworks} 次`].filter(Boolean).join('，')
-  return [
-    `合作 ${record.cases.length} 案，做過 ${record.jobs} 次。`,
-    `${dateFacts(record)}。`,
-    `${quality || (shared > 0 ? '沒有補做' : '沒有缺失，也沒有補做')}。`,
-    shared > 0 ? `有 ${shared} 案同工種不只一位師傅，缺失分不出是誰的，沒算進來。` : '',
-  ].filter(Boolean)
+export function recordTotal(record: CrewRecord): string {
+  return [`合作 ${record.cases.length} 案，做過 ${record.jobs} 次`, defectFacts(record)].filter(Boolean).join('，')
 }
 
 export function jobLine(job: CrewJobRecord, today: string): string {
-  const dates = { kept: '照日期做完', asked: '請求改期', '': '' }[job.dates]
+  const dates = { kept: '照日期做完', asked: '請求改期', '': job.reported && '較晚回報完工' }[job.dates]
   return [job.trade, pastDayRange(job.startsOn, job.endsOn, today), dates, !job.reported && '沒回報完工'].filter(Boolean).join('・')
 }
 
@@ -46,7 +67,7 @@ function casePay(jobs: CrewJobRecord[]): string {
 
 export function caseLine(done: CrewCaseRecord): string {
   const reworks = done.jobs.filter(({ rework }) => rework).length
-  return [defectFacts(done), reworks > 0 && `補做 ${reworks} 次`, casePay(done.jobs)].filter(Boolean).join('・')
+  return [done.defectsShared ? '同工種不只一位師傅，缺失分不出是誰的' : defectFacts(done), reworks > 0 && `補做 ${reworks} 次`, casePay(done.jobs)].filter(Boolean).join('・')
 }
 
 function keyFact({ jobs, kept, asked, reworks, failedRechecks }: CrewTrack): string {
