@@ -17,8 +17,8 @@
 }
 
 .template-example {
-  border: 1px dashed var(--muted);
-  background: transparent;
+  border: 0;
+  background: var(--sample);
   color: var(--muted);
 }
 

@@ -4,7 +4,7 @@
 }
 
 .book-pending {
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
   background: var(--surface);
 }
 

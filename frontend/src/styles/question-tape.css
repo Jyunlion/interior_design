@@ -9,11 +9,12 @@
 }
 
 .question-tape__track {
+  border: 1px solid var(--muted);
   display: flex;
   height: 14px;
   overflow: hidden;
   border-radius: 3px;
-  background: var(--rule);
+  background: var(--later);
 }
 
 .question-tape__part {
@@ -25,11 +26,11 @@
 }
 
 .question-tape__part--asked {
-  background: var(--tape);
+  background: var(--done);
 }
 
 .question-tape__part--next {
-  background: var(--ink);
+  background: var(--due);
 }
 
 .question-tape__now {

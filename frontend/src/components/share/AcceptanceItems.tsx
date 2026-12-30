@@ -17,7 +17,7 @@ type ItemState = keyof typeof itemStates
 
 const itemOrder: ItemState[] = ['fixed', 'reported', 'open']
 
-const looks = { fixed: 'paid', reported: 'ready', open: 'rest' } as const
+const looks = { fixed: 'done', reported: 'tentative', open: 'due' } as const
 
 function stateOf(item: PunchItem): ItemState {
   return item.status === 'fixed' ? 'fixed' : isReported(item) ? 'reported' : 'open'

@@ -115,7 +115,7 @@
   top: 0;
   left: 0;
   padding: 4px 10px;
-  background: var(--tape);
+  background: var(--due);
   border-radius: 6px 0;
   font-size: 0.8125rem;
   font-weight: 700;
@@ -237,7 +237,7 @@
   }
 
   .punch-board__rooms > [aria-pressed='true'] {
-    border-left-color: var(--tape);
+    border-left-color: var(--primary);
     background: var(--surface);
     font-weight: 700;
   }

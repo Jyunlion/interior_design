@@ -9,8 +9,20 @@
   --primary-soft: #e1efec;
   --cover: var(--primary);
   --on-cover: #fff;
-  --tape: #f5b800;
-  --tape-soft: #fff3c4;
+  --due: #f5b800;
+  --due-soft: #fff3c4;
+  --done: #0e5e57;
+  --done-soft: #e1efec;
+  --on-done: #fff;
+  --later: #dfe4e1;
+  --amount: #a9bcc4;
+  --exceeded: var(--danger);
+  --tentative: repeating-linear-gradient(135deg, #5f6f69 0 2px, #fff 2px 6px);
+  --edge: inset 0 0 0 1px var(--muted);
+  --tick-ink: rgb(28 43 45 / 55%);
+  --tick-on-done: rgb(255 255 255 / 65%);
+  --marker: #f5b800;
+  --sample: #e8ecea;
   --danger: #b42318;
   --danger-soft: #fdecea;
   --ok: #1f7a4d;
@@ -58,7 +70,7 @@ body {
   z-index: 100;
   padding: 6px 16px;
   padding-top: max(6px, env(safe-area-inset-top));
-  background: var(--tape);
+  background: var(--marker);
   color: var(--ink);
   font-size: 0.8125rem;
   font-weight: 600;
@@ -610,8 +622,8 @@ textarea.input {
 }
 
 .notice--warning {
-  background: var(--tape-soft);
-  border-left: 4px solid var(--tape);
+  background: var(--due-soft);
+  border-left: 4px solid var(--due);
 }
 
 .notice--action {
@@ -684,7 +696,7 @@ textarea.input {
 .badge--warning,
 .badge--open,
 .badge--attention {
-  background: var(--tape);
+  background: var(--due);
   color: var(--ink);
 }
 
@@ -701,17 +713,26 @@ textarea.input {
 }
 
 .tape__track {
+  print-color-adjust: exact;
   position: relative;
   height: 22px;
   border-radius: 4px;
-  background: #e3e7e4;
+  background: var(--later);
   overflow: hidden;
+}
+
+.tape__track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--edge);
 }
 
 .tape__fill {
   position: absolute;
   inset: 0 auto 0 0;
-  background: var(--tape);
+  background: var(--done);
   transition: width 0.4s ease-out;
 }
 
@@ -719,8 +740,8 @@ textarea.input {
   position: absolute;
   inset: 0;
   background:
-    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgb(28 43 45 / 50%) calc(10% - 1px) 10%) top / 100% 55% no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 calc(2% - 1px), rgb(28 43 45 / 30%) calc(2% - 1px) 2%) top / 100% 30% no-repeat;
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--tick-on-done) calc(10% - 2px) calc(10% - 1px), var(--tick-ink) calc(10% - 1px) 10%) top / 100% 55% no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 calc(2% - 2px), var(--tick-on-done) calc(2% - 2px) calc(2% - 1px), var(--tick-ink) calc(2% - 1px) 2%) top / 100% 30% no-repeat;
 }
 
 .tape__mark {
@@ -906,7 +927,7 @@ button.chip-link {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--tape);
+  background: var(--due);
 }
 
 .segmented {
@@ -986,8 +1007,8 @@ button.chip-link {
   padding: 32px 16px;
   text-align: center;
   color: var(--muted);
-  background: var(--surface);
-  border: 1px dashed var(--rule);
+  background: var(--sample);
+  border: 0;
   border-radius: var(--radius-group);
 }
 
@@ -1002,7 +1023,7 @@ button.chip-link {
 }
 
 .item-row--deduction {
-  background: var(--tape-soft);
+  background: var(--paper);
 }
 
 .item-row__summary {
@@ -1289,7 +1310,8 @@ button.chip-link {
 }
 
 .timeline__step--paid::before {
-  background: var(--tape);
+  background: var(--done);
+  color: var(--on-done);
 }
 
 .timeline__step--overdue::before {
@@ -1312,7 +1334,7 @@ button.chip-link {
   width: 56px;
   height: 10px;
   border-radius: 2px;
-  background: repeating-linear-gradient(90deg, transparent 0 5px, var(--ink) 5px 6px), var(--tape);
+  background: repeating-linear-gradient(90deg, transparent 0 5px, var(--ink) 5px 6px), var(--marker);
 }
 
 .brand h1 {
@@ -1719,7 +1741,7 @@ fieldset.field > legend {
 }
 
 .client-todos__urgent {
-  box-shadow: inset 4px 0 0 var(--tape);
+  box-shadow: inset 4px 0 0 var(--due);
 }
 
 .site-rules h2 {
@@ -1744,7 +1766,7 @@ fieldset.field > legend {
 }
 
 .warranty-card--expiring {
-  border-left-color: var(--tape);
+  border-left-color: var(--due);
 }
 
 .warranty-card--expired {
@@ -2036,12 +2058,12 @@ fieldset.field > legend {
 }
 
 .photo-upload--waiting .photo-upload__status {
-  background: var(--tape-soft);
+  background: var(--due-soft);
 }
 
 .badge--received {
-  background: var(--tape);
-  color: var(--ink);
+  background: var(--done-soft);
+  color: var(--done);
 }
 
 .badge--converted {
@@ -2175,7 +2197,7 @@ fieldset.field > legend {
   margin: 0;
   padding: 10px 12px;
   background: var(--surface);
-  border: 1px dashed var(--rule);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-group);
   color: var(--muted);
   font-size: 0.875rem;
@@ -2207,10 +2229,10 @@ fieldset.field > legend {
 
 .search-hits mark {
   padding: 0 1px;
-  background: var(--tape-soft);
+  background: var(--primary-soft);
   color: inherit;
   border-radius: 3px;
-  box-shadow: inset 0 -2px 0 var(--tape);
+  box-shadow: inset 0 -2px 0 var(--primary);
 }
 
 .search-hits__snippet {
@@ -2281,7 +2303,7 @@ fieldset.field > legend {
   list-style: none;
   margin: 0;
   padding: 8px 0 0;
-  border-top: 1px dashed var(--rule);
+  border-top: 1px solid var(--rule);
   display: grid;
   gap: 6px;
   font-size: 0.9375rem;
@@ -2318,7 +2340,7 @@ fieldset.field > legend {
 }
 
 .activity-case__rows > li + li {
-  border-top: 1px dashed var(--rule);
+  border-top: 1px solid var(--rule);
 }
 
 .activity-next {
@@ -2333,13 +2355,13 @@ fieldset.field > legend {
 }
 
 .badge--estimate {
-  background: var(--tape-soft);
+  background: var(--surface);
   color: var(--ink);
-  border: 1px dashed #8a5a00;
+  border: 1px dashed var(--muted);
 }
 
 .money-card--due {
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
 }
 
 .money-card h2,
@@ -2629,12 +2651,14 @@ html {
 }
 
 .badge--partial {
-  background: var(--tape);
-  color: var(--ink);
+  background: var(--surface);
+  color: var(--done);
+  box-shadow: inset 0 0 0 1.5px var(--done);
 }
 
 .timeline__step--partial::before {
-  background: linear-gradient(90deg, var(--tape) 50%, #e6ebe8 50%);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 3px var(--done);
 }
 
 .payment-history {
@@ -2648,8 +2672,8 @@ html {
   display: grid;
   gap: 12px;
   padding: 12px;
-  background: var(--tape-soft);
-  border-left: 4px solid var(--tape);
+  background: var(--due-soft);
+  border-left: 4px solid var(--due);
   border-radius: var(--radius-control);
 }
 
@@ -2765,15 +2789,15 @@ html {
 
 .transfer-report {
   padding: 0.75rem;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
   border-radius: var(--radius-control);
-  background: var(--tape-soft);
+  background: var(--due-soft);
 }
 
 .money-due {
   padding: 12px;
   border-radius: var(--radius-control);
-  background: var(--tape-soft);
+  background: var(--due-soft);
 }
 
 .money-due h3 {
@@ -2811,7 +2835,7 @@ html {
   min-height: 44px;
   padding: 8px 0;
   border: none;
-  border-top: 1px dashed var(--rule);
+  border-top: 1px solid var(--rule);
   background: transparent;
   color: var(--primary);
   font: inherit;
@@ -2922,13 +2946,6 @@ html {
 
 .item-menu__item--danger {
   color: var(--danger);
-}
-
-.item-row__deduction.chip-link--active {
-  background: var(--tape);
-  border-color: var(--tape);
-  color: var(--ink);
-  font-weight: 700;
 }
 
 .payment-history__row {
@@ -3053,7 +3070,7 @@ html {
 }
 
 .item-row--check:not(.item-row--open) {
-  box-shadow: inset 4px 0 0 var(--tape);
+  box-shadow: inset 4px 0 0 var(--due);
 }
 
 .items-table__deduction {
@@ -3239,7 +3256,7 @@ html {
 .peer-doc + .peer-doc {
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px dashed var(--rule);
+  border-top: 1px solid var(--rule);
 }
 
 .measure-link {
@@ -3259,7 +3276,7 @@ html {
   flex-direction: column;
   align-items: stretch;
   padding: 10px;
-  border: 1px dashed var(--rule);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-group);
 }
 
@@ -3320,7 +3337,7 @@ html {
 
 .onsite__status--reschedule,
 .appointment__reply--reschedule {
-  background: var(--tape-soft);
+  background: var(--due-soft);
   color: var(--ink);
 }
 
@@ -3455,7 +3472,7 @@ html {
   padding: 8px 12px;
   border: 0;
   border-radius: var(--radius-control);
-  background: var(--tape-soft);
+  background: var(--due-soft);
   color: var(--ink);
   font: inherit;
   font-size: 0.875rem;
@@ -3583,9 +3600,9 @@ html {
   min-height: 44px;
   padding: 8px 12px;
   border: 0;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
   border-radius: var(--radius-control);
-  background: var(--tape-soft);
+  background: var(--due-soft);
   color: #8a5a00;
   font: inherit;
   font-weight: 600;
@@ -3684,7 +3701,7 @@ html {
 
 .crew-status--overdue {
   padding-left: 8px;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
   color: var(--ink);
   font-weight: 600;
 }
@@ -3810,7 +3827,7 @@ html {
 
 .name-suggest__option:active,
 .name-suggest__option--active {
-  background: var(--tape-soft);
+  background: var(--primary-soft);
 }
 
 .default-unit-list {
@@ -3996,7 +4013,7 @@ button.before-after-pick__slot {
   max-height: 160px;
   width: 100%;
   place-items: center;
-  border: 1.5px dashed var(--muted);
+  border: 1.5px solid var(--rule);
   border-radius: 8px;
 }
 
@@ -4104,7 +4121,7 @@ button.before-after-pick__slot {
 
 .star-picker__star--on,
 .feedback-stars {
-  color: var(--tape);
+  color: var(--primary);
 }
 
 .feedback-stars .muted {
@@ -4230,8 +4247,8 @@ button.before-after-pick__slot {
 }
 
 .budget-gap--slightlyOver {
-  border-left-color: var(--tape);
-  background: var(--tape-soft);
+  border-left-color: var(--due);
+  background: var(--due-soft);
 }
 
 .budget-gap--over {
@@ -4687,7 +4704,7 @@ html.share-large .items-table tfoot tr {
 .crew-review {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px dashed var(--rule);
+  border-top: 1px solid var(--rule);
 }
 
 .crew-rework h2 {
@@ -5062,8 +5079,8 @@ html.share-large .items-table tfoot tr {
   flex-direction: column;
   gap: 6px;
   padding: 8px 10px;
-  background: var(--tape-soft);
-  border-left: 4px solid var(--tape);
+  background: var(--due-soft);
+  border-left: 4px solid var(--due);
 }
 
 .measured-sheet__footer {
@@ -5094,7 +5111,7 @@ html.share-large .items-table tfoot tr {
 }
 
 .action-bar__status--due {
-  background: var(--tape-soft);
+  background: var(--due-soft);
 }
 
 .report-table-scroll {

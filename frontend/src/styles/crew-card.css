@@ -76,8 +76,8 @@
 }
 
 .crew-mark--news {
-  background: var(--tape-soft);
-  border-color: var(--tape);
+  background: var(--due-soft);
+  border-color: var(--due);
 }
 
 .crew-mark--ask {

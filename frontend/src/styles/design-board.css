@@ -18,7 +18,7 @@
 }
 
 .board-row--designer {
-  border-left-color: var(--tape);
+  border-left-color: var(--due);
 }
 
 .board-row__main {
@@ -150,6 +150,6 @@
   }
 
   .board-rows > .board-row--designer {
-    border-left-color: var(--tape);
+    border-left-color: var(--due);
   }
 }

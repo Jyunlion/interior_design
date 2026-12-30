@@ -14,9 +14,10 @@
   padding: 28px 16px 4px;
   color: var(--muted);
   font-size: 0.875rem;
-  border: 1px dashed var(--muted);
+  border: 0;
   border-radius: var(--radius-group);
   user-select: none;
+  background: var(--sample);
 }
 
 .empty-sketch__tag {
@@ -25,7 +26,7 @@
   left: 16px;
   padding: 2px 8px;
   font-size: 0.75rem;
-  background: var(--tape-soft);
+  background: var(--later);
   border-radius: 0 0 6px 6px;
 }
 
@@ -37,7 +38,7 @@
 }
 
 .empty-sketch__row + .empty-sketch__row {
-  border-top: 1px dashed var(--rule);
+  border-top: 1px solid var(--rule);
 }
 
 .empty-sketch__what {

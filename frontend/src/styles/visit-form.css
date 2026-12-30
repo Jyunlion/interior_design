@@ -227,7 +227,7 @@
 
 .visit-day--off,
 .visit-calendar__off {
-  background-image: repeating-linear-gradient(135deg, transparent 0 5px, #cfd7d3 5px 6.5px);
+  background-image: linear-gradient(var(--later), var(--later));
 }
 
 .visit-day[aria-current] > .visit-day__number {
@@ -266,8 +266,8 @@
 .visit-day__elsewhere,
 .visit-calendar__tape {
   height: 6px;
-  background: var(--tape-soft);
-  border: solid var(--tape);
+  background: var(--amount);
+  border: solid var(--muted);
   border-width: 1.5px 0;
 }
 

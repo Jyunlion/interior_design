@@ -60,7 +60,7 @@
   height: 8px;
   margin-right: 5px;
   border-radius: 50%;
-  background: var(--tape);
+  background: var(--due);
   content: '';
 }
 

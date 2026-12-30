@@ -156,7 +156,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
 }
 
 .transfer__head {
@@ -333,7 +333,7 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  border: 2px dashed var(--rule);
+  border: 2px solid var(--rule);
   border-radius: 50%;
   font-size: 0.875rem;
   font-weight: 700;
@@ -346,11 +346,11 @@
 }
 
 .payout-row[data-state='current'] {
-  background: var(--tape-soft);
+  background: var(--due-soft);
 }
 
 .payout-row[data-state='current'] > .payout-row__mark {
-  background: var(--tape);
+  background: var(--due);
   border: 0;
 }
 
