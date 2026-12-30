@@ -39,7 +39,7 @@ describe('outlet lines', () => {
 
   it('lists what is still open: client wishes and undecided heights, but not the height of a light', () => {
     const rows = [outlet(), outlet({ heightCm: null }), outlet({ kind: '燈具出線', heightCm: null }), outlet({ kind: '業主想加', heightCm: null })].map((row, index) => ({ ...row, id: index + 1 }))
-    expect(outletGaps(rows)).toEqual([{ text: '1 項業主想加的還沒填規格', ids: [4] }, { text: '1 項高度未定', ids: [2] }])
+    expect(outletGaps(rows)).toEqual([{ text: '1 項業主想加的還沒填規格', ids: [4] }, { text: '1 項高度未定', ids: [2], part: 'height' }])
   })
 
   it('says what changed on each line in words', () => {

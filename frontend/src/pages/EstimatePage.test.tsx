@@ -127,6 +127,7 @@ describe('EstimatePage', () => {
     renderPage()
     const send = await screen.findByRole('button', { name: '傳給業主' })
     expect(send).toHaveClass('button--secondary')
+    expect(document.querySelector('.estimate-bar')).toBeNull()
     expect(screen.queryByRole('region', { name: /包含的項目/ })).toBeNull()
     fireEvent.change(screen.getByLabelText('坪數'), { target: { value: '28.5' } })
     expect(screen.queryByRole('region', { name: /包含的項目/ })).toBeNull()
@@ -134,6 +135,7 @@ describe('EstimatePage', () => {
     expect(screen.getByRole('region', { name: /^包含的項目/ })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('水電最低金額')).toHaveValue('310,000'))
     expect(send).toHaveClass('button--primary')
+    expect(document.querySelector('.estimate-bar')).toHaveTextContent('310,000～400,000')
   })
 
   it('keeps the trades in sight while a filled estimate gets another size', async () => {

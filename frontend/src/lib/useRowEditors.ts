@@ -1,10 +1,11 @@
-import { type RefObject, useCallback, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { revealField, revealMessage } from './reveal.ts'
 import { isUnsaved, type Save, type UnsavedEdit } from './unsavedEdits.ts'
 
 export type RowKey = number | string
 
-type Kept = { at: RowKey; what: string; phase: 'saving' | 'saved' | 'undone' | 'failed'; undo: Save }
+type Kept = { at: RowKey; what: string; phase: 'saving' | 'saved' | 'undone' | 'failed'; undo?: Save }
 
 export type RowEditors = {
   isOpen: (row: RowKey) => boolean
@@ -13,6 +14,7 @@ export type RowEditors = {
   open: (row: RowKey) => void
   close: (row: RowKey) => void
   toggle: (row: RowKey) => void
+  finish: () => Promise<boolean>
   kept: Kept | null
   undo: () => Promise<void>
   hold: (row: RowKey, edit: RefObject<UnsavedEdit>) => () => void
@@ -32,13 +34,29 @@ async function everyOne(actions: (Save | undefined)[]): Promise<boolean> {
   return true
 }
 
+function goToProblem(place: HTMLElement | undefined) {
+  const wrong = place?.querySelector<HTMLElement>('input:invalid, textarea:invalid, select:invalid')
+  if (wrong) {
+    revealField(wrong)
+  } else {
+    revealMessage(place?.querySelector<HTMLElement>('[role="alert"]'))
+  }
+}
+
 export function useRowEditors(first?: RowKey): RowEditors {
   const [rows, setRows] = useState<RowKey[]>(first ? [first] : [])
   const [unsaved, setUnsaved] = useState<RowKey[]>([])
   const [kept, setKept] = useState<Kept | null>(null)
+  const [stuck, setStuck] = useState<{ row: RowKey } | null>(null)
   const edits = useRef(new Map<RowKey, Set<RefObject<UnsavedEdit>>>())
   const places = useRef(new Map<RowKey, HTMLElement>())
   const latest = useRef<RowKey | undefined>(first)
+
+  useEffect(() => {
+    if (stuck) {
+      goToProblem(places.current.get(stuck.row))
+    }
+  }, [stuck])
 
   const close = useCallback((row: RowKey) => {
     const staying = latest.current === undefined || latest.current === row ? undefined : places.current.get(latest.current)
@@ -54,14 +72,14 @@ export function useRowEditors(first?: RowKey): RowEditors {
   }, [])
 
   const settle = useCallback(
-    async (leaving: RowKey[], at: RowKey) => {
+    async (leaving: RowKey[], at: RowKey, finishing = false): Promise<RowKey[]> => {
       const saving: { row: RowKey; dirty: UnsavedEdit[] }[] = []
       const staying: RowKey[] = []
       for (const row of leaving) {
         const dirty = [...(edits.current.get(row) ?? [])].map(({ current }) => current).filter(isUnsaved)
         if (dirty.length === 0) {
           close(row)
-        } else if (dirty.every(({ save, undo, element }) => save && undo && !element.current?.matches(':invalid'))) {
+        } else if (dirty.every(({ save, undo, element }) => save && (finishing || (undo && !element.current?.matches(':invalid'))))) {
           saving.push({ row, dirty })
         } else {
           staying.push(row)
@@ -70,16 +88,19 @@ export function useRowEditors(first?: RowKey): RowEditors {
       setUnsaved((current) => [...new Set([...current, ...staying])])
       const saved: UnsavedEdit[] = []
       for (const { row, dirty } of saving) {
-        const undo = () => everyOne(saved.map((edit) => edit.undo))
+        const undoable = [...saved, ...dirty].every((edit) => edit.undo)
+        const undo = undoable ? () => everyOne(saved.map((edit) => edit.undo)) : undefined
         setKept({ at, what: named([...saved, ...dirty]), phase: 'saving', undo })
         if (await everyOne(dirty.map(({ save }) => save))) {
           saved.push(...dirty)
           close(row)
         } else {
+          staying.push(row)
           setUnsaved((current) => [...new Set([...current, row])])
         }
         setKept(saved.length > 0 ? { at, what: named(saved), phase: 'saved', undo } : null)
       }
+      return staying
     },
     [close],
   )
@@ -99,8 +120,14 @@ export function useRowEditors(first?: RowKey): RowEditors {
     [rows, settle],
   )
 
+  const finish = useCallback(async () => {
+    const [row] = await settle(rows, latest.current !== undefined && rows.includes(latest.current) ? latest.current : rows[0], true)
+    setStuck(row === undefined ? null : { row })
+    return row === undefined
+  }, [rows, settle])
+
   const undo = useCallback(async () => {
-    if (kept) {
+    if (kept?.undo) {
       setKept({ ...kept, phase: 'saving' })
       setKept({ ...kept, phase: (await kept.undo()) ? 'undone' : 'failed' })
     }
@@ -136,6 +163,7 @@ export function useRowEditors(first?: RowKey): RowEditors {
         open(row)
       }
     },
+    finish,
     kept,
     undo,
     hold,

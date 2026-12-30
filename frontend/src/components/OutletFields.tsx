@@ -5,6 +5,7 @@ import CountStepper from './CountStepper.tsx'
 import SeenBy from './SeenBy.tsx'
 import { OutletSymbol } from './share/EquipmentSymbols.tsx'
 import SizeQuestions from './SizeQuestions.tsx'
+import SpecPart from './SpecPart.tsx'
 import { useCmFields } from './useCmFields.ts'
 
 type Props = { value: OutletInput; purposeRef?: Ref<HTMLInputElement>; onChange: (value: OutletInput) => void }
@@ -79,7 +80,9 @@ function OutletFields({ value, purposeRef, onChange }: Props) {
     <>
       <KindPicker value={value.kind} onChange={changeKind} />
       <CountStepper label="數量" count={value.quantity} max={maxOutletQuantity} fewer="少一個" more="多一個" onChange={(quantity) => onChange({ ...value, quantity })} />
-      <HeightField value={value.heightCm} onChange={(heightCm) => onChange({ ...value, heightCm })} />
+      <SpecPart name="height">
+        <HeightField value={value.heightCm} onChange={(heightCm) => onChange({ ...value, heightCm })} />
+      </SpecPart>
       <label className="field">
         <span>用途或位置</span>
         <input ref={purposeRef} className="input" maxLength={maxOutletPurpose} value={value.purpose} placeholder="例：床頭、電鍋、洗衣機" enterKeyHint="done" onChange={(e) => onChange({ ...value, purpose: e.target.value })} />

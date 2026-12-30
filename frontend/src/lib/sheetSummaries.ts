@@ -9,10 +9,10 @@ import { landingsToCheck } from './needLandings.ts'
 import { heightUndecided, requestedKind } from './outlets.ts'
 import { type SharedSpecs, sharedSpecs, type Spec } from './sharedSpecs.ts'
 
-export type SheetGap = { text: string; ids: number[] }
+export type SheetGap = { text: string; ids: number[]; part?: string }
 
-function sheetGap(ids: number[], text: (count: number) => string): SheetGap[] {
-  return ids.length > 0 ? [{ text: text(ids.length), ids }] : []
+function sheetGap(ids: number[], text: (count: number) => string, part?: string): SheetGap[] {
+  return ids.length > 0 ? [{ text: text(ids.length), ids, part }] : []
 }
 
 function idsOf(rows: { id: number }[]): number[] {
@@ -22,7 +22,7 @@ function idsOf(rows: { id: number }[]): number[] {
 export function cabinetGaps(cabinets: (CabinetInput & { id: number })[]): SheetGap[] {
   return [
     ...sheetGap(idsOf(cabinets.filter(isRequested)), (count) => `${count} 座業主想加的還沒填規格`),
-    ...sheetGap(idsOf(cabinets.filter((cabinet) => !isRequested(cabinet) && sizeMissing(cabinet))), (count) => `${count} 座尺寸未定`),
+    ...sheetGap(idsOf(cabinets.filter((cabinet) => !isRequested(cabinet) && sizeMissing(cabinet))), (count) => `${count} 座尺寸未定`, 'size'),
   ]
 }
 
@@ -33,7 +33,7 @@ export function sharedCabinetSpecs(cabinets: CabinetInput[]): SharedSpecs {
 export function outletGaps(lines: Pick<Outlet, 'id' | 'kind' | 'heightCm'>[]): SheetGap[] {
   return [
     ...sheetGap(idsOf(lines.filter(({ kind }) => kind === requestedKind)), (count) => `${count} 項業主想加的還沒填規格`),
-    ...sheetGap(idsOf(lines.filter((line) => line.kind !== requestedKind && heightUndecided(line))), (count) => `${count} 項高度未定`),
+    ...sheetGap(idsOf(lines.filter((line) => line.kind !== requestedKind && heightUndecided(line))), (count) => `${count} 項高度未定`, 'height'),
   ]
 }
 
@@ -49,9 +49,9 @@ export function lightGaps(lights: (LightInput & { id: number })[]): SheetGap[] {
   const planned = lights.filter((light) => !isRequestedLight(light))
   return [
     ...sheetGap(idsOf(lights.filter(isRequestedLight)), (count) => `${count} 項業主想加的還沒填規格`),
-    ...sheetGap(idsOf(planned.filter(lengthMissing)), (count) => `${count} 條燈條還沒填長度`),
-    ...sheetGap(idsOf(planned.filter(({ watts }) => watts === null)), (count) => `${count} 項瓦數未定`),
-    ...sheetGap(idsOf(planned.filter(({ kelvin }) => kelvin === null)), (count) => `${count} 項色溫未定`),
+    ...sheetGap(idsOf(planned.filter(lengthMissing)), (count) => `${count} 條燈條還沒填長度`, 'length'),
+    ...sheetGap(idsOf(planned.filter(({ watts }) => watts === null)), (count) => `${count} 項瓦數未定`, 'watts'),
+    ...sheetGap(idsOf(planned.filter(({ kelvin }) => kelvin === null)), (count) => `${count} 項色溫未定`, 'kelvin'),
   ]
 }
 
@@ -63,10 +63,10 @@ export function doorGaps(doors: (DoorInput & { id: number })[]): SheetGap[] {
   const planned = doors.filter((door) => !isRequestedDoor(door))
   return [
     ...sheetGap(idsOf(doors.filter(isRequestedDoor)), (count) => `${count} 項業主想加的還沒填規格`),
-    ...sheetGap(idsOf(planned.filter(doorSizeMissing)), (count) => `${count} 項門洞尺寸未定`),
-    ...sheetGap(idsOf(planned.filter(swingMissing)), (count) => `${count} 項開向未定`),
-    ...sheetGap(idsOf(planned.filter(({ finish }) => !finish)), (count) => `${count} 項材質未定`),
-    ...sheetGap(idsOf(planned.filter(({ lock }) => !lock)), (count) => `${count} 項門鎖未定`),
+    ...sheetGap(idsOf(planned.filter(doorSizeMissing)), (count) => `${count} 項門洞尺寸未定`, 'size'),
+    ...sheetGap(idsOf(planned.filter(swingMissing)), (count) => `${count} 項開向未定`, 'swing'),
+    ...sheetGap(idsOf(planned.filter(({ finish }) => !finish)), (count) => `${count} 項材質未定`, 'finish'),
+    ...sheetGap(idsOf(planned.filter(({ lock }) => !lock)), (count) => `${count} 項門鎖未定`, 'lock'),
   ]
 }
 
@@ -78,7 +78,7 @@ export function airconGaps(aircons: (AirconInput & { id: number })[]): SheetGap[
   const planned = aircons.filter((aircon) => !isRequestedAircon(aircon))
   return [
     ...sheetGap(idsOf(aircons.filter(isRequestedAircon)), (count) => `${count} 項業主想加的還沒填規格`),
-    ...['大小', '室內機位置', '室外機位置', '排水', '電源'].flatMap((part) => sheetGap(idsOf(planned.filter((aircon) => airconMissing(aircon).includes(part))), (count) => `${count} 項${part}未定`)),
+    ...['大小', '室內機位置', '室外機位置', '排水', '電源'].flatMap((part) => sheetGap(idsOf(planned.filter((aircon) => airconMissing(aircon).includes(part))), (count) => `${count} 項${part}未定`, part)),
   ]
 }
 

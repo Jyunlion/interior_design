@@ -11,13 +11,14 @@ type Props<D> = {
   undoable: boolean
   fields: (draft: D, onChange: (draft: D) => void) => ReactNode
   incomplete: (draft: D) => boolean
+  missing: string
   problemOf: (draft: D) => string
   onDone: () => void
   onSave: (draft: D) => Promise<boolean>
   onRemove: () => Promise<boolean>
 }
 
-function ListItemPanel<D extends { space: string }>({ start, what, spaces, confirmed, undoable, fields, incomplete, problemOf, onDone, onSave, onRemove }: Props<D>) {
+function ListItemPanel<D extends { space: string }>({ start, what, spaces, confirmed, undoable, fields, incomplete, missing, problemOf, onDone, onSave, onRemove }: Props<D>) {
   const [opened] = useState(start)
   const [draft, setDraft] = useState(start)
   const form = useRef<HTMLFormElement>(null)
@@ -41,7 +42,7 @@ function ListItemPanel<D extends { space: string }>({ start, what, spaces, confi
   }
 
   async function save(): Promise<boolean> {
-    const problem = incomplete(draft) ? '還沒填完，先補上再儲存' : problemOf(draft)
+    const problem = incomplete(draft) ? missing : problemOf(draft)
     if (problem) {
       setError(problem)
       return false
@@ -77,9 +78,10 @@ function ListItemPanel<D extends { space: string }>({ start, what, spaces, confi
       }}
     >
       <SpacePicker value={draft.space} spaces={spaces} onChange={(space) => change({ ...draft, space })} />
+      {incomplete(draft) && <ErrorText message={error} />}
       {fields(draft, change)}
       {confirmed && <p className="hint">業主確認過這一項，改了要再請業主確認。</p>}
-      <ErrorText message={error} />
+      {!incomplete(draft) && <ErrorText message={error} />}
       <div className="button-row button-row--split">
         <button type="button" className="button button--danger-text" onClick={() => setRemoving(true)}>
           刪除
