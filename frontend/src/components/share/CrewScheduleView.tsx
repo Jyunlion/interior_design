@@ -151,7 +151,7 @@ function VisitCard({ visit, today, crewName, onConfirm, onReportLabor, onLeave }
       <p className="crew-hero__trade">
         {visit.trade}・{visit.caseName}
         {started && <span className="badge badge--sent">進行中</span>}
-        <span className={`badge badge--${status.badge}`}>{status.text}</span>
+        {!(started && visit.confirmed && !visit.rescheduling) && <span className={`badge badge--${status.badge}`}>{status.text}</span>}
       </p>
       <VisitDates dates={visit} before={visit.dateChange} confirmable={canConfirm(visit)} />
       {visit.crewToken && <VisitNews needs={visit.needs ?? []} />}

@@ -1,6 +1,7 @@
 import type { CrewDates } from '../../api/types.ts'
 import { sameDates, shortRange } from '../../lib/crewDateChange.ts'
 import DayRangeText from './DayRangeText.tsx'
+import '../../styles/visit-dates.css'
 
 type Props = { dates: CrewDates; before?: CrewDates | null; confirmable?: boolean }
 
