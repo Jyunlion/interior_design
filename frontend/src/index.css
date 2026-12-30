@@ -1747,24 +1747,6 @@ details:where([open]) > summary::after {
   font-weight: 700;
 }
 
-.warranty-card__dates {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
-  gap: 8px;
-  margin: 0;
-}
-
-.warranty-card__dates dt {
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-
-.warranty-card__dates dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
 .warranty-card__contact {
   display: flex;
   flex-direction: column;
@@ -1970,48 +1952,6 @@ details:where([open]) > summary::after {
 
 .warranty-items__note {
   grid-column: 1 / -1;
-}
-
-.warranty-card__items {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.warranty-card__item {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 8px;
-  padding: 10px 0;
-  border-top: 1px solid var(--rule);
-}
-
-.warranty-card__item-trade {
-  font-weight: 700;
-}
-
-.warranty-card__item-left {
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.warranty-card__item--expired .warranty-card__item-left {
-  color: var(--danger);
-}
-
-.warranty-card__item--expiring .warranty-card__item-left {
-  color: var(--ink);
-  font-weight: 700;
-}
-
-.warranty-card__item-meta {
-  grid-column: 1 / -1;
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .calendar-feed__url {
@@ -2561,6 +2501,23 @@ details:where([open]) > summary::after {
 
 .care-guide__trade {
   border-top: 1px solid var(--rule);
+}
+
+.care-guide__trade > summary {
+  gap: 10px;
+}
+
+.care-guide__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.care-guide__count {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 
 .care-guide__tips {
@@ -4672,11 +4629,6 @@ html.share-large .items-table tfoot tr {
 
 .closing-pack__section {
   padding-bottom: 8px;
-}
-
-.closing-pack__tips {
-  margin: 4px 0 0;
-  padding-left: 20px;
 }
 
 .print-only {

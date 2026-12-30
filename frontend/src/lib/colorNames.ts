@@ -30,7 +30,9 @@ const moreColors: ProposalColor[] = [
   { name: '鵝黃', hex: '#eed9a0' },
 ]
 
-const namedColors = [...presetColors, ...moreColors].map(({ name, hex }) => ({ name, lab: oklabOf(rgbOf(hex)) }))
+const allColors = [...presetColors, ...moreColors]
+
+const namedColors = allColors.map(({ name, hex }) => ({ name, lab: oklabOf(rgbOf(hex)) }))
 
 const hueWeight = 2.5
 
@@ -42,4 +44,30 @@ export function suggestedColorName(hex: string, taken: string[] = []): string {
   const lab = oklabOf(rgbOf(hex))
   const [nearest] = namedColors.filter(({ name }) => !taken.includes(name)).toSorted((a, b) => lookApart(a.lab, lab) - lookApart(b.lab, lab))
   return nearest?.name ?? ''
+}
+
+const colorWords: ProposalColor[] = [
+  { name: '胡桃', hex: '#6b4a32' },
+  { name: '清水模', hex: '#a3a5a2' },
+  { name: '水泥', hex: '#8d9190' },
+  { name: '大理石', hex: '#e4e2dd' },
+  { name: '木', hex: '#c8a27a' },
+  { name: '米', hex: '#eae3d2' },
+  { name: '白', hex: '#f6f4ef' },
+  { name: '黑', hex: '#2b2b2b' },
+  { name: '灰', hex: '#a9adac' },
+  { name: '藍', hex: '#5f7686' },
+  { name: '綠', hex: '#97a68e' },
+  { name: '粉', hex: '#d9bdb3' },
+  { name: '黃', hex: '#eed9a0' },
+  { name: '紅', hex: '#a4553c' },
+  { name: '咖啡', hex: '#5b4336' },
+]
+
+const notColors = /白鐵|木作|黑板|紅外線|黃銅/gu
+
+export function colorInText(text: string): string | null {
+  const plain = text.replace(notColors, '')
+  const named = allColors.filter(({ name }) => plain.includes(name)).toSorted((a, b) => b.name.length - a.name.length)
+  return (named[0] ?? colorWords.find(({ name }) => plain.includes(name)))?.hex ?? null
 }

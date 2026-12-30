@@ -163,7 +163,7 @@ test('closing pack appears only after acceptance and shows acceptance, warranty,
 
     await clientPage.reload()
     await expect(clientPage.getByText('材料本來的紋路或色差')).toBeVisible()
-    await expect(clientPage.getByText('共 1 項，已改善 1 項')).toBeVisible()
+    await expect(clientPage.getByRole('region', { name: '共 1 項' })).toContainText('已改善1 項')
   })
 
   await test.step('a crew that will never come is called off from the acceptance step and sees it on their page', async () => {

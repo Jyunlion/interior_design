@@ -38,6 +38,17 @@ describe('MeasurementsPage', () => {
     localStorage.clear()
   })
 
+  it('draws each measured room to one scale, and leaves the unmeasured one empty', async () => {
+    const room = (name: string, lengthCm: number, widthCm: number) => ({ name, lengthCm, widthCm, heightCm: 0, note: '', openings: [] })
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(jsonResponse(String(input).endsWith('/measurements') ? [room('客廳', 500, 400), room('主臥', 250, 200)] : { id: 7, name: '王宅', areaPing: 30 }))))
+    renderPage()
+    await screen.findByRole('button', { name: /^客廳/ })
+    const widths = [...document.querySelectorAll('.measure-row__outline rect')].map((drawn) => Number(drawn.getAttribute('width')))
+    expect(widths[0]).toBeCloseTo(widths[1] * 2)
+    pickRoom('廚房')
+    expect(document.querySelectorAll('.measure-row__outline--open')).toHaveLength(1)
+  })
+
   it('adds rooms from quick picks, shows ping and perimeter, and saves integer centimetres', async () => {
     const saved = [{ name: '客廳', lengthCm: 520, widthCm: 410, heightCm: 280, note: '' }]
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {

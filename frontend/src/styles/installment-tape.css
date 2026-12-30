@@ -95,3 +95,50 @@
 .tape-legend__now {
   font-weight: 700;
 }
+
+.statement-tape__bar {
+  position: relative;
+  display: flex;
+  height: 34px;
+  background: #e3e7e4;
+  border-radius: 4px;
+  overflow: hidden;
+  print-color-adjust: exact;
+}
+
+.statement-tape__bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 1px), rgb(28 43 45 / 40%) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
+}
+
+.statement-tape__part {
+  flex: 1 1 0;
+  min-width: 6px;
+}
+
+.statement-tape__part + .statement-tape__part {
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+
+.statement-tape__part--paid {
+  background: var(--tape);
+}
+
+.statement-tape__part--billed {
+  background: repeating-linear-gradient(135deg, #fff 0 4px, var(--tape) 4px 7px);
+}
+
+.statement-tape__part--ready {
+  background: var(--tape-soft);
+}
+
+.statement-tape__unpaid {
+  font-weight: 700;
+}
+
+.statement-tape__unpaid dd {
+  font-size: 1.75rem;
+  font-weight: 800;
+}

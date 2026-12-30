@@ -45,6 +45,28 @@ func (env orderShiftEnv) offered() *store.ChangeOrderShift {
 	return view.Shift
 }
 
+func (env orderShiftEnv) accept(shift *store.ChangeOrderShift) store.ShiftNotice {
+	env.t.Helper()
+	path := fmt.Sprintf("/api/schedule/%d/shift", shift.VisitID)
+	var plan store.CrewShiftPlan
+	env.do(http.MethodGet, fmt.Sprintf("%s?startsOn=%s&endsOn=%s", path, shift.StartsOn, shift.EndsOn), nil, http.StatusOK, &plan)
+	var notice store.ShiftNotice
+	env.do(http.MethodPost, path, store.CrewShiftInput{StartsOn: shift.StartsOn, EndsOn: shift.EndsOn, Picked: []int64{env.later}, Version: plan.Version, ChangeOrderIDs: shift.OrderIDs}, http.StatusOK, &notice)
+	return notice
+}
+
+func (env orderShiftEnv) signedOrder(extraDays int) orderShiftEnv {
+	env.t.Helper()
+	input := map[string]any{"title": "加做書櫃", "extraDays": extraDays, "photoIds": []int64{}, "items": []map[string]any{item("木作", "書櫃", "式", 1000, 9000)}}
+	var order store.ChangeOrder
+	env.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/change-orders", env.caseID), input, http.StatusCreated, &order)
+	env.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/send", order.ID), nil, http.StatusOK, &order)
+	*env.clock = env.clock.Add(time.Minute)
+	env.order = order
+	env.clientSigns()
+	return env
+}
+
 func (env orderShiftEnv) startOf(id int64) string {
 	env.t.Helper()
 	var visits []store.CrewAssignment
@@ -72,15 +94,63 @@ func TestSignedExtraDaysOfferToShiftTheSchedule(t *testing.T) {
 	if start := env.startOf(env.later); start != "2026-12-21" {
 		t.Fatalf("nothing moves by itself: %s", start)
 	}
-	path := fmt.Sprintf("/api/schedule/%d/shift", shift.VisitID)
-	var plan store.CrewShiftPlan
-	env.do(http.MethodGet, fmt.Sprintf("%s?startsOn=%s&endsOn=%s", path, shift.StartsOn, shift.EndsOn), nil, http.StatusOK, &plan)
-	env.do(http.MethodPost, path, store.CrewShiftInput{StartsOn: shift.StartsOn, EndsOn: shift.EndsOn, Picked: []int64{env.later}, Version: plan.Version, ChangeOrderID: env.order.ID}, http.StatusOK, nil)
+	env.accept(shift)
 	if start := env.startOf(env.later); start != "2026-12-23" {
 		t.Fatalf("later crew starts on %s", start)
 	}
 	if shift := env.offered(); shift != nil {
 		t.Fatalf("already shifted: %+v", shift)
+	}
+}
+
+func TestUndoingTheShiftOffersItAgain(t *testing.T) {
+	t.Parallel()
+	env := newOrderShiftEnv(t, 2)
+	env.clientSigns()
+	before := env.offered()
+	notice := env.accept(before)
+	env.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/shift-undo", env.caseID), store.CrewShiftUndoInput{Key: notice.Key}, http.StatusNoContent, nil)
+	if start := env.startOf(env.later); start != "2026-12-21" {
+		t.Fatalf("undone: %s", start)
+	}
+	if again := env.offered(); again == nil || !slices.Equal(again.OrderIDs, before.OrderIDs) || again.EndsOn != before.EndsOn {
+		t.Fatalf("the added days still need a decision: %+v", again)
+	}
+}
+
+func TestUndoLeavesADismissedOfferAlone(t *testing.T) {
+	t.Parallel()
+	first := newOrderShiftEnv(t, 2)
+	first.clientSigns()
+	first.do(http.MethodPost, fmt.Sprintf("/api/change-orders/%d/shift-settled", first.order.ID), nil, http.StatusOK, nil)
+	second := first.signedOrder(1)
+	notice := second.accept(second.offered())
+	second.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/shift-undo", second.caseID), store.CrewShiftUndoInput{Key: notice.Key}, http.StatusNoContent, nil)
+	if shift := first.offered(); shift != nil {
+		t.Fatalf("already dismissed: %+v", shift)
+	}
+	if shift := second.offered(); shift == nil || shift.ExtraDays != 1 {
+		t.Fatalf("only the undone one comes back: %+v", shift)
+	}
+}
+
+func TestTwoSignedChangeOrdersAreShiftedTogether(t *testing.T) {
+	t.Parallel()
+	first := newOrderShiftEnv(t, 2)
+	first.clientSigns()
+	second := first.signedOrder(1)
+	for _, env := range []orderShiftEnv{first, second} {
+		shift := env.offered()
+		if shift == nil || shift.ExtraDays != 3 || !slices.Equal(shift.OrderIDs, []int64{first.order.ID, second.order.ID}) {
+			t.Fatalf("ask once for both: %+v", shift)
+		}
+	}
+	first.accept(second.offered())
+	if start := first.startOf(first.later); start != "2026-12-24" {
+		t.Fatalf("three working days later: %s", start)
+	}
+	if first.offered() != nil || second.offered() != nil {
+		t.Fatal("both are settled")
 	}
 }
 

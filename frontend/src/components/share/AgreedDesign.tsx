@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { AgreedDesign as Agreed, AgreedDocument, AgreedSelection, AgreedSpace, CaseDocument } from '../../api/types.ts'
-import { type OpenPart, settledDesign, spaceSummary } from '../../lib/agreedDesign.ts'
+import { type OpenPart, settledDesign } from '../../lib/agreedDesign.ts'
 import { leftOpenText } from '../../lib/leftOpen.ts'
 import { formatDate } from '../../lib/format.ts'
 import { useSectionHash } from '../../lib/useSectionHash.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
+import AgreedRooms from './AgreedRooms.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import DrawingLink from './DrawingLink.tsx'
 import DoorLineText from './DoorLineText.tsx'
@@ -25,7 +26,7 @@ function Lines<T>({ title, lines, children }: { title?: string; lines: T[]; chil
   }
   return (
     <>
-      {title && <h3>{title}</h3>}
+      {title && <h4>{title}</h4>}
       <ul className="group">
         {lines.map((line, index) => (
           <li key={index} className="group__item">
@@ -55,9 +56,9 @@ function SelectionLine({ token, selection }: { token: string; selection: AgreedS
   )
 }
 
-function SpaceSection({ id, token, space, open }: { id: string; token: string; space: AgreedSpace; open: boolean }) {
+function SpaceLines({ token, space }: { token: string; space: AgreedSpace }) {
   return (
-    <ShareFold id={id} title={space.space} meta={spaceSummary(space)} className="agreed-space" defaultOpen={open}>
+    <>
       <Lines title="選材" lines={space.selections}>
         {(selection) => <SelectionLine token={token} selection={selection} />}
       </Lines>
@@ -102,7 +103,7 @@ function SpaceSection({ id, token, space, open }: { id: string; token: string; s
           </>
         )}
       </Lines>
-    </ShareFold>
+    </>
   )
 }
 
@@ -209,9 +210,11 @@ function AgreedDesign({ token, agreed: found, progress }: { token: string; agree
           <h2 id="agreed-settled-title">已經定案的</h2>
           <p className="hint">這裡都是您確認過{spaces.some(({ selections }) => selections.some(({ inPerson }) => inPerson)) && '或見面時選'}的，金額以報價單和變更單為準。</p>
           <PlainTerms texts={[...cabinets.flatMap(cabinetTexts), ...materials]} />
-          {spaces.map((space, index) => (
-            <SpaceSection key={space.space} id={`agreed-space-${index}`} token={token} space={space} open={spaces.length === 1} />
-          ))}
+          {spaces.length > 0 && (
+            <AgreedRooms token={token} spaces={spaces}>
+              {(space) => <SpaceLines token={token} space={space} />}
+            </AgreedRooms>
+          )}
           {sizes.length > 0 && (
             <ShareFold id="agreed-sizes" title="家電與家具尺寸" meta={`${sizes.length} 件`} className="agreed-space">
               <Lines lines={sizes}>
