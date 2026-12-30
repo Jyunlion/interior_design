@@ -263,6 +263,33 @@ test('a picked tab shows its content first without moving, the case opens from i
     await expect(drawings).toBeInViewport()
   })
 
+  await test.step('another tab picked from far down starts at its top', async () => {
+    for (let day = 0; day < 6; day += 1) {
+      await addCrew(page, caseId, `工種${day}`, '', day + 1, day + 1)
+    }
+    const content = page.locator('[data-tab-content]')
+    const startsAtTop = async () => {
+      await atRest(page)
+      await expect.poll(async () => (await topInView(content)) - (await tabs.evaluate((element) => Math.round(element.getBoundingClientRect().bottom)))).toBeGreaterThanOrEqual(0)
+    }
+    const toBottom = async () => {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      await atRest(page)
+      expect(await scrolled(page)).toBeGreaterThan(150)
+    }
+    for (const name of ['工地', '驗收', '設計', '帳務']) {
+      await page.goto(`/cases/${caseId}?tab=${name === '工地' ? 'design' : 'schedule'}`)
+      await expect(tabs).toBeVisible()
+      await atRest(page)
+      await toBottom()
+      await page.getByRole('tab', { name }).click()
+      await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
+      await startsAtTop()
+    }
+    await page.goto(`/cases/${caseId}?tab=design`)
+    await atRest(page)
+  })
+
   await test.step('the bar says what is urgent and opens the list, from which another screen and back returns to it', async () => {
     await page.getByRole('button', { name: '1 件先處理，打開案件概況' }).click()
     await expect(head).toBeInViewport()
