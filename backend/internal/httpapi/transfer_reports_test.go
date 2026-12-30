@@ -193,7 +193,7 @@ func TestRecordingAPaymentDirectlyHandlesPendingReports(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/record", report.ID), store.PaymentInput{PaidAmount: 10000, PaidOn: "2026-12-09"}, http.StatusConflict, nil)
 }
 
-func TestPartialTransferReportLeavesRemainingDue(t *testing.T) {
+func TestPartialTransferReportIsTheDesignersTurn(t *testing.T) {
 	t.Parallel()
 	tc := newTestClient(t)
 	tc.login()
@@ -216,8 +216,22 @@ func TestPartialTransferReportLeavesRemainingDue(t *testing.T) {
 	if line := view.Progress.Money.Construction.Lines[0]; !line.TransferReported || line.ReportedAmount != 15000 {
 		t.Fatalf("money line = %+v", line)
 	}
-	if summary := tc.caseSummary(caseID); summary.ClientTodos != 1 || summary.OverdueClientTodos != 1 {
-		t.Fatalf("summary client todos = %d/%d", summary.ClientTodos, summary.OverdueClientTodos)
+	waiting := func() []designerClientTodo {
+		var todos []designerClientTodo
+		tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/client-todos", caseID), nil, http.StatusOK, &todos)
+		return todos
+	}
+	summary := tc.caseSummary(caseID)
+	if todos := waiting(); len(todos) != 0 || summary.ClientTodos != 0 || summary.OverdueClientTodos != 0 || summary.PendingTransferReports != 1 {
+		t.Fatalf("still waits for the client: %+v, summary = %+v", todos, summary)
+	}
+
+	for _, report := range tc.milestones(caseID)[0].TransferReports {
+		tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/dismiss", report.ID), nil, http.StatusOK, nil)
+	}
+	summary = tc.caseSummary(caseID)
+	if todos := waiting(); len(todos) != 1 || summary.ClientTodos != 1 || summary.OverdueClientTodos != 1 {
+		t.Fatalf("after the designer answered: %+v, summary = %+v", todos, summary)
 	}
 }
 

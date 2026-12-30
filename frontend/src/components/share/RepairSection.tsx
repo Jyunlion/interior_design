@@ -47,11 +47,13 @@ function RepairForm({ token, rooms, onUpdated, onCancel }: { token: string; room
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
   const needed = useFieldError<'description' | 'name'>()
+  const shown = photoIds.length > 0 && location.trim() !== ''
+  const sendable = shown || description.trim() !== ''
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (!description.trim()) {
-      needed.fail('description', '請寫一句發生什麼狀況')
+    if (!sendable) {
+      needed.fail('description', photoIds.length > 0 ? '請選哪個空間，或寫一句發生什麼狀況' : '請寫一句發生什麼狀況，或拍照再選空間')
       return
     }
     if (!name.trim()) {
@@ -92,7 +94,7 @@ function RepairForm({ token, rooms, onUpdated, onCancel }: { token: string; room
       />
       <ChipField label="哪個空間" value={location} choices={roomsToInspect(rooms)} ready placeholder="例：主臥窗邊" matches={samePlace} onChange={(place) => setLocation(place.slice(0, maxRoomLength))} />
       <label className="field">
-        <span>發生什麼狀況</span>
+        <span>發生什麼狀況{shown && '（選填）'}</span>
         <textarea
           className="input"
           rows={2}
@@ -105,11 +107,11 @@ function RepairForm({ token, rooms, onUpdated, onCancel }: { token: string; room
           placeholder="例：洗手台下方漏水，櫃子底板濕了"
         />
       </label>
-      <ErrorText id={needed.errorId('description')} message={needed.message('description')} />
+      <ErrorText id={needed.errorId('description')} message={sendable ? '' : needed.message('description')} />
       <SignerNameField field={signer} focused={signer.editing && name.trim() === '' && needed.message('name') !== ''} />
       <ErrorText id={needed.errorId('name')} message={name.trim() ? '' : needed.message('name')} />
       <ErrorText message={error} reveal />
-      <button type="submit" className={`button ${description.trim() ? 'button--primary' : 'button--secondary'}`} disabled={busy || photosPending > 0}>
+      <button type="submit" className={`button ${sendable ? 'button--primary' : 'button--secondary'}`} disabled={busy || photosPending > 0}>
         送出報修
       </button>
       <button type="button" className="button button--quiet" onClick={onCancel}>
@@ -128,7 +130,7 @@ function RepairList({ token, repairs }: { token: string; repairs: RepairRequest[
             <span className="group__title">{repair.location || '報修'}</span>
             <StatusBadge status={repair.status === 'open' ? 'received' : repair.status} />
           </div>
-          <p className="pre-wrap">{repair.description}</p>
+          {repair.description && <p className="pre-wrap">{repair.description}</p>}
           <span className="muted">
             {repair.reporter} {formatDate(repair.createdAt)} 回報
             {repair.handledAt && `，${formatDate(repair.handledAt)} 處理完成`}

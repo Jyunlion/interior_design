@@ -16,10 +16,13 @@ func (tc *testClient) wantSameOutstanding(when string, cases []int64, want, want
 	if overview.Outstanding != want || overview.Overdue != wantOverdue {
 		tc.t.Errorf("%s: money page = %d, overdue %d, want %d and %d", when, overview.Outstanding, overview.Overdue, want, wantOverdue)
 	}
-	var rows, lateRows int64
+	var rows, lateRows, toConfirm int64
 	lateToChase := map[int64]int{}
 	for _, r := range overview.Receivables {
 		rows += r.Amount
+		if r.TransferReported {
+			toConfirm += r.Amount
+		}
 		if r.DaysOverdue > 0 {
 			lateRows += r.Amount
 			if !r.TransferReported {
@@ -72,8 +75,8 @@ func (tc *testClient) wantSameOutstanding(when string, cases []int64, want, want
 			tc.t.Errorf("%s: home counts %d late in case %d, want %d", when, summaries[id].PaymentOverdueCount, id, lateToChase[id])
 		}
 	}
-	if onCasePages != want || waitingOnClient != want {
-		tc.t.Errorf("%s: case pages = %d, waiting on client = %d", when, onCasePages, waitingOnClient)
+	if onCasePages != want || waitingOnClient+toConfirm != want {
+		tc.t.Errorf("%s: case pages = %d, waiting on client = %d, transfers to confirm = %d", when, onCasePages, waitingOnClient, toConfirm)
 	}
 }
 

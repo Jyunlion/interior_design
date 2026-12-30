@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity, ActivityKind, CaseSummary } from '../api/types.ts'
-import { splitListed } from './recentActivity.ts'
+import { recentReplies, splitListed } from './recentActivity.ts'
 
 function reply(kind: ActivityKind, title: string, hour: number, extra: Partial<Activity> = {}): Activity {
   return { kind, caseId: 3, caseName: '王宅', title, by: '某人', at: `2026-12-10T${String(hour).padStart(2, '0')}:00:00Z`, detail: '', nextTrade: null, ...extra }
@@ -72,5 +72,15 @@ describe('replies still listed above', () => {
     const intake = [reply('intake_submitted', '填好需求調查', 3, { caseId: 0, intakeId: 7 })]
     expect(titles(intake, {}, [7])).toEqual([])
     expect(titles(intake, {}, [8])).toEqual(['填好需求調查'])
+  })
+
+  it('starts the recent ones with the newest reply, even one home already lists', () => {
+    const claim = reply('crew_claim', '剛剛的請款', 9)
+    const meeting = reply('meeting_confirmed', '第 1 次會議', 7)
+    const older = reply('crew_claim', '更早的請款', 5)
+    const names = (replies: Activity[]) => recentReplies(splitListed({ activities: replies, since }, caseWaiting({ pendingCrewClaims: 2 }), [])).map(({ title }) => title)
+    expect(names([meeting, claim, older])).toEqual(['剛剛的請款', '第 1 次會議'])
+    expect(names([meeting, older])).toEqual(['第 1 次會議'])
+    expect(names([claim, older])).toEqual([])
   })
 })

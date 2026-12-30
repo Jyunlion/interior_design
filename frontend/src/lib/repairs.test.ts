@@ -8,6 +8,12 @@ describe('repairCrewMessage', () => {
     )
   })
 
+  it('says the photos follow when the client wrote nothing', () => {
+    expect(repairCrewMessage({ name: '王宅', address: '' }, { location: '廚房', description: '' })).toBe(
+      '師傅您好，王宅 業主報修：\n廚房，照片另外傳給您\n請問什麼時候方便過去看？',
+    )
+  })
+
   it('skips missing location and address', () => {
     expect(repairCrewMessage({ name: '王宅', address: '' }, { location: '', description: '門關不起來' })).toBe(
       '師傅您好，王宅 業主報修：\n門關不起來\n請問什麼時候方便過去看？',

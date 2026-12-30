@@ -466,7 +466,7 @@ var messages = map[string]string{
 	"insurance expiry must be a YYYY-MM-DD date":              "請選擇保險到期日",
 	"labor note is too long":                                  "備註請在 100 字以內",
 	"signature must be a PNG data URL":                        "簽名格式錯誤，請重新簽名",
-	"repair description is required":                          "請說明要修理的狀況",
+	"repair needs a description or a photo with its room":     "請寫一句發生什麼狀況，或拍照再選空間",
 	"repair text is too long":                                 "內容太長，請精簡到 1000 字以內",
 	"too many repair photos":                                  "照片最多 5 張",
 	"too many client todo photos":                             "照片最多 3 張",

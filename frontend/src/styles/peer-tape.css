@@ -1,0 +1,61 @@
+.peer-tape__lanes {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  padding-top: 7px;
+  background: var(--surface);
+  border-radius: 4px;
+  print-color-adjust: exact;
+}
+
+.peer-tape__lanes::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), var(--tick-ink) calc(5% - 1px) 5%);
+}
+
+.peer-tape__lane {
+  height: 14px;
+  box-sizing: border-box;
+}
+
+.peer-tape__lane + .peer-tape__lane {
+  border-top: 2px solid var(--surface);
+}
+
+.peer-tape__swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.peer-tape__lane--contract {
+  background: var(--later);
+  box-shadow: var(--edge);
+}
+
+.peer-tape__lane--received {
+  background: var(--done);
+}
+
+.peer-tape__lane--spent {
+  background: var(--amount);
+}
+
+.peer-tape__margin {
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+  font-weight: 700;
+}
+
+.peer-section__summary {
+  gap: 12px;
+  min-height: 60px;
+}
+
+.peer-section__summary::after {
+  margin-left: auto;
+}

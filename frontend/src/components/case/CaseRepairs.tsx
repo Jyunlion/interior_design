@@ -45,9 +45,9 @@ function CaseRepairs({ caseData, onChanged }: { caseData: Case; onChanged: () =>
           <li key={repair.id} className="group__item">
             <div className="row">
               <span className="group__title">{repair.location || '報修'}</span>
-              <StatusBadge status={repair.status} />
+              <StatusBadge status={repair.status} label={repair.status === 'open' ? '還沒處理' : undefined} />
             </div>
-            <p className="pre-wrap">{repair.description}</p>
+            {repair.description && <p className="pre-wrap">{repair.description}</p>}
             <span className="muted">
               {repair.reporter} {formatNearDate(repair.createdAt)} 從進度連結回報
             </span>
@@ -59,7 +59,7 @@ function CaseRepairs({ caseData, onChanged }: { caseData: Case; onChanged: () =>
                 </a>
               )}
               <button type="button" className="button button--secondary button--small" onClick={() => toggle(repair)}>
-                {repair.status === 'open' ? '標記已處理' : '改回處理中'}
+                {repair.status === 'open' ? '標記已處理' : '改回還沒處理'}
               </button>
             </div>
           </li>

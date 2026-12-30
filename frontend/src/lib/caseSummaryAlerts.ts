@@ -124,7 +124,7 @@ function transferReportsAlert({ id, summary }: Case): CaseAlert[] {
   const transfers = summary.pendingTransferReports ?? 0
   return onlyWhen(transfers, () => ({
     key: 'transfers',
-    title: `業主已回報匯款，待確認${transfers > 1 ? `（${transfers} 筆）` : ''}`,
+    title: `業主已回報匯款，等你確認${transfers > 1 ? `（${transfers} 筆）` : ''}`,
     opens: pathTarget(id, transferReportPath({ id, summary })),
     like: 'transferReports',
   }))

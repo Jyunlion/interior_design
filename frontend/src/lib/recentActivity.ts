@@ -89,3 +89,7 @@ export function splitListed({ activities, since }: { activities: Activity[]; sin
   }
   return split
 }
+
+export function recentReplies({ waiting: [newest], others }: SplitActivity): Activity[] {
+  return newest && others.length > 0 && newest.at > others[0].at ? [newest, ...others] : others
+}

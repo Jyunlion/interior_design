@@ -43,8 +43,8 @@ type RepairRequest struct {
 func (input RepairInput) normalized() (RepairInput, error) {
 	input.Location = strings.TrimSpace(input.Location)
 	input.Description = strings.TrimSpace(input.Description)
-	if input.Description == "" {
-		return input, fmt.Errorf("%w: repair description is required", ErrInvalid)
+	if input.Description == "" && (input.Location == "" || len(input.PhotoIDs) == 0) {
+		return input, fmt.Errorf("%w: repair needs a description or a photo with its room", ErrInvalid)
 	}
 	var err error
 	if input.Name, err = signerName(input.Name); err != nil {

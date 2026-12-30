@@ -32,6 +32,53 @@
   font-weight: 400;
 }
 
+.payment-stages {
+  margin: 0;
+  list-style: none;
+}
+
+.payment-stages__stage {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 56px;
+  padding-bottom: 12px;
+  break-inside: avoid;
+}
+
+.payment-stages__stage:last-child {
+  padding-bottom: 0;
+}
+
+.payment-stages__stage:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  bottom: -50%;
+  left: calc(1.125rem - 1.5px);
+  width: 3px;
+  background: var(--rule);
+  print-color-adjust: exact;
+}
+
+.payment-stages__stage > :is(.trade-icon, .design-icon) {
+  z-index: 1;
+  width: 2.25rem;
+  height: 2.25rem;
+  print-color-adjust: exact;
+}
+
+.payment-stages .payment-stages__stage > .group__main {
+  flex: 1 1 9em;
+}
+
+.payment-stages__amount {
+  margin-left: auto;
+  font-weight: 700;
+}
+
 .contract-party {
   display: flex;
   flex-direction: column;

@@ -39,38 +39,6 @@
   text-decoration: none;
 }
 
-.own-drawing__preview {
-  flex: none;
-  width: 72px;
-  height: 56px;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  background: var(--surface);
-  object-fit: cover;
-}
-
-.own-drawing__preview--file {
-  display: grid;
-  place-items: center;
-  background: var(--paper);
-  font-weight: 700;
-}
-
-.drawing-with-thumb {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  column-gap: 12px;
-  align-items: start;
-}
-
-.drawing-with-thumb > .own-drawing__preview {
-  grid-row: 1 / span 4;
-}
-
-.drawing-with-thumb > :not(.own-drawing__preview) {
-  grid-column: 2;
-}
-
 .own-drawing__text {
   display: flex;
   flex: 1;
