@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaymentMilestone, Receivable } from '../api/types.ts'
-import { batchReceiptMessage, billingByCase, checkBankText, combinedPaymentMessage, combinedReminderMessage, unpaidRequested, overdueNudgeMessage, newestPayment, remindedText, dismissedReportMessage, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentDeleteEffects, paymentMessage, paymentMethodLabel, readPayment, receiptMessage, transferBatches, transferReportSummary } from './payments.ts'
+import { batchReceiptMessage, billingByCase, checkBankText, combinedPaymentMessage, combinedReminderMessage, unpaidRequested, overdueNudgeMessage, newestPayment, remindedText, dismissedReportMessage, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentDeleteEffects, paymentMessage, paymentMethodLabel, readPayment, receiptMessage, totalBilledDue, transferBatches, transferReportSummary } from './payments.ts'
 import { combinedPaymentTotal, installmentLabel } from './installments.ts'
 import { paymentShortfall, paymentDueText, dismissedReportNotice, dismissedReportBrief, transferPendingText, suggestedTransferAmount, paymentMethodText } from './paymentText.ts'
 
@@ -48,6 +48,34 @@ describe('paymentMessage', () => {
     expect(paymentMessage({ name: '王宅', clientName: '' }, { ...milestone, status: 'overdue' })).toBe(
       '您好，「王宅」工程款（第 2 期） NT$ 400,000 已於 2026/12/1 請款，目前還沒收到款項，想跟您確認一下，方便的話再麻煩安排，明細請看連結：',
     )
+  })
+})
+
+describe('the total the client page shows', () => {
+  const caseData = { name: '王宅', clientName: '王先生' }
+  const billed = { ...milestone, dueOn: '2026-12-08' }
+
+  it('is in the message of one bill while other bills are still unpaid', () => {
+    expect(paymentMessage(caseData, billed, 452259)).toBe(
+      '王先生您好，「王宅」工程款（第 2 期） NT$ 400,000 請款通知，請於 12/8（二）前付款，連同其他還沒付的，這次共要付 NT$ 452,259，明細請看連結：',
+    )
+    expect(paymentMessage(caseData, billed, 400000)).not.toContain('共要付')
+  })
+
+  it('is in the message of several bills when an earlier one is unpaid', () => {
+    expect(combinedPaymentMessage(caseData, [billed, { ...billed, amount: 50000 }], 30000)).toContain('連同之前還沒付的 NT$ 30,000，這次共要付 NT$ 480,000。')
+    expect(combinedPaymentMessage(caseData, [billed, { ...billed, amount: 50000 }])).not.toContain('共要付')
+  })
+
+  it('adds up billed amounts without what was paid or reported', () => {
+    const report = { id: 1, amount: 60000, transferredOn: '2026-12-09', accountLast5: '', note: '', reportedBy: '王先生', reportedAt: '2026-12-09T02:00:00Z' }
+    const rest: PaymentMilestone[] = [
+      { ...billed, status: 'partial', paidAmount: 100000 },
+      { ...billed, transferReports: [report] },
+      { ...billed, status: 'paid', paidAmount: 400000 },
+      { ...billed, status: 'pending', requestedAt: null },
+    ]
+    expect(totalBilledDue(rest)).toBe(640000)
   })
 })
 

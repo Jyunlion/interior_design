@@ -1,9 +1,9 @@
-import type { CSSProperties } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { Case, PaymentMilestone, Payments } from '../../api/types.ts'
 import { tapeRatio } from '../../lib/format.ts'
 import { whenBillableText } from '../../lib/installmentFold.ts'
-import { lateDaysOf, owedNow, sumAmounts, type TapeStage, tapeStages } from '../../lib/paymentStory.ts'
+import { lateDaysOf, owedNow, sumAmounts, tapeStages } from '../../lib/paymentStory.ts'
+import InstallmentTape from '../InstallmentTape.tsx'
 import Money from '../Money.tsx'
 import '../../styles/case-money.css'
 import { installmentAnchor } from '../../lib/casePlaces.ts'
@@ -11,7 +11,7 @@ import { netReceived, refundedNote } from '../../lib/refundText.ts'
 import { installmentLabel } from '../../lib/installments.ts'
 import { roughTime } from '../../lib/moneyLineState.ts'
 
-const narrowestNumbered = 5
+const stageWords = { paid: '已收', partlyPaid: '收了一部分', billed: '已請款', ready: '可以請', later: '還沒到' }
 
 type Props = { caseData: Case; payments: Payments; confirmed: boolean; ready: PaymentMilestone[]; next?: PaymentMilestone; today: string }
 
@@ -33,7 +33,7 @@ function PaymentStory({ caseData, payments, confirmed, ready, next, today }: Pro
   return (
     <section className="payment-story" aria-label="收款進度">
       <StoryHead label={byContract ? '已收工程款' : '已收設計費'} whole={byContract ? '合約' : '共'} received={received} total={total} />
-      <StageTape stages={tapeStages(stages, total, ready)} label={byContract ? '工程款各期' : '設計費各期'} />
+      <InstallmentTape stages={tapeStages(stages, total, ready)} label={byContract ? '工程款各期' : '設計費各期'} words={stageWords} />
       {byContract && refundedTotal > 0 && <p className="muted">{refundedNote(refundedTotal)}</p>}
       <div className="payment-story__now">
         <Now title={ready.length > 0 ? '現在可以請' : '下一期'} swatch={ready.length > 0 ? 'ready' : 'later'} stages={upcoming} amount={sumAmounts(upcoming)} note={upcomingNote} none="都請完了" />
@@ -54,19 +54,6 @@ function StoryHead({ label, whole, received, total }: { label: string; whole: st
         {Math.round(tapeRatio(received, total) * 100)}%／{whole} <Money amount={total} />
       </span>
     </p>
-  )
-}
-
-function StageTape({ stages, label }: { stages: TapeStage[]; label: string }) {
-  const words = stages.map(({ number, paid, state }) => `第 ${number} 期${paid >= 100 ? '已收' : paid > 0 ? '收了一部分' : { billed: '已請款', ready: '可以請', later: '還沒到' }[state]}`)
-  return (
-    <div className="stage-tape" role="img" aria-label={`${label}：${words.join('、')}`}>
-      {stages.map((stage) => (
-        <span key={stage.id} className={`stage-tape__stage stage-tape__stage--${stage.state}`} style={{ left: `${stage.from}%`, width: `${stage.width}%`, '--paid': `${stage.paid}%` } as CSSProperties}>
-          {stage.width >= narrowestNumbered && stage.number}
-        </span>
-      ))}
-    </div>
   )
 }
 

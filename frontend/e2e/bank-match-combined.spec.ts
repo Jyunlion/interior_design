@@ -122,7 +122,7 @@ test('two installments requested together are paid with one transfer, reported o
   const { client, clientPage, clientFailures } = await openClient(browser)
   await test.step('client reports the total once and sees how it is split', async () => {
     await clientPage.goto(links[0])
-    await expect(clientPage.getByRole('region', { name: '另外還有已請款、還沒付的' })).toContainText('NT$ 40,000')
+    await expect(clientPage.locator('.share-page__amount')).toHaveText('NT$ 40,000')
     await clientPage.getByRole('button', { name: '我已匯款' }).click()
     const form = clientPage.getByRole('form', { name: '回報匯款' })
     await expect(form.getByLabel('匯款金額')).toHaveValue('40000')
@@ -131,7 +131,7 @@ test('two installments requested together are paid with one transfer, reported o
     await form.getByLabel('您的帳號末五碼（選填）').fill('67890')
     await form.getByRole('button', { name: '送出匯款回報' }).click()
     await expect(clientPage.getByText('您已回報匯款 NT$ 24,000（等待設計師確認），和其他款項一次匯 NT$ 40,000')).toBeVisible()
-    await expect(clientPage.getByText(/共要付/)).toHaveCount(0)
+    await expect(clientPage.getByRole('heading', { name: '這次要付' })).toHaveCount(0)
     await clientPage.goto(links[1])
     await expect(clientPage.getByText('您已回報匯款 NT$ 16,000（等待設計師確認），和其他款項一次匯 NT$ 40,000')).toBeVisible()
   })

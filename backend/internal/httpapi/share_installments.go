@@ -207,8 +207,8 @@ func (a *api) paymentInstallments(c store.Case, payment store.PaymentMilestone, 
 	if current < 0 {
 		return nil
 	}
-	return &shareInstallments{Lines: withoutLineTokens(section.Lines), Current: &current, Paid: section.Paid, ThisTime: lineOutstanding(section.Lines[current]),
-		After: max(stillDue-requestedOutstanding(section.Lines), 0), DesignCredit: credit}
+	billed := requestedOutstanding(section.Lines)
+	return &shareInstallments{Lines: withoutLineTokens(section.Lines), Current: &current, Paid: section.Paid, ThisTime: billed, After: max(stillDue-billed, 0), DesignCredit: credit}
 }
 
 func requestedOutstanding(lines []shareMoneyLine) int64 {

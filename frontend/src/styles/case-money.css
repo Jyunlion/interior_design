@@ -36,68 +36,6 @@
   padding-bottom: 5px;
 }
 
-.stage-tape {
-  --paid: 0%;
-
-  position: relative;
-  height: 34px;
-  background: #e3e7e4;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.stage-tape::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 1px), rgb(28 43 45 / 40%) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
-}
-
-.stage-tape__stage {
-  position: absolute;
-  inset-block: 0;
-  display: grid;
-  place-items: end center;
-  padding-bottom: 3px;
-  box-shadow: inset -2px 0 0 var(--ink);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  line-height: 1.2;
-  background: linear-gradient(90deg, var(--tape) var(--paid), transparent var(--paid));
-}
-
-.stage-tape__stage:last-child {
-  box-shadow: none;
-}
-
-.stage-tape__stage--ready {
-  background: var(--tape-soft);
-}
-
-.stage-tape__stage--billed {
-  background:
-    linear-gradient(90deg, var(--tape) var(--paid), transparent var(--paid)),
-    repeating-linear-gradient(135deg, #fff 0 4px, var(--tape) 4px 7px);
-}
-
-.stage-swatch {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
-  background: #cfd6d1;
-}
-
-.stage-swatch--ready {
-  background: var(--tape-soft);
-  box-shadow: inset 0 0 0 1.5px var(--tape);
-}
-
-.stage-swatch--billed {
-  background: repeating-linear-gradient(135deg, #fff 0 2px, var(--tape) 2px 5px);
-  box-shadow: inset 0 0 0 1px var(--tape);
-}
-
 .payment-story__now {
   margin: 4px -16px 0;
   border-top: 1px solid var(--rule);

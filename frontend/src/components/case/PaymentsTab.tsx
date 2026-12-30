@@ -15,7 +15,7 @@ import { openedLabel, receiptOpenedLabel, sendPhase } from '../../lib/linkOpens.
 import { feesComeLast, nextInstallment, whenBillableText } from '../../lib/installmentFold.ts'
 import { agreedBreakdowns, agreedShares, roughTime } from '../../lib/moneyLineState.ts'
 import { defaultPaymentDue, plannedDueText } from '../../lib/paymentDue.ts'
-import { combinedRequestLabel, unpaidRequested, checkBankText, dismissedReportMessage, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, readPayment, receiptMessage, remindedText, transferReportSummary } from '../../lib/payments.ts'
+import { combinedRequestLabel, unpaidRequested, checkBankText, dismissedReportMessage, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, readPayment, receiptMessage, remindedText, totalBilledDue, transferReportSummary } from '../../lib/payments.ts'
 import { revealTransferBatch, sharesTransfer } from '../../lib/sharedTransfer.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { type ActiveSend, latestUnsentId, requestLineLabel, type SendTone } from '../../lib/activeSend.ts'
@@ -208,6 +208,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const unsentId = activeSend || combinedOpen ? undefined : latestUnsentId(allPayments, (id) => sentIds.includes(id) || sendPhase(findOpen('payment', id)) !== 'unsent', today)
   const awaitingPayment = unpaidRequested(milestones)
   const openId = stageToOpen({ justRequested, ready: billingReady, unsentId, next, stages: [...milestones, ...(payments?.designFees ?? []), ...(payments?.advances ?? [])] })?.id
+  const dueTogether = totalBilledDue(allPayments)
   const owedInBar = owed !== undefined && owed.id !== passedOwedId
   const actingInBar = combinedOpen || confirmingEarly || justBilled ? undefined : owedInBar ? owed.id : billingReady.length === 1 ? billingReady[0].id : undefined
   const barLeads = combinedOpen || confirmingEarly !== undefined || justBilled !== undefined || owedInBar || hasDue
@@ -388,6 +389,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       opens: openId === id,
       actsInBar: actingInBar === id,
       leads: openId === id && !barLeads && !activeSend && unsentId !== id,
+      dueTogether,
       onReply: () => setActiveSend({ kind: 'reply', id }),
       onSent: () => markSent(id),
     }
@@ -550,6 +552,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
             caseName={caseData.name}
             clientName={caseData.clientName}
             items={combinedItems}
+            owedBefore={dueTogether}
             lineTone={toneOf('combined')}
             onRequested={showCombined}
             onCancel={() => setCombinedOpen(false)}
@@ -822,7 +825,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
           <a
             className={`button ${justSent ? 'button--secondary' : 'button--line'}`}
             aria-label={requestLineLabel(justBilled, justSent ? 'secondary' : 'primary')}
-            href={lineShareUrl(messageWithLink(paymentMessage(caseData, justBilled), justBilled.shareToken))}
+            href={lineShareUrl(messageWithLink(paymentMessage(caseData, justBilled, dueTogether), justBilled.shareToken))}
             target="_blank"
             rel="noreferrer"
             onClick={(event) => nothingUnsaved(event) && markLinkSent(justBilled.shareToken)}
@@ -1198,6 +1201,7 @@ type RowSending = {
   opens: boolean
   actsInBar: boolean
   leads: boolean
+  dueTogether: number
   onReply: () => void
   onSent: () => void
 }
@@ -1613,7 +1617,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
     setOpen(false)
   })
 
-  const message = paymentMessage(caseData, milestone)
+  const message = paymentMessage(caseData, milestone, sending.dueTogether)
   const awaiting = milestone.status === 'requested' || milestone.status === 'partial' || milestone.status === 'overdue'
   const received = milestone.paidAmount > 0
   const shortfall = paymentShortfall(milestone)
