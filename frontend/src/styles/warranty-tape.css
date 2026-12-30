@@ -55,7 +55,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 10px, var(--tick-on-done) 10px 11px, var(--tick) 11px 12px) top / 100% 7px no-repeat;
+  background: repeating-linear-gradient(90deg, transparent 0 10px, var(--tick-on-done) 10px 11px, var(--tick-ink) 11px 12px) top / 100% 7px no-repeat;
 }
 
 .warranty-tape__used {

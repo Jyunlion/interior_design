@@ -227,7 +227,7 @@
 }
 
 .margin-scale__lost {
-  background: var(--over);
+  background: var(--exceeded);
 }
 
 .margin-scale__figure {

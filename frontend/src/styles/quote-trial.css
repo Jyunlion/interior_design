@@ -154,7 +154,7 @@
 .budget-tape__over {
   position: absolute;
   inset: 0 0 0 var(--target);
-  background: var(--over);
+  background: var(--exceeded);
 }
 
 .budget-tape__hook {

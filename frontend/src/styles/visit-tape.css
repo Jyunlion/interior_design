@@ -106,7 +106,7 @@
 }
 
 .visit-tape__cell--clash {
-  background: var(--over);
+  background: var(--exceeded);
 }
 
 .visit-tape__empty {

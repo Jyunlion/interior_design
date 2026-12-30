@@ -16,7 +16,7 @@
   inset: 0;
   border-radius: inherit;
   box-shadow: var(--edge);
-  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 2px), var(--tick-on-done) calc(2% - 2px) calc(2% - 1px), var(--tick) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 2px), var(--tick-on-done) calc(2% - 2px) calc(2% - 1px), var(--tick-ink) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
 }
 
 .installment-tape__stage {
@@ -132,7 +132,7 @@
   inset: 0;
   border-radius: inherit;
   box-shadow: var(--edge);
-  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 2px), var(--tick-on-done) calc(2% - 2px) calc(2% - 1px), var(--tick) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 2px), var(--tick-on-done) calc(2% - 2px) calc(2% - 1px), var(--tick-ink) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
 }
 
 .statement-tape__part {

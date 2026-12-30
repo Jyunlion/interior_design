@@ -66,7 +66,7 @@
 .who-paid__absorbed {
   flex: 1;
   min-width: 6px;
-  background: var(--over);
+  background: var(--exceeded);
 }
 
 .who-paid__parts {
@@ -240,7 +240,7 @@
   inset-block: 0;
   left: var(--line);
   width: var(--over);
-  background: var(--over);
+  background: var(--exceeded);
 }
 
 .cut__over--cut {

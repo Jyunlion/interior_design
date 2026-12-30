@@ -130,7 +130,7 @@
   inset-inline: 0;
   border-radius: inherit;
   box-shadow: var(--edge);
-  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 14 - 2px), var(--tick-on-done) calc(100% / 14 - 2px) calc(100% / 14 - 1px), var(--tick) calc(100% / 14 - 1px) calc(100% / 14)) top / 100% 45% no-repeat;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 14 - 2px), var(--tick-on-done) calc(100% / 14 - 2px) calc(100% / 14 - 1px), var(--tick-ink) calc(100% / 14 - 1px) calc(100% / 14)) top / 100% 45% no-repeat;
 }
 
 .weeks-tape__week {

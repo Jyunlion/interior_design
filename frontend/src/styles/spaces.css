@@ -136,7 +136,7 @@
   inset: 0;
   border-radius: inherit;
   box-shadow: var(--edge);
-  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--tick-on-done) calc(10% - 2px) calc(10% - 1px), var(--tick) calc(10% - 1px) 10%) top / 100% 50% no-repeat;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--tick-on-done) calc(10% - 2px) calc(10% - 1px), var(--tick-ink) calc(10% - 1px) 10%) top / 100% 50% no-repeat;
   content: '';
 }
 

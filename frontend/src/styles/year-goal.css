@@ -73,7 +73,7 @@
 }
 
 .year-tape__to-pay {
-  background: var(--over);
+  background: var(--exceeded);
 }
 
 .year-tape__gap {
@@ -127,7 +127,7 @@
 }
 
 .year-tape__key--to-pay::before {
-  background: var(--over);
+  background: var(--exceeded);
 }
 
 .year-tape__key--gap::before {
