@@ -3,7 +3,7 @@
   display: grid;
   overflow: hidden;
   padding-top: 7px;
-  background: #e3e7e4;
+  background: var(--surface);
   border-radius: 4px;
   print-color-adjust: exact;
 }
@@ -13,7 +13,7 @@
   position: absolute;
   inset: 0 0 auto;
   height: 6px;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), rgb(28 43 45 / 50%) calc(5% - 1px) 5%);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), var(--tick-ink) calc(5% - 1px) 5%);
 }
 
 .peer-tape__lane {
@@ -33,15 +33,16 @@
 }
 
 .peer-tape__lane--contract {
-  background: #9fb0ab;
+  background: var(--later);
+  box-shadow: var(--edge);
 }
 
 .peer-tape__lane--received {
-  background: var(--tape);
+  background: var(--done);
 }
 
 .peer-tape__lane--spent {
-  background: #46534e;
+  background: var(--amount);
 }
 
 .peer-tape__margin {
