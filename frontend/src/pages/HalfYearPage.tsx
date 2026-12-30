@@ -40,23 +40,26 @@ function HalfYearRow({ row, months, today, asked, wish, onWish }: RowProps) {
         )}
         {row.kind === 'lead' && (
           <span className="half-year__ask">
-            <label>
-              <span>想幾月開工</span>
-              <select className="input" value={wish} onChange={(event) => onWish(event.target.value)}>
-                <option value="">還不知道</option>
-                {wish && !months.some(({ start }) => start.startsWith(wish)) && <option value={wish}>{wish.replace('-', '/')}</option>}
-                {months.map(({ start, label }) => (
-                  <option key={start} value={start.slice(0, 7)}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <span>想幾月開工</span>
             <Link to={tryNextCasePath(row.key)}>現金撐得住嗎 ›</Link>
           </span>
         )}
       </div>
-      {(row.design || row.build) && <LoadTrack row={row} months={months} today={today} />}
+      {row.kind === 'lead' ? (
+        <div className="half-year__pick" role="group" aria-label={`${row.name}想幾月開工`}>
+          {months.map(({ start, label }) => {
+            const month = start.slice(0, 7)
+            return (
+              <button key={start} type="button" aria-pressed={wish === month} onClick={() => onWish(wish === month ? '' : month)}>
+                {label}
+              </button>
+            )
+          })}
+          <LoadTrack row={row} months={months} today={today} />
+        </div>
+      ) : (
+        (row.design || row.build) && <LoadTrack row={row} months={months} today={today} />
+      )}
     </li>
   )
 }
@@ -112,7 +115,7 @@ function HalfYear({ workload: { rows, habits, today }, askedKey }: { workload: W
           })}
         </ul>
       </section>
-      {placed.some(({ kind }) => kind === 'lead') && <p className="hint">這裡選的月份不會存進案件。</p>}
+      {placed.some(({ kind }) => kind === 'lead') && <p className="hint">這裡點的月份不會存進案件，再點一次取消。</p>}
     </>
   )
 }

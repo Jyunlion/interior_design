@@ -1,0 +1,79 @@
+.question-tape {
+  position: sticky;
+  top: calc(var(--header-height) + env(safe-area-inset-top));
+  z-index: 4;
+  margin: 0 -16px;
+  padding: 10px 16px 0;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.question-tape__track {
+  display: flex;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--rule);
+}
+
+.question-tape__part {
+  flex: 1;
+}
+
+.question-tape__part + .question-tape__part {
+  border-left: 1px solid var(--ink);
+}
+
+.question-tape__part--asked {
+  background: var(--tape);
+}
+
+.question-tape__part--next {
+  background: var(--ink);
+}
+
+.question-tape__now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.question-tape__now > span {
+  flex: none;
+  color: var(--muted);
+}
+
+.question-tape__now > button {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.question-tape__ask {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.question-tape__ask::after {
+  color: var(--primary);
+  content: " ↓" / "";
+}
+
+.ask-card {
+  scroll-margin-top: calc(var(--header-height) + 80px + env(safe-area-inset-top));
+}

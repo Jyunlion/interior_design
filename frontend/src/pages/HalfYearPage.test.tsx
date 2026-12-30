@@ -37,9 +37,15 @@ describe('HalfYearPage', () => {
     expect(screen.getByRole('link', { name: '返回' })).toHaveAttribute('href', '/intakes?open=3')
     expect(caseRow('林小姐').getByRole('link', { name: '現金撐得住嗎 ›' })).toHaveAttribute('href', '/money/cash-flow?try=intake-3')
 
-    fireEvent.change(caseRow('林小姐').getByLabelText('想幾月開工'), { target: { value: '2027-02' } })
+    const february = within(caseRow('林小姐').getByRole('group', { name: '林小姐想幾月開工' })).getByRole('button', { name: '2 月' })
+    expect(february).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(february)
+    expect(february).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText(/洽談中的都接的話，2 月同時 2 案/)).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: '每個月同時幾案' })).getAllByRole('listitem')[2]).toHaveTextContent('2 月1 案最多 2')
+    fireEvent.click(february)
+    expect(february).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByText(/洽談中的都接的話/)).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true)
   })
 

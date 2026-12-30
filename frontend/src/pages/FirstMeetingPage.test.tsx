@@ -129,3 +129,22 @@ it('changes how much a dislike matters without calling it a wish', async () => {
   fireEvent.click(screen.getByRole('button', { name: '加入 1 項需求' }))
   await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ needs: [{ text: '不要的風格：工業風', priority: 'want' }] }))
 })
+
+it('shows which question she is at, and asks before it offers to sort nothing', async () => {
+  const scrolled: string[] = []
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this.id)
+  }
+  show({ answers: [answerTo('household', { skipped: true })] })
+  const review = await screen.findByRole('button', { name: '整理成需求' })
+  const total = document.querySelectorAll('.question-tape__part').length
+  expect(screen.getByRole('img', { name: `${total} 題問了 1 題` })).toBeInTheDocument()
+  expect(review).toHaveClass('button--secondary')
+  fireEvent.click(screen.getByRole('button', { name: '問到：有養寵物嗎？' }))
+  expect(scrolled).toEqual(['ask-pets'])
+
+  fireEvent.click(within(screen.getByRole('listitem', { name: '有養寵物嗎？' })).getByRole('button', { name: '貓' }))
+  expect(screen.getByRole('img', { name: `${total} 題問了 2 題` })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '問到：有養寵物嗎？' })).not.toBeInTheDocument()
+  expect(review).toHaveClass('button--primary')
+})
