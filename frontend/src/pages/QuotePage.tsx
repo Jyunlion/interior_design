@@ -902,7 +902,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           onFixWording={() => goTo(exclusionBox.current)}
           onSeeEstimate={goSeeEstimate}
           onSave={saveFirst}
-          onAsking={() => setCheck('asking')}
+          onAsking={() => setCheck((now) => (now === 'running' ? 'asking' : now))}
           onSend={sendNow}
         />
       )}
