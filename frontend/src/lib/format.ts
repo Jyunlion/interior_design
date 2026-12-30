@@ -137,6 +137,11 @@ export function tapeRatio(value: number, total: number): number {
   return Math.min(Math.max(value / total, 0), 1)
 }
 
+export function filledPercent(value: number, total: number): number {
+  const ratio = tapeRatio(value, total)
+  return ratio < 1 ? Math.min(99, Math.round(ratio * 100)) : 100
+}
+
 export function changeAmountText(total: number): string {
   if (total === 0) {
     return '金額不變'

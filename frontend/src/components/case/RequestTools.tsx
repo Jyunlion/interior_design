@@ -11,6 +11,7 @@ type Props = {
   onShared: () => void
   sentAt?: string | null
   undoable: boolean
+  together?: { count: number; onShow: () => void }
   children?: ReactNode
 }
 
@@ -28,9 +29,9 @@ function ToolIcon({ shape }: { shape: keyof typeof toolShapes }) {
   )
 }
 
-function RequestTools({ token, message, lineTone, lineLabel, onShared, sentAt: sentElsewhere, undoable, children }: Props) {
+function RequestTools({ token, message, lineTone, lineLabel, onShared, sentAt: sentElsewhere, undoable, together, children }: Props) {
   const { url, lineUrl, copied, sentAt, onLine, copy, takeBack } = useShareSending({ token, message, sentElsewhere, onShared })
-  const leads = lineTone === 'primary' && !sentAt
+  const leads = !together && lineTone === 'primary' && !sentAt
   const lineWord = lineLabel.split('：')[0]
   const line = { href: lineUrl, target: '_blank', rel: 'noreferrer', 'aria-label': lineLabel, onClick: onLine }
   return (
@@ -43,16 +44,24 @@ function RequestTools({ token, message, lineTone, lineLabel, onShared, sentAt: s
       )}
       {children}
       <div className="stage-tools" role="group" aria-label="請款連結">
-        {!leads && lineTone !== 'elsewhere' && (
+        {together && (
+          <button type="button" className="button button--secondary stage-tools__tool" onClick={together.onShow}>
+            <ToolIcon shape="send" />
+            {together.count} 期同一則 ↑
+          </button>
+        )}
+        {!together && !leads && lineTone !== 'elsewhere' && (
           <a className="button button--secondary stage-tools__tool" {...line}>
             <ToolIcon shape="send" />
             {lineWord}
           </a>
         )}
-        <button type="button" className="button button--secondary stage-tools__tool" onClick={copy}>
-          <ToolIcon shape="copy" />
-          {copied ? '已複製' : '複製文字'}
-        </button>
+        {!together && (
+          <button type="button" className="button button--secondary stage-tools__tool" onClick={copy}>
+            <ToolIcon shape="copy" />
+            {copied ? '已複製' : '複製文字'}
+          </button>
+        )}
         <a className="button button--secondary stage-tools__tool" href={url} target="_blank" rel="noreferrer">
           <ToolIcon shape="look" />
           預覽業主畫面

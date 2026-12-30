@@ -1,10 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import type { ExpenseInput } from '../../api/types.ts'
+import { crewClaimsAnchor } from '../../lib/casePlaces.ts'
+import { claimPayee } from '../../lib/crewClaims.ts'
 import { emptyExpense, expenseMoreMatters, expenseMoreSummary, type ExpenseDraft } from '../../lib/expenseDraft.ts'
 import { expectedPayOnError } from '../../lib/expenses.ts'
-import { parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import type { KeptForm } from '../../lib/keptForm.ts'
 import { inputInvoiceError, parseInputInvoiceNo, useInvoiceSetting } from '../../lib/receiptNo.ts'
+import { sameOpenClaim } from '../../lib/openClaims.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import type { PayeeChoices } from '../../lib/useUsualPayees.ts'
@@ -55,6 +59,8 @@ function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onS
   const missing = validAmount === null ? 'amount' : input.payee.trim() === '' ? 'payee' : input.spentOn === '' ? 'spentOn' : null
   const payOnError = input.paid ? '' : expectedPayOnError(input.expectedPayOn, input.spentOn)
   const complete = (photosPending === 0 || kept) && !missing && payOnError === ''
+
+  const claim = sameOpenClaim(payees.claims ?? [], payees.contacts, input.payee, validAmount)
 
   function pickPayee(payee: string) {
     fields.clear('payee')
@@ -227,6 +233,19 @@ function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onS
         )}
         <ErrorText message={payOnError} />
       </FieldsFold>
+      {claim && (
+        <div className="notice notice--warning stack" role="status">
+          <p>
+            <strong>
+              {claimPayee(claim)}請款 {unbrokenMoney(claim.amount)}
+            </strong>
+            還沒核對，是同一筆就不要再記一次。
+          </p>
+          <Link className="button button--primary" to={`/cases/${caseId}?tab=expenses#${crewClaimsAnchor}`} replace onClick={onCancel}>
+            去記那筆請款
+          </Link>
+        </div>
+      )}
       {submission.failed && (
         <LoadRetryNotice text="師傅通訊錄沒載入，不知道這位是哪個工種，所以還沒儲存。" onRetry={submission.start} skipLabel="照樣儲存" onSkip={submission.skip} />
       )}
@@ -236,8 +255,8 @@ function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onS
             取消
           </button>
         )}
-        <button type="submit" className={`button ${missing ? 'button--secondary' : 'button--primary'}`} aria-busy={handling} disabled={handling || !(complete || missing)}>
-          {missing ? missingLabels[missing] : handling && !kept ? '處理中…' : submitLabel}
+        <button type="submit" className={`button ${missing || claim ? 'button--secondary' : 'button--primary'}`} aria-busy={handling} disabled={handling || !(complete || missing)}>
+          {missing ? missingLabels[missing] : handling && !kept ? '處理中…' : claim ? <span><span className="no-break">不是同一筆，</span><wbr /><span className="no-break">{submitLabel}</span></span> : submitLabel}
         </button>
       </div>
     </form>
