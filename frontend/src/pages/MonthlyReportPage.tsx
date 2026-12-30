@@ -10,10 +10,10 @@ import PageHeader from '../components/PageHeader.tsx'
 import PeriodStepper from '../components/PeriodStepper.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
-import StudioCostSummary from '../components/StudioCostSummary.tsx'
+import ReportResult, { type ReportFlow } from '../components/money/ReportResult.tsx'
 import { caseLookbackPath } from '../lib/caseLookbackPath.ts'
 import { monthDay } from '../lib/dateText.ts'
-import { acceptedCaseMargins, acceptedCaseTotals, type AcceptedCaseMargins, quotedMarginName, unfinishedCostsText } from '../lib/expenses.ts'
+import { acceptedCaseMargins, acceptedCaseTotals, costsToCome, type AcceptedCaseMargins, type Deduction, quotedMarginName, unfinishedCostsText } from '../lib/expenses.ts'
 import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel } from '../lib/payments.ts'
 import { monthChoices } from '../lib/reportPeriods.ts'
@@ -29,68 +29,46 @@ import '../styles/report-phone.css'
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 
 function Summary({ report }: { report: MonthlyReport }) {
+  const studioCosts = report.studioCostTotal ?? 0
+  const afterStudioCosts = report.afterStudioCosts ?? report.net
+  const flows: ReportFlow[] = [
+    {
+      key: 'received',
+      label: '本月收款',
+      amount: report.received,
+      notes: [
+        { label: '已扣業主退款', amount: report.refunded ?? 0 },
+        { label: '其中代墊款收回', amount: report.advanceIn ?? 0 },
+      ],
+    },
+    { key: 'spent', label: '本月已付支出', amount: report.spent, notes: [{ label: '其中幫業主代墊', amount: report.advanceOut ?? 0 }] },
+  ]
   return (
-    <dl className="report-summary" aria-label="月報摘要">
-      <div>
-        <dt>本月收款</dt>
-        <dd>
-          <Money amount={report.received} />
-          {(report.refunded ?? 0) > 0 && (
-            <span className="muted report-summary__note">
-              已扣業主退款 <Money amount={report.refunded ?? 0} />
-            </span>
-          )}
-          {(report.advanceIn ?? 0) > 0 && (
-            <span className="muted report-summary__note">
-              其中代墊款收回 <Money amount={report.advanceIn ?? 0} />
-            </span>
-          )}
-        </dd>
-      </div>
-      <div>
-        <dt>本月支出（依付款日）</dt>
-        <dd>
-          <Money amount={report.spent} />
-          {(report.advanceOut ?? 0) > 0 && (
-            <span className="muted report-summary__note">
-              其中幫業主代墊 <Money amount={report.advanceOut ?? 0} />
-            </span>
-          )}
-        </dd>
-      </div>
-      <div className="report-summary__total">
-        <dt>本月收到減付出</dt>
-        <dd>
-          <Money amount={report.net} />
-        </dd>
-      </div>
-      <StudioCostSummary period="本月" total={report.studioCostTotal ?? 0} after={report.afterStudioCosts ?? report.net} />
-      <div>
-        <dt>本月發生未付</dt>
-        <dd>
-          <Money amount={report.unpaid} />
-        </dd>
-      </div>
-      <div>
-        <dt>期末應收（已請款未收）</dt>
-        <dd>
-          <Money amount={report.outstanding} />
-          {report.overdue > 0 && (
-            <span className="text-danger report-summary__note">
+    <ReportResult
+      name="月報摘要"
+      label="本月收到減付出"
+      amount={report.net}
+      flows={studioCosts > 0 ? [...flows, { key: 'studio', label: '工作室開銷', amount: studioCosts }] : flows}
+      figures={[
+        ...(studioCosts > 0 ? [{ label: '扣掉工作室開銷後', amount: afterStudioCosts, danger: afterStudioCosts < 0 }] : []),
+        { label: '本月發生未付', amount: report.unpaid },
+        {
+          label: '期末應收（已請款未收）',
+          amount: report.outstanding,
+          note: report.overdue > 0 && (
+            <span className="text-danger report-figures__note">
               其中逾期 <Money amount={report.overdue} />
             </span>
-          )}
-        </dd>
-      </div>
-      <div>
-        <dt>保留款可請款</dt>
-        <dd>
-          <Money amount={report.retentionDue} />
-        </dd>
-      </div>
-    </dl>
+          ),
+        },
+        { label: '保留款可請款', amount: report.retentionDue },
+      ]}
+    />
   )
 }
+
+const noActivity = ({ received, spent, collections, expenses, unpaidExpenses, receivables, retention, studioCosts, acceptedCases, depositMoves }: MonthlyReport) =>
+  received === 0 && spent === 0 && [collections, expenses, unpaidExpenses, receivables, retention, studioCosts ?? [], acceptedCases ?? [], depositMoves ?? []].every(({ length }) => length === 0)
 
 function ReportSection({ title, note, empty, children }: { title: string; note?: string; empty?: string; children?: ReactNode }) {
   return (
@@ -103,9 +81,9 @@ function ReportSection({ title, note, empty, children }: { title: string; note?:
   )
 }
 
-type MarginCellProps = { label: string; margin: Margin | null; atMost?: boolean; unfinished?: boolean; cost: number; costLabel: string; danger?: boolean }
+type MarginCellProps = { label: string; margin: Margin | null; atMost?: boolean; unfinished?: boolean; deducted: Deduction[]; danger?: boolean }
 
-function MarginCell({ label, margin, atMost = false, unfinished = false, cost, costLabel, danger }: MarginCellProps) {
+function MarginCell({ label, margin, atMost = false, unfinished = false, deducted, danger }: MarginCellProps) {
   return (
     <td className={`num${danger ? ' text-danger' : ''}`} data-label={label}>
       {atMost && '最多 '}
@@ -113,18 +91,21 @@ function MarginCell({ label, margin, atMost = false, unfinished = false, cost, c
       {margin ? <ReportAmount value={margin.amount} /> : <span className="muted">沒填成本</span>}
       {unfinished && <span className="report-table__sub text-warning">{unfinishedCostsText}</span>}
       {margin && margin.percent !== null && <span className="report-table__sub">{margin.percent}%</span>}
-      <span className="report-table__sub">
-        {costLabel} <ReportAmount value={cost} />
-      </span>
+      {deducted.map(({ name, amount }) => (
+        <span key={name} className="report-table__sub">
+          {margin && '扣'}
+          {name} <ReportAmount value={amount} />
+        </span>
+      ))}
     </td>
   )
 }
 
-function AcceptedCaseCells({ totals, estimatedCost, expenseTotal }: { totals: AcceptedCaseMargins; estimatedCost: number; expenseTotal: number }) {
+function AcceptedCaseCells({ totals }: { totals: AcceptedCaseMargins }) {
   return (
     <>
-      <MarginCell label={quotedMarginName} margin={totals.estimate} atMost={totals.estimate?.atMost} cost={estimatedCost} costLabel="成本" />
-      <MarginCell label="實際毛利" margin={totals.actual} unfinished={!totals.complete} cost={expenseTotal} costLabel="支出" danger={totals.overCost} />
+      <MarginCell label={quotedMarginName} margin={totals.estimate} atMost={totals.estimate?.atMost} deducted={totals.quotedDeductions} />
+      <MarginCell label="實際毛利" margin={totals.actual} unfinished={!totals.complete} deducted={totals.actualDeductions} danger={totals.overCost} />
     </>
   )
 }
@@ -155,7 +136,7 @@ function AcceptedCases({ month, cases }: { month: string; cases: ReportAcceptedC
               <td className="num report-table__lead" data-lead="合約">
                 <ReportAmount value={c.contractTotal} />
               </td>
-              <AcceptedCaseCells totals={acceptedCaseMargins(c)} estimatedCost={c.estimatedCost} expenseTotal={c.expenseTotal} />
+              <AcceptedCaseCells totals={acceptedCaseMargins(c)} />
             </tr>
           ))}
         </tbody>
@@ -165,11 +146,11 @@ function AcceptedCases({ month, cases }: { month: string; cases: ReportAcceptedC
             <td className="num report-table__lead" data-lead="合約">
               <ReportAmount value={totals.contractTotal} />
             </td>
-            <AcceptedCaseCells totals={totals} estimatedCost={totals.estimatedCost} expenseTotal={totals.expenseTotal} />
+            <AcceptedCaseCells totals={totals} />
           </tr>
         </tfoot>
       </table>
-      <HelpFold topic="毛利怎麼算">照報價與變更單填的成本算；實際毛利用實際支出算，還沒記齊的先照報價成本、談好的工錢扣。</HelpFold>
+      {cases.some((c) => acceptedCaseMargins(c).actualDeductions.some(({ name }) => name === costsToCome)) && <HelpFold topic={costsToCome}>還沒記齊的支出，先照報價成本與談好的工錢扣。</HelpFold>}
       {totals.uncostedCases > 0 && <p className="hint">有 {totals.uncostedCases} 個案件報價沒填成本，報價毛利不列合計。</p>}
       <a className="button button--secondary button--small no-print" href={acceptedMarginsExportUrl(month)} download>
         下載驗收案件毛利 CSV
@@ -178,16 +159,9 @@ function AcceptedCases({ month, cases }: { month: string; cases: ReportAcceptedC
   )
 }
 
-function ReportBody({ report }: { report: MonthlyReport }) {
+function ReportRows({ report }: { report: MonthlyReport }) {
   return (
-    <article className="report">
-      <header className="report__head">
-        <ReportStudioHeader studio={report.studio} />
-        <h1 className="report__title">{monthTitle(report.month)} 收支月報</h1>
-        <p className="muted">
-          {formatDate(report.from)}–{formatDate(report.to)}・單位：新台幣元
-        </p>
-      </header>
+    <>
       <Summary report={report} />
 
       <ReportSection title="各案本月現金毛利" empty={report.cases.length === 0 ? '本月沒有收款或支出。' : undefined}>
@@ -514,6 +488,25 @@ function ReportBody({ report }: { report: MonthlyReport }) {
           </table>
         </ReportSection>
       )}
+    </>
+  )
+}
+
+function ReportBody({ report }: { report: MonthlyReport }) {
+  const quiet = noActivity(report)
+  return (
+    <article className="report">
+      <header className="report__head">
+        <ReportStudioHeader studio={report.studio} />
+        <h1 className="report__title">{monthTitle(report.month)} 收支月報</h1>
+        <p className="muted">
+          {formatDate(report.from)}–{formatDate(report.to)}・單位：新台幣元
+        </p>
+      </header>
+      {quiet && <p className="empty no-print">這個月還沒有收支。</p>}
+      <div className={`report__rows${quiet ? ' print-row' : ''}`}>
+        <ReportRows report={report} />
+      </div>
     </article>
   )
 }
