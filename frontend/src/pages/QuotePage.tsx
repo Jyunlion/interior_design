@@ -1,12 +1,12 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import SignatureImage from '../components/SignatureImage.tsx'
+import { SignatureThumb, SignedQuoteItems } from '../components/signedQuote/lazySignedQuote.ts'
 import type { CatalogItem, Estimate, LeftOutItem, Measurement, Payments, Quote } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import DocumentQuestions from '../components/case/DocumentQuestions.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import MoneyReading from '../components/MoneyReading.tsx'
-import ItemsTable from '../components/ItemsTable.tsx'
+import PlainQuoteItems from '../components/signedQuote/PlainQuoteItems.tsx'
 import LoadRetryNotice from '../components/LoadRetryNotice.tsx'
 import LineItemsEditor, { type LineItemsEditorHandle } from '../components/LineItemsEditor.tsx'
 import Money from '../components/Money.tsx'
@@ -22,8 +22,8 @@ import QuoteMilestones from '../components/QuoteMilestones.tsx'
 import ListQuoteImport from '../components/ListQuoteImport.tsx'
 import ListQuoteNotice from '../components/ListQuoteNotice.tsx'
 import MissingItems from '../components/MissingItems.tsx'
-import QuoteCostMarkup from '../components/QuoteCostMarkup.tsx'
-import QuotePriceAdjust from '../components/QuotePriceAdjust.tsx'
+import LoadPriceTools from '../components/quotePricing/LoadPriceTools.tsx'
+import type { PriceTool } from '../components/quotePricing/QuotePriceTools.tsx'
 import QuoteEstimateNote from '../components/QuoteEstimateNote.tsx'
 import QuoteSendCheck from '../components/quoteCheck/LoadQuoteSendCheck.tsx'
 import QuoteExclusions from '../components/QuoteExclusions.tsx'
@@ -202,8 +202,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     { list: surfaceQuote, listed: surfacesListed },
   ]
   const [waitingQuestions, setWaitingQuestions] = useState(0)
-  const [adjusting, setAdjusting] = useState(false)
-  const [markingUp, setMarkingUp] = useState(false)
+  const [priceTool, setPriceTool] = useState<PriceTool | null>(null)
   const missingItems = useMissingItems(quote?.status === 'draft' ? quote.id : 0, drafts, leftOut)
 
   useEffect(() => {
@@ -618,7 +617,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
 
   const pricesFirst = quote.status === 'draft' && itemsKept
   const crewPrices = (
-    <CrewPricePanel caseId={quote.caseId} drafts={drafts} editable={quote.status === 'draft'} compact={pricesFirst} asking={askingPrices} onAskingChange={setAskingPrices} onChange={changeItems} onMarkUp={() => setMarkingUp(true)} onExclude={excludeForClient} />
+    <CrewPricePanel caseId={quote.caseId} drafts={drafts} editable={quote.status === 'draft'} compact={pricesFirst} asking={askingPrices} onAskingChange={setAskingPrices} onChange={changeItems} onMarkUp={() => setPriceTool('markup')} onExclude={excludeForClient} />
   )
 
   return (
@@ -635,7 +634,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           {awaitingClient ? (
             <SentShareCard token={quote.shareToken} message={message} needs={messageNeeds} link={findOpen('quote', quote.id)} sentFromBar />
           ) : (
-            <p className="row">
+            <div className="row">
               <StatusBadge status={quote.status} label={quote.newer?.status === 'draft' ? '改版中' : undefined} />
               <span className="muted">
                 {quote.status === 'superseded'
@@ -646,12 +645,16 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
                       ? `${caseData?.name ?? ''}${drafts.length > 0 ? '，點項目即可修改' : ''}`
                       : '等業主在 LINE 點連結確認'}
               </span>
-            </p>
+              {quote.signed && (
+                <Suspense>
+                  <SignatureThumb src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />
+                </Suspense>
+              )}
+            </div>
           )}
           {signedVersion > 0 && signedVersion < quote.version && (quote.status === 'draft' || quote.status === 'sent') && <SignedStillStands signed={signedVersion} version={quote.version} />}
           {quote.newer && <ReplacedQuoteNotice caseId={quote.caseId} newer={quote.newer} />}
           {quote.status === 'draft' && quote.replacesVersion && !quote.sentAt && <UnsentVersionNotice version={quote.version} replaces={quote.replacesVersion} onDrop={dropRevision} />}
-          {quote.signed && <SignatureImage src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />}
           <NoticeStack>
             {quote.status === 'sent' && (
               <QuoteValidity
@@ -691,12 +694,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
               </button>
             </div>
           )}
-          {quote.status === 'draft' && (
-            <>
-              <QuotePriceAdjust open={adjusting} drafts={drafts} onChange={changeItems} onClose={() => setAdjusting(false)} />
-              <QuoteCostMarkup open={markingUp} drafts={drafts} onChange={changeItems} onClose={() => setMarkingUp(false)} />
-            </>
-          )}
+          {quote.status === 'draft' && <LoadPriceTools tool={priceTool} drafts={drafts} onChange={changeItems} onClose={() => setPriceTool(null)} />}
           {quote.status === 'draft' && lists.map(({ list, listed }) => <ListQuoteNotice key={list.field} list={list} listed={listed} items={drafts} onChange={changeItems} />)}
           {pricesFirst && crewPrices}
           {quote.status === 'draft' && takenBack && <TakenBackNotice resendLabel="送給業主確認" />}
@@ -715,16 +713,20 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
               caseId={quote.caseId}
               lists={lists}
               menu={[
-                ...(markupLines(drafts).length > 0 ? [{ label: '用成本定單價', onSelect: () => setMarkingUp(true) }] : []),
-                ...(draftTrades(drafts).length > 0 ? [{ label: '依工種調價', onSelect: () => setAdjusting(true) }] : []),
+                ...(markupLines(drafts).length > 0 ? [{ label: '用成本定單價', onSelect: () => setPriceTool('markup') }] : []),
+                ...(draftTrades(drafts).length > 0 ? [{ label: '依工種調價', onSelect: () => setPriceTool('adjust') }] : []),
               ]}
               deskNote={deskNote}
               bar={{ add: barAdd, note: deskNote }}
               onDiscount={() => revealField(discountInput.current)}
               onChange={changeItems}
             />
+          ) : quote.confirmedBy ? (
+            <Suspense>
+              <SignedQuoteItems quote={quote} />
+            </Suspense>
           ) : (
-            <ItemsTable items={quote.items} total={quote.total} discount={quote.discount} designCredit={quote.designCredit} tax={quote.tax} />
+            <PlainQuoteItems quote={quote} />
           )}
           {quote.status === 'draft' && (
             <>
