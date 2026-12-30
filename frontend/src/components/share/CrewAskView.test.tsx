@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VisitAskSheet } from '../../api/types.ts'
 import CrewAskView from './CrewAskView.tsx'
@@ -27,6 +27,16 @@ describe('CrewAskView', () => {
     fireEvent.click(screen.getByRole('button', { name: '可以' }))
     await waitFor(() => expect(onUpdated).toHaveBeenCalled())
     expect(sent).toEqual([{ answer: 'yes', startsOn: '', note: '' }])
+  })
+
+  it('marks the days the crew already works elsewhere and names the ones that clash', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T02:00:00Z') })
+    render(<CrewAskView token="tok" sheet={{ ...sheet, bookedDays: ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-02'] }} onUpdated={onUpdated} />)
+    expect(screen.getByText('12/29（二）～12/30（三）您已經排了別的案子')).toBeInTheDocument()
+    const tape = screen.getByRole('region', { name: '這次和您已經排的日子' })
+    expect(within(tape).getAllByRole('listitem').map((lane) => lane.textContent)).toEqual(['這次：12/28（一）～12/30（三）', '您已經排的：12/29（二）～12/31（四）、1/2（六）'])
+    expect(tape.querySelectorAll('.visit-tape__cell--clash')).toHaveLength(2)
+    vi.useRealTimers()
   })
 
   it('asks for the day before it offers another one', async () => {

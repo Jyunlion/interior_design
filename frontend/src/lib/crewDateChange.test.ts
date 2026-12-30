@@ -1,22 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { CrewAssignment, ShiftedCrewVisit } from '../api/types.ts'
-import { crewDateChangeMessage, crewDateChangeText, crewDatesSeenLabel } from './crewDateChange.ts'
+import { crewDateChangeMessage, crewDatesSeenLabel } from './crewDateChange.ts'
 import { crewShiftMessage } from './shiftMessages.ts'
 
 const before = { startsOn: '2026-12-28', endsOn: '2026-12-28' }
 const after = { startsOn: '2026-12-22', endsOn: '2026-12-22' }
 const assignment = { caseName: '林宅', trade: '磁磚', crewName: '阿強', ...after } as CrewAssignment
-
-describe('crewDateChangeText', () => {
-  it('names the known and the new dates', () => {
-    expect(crewDateChangeText(before, after)).toBe('日期改了：原本 12/28，改成 12/22，請重新確認')
-    expect(crewDateChangeText(before, { startsOn: '2026-12-22', endsOn: '2026-12-24' }, false)).toBe('日期改了：原本 12/28，改成 12/22～12/24')
-  })
-
-  it('says when the date went back to the confirmed one', () => {
-    expect(crewDateChangeText(before, before)).toBe('日期改回您確認過的 12/28，請重新確認')
-  })
-})
 
 describe('crewDateChangeMessage', () => {
   it('tells both dates and asks for a new confirmation', () => {

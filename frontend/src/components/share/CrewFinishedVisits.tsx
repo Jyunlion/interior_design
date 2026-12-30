@@ -9,7 +9,7 @@ type Props = { visits: CrewFinishedVisit[] }
 
 export function VisitNews({ needs }: { needs: CrewNeed[] }) {
   const text = crewNeedsText(needs)
-  return text && <p className="crew-visit-needs">{text}，請打開進場連結看</p>
+  return text && <p className="crew-visit-needs">{text}</p>
 }
 
 function visitPath({ crewToken }: Pick<CrewFinishedVisit, 'crewToken'>): string {

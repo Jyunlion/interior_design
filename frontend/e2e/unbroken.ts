@@ -6,6 +6,9 @@ export async function brokenNumbers(page: Page): Promise<string[]> {
     const broken: string[] = []
     const walker = document.createTreeWalker(document.querySelector('.share-page') ?? document.body, NodeFilter.SHOW_TEXT)
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.parentElement?.closest('.visually-hidden')) {
+        continue
+      }
       for (const match of (node.textContent ?? '').matchAll(token)) {
         const range = document.createRange()
         range.setStart(node, match.index)
@@ -28,7 +31,7 @@ export async function collidingText(page: Page): Promise<string[]> {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const text = node.textContent?.trim() ?? ''
       const parent = node.parentElement
-      if (!text || !parent?.checkVisibility() || parent.closest('.action-bar')) {
+      if (!text || !parent?.checkVisibility() || parent.closest('.action-bar, .visually-hidden')) {
         continue
       }
       const range = document.createRange()
