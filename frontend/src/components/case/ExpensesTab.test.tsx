@@ -294,6 +294,103 @@ describe('ExpensesTab', () => {
     expect(amount.value).toBe('5000')
   })
 
+  describe('recording with the least typing', () => {
+    const contacts = [
+      { id: 3, name: '小林', trades: ['木作'], phone: '', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 },
+      { id: 4, name: '阿土', trades: ['泥作'], phone: '', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 },
+    ]
+
+    function stubStudio() {
+      const posted: Record<string, unknown>[] = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+          if (init?.method === 'POST') {
+            posted.push(JSON.parse(String(init.body)))
+            return Promise.resolve(jsonResponse({ id: 9 }, 201))
+          }
+          const path = String(input).replace('/api', '')
+          const today = todayInTaipei()
+          const known: Record<string, unknown> = {
+            '/crew-contacts': contacts,
+            '/expense-payees': [{ payee: '阿土', trade: '泥作', times: 4 }, { payee: '冠軍建材', trade: '', times: 2 }],
+            '/cases/7/schedule': [{ id: 1, caseId: 7, trade: '木作', crewName: '小林', startsOn: today, endsOn: today, doneAt: null }],
+          }
+          return Promise.resolve(jsonResponse(known[path] ?? []))
+        }),
+      )
+      return posted
+    }
+
+    const more = () => screen.getByText('更多').closest('details') as HTMLDetailsElement
+
+    it('asks for the amount, a usual payee and the receipt, and keeps the rest folded with what it is set to', async () => {
+      const posted = stubStudio()
+      render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+      fireEvent.click(await screen.findByRole('button', { name: '記一筆支出' }))
+      const picks = await screen.findByRole('group', { name: '常付的對象' })
+      expect(within(picks).getAllByRole('button').map((pick) => pick.textContent)).toEqual(['小林', '阿土', '冠軍建材', '五金行', '建材行', '水電材料行', '燈具行'])
+      expect(screen.getByLabelText('拍收據或發票')).toBeVisible()
+      expect(more()).not.toHaveAttribute('open')
+      expect(within(more()).getByText('今天・已付')).toBeVisible()
+
+      fireEvent.click(screen.getByRole('button', { name: '還缺金額' }))
+      expect(screen.getByLabelText('金額（NT$）')).toHaveFocus()
+      fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '8000' } })
+      fireEvent.click(within(picks).getByRole('button', { name: '小林' }))
+      expect(within(picks).getByRole('button', { name: '小林' })).toHaveAttribute('aria-pressed', 'true')
+      expect(within(more()).getByText('今天・已付・木作')).toBeVisible()
+      fireEvent.click(screen.getByRole('button', { name: '記下支出' }))
+      await waitFor(() => expect(posted).toHaveLength(1))
+      expect(posted[0]).toMatchObject({ amount: 8000, payee: '小林', trade: '木作', spentOn: todayInTaipei(), paid: true })
+    })
+
+    it('does not leave the trade of the crew on a supplier picked after it', async () => {
+      const posted = stubStudio()
+      render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+      fireEvent.click(await screen.findByRole('button', { name: '記一筆支出' }))
+      const picks = await screen.findByRole('group', { name: '常付的對象' })
+      fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '500' } })
+      fireEvent.click(within(picks).getByRole('button', { name: '小林' }))
+      fireEvent.click(within(picks).getByRole('button', { name: '阿土' }))
+      expect(screen.getByLabelText('工種（選填）')).toHaveValue('泥作')
+      fireEvent.click(within(picks).getByRole('button', { name: '五金行' }))
+      expect(screen.getByLabelText('工種（選填）')).toHaveValue('')
+      fireEvent.change(screen.getByLabelText('工種（選填）'), { target: { value: '木作' } })
+      fireEvent.click(within(picks).getByRole('button', { name: '冠軍建材' }))
+      fireEvent.click(screen.getByRole('button', { name: '記下支出' }))
+      await waitFor(() => expect(posted).toHaveLength(1))
+      expect(posted[0]).toMatchObject({ payee: '冠軍建材', trade: '木作' })
+    })
+
+    it('opens the fold when a folded field is wrong', async () => {
+      const posted = stubStudio()
+      rememberIssuesInvoices(true)
+      render(<ExpensesTab caseData={caseData} onChanged={() => undefined} />)
+      fireEvent.click(await screen.findByRole('button', { name: '記一筆支出' }))
+      fireEvent.change(screen.getByLabelText('金額（NT$）'), { target: { value: '500' } })
+      fireEvent.change(screen.getByLabelText('付給誰'), { target: { value: '五金行' } })
+      fireEvent.change(screen.getByLabelText('日期'), { target: { value: '' } })
+      fireEvent.click(within(more()).getByText('更多'))
+      fireEvent.click(within(more()).getByText('更多'))
+      fireEvent.click(screen.getByRole('button', { name: '還缺日期' }))
+      expect(await screen.findByText('請選日期')).toBeVisible()
+      expect(screen.getByLabelText('日期')).toHaveFocus()
+      expect(posted).toHaveLength(0)
+    })
+
+    it('opens the fold for a prefilled note, and leaves the chips out when the payee is known', async () => {
+      stubStudio()
+      const { unmount } = render(<ExpensesTab caseData={caseData} onChanged={() => undefined} prefill={{ payee: '阿土', trade: '泥作', amount: 7500, note: '點工 5 工 × 每工 NT$ 1,500' }} />)
+      expect(await screen.findByLabelText('備註（選填）')).toBeVisible()
+      expect(screen.queryByRole('group', { name: '常付的對象' })).toBeNull()
+      unmount()
+      render(<ExpensesTab caseData={caseData} onChanged={() => undefined} prefill={{ payee: '阿土', trade: '泥作' }} />)
+      expect(await screen.findByText('今天・已付・泥作')).toBeVisible()
+      expect(more()).not.toHaveAttribute('open')
+    })
+  })
+
   it('suggests directory crews first and fills the trade when one is picked', async () => {
     const posted: unknown[] = []
     const contacts = [{ id: 3, name: '小林', trades: ['木作', '油漆'], phone: '', lineId: '', note: '', aliases: [], lastWorkedOn: '', caseCount: 0 }]
