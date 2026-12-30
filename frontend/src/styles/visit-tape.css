@@ -14,7 +14,7 @@
   display: grid;
   justify-items: center;
   padding-block: 2px;
-  font-size: min(0.75rem, 3.5vw);
+  font-size: min(0.75rem, 3.2vw);
   line-height: 1.35;
   color: var(--muted);
   font-variant-numeric: tabular-nums;

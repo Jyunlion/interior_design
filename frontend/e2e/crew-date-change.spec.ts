@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { logIn } from './designer.ts'
 import { apiCall, expectLinkText, expectNoSidewaysScroll, failedApiCalls, openClient, seedConfirmedQuote, taipeiDaysFromToday, sendToLine, taipeiToday, uniqueSuffix, worksEveryDay } from './journey.ts'
