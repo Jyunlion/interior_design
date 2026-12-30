@@ -18,6 +18,7 @@ import VisitSheet from './VisitSheet.tsx'
 import '../../styles/schedule-draft.css'
 import { errorMessage } from '../../api/request.ts'
 import { formatDay, addDays, formatDayRange } from '../../lib/dateText.ts'
+import TradeIcon from '../TradeIcon.tsx'
 
 type Saved = { photoLists: PhotoList[]; workStandards: WorkStandardList[]; listedElsewhere: string[] }
 
@@ -168,6 +169,7 @@ function DraftLine({ row, trackOf, total, first, last, open, clash, alongside, o
       <div className="draft-row__top">
         <button type="button" className="draft-row__main" aria-expanded={open} onClick={onToggle}>
           <span className="draft-row__who">
+            <TradeIcon trade={trade} size="small" />
             <strong>{trade}</strong>
             {crewName && <span className="muted">・{crewName}</span>}
             <span aria-hidden="true" className="draft-row__more">{open ? '▴' : '▾'}</span>

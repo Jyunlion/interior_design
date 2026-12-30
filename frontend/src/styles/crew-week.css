@@ -64,6 +64,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.week-visits__site > .trade-icon {
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
 .week-visits__site {
   color: var(--muted);
   font-size: 0.875rem;

@@ -40,8 +40,25 @@ test('client leaves completion feedback after acceptance and the designer sees t
     const dates = clientPage.locator('.warranty-card__dates :is(dt, dd)')
     await expect(dates).toHaveCount(6)
     expect(await dates.evaluateAll((cells) => cells.filter((cell) => cell.clientHeight > parseFloat(getComputedStyle(cell).fontSize) * 2).map((cell) => cell.textContent))).toEqual([])
+    await clientPage.getByRole('button', { name: '我要報修' }).click()
+    const sideways = () => clientPage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(await sideways()).toBeLessThanOrEqual(0)
+    await clientPage.getByRole('button', { name: '取消' }).click()
     await clientPage.getByRole('button', { name: '字放大' }).click()
     await clientPage.setViewportSize(viewport)
+  })
+
+  await test.step('the client reports a repair by photo, room and one sentence', async () => {
+    await clientPage.getByRole('button', { name: '我要報修' }).click()
+    await clientPage.getByLabel('拍照或選照片').setInputFiles({ name: 'leak.png', mimeType: 'image/png', buffer: await clientPage.screenshot() })
+    await clientPage.getByRole('button', { name: '廚房', exact: true }).click()
+    await clientPage.getByLabel('發生什麼狀況').fill('水槽下方漏水')
+    await expect(clientPage.getByText('署名 簡美玲')).toBeVisible()
+    await clientPage.getByRole('button', { name: '送出報修' }).click()
+    const repairs = clientPage.locator('.group__item').filter({ hasText: '水槽下方漏水' })
+    await expect(repairs.getByText('廚房')).toBeVisible()
+    await expect(repairs.getByText('已收到')).toBeVisible()
+    await expect(repairs.getByRole('img')).toBeVisible()
   })
 
   await test.step('progress link now offers feedback and the client gives 4 stars with only the photo consent', async () => {

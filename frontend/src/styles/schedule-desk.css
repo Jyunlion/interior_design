@@ -203,6 +203,29 @@
     display: block;
     grid-column: 1 / -1;
   }
+
+  .board--desk .board__label--icon:has(.board__state) {
+    grid-template-columns: auto auto 1fr;
+  }
+
+  .board--desk .board__label--icon > :not(.trade-icon) {
+    grid-column: auto;
+  }
+
+  .board--desk .board__label--icon > .board__state {
+    grid-column: 2 / -1;
+  }
+}
+
+@container (max-width: 6.49rem) {
+  .board--desk .board__label--icon {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .board--desk .board__label--icon > .trade-icon {
+    display: none;
+  }
 }
 
 .board__grip {

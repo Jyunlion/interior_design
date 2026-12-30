@@ -19,6 +19,12 @@
   min-height: 44px;
 }
 
+.repair-form .chip-field {
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+}
+
 .finished-home__part {
   margin-top: 14px;
 }

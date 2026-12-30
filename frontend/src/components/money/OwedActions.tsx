@@ -7,6 +7,7 @@ import { installmentPath } from '../../lib/casePlaces.ts'
 
 export type OwedActionsProps = {
   receivable: Receivable
+  dueTogether: number
   sendsFirst: boolean
   short?: boolean
   studio: Loaded<Studio>
@@ -14,7 +15,7 @@ export type OwedActionsProps = {
   onPay: () => void
 }
 
-function OwedActions({ receivable, sendsFirst, short = false, studio, onReminded, onPay }: OwedActionsProps) {
+function OwedActions({ receivable, dueTogether, sendsFirst, short = false, studio, onReminded, onPay }: OwedActionsProps) {
   const { milestoneId, caseId, caseName, name, remindCount = 0 } = receivable
   const what = `${caseName} ${name}`
   if (receivable.transferReported) {
@@ -30,7 +31,7 @@ function OwedActions({ receivable, sendsFirst, short = false, studio, onReminded
       <LineShareLink
         className={`button ${sendsFirst ? 'button--line' : 'button--secondary'} button--small`}
         label={`${send}：${what}`}
-        message={receivableReminder(receivable, studio.value)}
+        message={receivableReminder(receivable, studio.value, dueTogether)}
         needs={[studio]}
         onShared={() => onReminded(milestoneId)}
       >

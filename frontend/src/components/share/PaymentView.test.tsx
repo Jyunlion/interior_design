@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PaymentMilestone, ShareView, Studio } from '../../api/types.ts'
+import type { PaymentMilestone, ShareOtherDue, ShareView, Studio } from '../../api/types.ts'
 import { SharedPageContext } from '../../lib/sharedPage.ts'
 import PaymentView from './PaymentView.tsx'
 
@@ -326,7 +326,7 @@ describe('PaymentView', () => {
       expect(biggest(container)).toBe('NT$ 52,259')
       expect(screen.getByText('已回報匯款・等待設計師確認')).toBeInTheDocument()
       expect(bills()).toHaveTextContent(/^設計費（簽約）NT\$\s52,259付款期限 12\/31（四）$/)
-      expect(screen.getByText('每一筆都有自己的請款連結。')).toBeInTheDocument()
+      expect(screen.queryByText('每一筆都有自己的請款連結。')).toBeNull()
       rerender(<PaymentView payment={{ ...signing, transferReports: [{ ...report, amount: 100000 }] }} caseInfo={caseInfo} token="pay" onUpdated={vi.fn()} otherDue={{ ...otherDue, total: 75537 }} />)
       expect(biggest(container)).toBe('NT$ 75,537')
       expect(bills()).toHaveTextContent(/工程款（簽約）NT\$\s23,278/)
@@ -396,6 +396,58 @@ describe('PaymentView', () => {
       rerender(<PaymentView payment={paid} caseInfo={caseInfo} />)
       expect(biggest(container)).toBe('NT$ 509,333')
       expect(screen.queryByText('這次要付')).toBeNull()
+    })
+  })
+
+  describe('this bill is settled and others are still open', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    const paid = { ...requested, name: '簽約', label: '工程款（簽約）', status: 'paid' as const, paidAt: '2026-12-15T02:00:00Z', paidAmount: 400000 }
+    const other = { name: '第 3 期', amount: 475833, dueOn: '2026-12-29', reportableId: 3 }
+    const fee = { name: '設計費（簽約）', amount: 52259, dueOn: '2026-12-31', reportableId: 4 }
+
+    function open(payment: PaymentMilestone, lines: ShareOtherDue['lines'], onUpdated = vi.fn()) {
+      return render(<PaymentView payment={payment} caseInfo={caseInfo} studio={studio} token="pay" onUpdated={onUpdated} otherDue={{ lines, total: lines.reduce((sum, { amount }) => sum + amount, 0) }} />)
+    }
+
+    it('still shows where to send the money and reports it on the open bill', async () => {
+      const fetchMock = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => Promise.resolve(new Response('{}', { status: 201, headers: { 'Content-Type': 'application/json' } })))
+      vi.stubGlobal('fetch', fetchMock)
+      const onUpdated = vi.fn()
+      open(paid, [other], onUpdated)
+      expect(screen.getByRole('region', { name: '匯款帳號' })).toHaveTextContent('012-345-678')
+      expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['匯款帳號', '收款收據'])
+      expect(screen.queryByText('每一筆都有自己的請款連結。')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '我已匯款' }))
+      expect(screen.getByLabelText('匯款金額')).toHaveValue('475833')
+      expect(screen.getByRole('list', { name: '這筆匯款會算在' })).toHaveTextContent('第 3 期NT$ 475,833')
+      fireEvent.click(screen.getByRole('button', { name: '送出匯款回報' }))
+      await waitFor(() => expect(onUpdated).toHaveBeenCalled())
+      expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({ amount: 475833, bills: [{ milestoneId: 3, amount: 475833 }] })
+      expect(screen.getByRole('status')).toHaveTextContent('已回報匯款 NT$ 475,833，等待設計師確認')
+    })
+
+    it('names the first open bill, not this one, when only one of several was paid', () => {
+      open(paid, [other, fee])
+      expect(screen.getByText('可以一次匯，在這裡回報一次就好；也可以分開付。')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '我已匯款' }))
+      expect(screen.getByRole('button', { name: /^全部 2 筆/ })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('button', { name: /^只有第 3 期/ })).toBeInTheDocument()
+    })
+
+    it('offers the same once this bill is reported in full, next to correcting that report', () => {
+      const report = { id: 9, amount: 400000, transferredOn: '2026-12-12', accountLast5: '', note: '', reportedBy: '王先生', reportedAt: '2026-12-12T03:00:00Z' }
+      open({ ...requested, transferReports: [report] }, [other])
+      expect(screen.getByRole('button', { name: '填錯了？再回報一次' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '我已匯款' }))
+      expect(screen.getByLabelText('匯款金額')).toHaveValue('475833')
+    })
+
+    it('keeps the account without the button when the open bill cannot be reported again', () => {
+      open(paid, [{ ...other, reportableId: undefined }])
+      expect(screen.getByRole('region', { name: '匯款帳號' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '我已匯款' })).toBeNull()
+      expect(screen.queryByText(/請按下方「我已匯款」/)).toBeNull()
     })
   })
 

@@ -36,6 +36,7 @@ type Props = {
   tiles?: ReactNode
   gridClass?: string
   camera?: boolean
+  firstTile?: ReactNode
 }
 
 const noPhotos: number[] = []
@@ -97,6 +98,7 @@ function PhotoUploader({
   tiles,
   gridClass = 'photo-grid',
   camera = false,
+  firstTile,
 }: Props) {
   const { carry } = useContext(DimensionsContext)
   const send = upload ?? ((file: File) => photosApi.uploadPhoto(caseId ?? 0, file))
@@ -347,6 +349,7 @@ function PhotoUploader({
       forgetRemoved()
     },
   }
+  const tile = photoIds.length + waiting === 0 && firstTile
   const failed = pending.filter((item) => item.status === 'failed').length
   const busy = pending.length - failed
   const allKept = pending.every((item) => item.kept)
@@ -398,8 +401,8 @@ function PhotoUploader({
               <input className="visually-hidden" type="file" accept="image/*" capture="environment" onChange={handleFiles} />
             </label>
           )}
-          <label className="button button--secondary">
-            {addLabel}
+          <label className={tile ? 'picture-tile picture-tile--camera' : 'button button--secondary'}>
+            {tile || addLabel}
             <input className="visually-hidden" type="file" accept="image/*" multiple aria-label={inputLabel} onChange={handleFiles} />
           </label>
         </div>
