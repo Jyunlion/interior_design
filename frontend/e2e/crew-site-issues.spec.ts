@@ -200,7 +200,7 @@ test('the crew withdraws a mistaken report, and a reply reaches the next one', a
   await test.step('an extra the crew asks for waits under the change orders until the designer opens one', async () => {
     const extra = `要多拉一條管 ${suffix}`
     await report(`${extra}，加 3500 元`, '回報問題')
-    await page.goto(`/cases/${caseId}?tab=schedule#crew-issues`)
+    await page.reload()
     const item = page.getByRole('region', { name: '師傅回報的現場問題' }).getByRole('listitem').filter({ hasText: extra })
     await item.getByRole('button', { name: '回覆師傅' }).click()
     await item.getByLabel('回覆師傅').fill('可以拉')
