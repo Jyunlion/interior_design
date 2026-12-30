@@ -118,8 +118,8 @@ function SettlementPage() {
   const state = settlementState(latest)
   const settled = state === 'waiting' || state === 'confirmed'
   const canShare = latest?.shareToken && settled
-  const standing = state === 'confirmed' && latest?.paid ? paidStanding(latest.paid) : null
-  const due = standing ? { label: standing.settled ? `業主${standing.title}` : standing.title, amount: standing.amount } : overview ? amountDue(overview.current, overview.refunds ?? []) : { label: '', amount: 0 }
+  const standing = state === 'confirmed' && latest?.paid ? paidStanding({ ...latest, paid: latest.paid }) : null
+  const due = standing ? { label: standing.settled ? `業主${standing.title}，一共付了` : standing.title, amount: standing.amount } : overview ? amountDue(overview.current, overview.refunds ?? []) : { label: '', amount: 0 }
   const waitingDays = latest && latest.shareToken && state === 'waiting' ? daysWaitingSince(latest.issuedAt, todayInTaipei()) : null
   return (
     <main className="page page--with-bar">

@@ -214,7 +214,7 @@ describe('SettlementPage', () => {
 
   it('opens on the sum and keeps the four sections folded', async () => {
     renderPage({ ready: true, current: { ...settlement, addedTotal: 20000, contractTotal: 520000, paidTotal: 120000, balance: 400000, dueNow: 400000 }, latest: null }, () => confirmed)
-    const summary = await screen.findByRole('region', { name: '結算' })
+    const summary = await screen.findByRole('region', { name: '本次應付尾款' })
     expect(summary.textContent?.replaceAll('\u00a0', ' ')).toMatch(/^本次應付尾款NT\$ 400,000.*工程合約NT\$ 500,000＋追加NT\$ 20,000－已收NT\$ 120,000$/)
     const folds = [...document.querySelectorAll('.statement__fold')]
     expect(folds.map((fold) => fold.querySelector('h2')?.textContent)).toEqual(['一、工程合約', '二、追加減', '三、已收工程款', '四、尾款'])
@@ -282,7 +282,7 @@ describe('SettlementPage', () => {
   it('says the client paid and never offers another version for it', async () => {
     const paid = { payments: [], total: 500000, due: 0 }
     renderPage({ ready: true, current: { ...settlement, payments: [], paidTotal: 500000, balance: 0, dueNow: 0 }, latest: { ...confirmed, changed: false, paid } }, () => confirmed)
-    expect(await screen.findByText('業主已付清')).toHaveTextContent('業主已付清NT$ 500,000')
+    expect(await screen.findByText('業主已付清，一共付了')).toHaveTextContent('業主已付清，一共付了NT$ 500,000')
     expect(screen.queryByRole('button', { name: /產生/ })).not.toBeInTheDocument()
     const text = decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
     expect(text).toContain('「信義區住宅」已收到 NT$ 500,000，尾款已付清，謝謝您')
