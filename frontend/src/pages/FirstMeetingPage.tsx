@@ -6,10 +6,11 @@ import ErrorText from '../components/ErrorText.tsx'
 import { FirstMeetingCard, FirstMeetingRow } from '../components/FirstMeetingCard.tsx'
 import FirstMeetingReview from '../components/FirstMeetingReview.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import QuestionTape from '../components/QuestionTape.tsx'
 import StylePhotosLink from '../components/StylePhotosLink.tsx'
 import { agendaPath } from '../lib/agendaPath.ts'
 import { autosaveStatusText } from '../lib/autosave.ts'
-import { blankAnswer, isSettled, knownAnswer, maxMeetingQuestion, type MeetingQuestion, meetingQuestions, startingAnswer } from '../lib/firstMeeting.ts'
+import { blankAnswer, hasAnswer, isSettled, knownAnswer, maxMeetingQuestion, type MeetingQuestion, meetingQuestions, startingAnswer } from '../lib/firstMeeting.ts'
 import { type MeetingFill, type MeetingOutcome, meetingOutcome, noChoices, pickedFillsOf, pickedNeedsOf } from '../lib/firstMeetingNeeds.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { loadDeclinedNeeds, saveDeclinedNeeds } from '../lib/declinedNeeds.ts'
@@ -108,8 +109,8 @@ function MeetingQuestions() {
   }
 
   const questions = meetingQuestions(meeting, answers)
-  const left = questions.filter((question) => !isSettled(question, meeting, answers)).length
   const outcome = meetingOutcome(meeting, answers, todayInTaipei())
+  const worthReviewing = hasWork(outcome) || questions.some(({ key }) => hasAnswer(answers[key]))
   const { picked, left: leftOut } = pickedNeedsOf(outcome.needs, declined, choices)
   const fills = pickedFillsOf(outcome.fills, choices)
   const fold = (key: string, open: boolean) => setUnfolded((current) => ({ ...current, [key]: open }))
@@ -208,6 +209,7 @@ function MeetingQuestions() {
     <main className="page page--with-bar">
       <PageHeader title="第一次見面要問的" backTo={backPath(params, caseId)} />
       <p className="muted">{meeting.case.name}<SeenBy who="me" /></p>
+      <QuestionTape questions={questions} settled={(question) => isSettled(question, meeting, answers)} />
       <ErrorText message={error} />
       <StylePhotosLink caseId={caseId} seen={meeting.photos} />
       {byTopic(questions).map(({ topic, questions: asked }) => (
@@ -235,8 +237,8 @@ function MeetingQuestions() {
           return key !== ''
         }}
       />
-      <ActionBar status={[left > 0 ? `還有 ${left} 題沒問` : '都問完了', saveState.phase === 'failed' ? '還沒傳上去，先存在這台裝置' : saveState.phase !== 'idle' && autosaveStatusText(saveState)].filter(Boolean).join('・')} statusTone={saveState.phase === 'failed' ? 'due' : 'done'}>
-        <button type="button" className="button button--primary" onClick={review}>
+      <ActionBar status={saveState.phase === 'failed' ? '還沒傳上去，先存在這台裝置' : saveState.phase === 'idle' ? undefined : autosaveStatusText(saveState)} statusTone={saveState.phase === 'failed' ? 'due' : 'done'}>
+        <button type="button" className={`button ${worthReviewing ? 'button--primary' : 'button--secondary'}`} onClick={review}>
           整理成需求
         </button>
       </ActionBar>

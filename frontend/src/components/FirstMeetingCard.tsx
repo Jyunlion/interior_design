@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { FirstMeetingAnswer } from '../api/types.ts'
 import {
-  answerText, budgetChoices, hasAnswer, type KnownAnswer, maxMeetingNote, type MeetingQuestion, peopleOf, readArea, toggledPick, withPeople,
+  answerText, budgetChoices, hasAnswer, type KnownAnswer, maxMeetingNote, type MeetingQuestion, peopleOf, questionId, readArea, toggledPick, withPeople,
 } from '../lib/firstMeeting.ts'
 import { formatBudget, maxBudgetTextLength, readIntakeBudget } from '../lib/intakeBudget.ts'
 import { householdOptions } from '../lib/intakeLifestyle.ts'
@@ -53,7 +53,7 @@ export function FirstMeetingCard({ question, answer, known, onAnswer, onSkip, re
   const chips = kind === 'budget' ? budgetChoices : []
   const showsNote = kind === 'text' || (notePlaceholder !== undefined && (writing || answer.note !== '' || alwaysWrites.includes(question.key)))
   return (
-    <li className="card ask-card" aria-labelledby={titleId}>
+    <li id={questionId(question.key)} className="card ask-card" aria-labelledby={titleId}>
       <div className="ask-card__head">
         <h3 id={titleId}>{ask}</h3>
         <button type="button" className="button button--quiet button--small" aria-label={`不用問：${ask}`} onClick={onSkip}>

@@ -125,6 +125,10 @@ export function blankAnswer(key: string): FirstMeetingAnswer {
   return { key, picked: [], value: '', note: '', skipped: false }
 }
 
+export function questionId(key: string): string {
+  return `ask-${key}`
+}
+
 export function hasAnswer(answer: FirstMeetingAnswer | undefined): answer is FirstMeetingAnswer {
   return answer !== undefined && !answer.skipped && (answer.picked.length > 0 || answer.value !== '' || answer.note.trim() !== '')
 }

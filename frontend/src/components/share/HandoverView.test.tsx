@@ -57,6 +57,7 @@ describe('HandoverView', () => {
     scrolled.mockClear()
     render(<HandoverView token="tok" handover={done} onUpdated={vi.fn()} />)
     expect(scrolled).not.toHaveBeenCalled()
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   })
 
   it('says what will be here before anything is listed', () => {

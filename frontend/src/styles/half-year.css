@@ -156,16 +156,6 @@
   gap: 4px 12px;
 }
 
-.half-year__ask > label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.half-year__ask .input {
-  width: auto;
-}
-
 .half-year__fill,
 .half-year__ask > a {
   display: inline-flex;
@@ -178,6 +168,56 @@
   display: block;
   height: 20px;
   background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px calc(100% / 7));
+}
+
+.half-year__pick {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.half-year__pick > button {
+  display: flex;
+  justify-content: center;
+  height: 56px;
+  padding: 6px 0 0;
+  border: 1px solid var(--rule);
+  border-left-width: 0;
+  background: var(--surface);
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.half-year__pick > button:first-child {
+  border-left-width: 1px;
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+}
+
+.half-year__pick > button:nth-of-type(7) {
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+
+.half-year__pick > button[aria-pressed="true"] {
+  background: var(--primary-soft);
+  font-weight: 700;
+}
+
+.half-year__pick > .half-year__track {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  left: 0;
+  height: 20px;
+  background: none;
+  pointer-events: none;
+}
+
+.half-year__pick .half-year__bar {
+  top: 3px;
+  height: 14px;
 }
 
 .half-year__bar {
