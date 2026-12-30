@@ -7,7 +7,7 @@ import ShiftPlan from './ShiftPlan.tsx'
 import VisitSheet from './VisitSheet.tsx'
 import '../../styles/shift-later.css'
 
-export type ShiftStart = { target: ShiftTarget; onShifted?: () => void } | { notice: ShiftNotice }
+export type ShiftStart = { target: ShiftTarget; onShifted?: () => void; onUndone?: () => void } | { notice: ShiftNotice }
 
 type Props = { start: ShiftStart; today: string; opener: RefObject<HTMLElement | null>; onChanged: () => void; onTold: () => void; onClose: () => void }
 
@@ -24,9 +24,16 @@ function ShiftSheet({ start, today, opener, onChanged, onTold, onClose }: Props)
     onChanged()
   }
 
+  function undone() {
+    if ('target' in start) {
+      start.onUndone?.()
+    }
+    onChanged()
+  }
+
   return (
     <VisitSheet key={notice ? 'notify' : 'plan'} title={notice ? '通知新日期' : '後面的一起順延'} opener={opener} onClose={close} tall>
-      {notice ? <ShiftNotify notice={notice} today={today} typing={typing} onChanged={onChanged} onTold={onTold} onClose={onClose} /> : 'target' in start && <ShiftPlan target={start.target} today={today} typing={typing} onShifted={shifted} />}
+      {notice ? <ShiftNotify notice={notice} today={today} typing={typing} onChanged={undone} onTold={onTold} onClose={onClose} /> : 'target' in start && <ShiftPlan target={start.target} today={today} typing={typing} onShifted={shifted} />}
     </VisitSheet>
   )
 }

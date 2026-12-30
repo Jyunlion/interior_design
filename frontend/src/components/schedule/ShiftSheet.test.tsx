@@ -44,13 +44,14 @@ describe('ShiftSheet', () => {
   let recorded: ShiftNoticeInput[]
   let recordFails: boolean
   const onShifted = vi.fn()
+  const onUndone = vi.fn()
   const onChanged = vi.fn()
   const onTold = vi.fn()
   const onClose = vi.fn()
 
   function Host() {
     const opener = useRef<HTMLElement | null>(null)
-    return <ShiftSheet start={{ target: { visit: { id: 1, caseId: 1, caseName: '王宅' }, dates: dates('2026-12-28') }, onShifted }} today={today} opener={opener} onChanged={onChanged} onTold={onTold} onClose={onClose} />
+    return <ShiftSheet start={{ target: { visit: { id: 1, caseId: 1, caseName: '王宅' }, dates: dates('2026-12-28') }, onShifted, onUndone }} today={today} opener={opener} onChanged={onChanged} onTold={onTold} onClose={onClose} />
   }
 
   const show = () =>
@@ -70,6 +71,7 @@ describe('ShiftSheet', () => {
     recorded = []
     recordFails = false
     onShifted.mockClear()
+    onUndone.mockClear()
     onChanged.mockClear()
     onTold.mockClear()
     onClose.mockClear()
@@ -256,6 +258,7 @@ describe('ShiftSheet', () => {
     fireEvent.click(await screen.findByRole('button', { name: '改 3 組的日期' }))
     fireEvent.click(await screen.findByRole('button', { name: '復原' }))
     expect(await screen.findByText('✓ 已復原，日期都改回來了')).toBeInTheDocument()
+    expect(onUndone).toHaveBeenCalledOnce()
     expect(undone).toEqual([{ key: 'k1' }])
     expect(onChanged).toHaveBeenCalledTimes(2)
   })

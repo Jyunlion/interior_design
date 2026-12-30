@@ -480,7 +480,7 @@ export type ChangeOrder = {
   shift?: ChangeOrderShift
 }
 
-export type ChangeOrderShift = CrewDates & { visitId: number; caseName: string }
+export type ChangeOrderShift = CrewDates & { visitId: number; caseName: string; orderIds: number[]; extraDays: number }
 
 export type CrewCost = { trade: string; amount: number; unit: string; quantityMilli: number }
 
@@ -4683,7 +4683,7 @@ export type CrewShiftInput = {
   finishReason: string
   reason: string
   visit: CrewAssignmentInput | null
-  changeOrderId?: number
+  changeOrderIds?: number[]
 }
 
 export type CrewShiftUndoInput = { key: string }

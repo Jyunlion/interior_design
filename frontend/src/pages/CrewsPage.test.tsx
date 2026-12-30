@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CrewContact, CrewContactDetail, CrewRecord } from '../api/types.ts'
+import CrewRecordPanel from '../components/crews/CrewRecordPanel.tsx'
 import CrewsPage from './CrewsPage.tsx'
 
 function jsonResponse(body: unknown, status = 200) {
@@ -202,6 +203,24 @@ describe('CrewsPage', () => {
 })
 
 describe('one crew member', () => {
+  it('shows only the case of the picked visit, and all of them again on a second tap', () => {
+    const jobOf = (id: number, startsOn: string, rework = false) => ({ id, trade: '水電', startsOn, endsOn: startsOn, reported: true, dates: 'kept' as const, rework, agreedPay: null, dayRate: null, workerDays: 0, memo: '' })
+    const caseOf = (caseId: number, caseName: string, ...jobs: ReturnType<typeof jobOf>[]) => ({ caseId, caseName, jobs, defects: 0, failedRechecks: 0, defectsShared: false })
+    const record = { ...noRecord, jobs: 3, cases: [caseOf(7, '王宅', jobOf(4, '2026-11-01')), caseOf(8, '林宅', jobOf(5, '2026-10-01', true), jobOf(6, '2026-09-01'))] }
+    render(
+      <MemoryRouter>
+        <CrewRecordPanel name="阿明" record={record} today="2026-12-01" onChanged={() => undefined} />
+      </MemoryRouter>,
+    )
+    const cases = () => screen.getAllByRole('link').map((link) => link.querySelector('.group__title')?.textContent)
+    expect(cases()).toEqual(['王宅', '林宅'])
+    const rework = screen.getByRole('button', { name: /林宅 水電 10\/1.*：補做/ })
+    fireEvent.click(rework)
+    expect(cases()).toEqual(['林宅'])
+    fireEvent.click(rework)
+    expect(cases()).toEqual(['王宅', '林宅'])
+  })
+
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows past work and money paid to the crew', async () => {
@@ -254,7 +273,12 @@ describe('one crew member', () => {
     expect(within(ahead).getByRole('link', { name: /林辦公室/ })).toHaveTextContent('還沒確認')
     expect(within(screen.getByRole('region', { name: '師傅的施工照片' })).getByRole('button', { name: '看大圖：王宅 水電 第 1 張' })).toBeInTheDocument()
     const history = screen.getByRole('region', { name: '合作紀錄' })
-    expect(within(history).getByText('合作 1 案，做過 1 次。')).toBeInTheDocument()
+    expect(within(history).getByText('合作 1 案，做過 1 次')).toBeInTheDocument()
+    const dot = within(history).getByRole('button', { name: /王宅 水電 11\/1.*：準時/ })
+    expect(within(history).getByText('準時 1')).toBeInTheDocument()
+    expect(dot).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(dot)
+    expect(dot).toHaveAttribute('aria-pressed', 'true')
     expect(within(history).getByText('「收邊細」')).toBeInTheDocument()
     fireEvent.click(within(history).getByRole('button', { name: '改這句：王宅 水電' }))
     fireEvent.change(within(history).getByRole('textbox'), { target: { value: '收邊細、會準時' } })
@@ -707,6 +731,7 @@ describe('one crew member', () => {
     const card = await screen.findByRole('region', { name: '聯絡資料' })
     expect(within(card).getByRole('link', { name: '撥打 0912-345-678' })).toHaveAttribute('href', 'tel:0912345678')
     expect(decodeURIComponent(within(card).getByRole('link', { name: 'LINE 傳行程' }).getAttribute('href') ?? '')).toContain(`${window.location.origin}/s/sched1`)
+    expect([...card.querySelectorAll('.button--primary, .button--line')].map((button) => button.textContent)).toEqual(['撥打 0912-345-678'])
     expect(within(card).getByRole('button', { name: '複製阿明的 LINE ID' })).toBeInTheDocument()
     expect(requests).toEqual(['GET /api/crew-contacts/1'])
 
