@@ -129,6 +129,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 
 - 手機以 390×844 為基準，360×640 也要能操作，不橫向捲動；分享頁可列印。1024px 以上是書桌版面：左側導覽（`SideNav`，176px），一般頁面維持 640px，`page--wide` 為 1200px，兩欄用 `desk`＋`desk__side`／`desk__main`；固定在畫面上的列要留 `--rail-width`，側欄在右邊再加 `desk--right`（[desk-layout](plans/2026-12-24-desk-layout.md)、[desk-money-library](plans/2026-12-24-desk-money-library.md)）。
 - 報表的月份、年度與申報期別一律用 `PeriodStepper`（‹ 2026 年 12 月 ▾ ›）：左右各走一期、到頭停用，點中間跳到更遠的一期；選項由 `lib/reportPeriods.ts` 產生（最近五年；營業稅十二期），不用瀏覽器的月份欄；可以不選月份的清單把「全部月份」放在最新一期後面。
+- 月報與年度總表的最上面只有一個大數字，下面是同一把尺的收支長條（`ReportResult`、`MoneyTrend`），其他金額縮小；是 0 的金額與沒有收支的月份只在列印時出現（`print-row`）。毛利下面寫出扣掉的每一筆，合約減掉它們就等於毛利。
 - 窄於 600px 的報表明細用 `styles/report-phone.css` 把表格改成一筆兩行，長清單用 `LongList` 先列 10 筆、列印全部印出（`lib/usePrinting.ts`）。
 - 768～1023px（直放平板）用手機的標記與底部導覽：頁寬 `--page-width` 最多 832px，面板是置中對話框；分享頁滿版區塊寫 `calc(-1 * var(--bleed))`，不要寫死 -16px。轉向時由 `lib/keepPlace.ts` 留在原位（[upright-tablet](plans/2026-12-24-upright-tablet.md)）。
 - 所有觸控目標 ≥ 44px，小按鈕（`.button--small`）、chip（`.chip-link`）與分段切換（`.segmented__option`）也一樣；師傅頁主要按鈕 56px（`.button--large`）。

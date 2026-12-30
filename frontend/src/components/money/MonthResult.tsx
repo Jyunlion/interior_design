@@ -2,34 +2,20 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { MonthMoney } from '../../api/types.ts'
 import { monthName } from '../../lib/dateText.ts'
-import { formatMoney } from '../../lib/format.ts'
-import { barPercent, trendPeak } from '../../lib/monthTrend.ts'
+import { monthResultText } from '../../lib/monthTrend.ts'
 import Money from '../Money.tsx'
+import MoneyTrend, { TrendBars } from './MoneyTrend.tsx'
 
 function Trend({ months, picked, onPick }: { months: MonthMoney[]; picked: string; onPick: (month: string) => void }) {
-  const peak = trendPeak(months)
   return (
-    <div className="money-trend" role="group" aria-label="近六個月收支">
-      <span className="money-trend__peak" aria-hidden="true">
-        {formatMoney(peak)}
-      </span>
-      {months.map(({ month, received, spent }) => (
-        <button
-          key={month}
-          type="button"
-          className="money-trend__month"
-          aria-pressed={month === picked}
-          aria-label={`${monthName(month)}：已收 ${formatMoney(received)}，支出 ${formatMoney(spent)}`}
-          onClick={() => onPick(month)}
-        >
-          <span className="money-trend__bars">
-            <span className="money-trend__bar money-trend__bar--received" style={{ height: `${barPercent(received, peak)}%` }} />
-            <span className="money-trend__bar money-trend__bar--spent" style={{ height: `${barPercent(spent, peak)}%` }} />
-          </span>
-          <span>{monthName(month)}</span>
+    <MoneyTrend label="近六個月收支" months={months}>
+      {(month, peak) => (
+        <button key={month.month} type="button" className="money-trend__month" aria-pressed={month.month === picked} aria-label={monthResultText(month)} onClick={() => onPick(month.month)}>
+          <TrendBars month={month} peak={peak} />
+          <span>{monthName(month.month)}</span>
         </button>
-      ))}
-    </div>
+      )}
+    </MoneyTrend>
   )
 }
 
@@ -51,11 +37,11 @@ function MonthResult({ months, refundedThisMonth }: Props) {
       </div>
       <div className="month-result__figures" aria-live="polite">
         <Link to={shown === latest ? '#collected' : report} replace={shown === latest}>
-          <span className="figure__label month-result__key month-result__key--received">{name}已收</span>
+          <span className="figure__label money-key money-key--received">{name}已收</span>
           <Money className="month-result__value" amount={shown.received} />
         </Link>
         <Link to={report}>
-          <span className="figure__label month-result__key month-result__key--spent">{name}支出</span>
+          <span className="figure__label money-key money-key--spent">{name}支出</span>
           <Money className="month-result__value" amount={shown.spent} />
         </Link>
       </div>
