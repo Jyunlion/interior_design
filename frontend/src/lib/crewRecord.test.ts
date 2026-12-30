@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CrewCaseRecord, CrewContact, CrewJobRecord, CrewRecord, CrewTrack } from '../api/types.ts'
-import { caseLine, crewGlance, crewOptionText, jobLine, recordLines } from './crewRecord.ts'
+import type { CrewCaseRecord, CrewJobRecord, CrewRecord, CrewTrack } from '../api/types.ts'
+import { caseLine, crewGlance, jobLine, recordLines } from './crewRecord.ts'
 
 const track = (more: Partial<CrewTrack> = {}): CrewTrack => ({ jobs: 5, kept: 5, asked: 0, reworks: 0, defects: 0, failedRechecks: 0, lastMemo: '', lastMemoCase: '', ...more })
 const job = (more: Partial<CrewJobRecord> = {}): CrewJobRecord => ({ id: 1, trade: '水電', startsOn: '2026-12-01', endsOn: '2026-12-04', reported: true, dates: 'kept', rework: false, agreedPay: null, dayRate: null, workerDays: 0, memo: '', ...more })
@@ -33,8 +33,5 @@ describe('crew record', () => {
     expect(crewGlance(track({ kept: 3, asked: 2 }))).toBe('做過 5 次，2 次請求改期')
     expect(crewGlance(track({ kept: 3 }))).toBe('做過 5 次')
     expect(crewGlance(track({ reworks: 1, defects: 4, failedRechecks: 2 }))).toBe('做過 5 次，2 項缺失複驗沒過')
-    const ming = { name: '阿明', trades: ['水電'], phone: '0912' } as unknown as CrewContact
-    expect(crewOptionText(ming)).toBe('阿明・水電・0912')
-    expect(crewOptionText({ ...ming, track: track({ lastMemo: '會準時' }) })).toBe('阿明・水電・會準時')
   })
 })

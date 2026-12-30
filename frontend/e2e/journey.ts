@@ -217,3 +217,8 @@ export async function openOrder(row: Locator, item: string) {
     await toggle.click()
   }
 }
+
+export function monthDay(isoDate: string): string {
+  const [, month, day] = isoDate.split('-').map(Number)
+  return `${month}/${day}`
+}

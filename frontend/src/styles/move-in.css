@@ -70,7 +70,21 @@
 }
 
 .move-in-card > summary {
-  padding-block: 8px;
+  position: relative;
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: 0;
+  padding: 8px 44px 8px 16px;
+}
+
+.move-in-card > summary::after {
+  position: absolute;
+  right: 16px;
+}
+
+.move-in-fold .share-fold__meta {
+  flex-basis: auto;
+  text-align: start;
 }
 
 .move-in-card > summary > h2 {
