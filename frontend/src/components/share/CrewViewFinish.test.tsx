@@ -111,6 +111,37 @@ describe('CrewView finish and claim', () => {
     expect(screen.queryByText(/要一起請款嗎/)).toBeNull()
   })
 
+  const primaries = () => [...document.querySelectorAll('.crew-share .button--primary')].map((button) => button.textContent?.replace(/\s/g, ' '))
+  const finished: ShareCrew = { ...base, doneAt: '2026-12-15T01:00:00Z', doneBy: '阿明' }
+
+  it('says who fills in the pay before a finished crew can claim, then makes 請款 the only primary button', () => {
+    const page = (crew: ShareCrew) => <CrewView token="abc" crew={crew} address="" onUpdated={vi.fn()} />
+    const { rerender } = render(page({ ...finished, pay: null, awaitsPay: true }))
+    const waiting = screen.getByRole('region', { name: '請款進度' })
+    expect(waiting).toHaveTextContent('等設計師確認完工、填工錢')
+    expect(within(waiting).getAllByRole('listitem').map((step) => [step.textContent, step.getAttribute('aria-current')])).toEqual([['✓回報完工', null], ['2填工錢', 'step'], ['3請款', null]])
+    expect(primaries()).toEqual([])
+    expect(screen.queryByText('等設計師確認，現在不用做什麼')).toBeNull()
+
+    rerender(page(finished))
+    expect(screen.queryByRole('region', { name: '請款進度' })).toBeNull()
+    expect(primaries()).toEqual(['請款，還可請 NT$ 45,000'])
+    expect(screen.queryByRole('button', { name: '請款' })).toBeNull()
+  })
+
+  it('drops the claim button once everything is claimed or paid', () => {
+    const claim = { id: 1, amount: 65000, description: '', claimant: '阿明', status: 'pending' as const, returnReason: '', createdAt: base.confirmedAt ?? '', resolvedAt: null, photoIds: [], resubmitted: false, resubmission: false }
+    const page = (status: 'pending' | 'recorded' | 'paid') => <CrewView token="abc" crew={{ ...finished, doneConfirmedAt: finished.doneAt, pay: { agreed: 65000, claimed: 65000 }, claims: [{ ...claim, status }] }} address="" onUpdated={vi.fn()} />
+    const { rerender } = render(page('pending'))
+    expect(screen.getByText('請款已送出，等設計師核對')).toBeInTheDocument()
+    expect(primaries()).toEqual([])
+    rerender(page('recorded'))
+    expect(screen.getByText('請款已核對，等設計師付款')).toBeInTheDocument()
+    rerender(page('paid'))
+    expect(screen.queryByText(/^請款已/)).toBeNull()
+    expect(primaries()).toEqual([])
+  })
+
   it('keeps the claim in reach after reopening, second to the photos that are still missing', () => {
     render(<CrewView token="abc" crew={{ ...base, doneAt: '2026-12-16T08:00:00Z', doneBy: '阿明', photoItems: [{ id: 1, name: '水管', photoIds: [] }] }} address="" onUpdated={vi.fn()} />)
     const claimNow = screen.getByRole('button', { name: /請款，還可請 NT\$\s45,000/ })

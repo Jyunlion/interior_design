@@ -13,8 +13,11 @@ const list = (length: number) => Array.from({ length }, (_, index) => ({ ...base
 
 describe('crewFold', () => {
   it('folds a crew whose work is confirmed, saying when pay is still open', () => {
-    expect(crewFold(done, list(1), today)).toEqual({ kind: 'done', note: '✓ 已確認完工' })
-    expect(crewFold({ ...done, photoIds: [3, 4] }, list(1), today)?.note).toBe('✓ 已確認完工・2 張照片')
+    const paid = { ...done, agreedPay: 60000, claimedPay: 60000 }
+    expect(crewFold(paid, list(1), today)).toEqual({ kind: 'done', note: '✓ 已確認完工' })
+    expect(crewFold({ ...paid, photoIds: [3, 4] }, list(1), today)?.note).toBe('✓ 已確認完工・2 張照片')
+    expect(crewFold(done, list(1), today)?.note).toBe('✓ 已確認完工・還沒講好工錢')
+    expect(crewFold({ ...done, directPay: 20000 }, list(1), today)?.note).toBe('✓ 已確認完工')
     expect(crewFold({ ...done, agreedPay: 60000, claimedPay: 20000 }, list(1), today)?.note).toBe('✓ 已確認完工・工錢還沒記完')
   })
 

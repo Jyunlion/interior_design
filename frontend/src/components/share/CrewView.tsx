@@ -5,7 +5,7 @@ import { asksEveryDay } from '../../lib/leaveSite.ts'
 import { crewShareApi } from '../../api/crewShare.ts'
 import { inOrder } from '../../api/inOrder.ts'
 import { taipeiDay } from '../../lib/dateText.ts'
-import { type CrewBlock, type CrewFocus, afterDoneClaim, crewDefectsFirst, crewFocus, crewLayout, doneWaitText, hasStarted, pastLastDay } from '../../lib/crewFocus.ts'
+import { type CrewBlock, type CrewFocus, afterDoneClaim, claimWaitText, crewDefectsFirst, crewFocus, crewLayout, doneWaitText, hasStarted, pastLastDay } from '../../lib/crewFocus.ts'
 import { crewDateChangeText } from '../../lib/crewDateChange.ts'
 import { crewHolds } from '../../lib/crewHolds.ts'
 import { crewIssuePayTexts, issueLabel } from '../../lib/crewIssues.ts'
@@ -53,7 +53,7 @@ import CrewRequests from './CrewRequests.tsx'
 import CrewMaterials from './CrewMaterials.tsx'
 import CrewSelections from './CrewSelections.tsx'
 import { claimableOnceDone } from '../../lib/claimStages.ts'
-import CrewClaims, { claimsTitleId, ClaimNow, ClaimOffer, ReturnedClaimsNotice } from './CrewClaims.tsx'
+import CrewClaims, { claimsTitleId, ClaimNow, ClaimOffer, ClaimWait, ReturnedClaimsNotice } from './CrewClaims.tsx'
 import { useCrewPhotoItems } from './useCrewPhotoItems.ts'
 import PunchFixList from './PunchFixList.tsx'
 import CrewIcon from './CrewIcon.tsx'
@@ -321,6 +321,7 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
   const done = crew.doneAt !== null
   const punchItems = crew.punchItems ?? []
   const offeringClaim = claimOffered && crew.unfinished.length === 0 && claimableOnceDone(crew) > 0
+  const afterDone = afterDoneClaim(crew, today)
   const page = { token, crew, onUpdated }
   const blocks: Record<CrewBlock, ReactNode> = {
     holds: <CrewHolds holds={crewHolds(crew, today, focus === 'drawing')} />,
@@ -365,7 +366,7 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
     done: done && (
       <>
         {offeringClaim && <ClaimOffer {...page} onDismiss={() => setClaimOffered(false)} />}
-        {focus === 'wait' && !offeringClaim && doneWaitText(crew) && <p className="crew-ahead">{doneWaitText(crew)}</p>}
+        {focus === 'wait' && !offeringClaim && doneWaitText(crew, today) && <p className="crew-ahead">{doneWaitText(crew, today)}</p>}
         <DoneReviewNotice token={token} crew={crew} />
         <CrewDone {...page} />
       </>
@@ -391,7 +392,8 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
     materials: <CrewMaterials materials={crew.materials ?? []} />,
     returned: <ReturnedClaimsNotice claims={crew.claims ?? []} main={main === 'returned'} />,
     extraPay: <ExtraPayOpen issues={crew.issues ?? []} />,
-    claimNow: afterDoneClaim(crew) === 'claimNow' && !offeringClaim && <ClaimNow {...page} main={main === 'claim'} />,
+    claimNow: afterDone === 'claimNow' && !offeringClaim && <ClaimNow {...page} main={main === 'claim'} />,
+    claimWait: afterDone === 'claimWait' && <ClaimWait text={claimWaitText(crew, today)} />,
     claims: <CrewClaims {...page} filling={claiming} onFilling={setClaiming} />,
     doneReport: <CrewDoneReport {...page} />,
     issues: <CrewIssues {...page} />,
@@ -414,8 +416,8 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
     <section className="stack crew-share" ref={defectsFirst ? undefined : result} tabIndex={-1}>
       {first.map(show)}
       <CrewSummary ref={defectsFirst ? result : undefined} crew={crew} address={address} settled={done || started} navigates={!beenThere && !(going && tomorrow)} />
-      {reporting === null && <CrewBar told={told} confirmPlace={setConfirmPlace} onArrive={focus === 'arrive' ? async () => onUpdated(await crewShareApi.arrive(token), '✓ 已告訴設計師你到了') : undefined} finish={finish} onFinish={() => startReport('finish')} onIssue={() => startReport('issue')} onClaim={focus !== 'confirm' && offersClaim(crew) ? startClaim : undefined} />}
-      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew) || answeredPay, going, nameKnown, claim: afterDoneClaim(crew), contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone, late: pastLastDay(crew, today), leaves: crew.leave !== undefined && !asksEveryDay(crew), takesOver: crew.takeOver !== undefined && crew.startsOn === today }).filter((block) => !first.includes(block)).map(show)}
+      {reporting === null && <CrewBar told={told} confirmPlace={setConfirmPlace} onArrive={focus === 'arrive' ? async () => onUpdated(await crewShareApi.arrive(token), '✓ 已告訴設計師你到了') : undefined} finish={finish} onFinish={() => startReport('finish')} onIssue={() => startReport('issue')} onClaim={focus !== 'confirm' && afterDone !== 'claimNow' && offersClaim(crew) ? startClaim : undefined} />}
+      {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew) || answeredPay, going, nameKnown, claim: afterDone, contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone, late: pastLastDay(crew, today), leaves: crew.leave !== undefined && !asksEveryDay(crew), takesOver: crew.takeOver !== undefined && crew.startsOn === today }).filter((block) => !first.includes(block)).map(show)}
     </section>
   )
 }

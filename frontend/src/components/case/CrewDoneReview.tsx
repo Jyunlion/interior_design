@@ -12,10 +12,12 @@ import {
 } from '../../lib/crewDoneReview.ts'
 import { doneChangeReworkNote } from '../../lib/crewChanges.ts'
 import { formatShortDateTime } from '../../lib/format.ts'
+import { payTermsOf, payTermsText, payUnset } from '../../lib/crewPay.ts'
 import { missingPhotoItems } from '../../lib/photoLists.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
+import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
 import MissingPhotosAsk from '../MissingPhotosAsk.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
@@ -126,6 +128,7 @@ function CrewDoneReview({ assignment, run }: Props) {
   const [asking, setAsking] = useState<'photos' | 'punch' | null>(null)
   const [reply, setReply] = useState<Reply | null>(null)
   const [unprepared, setUnprepared] = useState<Omit<Reply, 'token'> | null>(null)
+  const [askingPay, setAskingPay] = useState(false)
   const [memo, setMemo] = useState<{ text: string; saved: boolean } | null>(null)
   const state = crewReviewState(assignment)
   if (state === 'none') {
@@ -136,6 +139,7 @@ function CrewDoneReview({ assignment, run }: Props) {
     setReply(null)
     setUnprepared(null)
     setMemo(null)
+    setAskingPay(false)
   }
 
   async function showReply(title: string, message: (link: string) => string) {
@@ -192,7 +196,24 @@ function CrewDoneReview({ assignment, run }: Props) {
     if (await run(store)) {
       setReworking(false)
       setMemo(assignment.crewName ? { text: written, saved: false } : null)
-      await showReply('已確認完工，告訴師傅', (link) => crewDoneConfirmedMessage(assignment, link))
+      if (payUnset(assignment)) {
+        setAskingPay(true)
+      } else {
+        await tellConfirmed()
+      }
+    }
+  }
+
+  function tellConfirmed(pay = '') {
+    setAskingPay(false)
+    return showReply('已確認完工，告訴師傅', (link) => crewDoneConfirmedMessage(assignment, link, pay))
+  }
+
+  async function payFilled(saved: CrewAssignment) {
+    const terms = askingPay ? payTermsOf(saved) : null
+    await run(() => Promise.resolve())
+    if (terms) {
+      await tellConfirmed(payTermsText(terms))
     }
   }
 
@@ -213,6 +234,7 @@ function CrewDoneReview({ assignment, run }: Props) {
     await run(() => visitsApi.setCrewDoneConfirmed(assignment.id, { confirmed: true }))
   }
 
+  const who = assignment.crewName || `${assignment.trade}師傅`
   const change = assignment.doneChange
   const rework = assignment.rework
   const pastRequest = pastReworkRequest(assignment)
@@ -275,9 +297,11 @@ function CrewDoneReview({ assignment, run }: Props) {
       )}
       {state !== 'confirmed' && !askingPhotos && !askingPunch && (
         <div className="button-row">
-          <button type="button" className={`button button--small ${change ? 'button--secondary' : 'button--primary'}`} onClick={askConfirm}>
-            {change ? '不用補做，確認完工' : '確認完工'}
-          </button>
+          {!reworking && (
+            <button type="button" className={`button button--small ${change ? 'button--secondary' : 'button--primary'}`} onClick={askConfirm}>
+              {change ? '不用補做，確認完工' : '確認完工'}
+            </button>
+          )}
           {state === 'pending' && !reworking && (
             <button type="button" className={`button button--small ${change ? 'button--primary' : 'button--secondary'}`} onClick={() => { clearReply(); setReworking(true) }}>
               請師傅補做
@@ -300,10 +324,22 @@ function CrewDoneReview({ assignment, run }: Props) {
           }}
         />
       )}
+      {askingPay && state === 'confirmed' && <strong>填好工錢，{who}就能請款</strong>}
+      {state === 'confirmed' && payUnset(assignment) && (
+        <CrewPayQuickEdit
+          key={askingPay ? 'asking' : 'later'}
+          crew={assignment}
+          who={who}
+          sendsElsewhere
+          startsOpen={askingPay}
+          onSkip={askingPay ? () => void tellConfirmed() : undefined}
+          onSaved={(saved) => void payFilled(saved)}
+        />
+      )}
       {reply && (
         <ShareActions reveal token={reply.token} title={reply.title} previewLabel="預覽師傅畫面" message={reply.message(shareUrl(reply.token))} />
       )}
-      {memo && !memo.saved && state === 'confirmed' && (
+      {memo && !memo.saved && !askingPay && state === 'confirmed' && (
         <CrewMemoForm assignmentId={assignment.id} crewName={assignment.crewName} initial={memo.text} skipLabel="不用" onSaved={(text) => setMemo({ text, saved: true })} onSkip={() => setMemo(null)} />
       )}
       <SavedLine text={memo?.saved ? '記下了，下次選師傅時會看到' : ''} />

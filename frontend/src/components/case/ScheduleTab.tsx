@@ -23,7 +23,7 @@ import {
   rescheduleConflictNotice,
   unlistedCrews,
 } from '../../lib/crews.ts'
-import { agreedPayMessage, designerPayAckLine, designerPayLine, payTermsOf, payUnconfirmed } from '../../lib/crewPay.ts'
+import { agreedPayMessage, designerPayAckLine, designerPayLine, payTermsOf, payUnconfirmed, payUnset } from '../../lib/crewPay.ts'
 import { changesSeenText, type CrewNews, crewNewsMessage, crewNewsTitle, datesUnseen, newsAfterSaving, unseenChangeText } from '../../lib/crewChanges.ts'
 import { crewDatesSeenLabel, sameDates } from '../../lib/crewDateChange.ts'
 import { canShiftLater, endWithSameLength, runsInto, type ShiftTarget } from '../../lib/crewShift.ts'
@@ -35,6 +35,7 @@ import VisitHead from '../schedule/VisitHead.tsx'
 import type { ShiftStart } from '../schedule/ShiftSheet.tsx'
 import { formatShortDateTime, parseMoney, todayInTaipei, unbrokenMoney } from '../../lib/format.ts'
 import { crewOptionText } from '../../lib/crewRecord.ts'
+import { crewReviewState } from '../../lib/crewDoneReview.ts'
 import { crewRename } from '../../lib/crewReplacement.ts'
 import { crewFold, saysAsked } from '../../lib/crewFold.ts'
 import { crewDeleteConsequence } from '../../lib/crewDeletion.ts'
@@ -1010,9 +1011,10 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
   const pendingOrders = pendingWorkOrders(assignment.workOrders)
   const payOnly = terms !== null && payWaiting && (past || assignment.doneAt !== null)
   const sendsHere = !sharing && (unseen !== '' || !past || payWaiting)
-  const payable = (past || assignment.doneAt !== null || Boolean(assignment.dayRate)) && crewPayExpense(assignment) !== null
+  const reviewing = crewReviewState(assignment) === 'pending'
+  const payable = !reviewing && (past || assignment.doneAt !== null || Boolean(assignment.dayRate)) && crewPayExpense(assignment) !== null
   const who = crewWho(assignment)
-  const showsSend = sendsHere && (!payable || payWaiting || unseen !== '')
+  const showsSend = sendsHere && !reviewing && (!payable || payWaiting || unseen !== '')
   const dial = assignment.crewPhone && telHref(assignment.crewPhone)
   const showsDial = dial !== '' && !(showsSend && payable)
   const payChoice = terms && !payOnly ? (
@@ -1247,7 +1249,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
   const readinessGaps = <CrewReadinessGaps caseData={caseData} readiness={missing} crewStatus={status} others={saysAsked(shared)} phoneConfirm={waitsForPhone ? { visitId: assignment.id, who, onChanged: () => void run(() => Promise.resolve()) } : undefined} onChanged={onReminded} />
   const payAndPhotos = (
     <>
-      {assignment.agreedPay === null && !assignment.dayRate && (
+      {assignment.doneAt === null && payUnset(assignment) && (
         <CrewPayQuickEdit crew={assignment} who={who} sendsElsewhere onSaved={() => run(() => Promise.resolve())} />
       )}
       <CrewWorkOrders assignment={assignment} who={who} run={run} startsOpen={startOrder} offered={!past && assignment.doneAt === null} asking={decidingExtras} onSaved={sendToCrew} onSend={openMessage} />
@@ -1289,7 +1291,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
       <PhotoLinks ids={assignment.photoIds} srcFor={photoUrl} alt={`${assignment.trade}完工照片`} />
       <CrewDoneReview assignment={assignment} run={run} />
-      {assignment.nextTrade && <NextTradeNotify quiet={!assignment.doneConfirmedAt} key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
+      {assignment.nextTrade && <NextTradeNotify quiet={!assignment.doneConfirmedAt || payUnset(assignment)} key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
       {reply && (
         <ShareActions
           reveal
