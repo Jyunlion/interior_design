@@ -54,6 +54,7 @@ function tabRequests(caseId: number, { tab, designView, siteView, moneyView, quo
     designRequests(caseId, designView)
   } else if (tab === 'quotes' && quoteView === 'changes') {
     casePageApi.listChangeOrders(caseId)
+    casePageApi.listCrewIssues(caseId)
     casePageApi.listClientRequests(caseId)
     casePageApi.listLinkStates(caseId)
   } else if (tab === 'quotes') {
