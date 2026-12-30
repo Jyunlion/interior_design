@@ -15,6 +15,7 @@ const assignment = {
   doneAt: '2026-12-20T02:00:00Z',
   doneConfirmedAt: null,
   rework: null,
+  agreedPay: 65000,
 } as unknown as CrewAssignment
 
 function render(ui: ReactElement) {
@@ -79,6 +80,30 @@ describe('CrewDoneReview', () => {
     fireEvent.click(screen.getByRole('button', { name: '儲存' }))
     expect(await screen.findByText('✓ 記下了，下次選師傅時會看到')).toBeInTheDocument()
     expect(bodyOf(fetchMock, '/api/schedule/4/crew-memo')).toEqual({ method: 'PUT', body: { memo: '會準時' } })
+  })
+
+  it('asks for the pay a crew waits for right after confirming, and tells the crew without it when skipped', async () => {
+    const fetchMock = stubFetch()
+    const unpaid = { ...assignment, agreedPay: null, dayRate: null }
+    const view = render(<CrewDoneReview assignment={unpaid} run={runNow} />)
+    expect(screen.queryByText('還沒講好工錢')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '確認完工' }))
+    await waitFor(() => expect(bodyOf(fetchMock, '/done-confirmed')).not.toBeNull())
+    view.rerender(<MemoryRouter><CrewDoneReview assignment={{ ...unpaid, doneConfirmedAt: '2026-12-21T02:00:00Z' }} run={runNow} /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: '先不填' }))
+    expect(await screen.findByText('已確認完工，告訴師傅')).toBeInTheDocument()
+    expect(decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).not.toContain('工錢')
+    expect(screen.getByRole('button', { name: '阿明：還沒講好工錢 填上' })).toBeInTheDocument()
+  })
+
+  it('shows only the rework form while it is open', () => {
+    stubFetch()
+    render(<CrewDoneReview assignment={assignment} run={runNow} />)
+    fireEvent.click(screen.getByRole('button', { name: '請師傅補做' }))
+    expect(screen.queryByRole('button', { name: '確認完工' })).toBeNull()
+    expect(screen.getByRole('button', { name: '送出補做要求' })).toHaveClass('button--primary')
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    expect(screen.getByRole('button', { name: '確認完工' })).toBeInTheDocument()
   })
 
   const added = { id: 2, space: '廚房', kind: '雙插', quantity: 1, heightCm: 110, purpose: '中島', note: '' }

@@ -20,6 +20,7 @@ import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import PendingClaimActions from './PendingClaimActions.tsx'
 import type { UpdateProps } from './updateProps.ts'
+import '../../styles/handover-steps.css'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
 import { crewShareApi } from '../../api/crewShare.ts'
@@ -244,6 +245,27 @@ export function ClaimNow({ token, crew, onUpdated, main = true }: UpdateProps & 
     <button type="button" className={`button ${main ? 'button--primary' : 'button--secondary'} button--large button--block no-print`} onClick={() => setFilling(true)}>
       請款，{claimableLabel(crew)} {unbrokenMoney(claimable)}
     </button>
+  )
+}
+
+const claimSteps = ['回報完工', '填工錢', '請款']
+const waitingStep = 1
+
+export function ClaimWait({ text }: { text: string }) {
+  return (
+    <section className="card stack" aria-label="請款進度">
+      <p className="crew-ahead">{text}</p>
+      <ol className="handover-steps">
+        {claimSteps.map((step, index) => (
+          <li key={step} className={`handover-steps__step${index < waitingStep ? ' handover-steps__step--done' : ''}`} aria-current={index === waitingStep ? 'step' : undefined}>
+            <span className="handover-steps__mark" aria-hidden="true">
+              {index < waitingStep ? '✓' : index + 1}
+            </span>
+            {step}
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
 

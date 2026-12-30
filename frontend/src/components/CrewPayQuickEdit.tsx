@@ -18,10 +18,12 @@ type Props = {
   who: string
   onSaved: (assignment: CrewAssignment) => void
   sendsElsewhere?: boolean
+  startsOpen?: boolean
+  onSkip?: () => void
 }
 
-function CrewPayQuickEdit({ crew, who, onSaved, sendsElsewhere = false }: Props) {
-  const [open, setOpen] = useState(false)
+function CrewPayQuickEdit({ crew, who, onSaved, sendsElsewhere = false, startsOpen = false, onSkip }: Props) {
+  const [open, setOpen] = useState(startsOpen)
   const [saved, setSaved] = useState<CrewAgreedPaySaved | null>(null)
 
   if (hasAgreedPay(saved)) {
@@ -37,12 +39,12 @@ function CrewPayQuickEdit({ crew, who, onSaved, sendsElsewhere = false }: Props)
       </div>
     )
   }
-  return <PayForm crew={crew} who={who} onStored={sendsElsewhere ? onSaved : setSaved} onCancel={() => setOpen(false)} />
+  return <PayForm crew={crew} who={who} onStored={sendsElsewhere ? onSaved : setSaved} onCancel={onSkip ?? (() => setOpen(false))} cancelLabel={onSkip ? '先不填' : '取消'} />
 }
 
-type FormProps = Pick<Props, 'crew' | 'who'> & { onStored: (stored: CrewAgreedPaySaved) => void; onCancel: () => void }
+type FormProps = Pick<Props, 'crew' | 'who'> & { onStored: (stored: CrewAgreedPaySaved) => void; onCancel: () => void; cancelLabel: string }
 
-function PayForm({ crew, who, onStored, onCancel }: FormProps) {
+function PayForm({ crew, who, onStored, onCancel, cancelLabel }: FormProps) {
   const pay = useAgreedPay({ caseId: crew.caseId, crewName: crew.crewName, trade: crew.trade, followsLastTerms: true })
   const { byDay } = pay
   const form = useRef<HTMLFormElement>(null)
@@ -96,7 +98,7 @@ function PayForm({ crew, who, onStored, onCancel }: FormProps) {
       <ErrorText message={error} />
       <div className="button-row button-row--split">
         <button type="button" className="button button--secondary" onClick={onCancel}>
-          取消
+          {cancelLabel}
         </button>
         <button type="submit" className="button button--primary" disabled={busy || amount === null}>
           存工錢

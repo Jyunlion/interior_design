@@ -234,6 +234,7 @@ type shareCrew struct {
 	Pay          *shareCrewPay                `json:"pay"`
 	Labor        *shareCrewLabor              `json:"labor"`
 	WorkOrders   []shareWorkOrder             `json:"workOrders,omitempty"`
+	AwaitsPay    bool                         `json:"awaitsPay,omitempty"`
 	Handoff      *shareOwnHandoff             `json:"handoff"`
 	Handoffs     []shareCrewHandoff           `json:"previousHandoffs"`
 	PhotoItems   []shareCrewPhotoItem         `json:"photoItems"`
@@ -747,6 +748,7 @@ func (a *api) buildCrew(ctx context.Context, link store.ShareLink, c store.Case,
 	if assignment.CalledOffAt != nil {
 		shown.Pay = nil
 	}
+	shown.AwaitsPay = c.AcceptedAt == nil && assignment.AwaitsPay()
 	shown.Plans = crewPlans(assignment, drawings, pins, shown)
 	return &shown, stopNotices, nil
 }
