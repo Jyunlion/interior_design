@@ -2184,6 +2184,7 @@ export type SettlementOverview = {
   refundedTotal?: number
   refundable?: number
   invoiceNumbers?: string[]
+  uncovered?: number
 }
 
 export type ClientRefundMethod = 'transfer' | 'cash' | 'other'

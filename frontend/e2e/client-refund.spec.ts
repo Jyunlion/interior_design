@@ -73,7 +73,7 @@ test('designer refunds an overpayment in two steps, both share views follow, and
     await expect(form.getByLabel('退款金額')).toHaveValue('6000')
     await form.getByRole('button', { name: '記錄退款', exact: true }).click()
     await expect(card.getByText('溢收已全數退還')).toBeVisible()
-    await expect(designerRows.filter({ hasText: '溢收已全數退還' })).toBeVisible()
+    await expect(page.locator('.settlement-summary__result')).toContainText('溢收已全數退還')
     await expect(designerRows.filter({ hasText: '尚未退還' })).toHaveCount(0)
     await clientPage.reload()
     await expect(clientRows.filter({ hasText: '已退款' })).toHaveCount(2)

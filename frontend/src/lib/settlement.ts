@@ -27,11 +27,12 @@ export function issueLabel(latest: SettlementRecord | null): string {
   return '產生結算單連結'
 }
 
-export function settlementMessage(caseData: Pick<Case, 'name' | 'clientName'>, settlement: Settlement): string {
+export function settlementMessage(caseData: Pick<Case, 'name' | 'clientName'>, settlement: Settlement, reported = 0): string {
+  const waiting = reported > 0 ? `；您回報的匯款 ${formatMoney(reported)} 確認入帳後會再扣掉` : ''
   const due = settlement.dueNow >= 0 ? `本次尾款 ${formatMoney(settlement.dueNow)}` : `溢收 ${formatMoney(-settlement.dueNow)}`
   const retention = settlement.retentionHeld > 0 ? `（保留款 ${formatMoney(settlement.retentionHeld)} 日後再收）` : ''
   const advance = (settlement.advanceBalance ?? 0) > 0 ? `；另有代墊款 ${formatMoney(settlement.advanceBalance ?? 0)} 待收` : ''
-  return toCaseClient(caseData, `「${caseData.name}」完工結算：工程總價 ${formatMoney(settlement.contractTotal)}，已收 ${formatMoney(settlement.paidTotal)}，${due}${retention}${advance}。明細請看連結，核對無誤後麻煩在頁面上簽名確認：`)
+  return toCaseClient(caseData, `「${caseData.name}」完工結算：工程總價 ${formatMoney(settlement.contractTotal)}，已收 ${formatMoney(settlement.paidTotal)}，${due}${retention}${advance}${waiting}。明細請看連結，核對無誤後麻煩在頁面上簽名確認：`)
 }
 
 export function settlementPaidMessage(caseData: Pick<Case, 'name' | 'clientName'>, paid: SettlementPaid): string {

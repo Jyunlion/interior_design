@@ -8,18 +8,22 @@ import ClientWaitReminder from '../components/ClientWaitReminder.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import ReportedTransfers from '../components/ReportedTransfers.tsx'
 import SeenBy from '../components/SeenBy.tsx'
 import SettlementBilling from '../components/SettlementBilling.tsx'
 import SettlementStatement from '../components/SettlementStatement.tsx'
+import SettlementSummary from '../components/SettlementSummary.tsx'
 import ShareActions from '../components/ShareActions.tsx'
 import SignatureImage from '../components/SignatureImage.tsx'
 import { daysWaitingSince, settlementReminderMessage, waitedTooLong } from '../lib/clientReminders.ts'
-import { formatDateTime, todayInTaipei } from '../lib/format.ts'
+import { formatDateTime, todayInTaipei, unbrokenMoney } from '../lib/format.ts'
 import { openedLabel } from '../lib/linkOpens.ts'
 import { amountDue, issueLabel, settlementMessage, settlementPaidMessage, settlementState } from '../lib/settlement.ts'
+import { reportedTransfers } from '../lib/reportedTransfers.ts'
 import { paidStanding } from '../lib/settlementPaid.ts'
 import { shareUrl } from '../lib/share.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
+import { useLoaded } from '../lib/useLoaded.ts'
 import { casePageApi } from '../api/casePage.ts'
 import { paymentsApi } from '../api/payments.ts'
 import { signatureUrl } from '../api/fileUrls.ts'
@@ -74,15 +78,25 @@ function SettlementPage() {
   const showFailure = (failure: unknown) => setError(errorMessage(failure))
   useFreshLoad(caseId, () => casePageApi.getCase(caseId), setCaseData, showFailure)
   const { load: reloadSettlement, changed } = useFreshLoad(caseId, () => casePageApi.getSettlement(caseId), setOverview, showFailure)
+  const payments = useLoaded(`payments:${caseId}`, () => casePageApi.listPayments(caseId))
+  const reported = reportedTransfers(payments.value)
+  const reportedAmount = reported.reduce((sum, { amount }) => sum + amount, 0)
+
+  function reloadMoney() {
+    setError('')
+    payments.reload()
+    void reloadSettlement()
+  }
 
   async function issue() {
     setBusy(true)
     try {
-      const record = await paymentsApi.issueSettlement(caseId)
+      const record = await paymentsApi.issueSettlement(caseId, reported.length > 0)
       setOverview((current) => current && { ...current, latest: record })
       changed()
       setError('')
     } catch (failure) {
+      payments.reload()
       setError(errorMessage(failure))
     } finally {
       setBusy(false)
@@ -116,23 +130,19 @@ function SettlementPage() {
           {overview?.ready && <SeenBy who="client" />}
         </p>
       )}
-      <ErrorText message={error} />
+      <ErrorText message={error || payments.error} />
       {overview && !overview.ready && <p className="hint">業主確認報價後才能產生結算單。</p>}
       {overview?.ready && (
         <>
-          {settled && (
-            <p className={`settlement-due${standing?.settled ? ' settlement-due--paid' : ''}`}>
-              {due.label}
-              <Money amount={due.amount} />
-            </p>
-          )}
+          <ReportedTransfers caseId={caseId} transfers={reported} onRecorded={reloadMoney} />
+          <SettlementSummary settlement={overview.current} refunds={overview.refunds} result={due} settled={standing?.settled} />
           <SettlementStatus caseId={caseId} overview={overview} />
-          {caseData && state === 'confirmed' && <SettlementBilling caseData={caseData} due={overview.current.dueNow} />}
+          {caseData && state === 'confirmed' && <SettlementBilling caseData={caseData} due={overview.current.dueNow} rest={overview.uncovered ?? 0} milestones={payments.value?.milestones} onAdded={reloadMoney} />}
           {canShare && caseData && latest && (
             <ShareActions
               token={latest.shareToken}
               title={state === 'confirmed' ? '業主已確認，可再傳一次留存' : '傳給業主確認結算金額'}
-              message={latest.paid ? settlementPaidMessage(caseData, latest.paid) : settlementMessage(caseData, latest.settlement)}
+              message={latest.paid ? settlementPaidMessage(caseData, latest.paid) : settlementMessage(caseData, latest.settlement, reportedAmount)}
               lineTone={state === 'confirmed' ? 'secondary' : 'primary'}
             />
           )}
@@ -146,11 +156,18 @@ function SettlementPage() {
               onRemind={() => void recordReminder(latest.id)}
             />
           )}
-          <SettlementStatement settlement={overview.current} refunds={overview.refunds} />
+          <SettlementStatement settlement={overview.current} refunds={overview.refunds} folded />
           {caseData && <ClientRefunds caseData={caseData} overview={overview} shareToken={latest?.shareToken ?? ''} onChanged={reloadSettlement} />}
         </>
       )}
-      {overview?.ready && !settled && (
+      {overview?.ready && !settled && reported.length > 0 && (
+        <ActionBar status={`業主說已匯 ${unbrokenMoney(reportedAmount)}，還沒確認。現在產生會當作還沒付。`} statusTone="due">
+          <button type="button" className="button button--secondary" disabled={busy} onClick={issue}>
+            先不算進去，照樣產生
+          </button>
+        </ActionBar>
+      )}
+      {overview?.ready && !settled && reported.length === 0 && (
         <ActionBar notice={<p className="settlement-lock">業主確認後就鎖定，再有變動要產生新版。</p>}>
           <span className="action-bar__total">
             {due.label}
