@@ -6,7 +6,7 @@ Replaces Work loop steps 1, 4-7 and the batch PR rules of `wf-autopilot` and `wf
 
 Agent calls block the coordinator until every agent ends, so agents work as lanes that take the next item themselves.
 
-1. **Slice** each item to one page or one flow, about 30 minutes including tests. Split bigger ones first; put tiny fixes to the same page in one item.
+1. **Slice** each item to one page or one flow, about 30 minutes including tests. Split bigger ones first. Small fixes to the same page, or to pages one lane owns, always go together in one item and one PR (owner, 2026-12-30: second trial, to cut the time spent waiting for CI).
 2. **Plan the wave**: up to 4 lanes, started in one message, all on this machine. Give each lane 2-3 items in order and the pages and shared files it may change. No page belongs to two lanes in a wave; home and the case page go to one lane each. An item that needs another item goes later in the same lane.
 3. **User testing overlaps**: when a round is due (`wf-autopilot` step 8), it takes one of the 4 lanes and tests `develop` as it was when the wave started. Its findings feed the next wave. Only the pre-release round runs alone.
 4. **Brief** each lane with its items, acceptance criteria, pages, the start time of the wave and this file's path.
