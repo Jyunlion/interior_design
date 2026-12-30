@@ -31,6 +31,7 @@ test('the tiler sees the confirmed tile once the designer sets the trade, and a 
 
   await test.step('a new selection is prefilled with the trade and waits for the client', async () => {
     await page.getByRole('button', { name: '新增選材' }).click()
+    await page.getByRole('button', { name: '沒有照片，直接填' }).click()
     await page.getByLabel('位置').fill('主浴')
     await page.getByLabel('項目').fill('壁磚')
     await expect(page.getByLabel('給哪個工種看（選填）')).toHaveValue('泥作工程')
@@ -80,7 +81,9 @@ test('the client sees price differences, dislikes one item, and the designer dra
     await page.goto(`${casePath}?tab=selections`)
     const floor = await openSelection(page, '客廳・地板')
     await floor.getByRole('button', { name: '加一個選項' }).click()
+    await page.getByRole('button', { name: '沒有照片，直接填' }).click()
     await page.getByLabel('品牌、型號或色號').fill('海島型木地板')
+    await page.locator('summary').filter({ hasText: /^更多/ }).click()
     await page.getByRole('button', { name: '加價' }).click()
     await page.getByLabel('加多少（NT$）').fill('12000')
     await page.getByRole('button', { name: '加入選項' }).click()
@@ -114,6 +117,7 @@ test('the client sees price differences, dislikes one item, and the designer dra
 
   await test.step('a new tile waits for the client again', async () => {
     await page.getByRole('button', { name: '補新選項：客浴・地磚' }).click()
+    await page.getByRole('button', { name: '沒有照片，直接填' }).click()
     await page.getByLabel('品牌、型號或色號').fill('米白洗石子')
     await page.getByRole('button', { name: '加入選項' }).click()
     await expect(page.getByRole('dialog', { name: '客浴・地磚' }).getByText('還沒請業主選')).toBeVisible()
@@ -135,6 +139,7 @@ test('the client sees price differences, dislikes one item, and the designer dra
     await floor.getByRole('button', { name: '業主想換', exact: true }).click()
     await expect(floor.getByText('客廳・地板・木作')).toBeVisible()
     await expect(floor.getByRole('region', { name: '換款前先處理' })).toContainText('木作（阿木）看過原本這一款')
+    await page.getByRole('button', { name: '沒有照片，直接填' }).click()
     await floor.getByLabel(/改成哪一款/).fill('國產超耐磨')
     await floor.getByRole('button', { name: '減價' }).click()
     await floor.getByLabel('總共減多少').fill('4000')

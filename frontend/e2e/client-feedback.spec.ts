@@ -33,6 +33,17 @@ test('client leaves completion feedback after acceptance and the designer sees t
     await expect(clientPage.getByRole('button', { name: '我要報修' })).toBeInViewport()
   })
 
+  await test.step('the warranty dates stay on one line each on a narrow phone with large text', async () => {
+    const viewport = clientPage.viewportSize() ?? { width: 390, height: 844 }
+    await clientPage.setViewportSize({ width: 360, height: 844 })
+    await clientPage.getByRole('button', { name: '字放大' }).click()
+    const dates = clientPage.locator('.warranty-card__dates :is(dt, dd)')
+    await expect(dates).toHaveCount(6)
+    expect(await dates.evaluateAll((cells) => cells.filter((cell) => cell.clientHeight > parseFloat(getComputedStyle(cell).fontSize) * 2).map((cell) => cell.textContent))).toEqual([])
+    await clientPage.getByRole('button', { name: '字放大' }).click()
+    await clientPage.setViewportSize(viewport)
+  })
+
   await test.step('progress link now offers feedback and the client gives 4 stars with only the photo consent', async () => {
     await clientPage.goto(`/s/${progress.token}`)
     const card = clientPage.getByRole('region', { name: '完工回饋' })

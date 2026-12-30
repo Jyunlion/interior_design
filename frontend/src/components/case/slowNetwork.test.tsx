@@ -250,6 +250,7 @@ describe('adding a selection on a slow network', () => {
     const release = server.hold('GET /cases/7/schedule')
     show(<SelectionsTab caseData={caseData} />)
     fireEvent.click(await screen.findByRole('button', { name: '新增選材' }))
+    fireEvent.click(await screen.findByRole('button', { name: '沒有照片，直接填' }))
     fireEvent.change(screen.getByLabelText('項目'), { target: { value: '地磚' } })
     fireEvent.change(screen.getByLabelText('品牌、型號或色號'), { target: { value: '冠軍 60x60' } })
     fireEvent.click(screen.getByRole('button', { name: '加入選材' }))

@@ -82,9 +82,12 @@ test('the client is told when to decide each selection, sees the day move with t
   await test.step('a new item asks how long it takes, and the link says what still has no day', async () => {
     await backToSelections(page)
     await page.getByRole('button', { name: '新增選材' }).click()
+    await page.getByRole('button', { name: '沒有照片，直接填' }).click()
     await page.getByLabel('位置', { exact: true }).fill('主浴')
     await page.getByLabel('項目', { exact: true }).fill('壁磚')
     await page.getByLabel('品牌、型號或色號').fill(`花磚 ${suffix}`)
+    await expect(page.locator('summary').filter({ hasText: '還沒填交期' })).toBeVisible()
+    await page.locator('summary').filter({ hasText: /^更多/ }).click()
     await page.getByRole('group', { name: '交期快選' }).getByRole('button', { name: '1 週' }).click()
     const newDay = dayText(taipeiDaysFromToday(12))
     await expect(page.getByRole('group', { name: '決定期限' })).toContainText(`請業主 ${newDay}前決定`)

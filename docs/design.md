@@ -51,7 +51,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 期別名稱用後端給的 `label`（「工程款（簽約）」「設計費（簽約）」；`store/installment_label.go`），前端一律走 `installmentLabel`；只有業主頁在「工程款」「設計費」標題底下的清單只寫期別名稱。變更單併入的期別寫「工程款第 N 期（…）」。
 - 搜尋第一列直接回答（案・空間＋定了幾項、還差什麼），先列 6 列再收合；換字時保留上一次結果，打字前列最近找的與最近打開的案件。電腦按 `/` 或 Ctrl+K 開搜尋，↑↓ 選、Enter 開第一個（[call-lookup](plans/2026-12-24-call-lookup.md)）。
 - 搜尋也列出功能名稱；新增全站頁面時在 `lib/appFeatures.ts` 加一行。
-- 首頁的提醒直達那件事，案件卡打開案件最上面；開新頁面一律從最上面開始，返回時回到原位（`ScrollToTop`），工班行程例外，永遠從今天開始；捲動動畫在它的頁面離開後就停（`lib/reveal.ts`）。切換分頁時收起全貌、從分頁最上面看起，分頁內容至少一個畫面高。
+- 首頁的提醒直達那件事，案件卡打開案件最上面；開新頁面一律從最上面開始，返回時回到原位（`ScrollToTop`），工班行程例外，永遠從今天開始；捲動動畫在它的頁面離開後就停（`lib/reveal.ts`）。切換分頁時收起全貌、從分頁最上面看起（`startAtTabs`：直接到位，內容陸續載入也不推動畫面），分頁內容至少一個畫面高。
 
 ### 畫面狀態
 
@@ -240,7 +240,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 定案總覽、空間總覽與會議紀錄（[final-and-spaces](plans/2026-12-24-final-and-spaces.md)）：沒定的分「等業主」「換你」；空間用照片認，沒有就用平面外框、再沒有用名稱色塊，完成度用小捲尺加「定了 N／M」（`SpaceTape`）；會議依時間排，決定在前。
 - 設計總覽（`DesignOverview`）的層次：下一步（`designStage.next`，不另立規則）在自己那一組變成大列，黃邊、實底圖示加一顆主要按鈕；要設計師處理的是黃底圖示加粗體字；等業主的圖示角落有時鐘；做完的打勾、字變淡；還沒輪到的收進該組下方虛線框，只留圖示與名稱，一點就開，有數量的（「7 間還沒選」）照寫。概算平常在「報價變更」，只有它是下一步時才列在這裡。每種表的圖示在 `lib/designShapes.ts`，用 `DesignIcon` 畫，全站同一張表用同一個，點進去的頁首（`PageHeader` 的 `icon`）也是它；單一空間的頁首不放。
 - 空間總覽（[one-page-per-space](plans/2026-12-24-one-page-per-space.md)）：設計分頁「圖面與定案」第一列，一間一頁集中所有清單；從空間頁點出去的網址帶 `space=`（`lib/spacePaths.ts`），返回回到那一間。還沒定的事用黃點加粗字（`.space-open`），已定的不標；沒照片的空間用照比例的平面外框（`RoomOutline`），不用捲尺刻度。
-- 選材頁（[material-wall](plans/2026-12-24-material-wall.md)）：照片牆在前，每格一個狀態；沒有照片的畫成樣品卡，不用虛線框；待處理收成一行。手機上選項蓋滿畫面並可切上下一項，1024px 以上開在牆的右邊。沒有照片用文字卡或一行，不留空位；沒傳過的寫「還沒請業主選」，傳了才寫「業主還在選」。放進報價前先列出要改的行、前後金額與含稅總額（[selection-price-to-quote](plans/2026-12-26-selection-price-to-quote.md)）。今天去挑、面材表、軟裝採購是牆上方一排三格（`SelectionTools`，圖示加名稱，面材表另寫進度）；材料下訂、家電家具尺寸、業主自備品空著時各只留一列標題與「＋」，說明寫在打開的表單裡。
+- 選材頁（[material-wall](plans/2026-12-24-material-wall.md)）：照片牆在前，每格一個狀態；沒有照片的畫成樣品卡，不用虛線框；待處理收成一行。手機上選項蓋滿畫面並可切上下一項，1024px 以上開在牆的右邊。沒有照片用文字卡或一行，不留空位；新增時先問照片，再點位置與項目，其他收在「更多」；沒傳過的寫「還沒請業主選」，傳了才寫「業主還在選」。放進報價前先列出要改的行、前後金額與含稅總額（[selection-price-to-quote](plans/2026-12-26-selection-price-to-quote.md)）。今天去挑、面材表、軟裝採購是牆上方一排三格（`SelectionTools`，圖示加名稱，面材表另寫進度）；材料下訂、家電家具尺寸、業主自備品空著時各只留一列標題與「＋」，說明寫在打開的表單裡。
 - 材料庫與「從材料庫帶入」面板（[material-library-photos](plans/2026-12-25-material-library-photos.md)）：照片格在前，沒有照片畫成樣品卡；看完回到清單，搜尋、篩選與位置不變。素材庫各頁的搜尋與新增用 `.library-find` 放同一列，篩選用一列 `.chip-strip`。
 - 材料下訂的列一律用 `MaterialOrderRow`（[late-materials-first](plans/2026-12-25-late-materials-first.md)），晚到的說法只用 `materialOrderAlert`。跨案的「還沒到場的料」（[materials-at-risk](plans/2026-12-25-materials-at-risk.md)）分「會拖到師傅」（紅）與「快來不及」（琥珀），整頁只有一件標「先處理這件」並用主要按鈕（`FirstMark`）。
 - 今天去挑（[showroom-trip](plans/2026-12-26-showroom-trip.md)）：每項右側一顆相機鈕，主按鈕是「存好，再拍一款」；候選兩欄並排、左上標 A／B／C。
@@ -267,7 +267,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 業主請款（[case-money-tab](plans/2026-12-24-case-money-tab.md)）：最上面 `PaymentStory` 一條捲尺畫出整份合約各期；每期一列（`InstallmentFoldHead`：期號、名稱、金額、一個狀態），只展開現在要處理的（`stageToOpen`）。展開後先是一個主要動作（還沒傳＝傳到 LINE，已傳＝記錄收款，業主回報＝確認收款；底部列已有主要按鈕時全部退成白底），再來是連結的三格小工具（`RequestTools`），期限與金額怎麼來的（`InstallmentSum`）在最下面；少用的放 ⋯；連到某一期用 `installmentPath`（`#payment-<id>`），會打開並捲到那一期。
 - 收支頁（[who-owes-me](plans/2026-12-24-who-owes-me.md)）：最上面兩張卡「已請款未收」「還沒付師傅」切換兩邊並記住選擇，大字先寫現在該處理的錢（標題旁紅色「逾期」「該付了」），「總共」「待核對」是下面兩列小字，都沒到期時大字才是總數；帳務工具（`lib/moneyTools.ts`）分「平常用／看賺多少／報稅」三組，現在該做的（年底結帳、營業稅申報期）放最上面、左側黃邊；在列上處理，記完由下方深色列提供復原。合計一律連到明細；收到減付出不叫「淨收」或「賺」。
 - 業主請款頁（[payment-request-clarity](plans/2026-12-22-payment-request-clarity.md)）：最大的數字是這次總共要付的，下面一條分期捲尺（`InstallmentTape`，和設計師的 `PaymentStory` 同一個：實色已付、斜紋這次要付、灰色還沒請款）與三行金額，只列現在要付的期別，完整分期收合在最下面。
-- 結算單簽名後（[settlement-transfer-report](plans/2026-12-13-settlement-transfer-report.md)）：業主頁最上面先說現在的狀態（綠底「已付清」、黃底「尾款還剩」），簽名的內容不改寫，付清後收合；簽名當時的應付金額不再用大字。
+- 結算單簽名後（[settlement-transfer-report](plans/2026-12-13-settlement-transfer-report.md)）：簽名的內容不改寫，付清後收合；簽名當時的應付金額不再用大字。付清時最大的字是一共付了多少（綠底「已付清」），進度頁收合的「款項」也寫「已付清」。其餘時候業主與設計師的結算單最上面都是 `SettlementSummary`：這次的金額、一條「合約＋追加」對「已收＋尾款」的雙排捲尺與逐列加減，四段明細收合、列印展開。
 - 數字卡（`.figures`）：兩欄並排，金額 18px、可在「NT$」後換行，360 寬下七位數也不被切掉；整列卡（`.figure--wide`）金額 22px。
 - 現金流（[cash-flow-picture](plans/2026-12-25-cash-flow-picture.md)、[cash-flow-same-basis](plans/2026-12-25-cash-flow-same-basis.md)）：先一句答案再一張圖；黃色只標收款日，含估計一律虛線；沒填帳上現金時不寫「不夠」；沒算進 60 天的每一筆都列出金額與原因。會受案件紀錄影響的收支頁面用 `useMoneyLoad` 載入。
 - 試算（[cash-flow-what-if](plans/2026-12-25-cash-flow-what-if.md)、[trial-whole-case](plans/2026-12-26-trial-whole-case.md)）：整張卡用虛線框，底部導覽換成試算操作列，灰實線是原本；超過 60 天的部分畫淡並標「以後只看大概」。

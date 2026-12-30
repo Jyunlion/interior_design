@@ -34,7 +34,7 @@ import { visibleDesignStage } from '../lib/designStage.ts'
 import { todayInTaipei } from '../lib/format.ts'
 import { spaceBackPath } from '../lib/spacePaths.ts'
 import { rememberCase } from '../lib/recents.ts'
-import { revealTabs } from '../lib/reveal.ts'
+import { revealTabs, startAtTabs } from '../lib/reveal.ts'
 import { expensePrefill } from '../lib/expensePrefill.ts'
 import { prefetchCasePage, prefetchCaseTab } from '../lib/casePrefetch.ts'
 import { useProgressLink } from '../lib/useProgressLink.ts'
@@ -67,13 +67,13 @@ function CaseDetailPage() {
   const [error, setError] = useState('')
   const tabsAnchor = useRef<HTMLDivElement>(null)
   const [todosVersion, setTodosVersion] = useState(0)
-  const askedTab = useRef<string | null>(null)
   const { alerts, report, hasContent } = useCaseAlerts(caseData)
   const { section, openSection, toggleInPlace, closeSection } = useCaseSection(alerts)
   const progressLink = useProgressLink(caseId)
   const [firstParam] = useState(() => searchParams.get('tab'))
 
   const shownTab = searchParams.get('tab') ?? ''
+  const openedTab = useRef(shownTab)
   const opened = (state as Partial<CaseView> | null)?.whole
   const wide = useWideScreen()
   const fromAgenda = openedFromAgenda(searchParams)
@@ -107,25 +107,26 @@ function CaseDetailPage() {
     }
   }, [contentFirst, goingBack, wide, setSearchParams])
 
-  useEffect(() => {
-    if (askedTab.current === shownTab) {
-      askedTab.current = null
-      revealTabs(tabsAnchor.current)
+  useLayoutEffect(() => {
+    if (openedTab.current === shownTab) {
+      return
     }
-  }, [shownTab])
+    openedTab.current = shownTab
+    if (!goingBack && !hash) {
+      startAtTabs(tabsAnchor.current)
+    }
+  }, [shownTab, goingBack, hash])
 
   function showTab(param: string) {
     if (param === shownTab && contentFirst) {
       revealTabs(tabsAnchor.current)
       return
     }
-    askedTab.current = param
     prefetchCaseTab(caseId, param)
     setSearchParams(tabParams(param), { replace: true })
   }
 
   function openDesignView(param: string) {
-    askedTab.current = param
     prefetchCaseTab(caseId, param)
     setSearchParams(tabParams(param), { state: { overview: shownTab } })
   }
@@ -140,7 +141,6 @@ function CaseDetailPage() {
       showTab('design')
       return
     }
-    askedTab.current = overview
     void navigate(-1)
   }
 

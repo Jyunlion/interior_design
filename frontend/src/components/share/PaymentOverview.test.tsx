@@ -66,6 +66,27 @@ describe('PaymentOverview', () => {
     expect(card).not.toHaveClass('money-card--due')
   })
 
+  it('says it is all paid on the closed fold, and which retention comes later', () => {
+    const paidUp = (extra: Partial<ShareMoney>): ShareMoney => ({
+      ...money,
+      construction: { lines: [{ name: '完工', amount: 249000, status: 'paid', paidOn: '2026-12-20', paidAmount: 249000 }], total: 249000, paid: 249000, remaining: 0 },
+      designFees: empty,
+      retentionHeld: 0,
+      paidTotal: 281000,
+      remainingTotal: 0,
+      ...extra,
+    })
+    const meta = () => screen.getByRole('region', { name: '款項' }).querySelector('.share-fold__meta')
+    const { rerender } = render(<PaymentOverview money={paidUp({})} today="2026-12-29" />)
+    expect(meta()?.textContent).toBe('已付清')
+    rerender(<PaymentOverview money={paidUp({ retentionHeld: 50000 })} today="2026-12-29" />)
+    expect(meta()).toHaveTextContent('已付清，保留款 NT$ 50,000 之後再付')
+    rerender(<PaymentOverview money={paidUp({ contractReady: false })} today="2026-12-29" />)
+    expect(meta()?.textContent ?? '').toBe('')
+    rerender(<PaymentOverview money={paidUp({ construction: empty, advances: empty, paidTotal: 0 })} today="2026-12-29" />)
+    expect(meta()?.textContent ?? '').toBe('')
+  })
+
   it('leads with what is due now, then shows each total once', () => {
     render(<PaymentOverview money={money} today="2026-12-10" />)
     const card = screen.getByRole('region', { name: '款項' })

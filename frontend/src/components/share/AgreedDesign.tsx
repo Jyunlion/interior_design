@@ -9,6 +9,7 @@ import CabinetSpec from '../CabinetSpec.tsx'
 import DocumentLink from './DocumentLink.tsx'
 import DrawingLink from './DrawingLink.tsx'
 import DoorLineText from './DoorLineText.tsx'
+import { CabinetPicture, PicturedLine } from './ItemPictures.tsx'
 import AirconLineText from './AirconLineText.tsx'
 import LightLineText from './LightLineText.tsx'
 import OutletLineText from './OutletLineText.tsx'
@@ -62,11 +63,11 @@ function SpaceSection({ id, token, space, open }: { id: string; token: string; s
       </Lines>
       <Lines title="櫃體" lines={space.cabinets}>
         {(cabinet) => (
-          <>
+          <PicturedLine picture={<CabinetPicture cabinet={cabinet} />}>
             <CabinetSpec cabinet={cabinet} />
             {cabinet.note && <span className="muted pre-wrap">備註：{cabinet.note}</span>}
             <ClientNote text={cabinet.clientNote} />
-          </>
+          </PicturedLine>
         )}
       </Lines>
       <Lines title="室內門" lines={space.doors}>
