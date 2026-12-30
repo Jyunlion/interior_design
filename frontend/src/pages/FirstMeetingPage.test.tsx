@@ -42,7 +42,10 @@ function show(meeting: Partial<FirstMeeting> = {}, { offline = false, applied = 
 const answerTo = (key: string, change: Partial<FirstMeetingAnswer>): FirstMeetingAnswer => ({ key, picked: [], value: '', note: '', skipped: false, ...change })
 
 beforeEach(() => localStorage.clear())
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+})
 
 it('saves a tapped answer without folding the question away', async () => {
   const { calls } = show()
