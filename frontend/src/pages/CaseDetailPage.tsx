@@ -168,6 +168,7 @@ function CaseDetailPage() {
   const { summary } = caseData
   const { tab, designView, siteView, moneyView, quoteView } = resolveCaseTab(shownTab, landingTab(caseData))
   const designStage = visibleDesignStage(caseData)
+  const nextAtTop = !contentFirst && tab === 'design' && designView === 'design' && designStage !== null && !designStage.dismissed
   const shownAlerts = tab === 'payments' ? alerts.filter((alert) => alert.key !== 'transfers') : alerts
   const today = todayInTaipei()
   const urgent = urgentKinds(caseData, today)
@@ -233,7 +234,7 @@ function CaseDetailPage() {
         <div className="case-overview__side">
           {designStage && (
             <Suspense fallback={<div className="design-stage-space" />}>
-              <DesignStageBlock caseData={caseData} stage={designStage} onShowTab={showTab} onReturn={reload} />
+              <DesignStageBlock caseData={caseData} stage={designStage} leads={nextAtTop} onShowTab={showTab} onReturn={reload} />
             </Suspense>
           )}
           <NeverConfirmed caseId={caseData.id} todos={caseData.neverConfirmed} />
@@ -277,7 +278,7 @@ function CaseDetailPage() {
             {tab === 'design' && (
               <>
                 {designView !== 'design' && <DesignViewHead view={designView} back={space && spaceSheet ? { label: space, to: spaceSheet } : undefined} onBack={backToOverview} />}
-                {designView === 'design' && <DesignOverview caseData={caseData} onShowTab={openDesignView} onChanged={setCaseData} />}
+                {designView === 'design' && <DesignOverview caseData={caseData} onShowTab={openDesignView} onChanged={setCaseData} nextAbove={nextAtTop} />}
                 {designView === 'meetings' && <MeetingsTab caseData={caseData} onChanged={reload} />}
                 {designView === 'design-agreement' && <DesignAgreementsTab caseData={caseData} onChanged={reload} />}
                 {designView === 'design-steps' && <DesignScheduleTab caseData={caseData} onChanged={reload} />}

@@ -30,7 +30,6 @@ function ContractRow({ contracts, findOpen, today, onStart }: Props) {
       <button type="button" className="group__link measure-link" onClick={onStart}>
         <span className="group__main">
           <span className="group__title">工程合約書</span>
-          <span className="muted">用簽回的報價做一份給業主簽</span>
         </span>
         <span aria-hidden="true">›</span>
       </button>

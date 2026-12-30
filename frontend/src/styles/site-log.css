@@ -118,10 +118,20 @@
   font-size: 1.125rem;
 }
 
-.log-photos--none .photo-sources__camera {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary-strong);
+.photo-sources > .button > svg {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.log-photos--none .photo-sources > .button {
+  flex-direction: column;
+}
+
+.log-photos--none .photo-sources > .button > svg {
+  width: 2rem;
+  height: 2rem;
+  color: var(--primary);
 }
 
 .photo-sources > .button:focus-within {

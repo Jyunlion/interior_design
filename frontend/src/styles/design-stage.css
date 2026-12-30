@@ -71,3 +71,21 @@
 .design-stage__booked:focus-visible {
   outline-offset: -3px;
 }
+
+.design-stage__label {
+  color: var(--muted);
+}
+
+.design-stage__next--leads {
+  background: var(--primary);
+  color: var(--surface);
+}
+
+.design-stage__next--leads .design-stage__label,
+.design-stage__next--leads .chevron {
+  color: inherit;
+}
+
+.design-stage__next--leads:active {
+  background: var(--primary-strong);
+}

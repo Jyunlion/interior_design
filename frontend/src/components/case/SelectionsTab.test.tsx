@@ -203,6 +203,8 @@ describe('SelectionsTab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '新增選材' }))
     await withoutPicture()
+    expect(screen.queryByRole('button', { name: '拍照' })).toBeNull()
+    expect(screen.getByRole('button', { name: '＋ 加照片' })).toBeInTheDocument()
     expect(screen.getByLabelText('品牌、型號或色號')).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: '還缺項目' }))
     expect(screen.getByLabelText('項目')).toHaveFocus()

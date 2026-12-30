@@ -16,6 +16,8 @@ import DrawingSetCheck from '../drawings/DrawingSetCheck.tsx'
 import FileRow from '../drawings/FileRow.tsx'
 import SheetTile from '../drawings/SheetTile.tsx'
 import UploadForm from '../drawings/UploadForm.tsx'
+import EmptySketch from '../EmptySketch.tsx'
+import SheetSketches from '../drawings/SheetSketches.tsx'
 import ErrorText from '../ErrorText.tsx'
 import OpenedForm from '../OpenedForm.tsx'
 import RowEditor from '../RowEditor.tsx'
@@ -101,6 +103,7 @@ function DocumentsTab({ caseData, anchor = '', onChanged }: Props) {
     uploads.open(row)
   }
 
+  const nothingYet = loaded && groups.length === 0
   const revisable = files.map(({ latest }) => latest)
 
   return (
@@ -117,7 +120,11 @@ function DocumentsTab({ caseData, anchor = '', onChanged }: Props) {
           </RowEditor>
         )
       })}
-      {loaded && groups.length === 0 && !uploads.anyOpen && <p className="muted">還沒有圖面。圖面和合約都放這裡，可以一次選多個檔案。</p>}
+      {nothingYet && !uploads.anyOpen && (
+        <EmptySketch title="還沒有圖面">
+          <SheetSketches />
+        </EmptySketch>
+      )}
       {uploaded.length > 0 && (
         <p className="cabinet__done" role="status">
           ✓ 已上傳{uploaded.length > 1 ? ` ${uploaded.length} 個檔案` : ''}
@@ -132,7 +139,7 @@ function DocumentsTab({ caseData, anchor = '', onChanged }: Props) {
           ))}
         </p>
       )}
-      {needed.set && loaded && !caseData.archivedAt && !caseData.acceptedAt && !uploads.anyOpen && (
+      {needed.set && loaded && (!nothingYet || needed.set.hasTrades) && !caseData.archivedAt && !caseData.acceptedAt && !uploads.anyOpen && (
         <DrawingSetCheck
           onReminder={onChanged}
           caseId={caseData.id}

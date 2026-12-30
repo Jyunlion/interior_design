@@ -159,12 +159,6 @@
   gap: 8px;
 }
 
-.sample-form .photo-sources__camera {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary-strong);
-}
-
 .sample-form__links > summary,
 .samples-returned > summary {
   justify-content: space-between;

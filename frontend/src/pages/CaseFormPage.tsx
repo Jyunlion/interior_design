@@ -1,4 +1,4 @@
-import MoneyField from '../components/MoneyField.tsx'
+import WanInput from '../components/WanInput.tsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { intakeApi } from '../api/intakes.ts'
@@ -524,28 +524,24 @@ function CaseFormPage() {
             />
             <ErrorText id={fields.errorId('area')} message={fields.message('area')} />
           </label>
-          <MoneyField
-            label={
-              <>
-                業主預算
-                <SeenBy who="me" />
-              </>
-            }
-            inputMode="decimal"
-            placeholder="例：120 萬"
-            value={budget}
-            {...fields.control('budget')}
-            onChange={(text) => {
-              setBudget(text)
-              fields.clear('budget')
-            }}
-          >
-            {fields.message('budget') ? (
-              <ErrorText id={fields.errorId('budget')} message={fields.message('budget')} />
-            ) : (
-              budgetText && <span className="hint">{budgetText}</span>
-            )}
-          </MoneyField>
+          <label className="field">
+            <span>
+              業主預算
+              <SeenBy who="me" />
+            </span>
+            <span className="budget-field">
+              <WanInput
+                placeholder="例：120"
+                value={budget}
+                {...fields.control('budget')}
+                onChange={(text) => {
+                  setBudget(text)
+                  fields.clear('budget')
+                }}
+              />
+            </span>
+            {fields.message('budget') ? <ErrorText id={fields.errorId('budget')} message={fields.message('budget')} /> : budgetText && <span className="hint">{budgetText}</span>}
+          </label>
         </div>
         {measuredTenths > 0 && (
           <div className="row">

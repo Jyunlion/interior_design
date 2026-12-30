@@ -1,6 +1,7 @@
 import { useContext, useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import ErrorText from './ErrorText.tsx'
 import PhotoMarkup from './PhotoMarkup.tsx'
+import TileIcon from './TileIcon.tsx'
 import UndoNotice from './UndoNotice.tsx'
 import { DimensionsContext } from '../lib/dimensionContext.ts'
 import { shrinkPhoto } from '../lib/photoResize.ts'
@@ -402,11 +403,13 @@ function PhotoUploader({
         <div className={camera ? 'photo-sources' : 'stack'}>
           {camera && (
             <label className="button button--secondary photo-sources__camera">
+              <TileIcon shape="camera" />
               拍照
               <input className="visually-hidden" type="file" accept="image/*" capture="environment" onChange={handleFiles} />
             </label>
           )}
           <label className="button button--secondary">
+            {camera && <TileIcon shape="album" />}
             {addLabel}
             <input className="visually-hidden" type="file" accept="image/*" multiple aria-label={inputLabel} onChange={handleFiles} />
           </label>
