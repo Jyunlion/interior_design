@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Furnishing } from '../api/types.ts'
-import { addStylePath, askClientMessage, furnishingTrade, keyedRooms, namesToOffer, needsClientDates, overBudgetLines, placementBlocks, placementNote, placementSummary, priceParts, stateText, totalNotes, totals, totalText } from './furnishings.ts'
+import { addStylePath, askClientMessage, furnishingTrade, hasAmounts, keyedRooms, namesToOffer, needsClientDates, overBudgetLines, placementBlocks, placementNote, placementSummary, priceParts, stateText, totalNotes, totals, totalText } from './furnishings.ts'
 
 const plain = (text: string) => text.replaceAll('\u00a0', ' ')
 const thing = (name: string, value: Partial<Furnishing> = {}): Furnishing => ({ space: '客廳', name, state: 'idea', clientBuys: false, spec: '', price: null, budget: 0, ...value })
@@ -102,6 +102,7 @@ describe('what a furnishing costs', () => {
     expect(totalNotes(studio!)).toEqual(['1 項已含在報價、1 項沒寫金額', '4 項還沒定'])
     expect(plain(totalText(client!, true))).toBe('約 NT$ 20,000')
     expect(totals([])).toEqual({ studio: null, client: null })
+    expect([[], [thing('掛畫'), thing('床架', { clientBuys: true })], [thing('掛畫'), thing('床架', { clientBuys: true, budget: 9000 })]].map((listed) => hasAmounts(totals([{ name: '客廳', items: listed }])))).toEqual([false, false, true])
     expect(totalText(totals([{ name: '客廳', items: [thing('掛畫')] }]).studio!, false)).toBe('還沒有金額')
     expect(totalText(totals([{ name: '客廳', items: [thing('窗簾', { price: { min: 0, max: 0 } })] }]).studio!, false)).toBe('不加價')
   })

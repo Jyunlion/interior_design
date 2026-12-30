@@ -17,6 +17,7 @@ import PhotoStrip from '../components/dimensions/PhotoStrip.tsx'
 import SpaceNamePicks from '../components/SpaceNamePicks.tsx'
 import UndoNotice from '../components/UndoNotice.tsx'
 import { useMeasurePhotos } from '../lib/useMeasurePhotos.ts'
+import { rowOutline, sharedScale } from '../lib/roomOutline.ts'
 import { useCaseRooms } from '../lib/caseRooms.ts'
 import { formatShortDateTime } from '../lib/format.ts'
 import { clearLocalMeasurements, loadLocalMeasurements, saveLocalMeasurements, type LocalMeasurements } from '../lib/localDrafts.ts'
@@ -317,6 +318,7 @@ function MeasurementsPage() {
 
   const saved = (drafts ?? []).map(draftMeasurement).filter((m) => m !== null)
   const total = totalPingTenths(saved)
+  const scale = sharedScale(saved, rowOutline)
 
   const editing = drafts?.some(({ key }) => key === open) ? open : null
   const upcoming = drafts && editing ? nextStop(drafts, editing, last) : null
@@ -389,6 +391,7 @@ function MeasurementsPage() {
                       onAddOpening={(kind) => addOpening(draft, kind)}
                       onUpdateOpening={(key, patch) => updateOpening(draft, key, patch)}
                       removal={removal}
+                      scale={scale}
                       photoCount={photosOf(draft.name).photos.length + photosOf(draft.name).waiting.length}
                       photos={draft.name.trim() && <PhotoStrip {...photosOf(draft.name)} measure={measure} />}
                     />
