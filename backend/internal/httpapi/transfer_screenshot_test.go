@@ -76,6 +76,7 @@ func TestTransferScreenshotStaysWithDesignerAndPaymentLink(t *testing.T) {
 	}
 
 	tc.recordPayment(milestones[0].ID, 30000, "2026-12-10", "")
+	tc.recordPayment(milestones[1].ID, 20000, "2026-12-10", "")
 	client.uploadPhotoTo(paymentPath+"/transfer-photos", http.StatusConflict, nil)
 }
 

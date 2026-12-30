@@ -159,6 +159,7 @@ describe('SharePage', () => {
       selections: [],
       finishChanges: [],
       canRepair: true,
+      rooms: ['主臥', '主浴', '廚房'],
       documents: [],
       designFees: [],
       repairs: [],
@@ -199,10 +200,9 @@ describe('SharePage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '我要報修' }))
     fireEvent.click(screen.getByRole('button', { name: '送出報修' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('請說明要修理的狀況')
-    fireEvent.change(screen.getByLabelText('位置（選填）'), { target: { value: '主浴' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('請寫一句發生什麼狀況')
+    fireEvent.click(screen.getByRole('button', { name: '主浴' }))
     fireEvent.change(screen.getByLabelText('發生什麼狀況'), { target: { value: '洗手台下方漏水' } })
-    fireEvent.change(screen.getByLabelText('您的姓名'), { target: { value: '王先生' } })
     fireEvent.click(screen.getByRole('button', { name: '送出報修' }))
     expect(await screen.findByText('已收到')).toBeInTheDocument()
     expect(screen.queryByText('處理中')).not.toBeInTheDocument()

@@ -42,8 +42,15 @@ export function newestPayment(milestone: Pick<PaymentMilestone, 'payments'>): Mi
   return (milestone.payments ?? []).reduce<MilestonePayment | undefined>((newest, payment) => (newest && newest.id > payment.id ? newest : payment), undefined)
 }
 
+export function dueTogetherText(asked: number, dueTogether: number): string {
+  if (dueTogether > asked) {
+    return `連同其他還沒付的，這次共要付 ${formatMoney(dueTogether)}`
+  }
+  return dueTogether > 0 && dueTogether < asked ? `扣掉您已回報的匯款，這次要付 ${formatMoney(dueTogether)}` : ''
+}
+
 function detailsText(milestone: AskedPayment, dueTogether: number): string {
-  return dueTogether > paymentShortfall(milestone) ? `連同其他還沒付的，這次共要付 ${formatMoney(dueTogether)}，明細請看連結：` : '明細請看連結：'
+  return [dueTogetherText(paymentShortfall(milestone), dueTogether), '明細請看連結：'].filter(Boolean).join('，')
 }
 
 export function totalBilledDue(milestones: PaymentMilestone[]): number {
@@ -66,7 +73,7 @@ export function paymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, mile
   return toCaseClient(caseData, `${subject} 請款通知${due}，${details}`, 'payment')
 }
 
-export function receiptMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestone: PaymentMilestone): string {
+export function receiptMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestone: PaymentMilestone, dueTogether = 0): string {
   const latest = latestPayment(milestone)
   const amount = latest?.amount ?? milestone.paidAmount
   const paidOn = latest?.paidOn ?? milestone.paidAt
@@ -74,7 +81,7 @@ export function receiptMessage(caseData: Pick<Case, 'name' | 'clientName'>, mile
   const received = `「${caseData.name}」${installmentLabel(milestone)} ${formatMoney(amount)} 已於 ${formatDate(paidOn)} 收到`
   const number = receiptNo ? `（發票／收據號碼 ${receiptNo}）` : ''
   const shortfall = paymentShortfall(milestone)
-  const rest = shortfall > 0 ? `本期尚待付款 ${formatMoney(shortfall)}，` : ''
+  const rest = shortfall > 0 ? `${[`本期尚待付款 ${formatMoney(shortfall)}`, dueTogetherText(shortfall, dueTogether)].filter(Boolean).join('，')}，` : ''
   return toCaseClient(caseData, `${received}，謝謝您！${rest}收款收據${number}請看連結：`)
 }
 
@@ -97,10 +104,10 @@ function combinedPaymentLines(milestones: CombinedLine[]): string[] {
 
 export function combinedPaymentMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestones: CombinedLine[], owedBefore = 0): string {
   const total = combinedPaymentTotal(milestones)
-  const together = owedBefore > 0 ? [`連同之前還沒付的 ${formatMoney(owedBefore)}，這次共要付 ${formatMoney(total + owedBefore)}。`] : []
+  const together = dueTogetherText(total, total + owedBefore)
   const head = `「${caseData.name}」以下 ${milestones.length} 期一起請款，共 ${formatMoney(total)}：`
   const howToPay = '可以一次匯總額，在其中一期的連結按「我已匯款」回報一次就好；分開付就每期各自回報，謝謝您！'
-  return toCaseClient(caseData, [head, ...combinedPaymentLines(milestones), ...together, howToPay].join('\n'), 'payment')
+  return toCaseClient(caseData, [head, ...combinedPaymentLines(milestones), ...(together ? [`${together}。`] : []), howToPay].join('\n'), 'payment')
 }
 
 type UnpaidRequested = Pick<PaymentMilestone, 'status' | 'shareToken'>
@@ -111,7 +118,7 @@ export function unpaidRequested<T extends UnpaidRequested>(milestones: T[]): T[]
 
 const FRESH_REQUEST_DAYS = 3
 
-type ReminderLine = CombinedLine & Pick<PaymentMilestone, 'paidAmount' | 'status' | 'requestedAt'>
+type ReminderLine = CombinedLine & Pick<PaymentMilestone, 'paidAmount' | 'status' | 'requestedAt' | 'transferReports'>
 
 function reminderOverdue(milestone: Pick<PaymentMilestone, 'status' | 'dueOn' | 'requestedAt'>, today: string): boolean {
   if (milestone.status === 'overdue') {
@@ -127,10 +134,12 @@ function sortedByDeadline<T extends Pick<PaymentMilestone, 'dueOn'>>(milestones:
   return [...milestones].sort((a, b) => (a.dueOn ?? '9999-12-31').localeCompare(b.dueOn ?? '9999-12-31'))
 }
 
-export function combinedReminderMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestones: ReminderLine[], today: string = todayInTaipei()): string {
-  const owed = sortedByDeadline(milestones).map((m) => ({ ...m, amount: paymentShortfall(m), late: reminderOverdue(m, today) }))
+export function combinedReminderMessage(caseData: Pick<Case, 'name' | 'clientName'>, milestones: ReminderLine[], dueTogether = 0, today: string = todayInTaipei()): string {
+  const owed = sortedByDeadline(milestones).map((m) => ({ ...m, amount: dueOnBill(m), late: reminderOverdue(m, today) }))
   const lateCount = owed.filter((m) => m.late).length
-  const total = formatMoney(combinedPaymentTotal(owed))
+  const asked = combinedPaymentTotal(owed)
+  const total = formatMoney(asked)
+  const together = dueTogetherText(asked, dueTogether)
   const head =
     lateCount === 0
       ? `「${caseData.name}」提醒您以下 ${owed.length} 期款項，共 ${total}，期限如下：`
@@ -143,7 +152,7 @@ export function combinedReminderMessage(caseData: Pick<Case, 'name' | 'clientNam
     return `・${installmentLabel(m)} ${formatMoney(m.amount)}${due}${late}，明細：\n${shareUrl(m.shareToken)}`
   })
   const tail = `${lateCount === 0 ? '' : '方便的話再麻煩安排，'}可以一次匯總額，在其中一期的連結按「我已匯款」回報一次就好，謝謝您！`
-  return toCaseClient(caseData, [head, ...lines, tail].join('\n'), 'paymentReminder')
+  return toCaseClient(caseData, [head, ...lines, ...(together ? [`${together}。`] : []), tail].join('\n'), 'paymentReminder')
 }
 
 export type CaseBillingGroup<T> = { caseId: number; items: T[] }
@@ -239,17 +248,19 @@ function bankLine(studio: Pick<Studio, 'bankName' | 'bankAccount' | 'accountName
   return `\n匯款帳號：${[(studio?.bankName ?? '').trim(), account].filter(Boolean).join(' ')}${holder}`
 }
 
-export function overdueNudgeMessage(receivable: Receivable, studio: Pick<Studio, 'bankName' | 'bankAccount' | 'accountName'> | null): string {
+export function overdueNudgeMessage(receivable: Receivable, studio: Pick<Studio, 'bankName' | 'bankAccount' | 'accountName'> | null, dueTogether = 0): string {
   const subject = `「${receivable.caseName}」${receivable.name}`
   const paid = receivable.paidAmount ?? 0
   const due = receivable.dueOn ? `原訂付款期限 ${formatDay(receivable.dueOn)}` : '已過付款期限'
   const amount = formatMoney(receivable.amount)
+  const others = dueTogetherText(receivable.amount, dueTogether)
+  const together = others && `${others}。`
   const body =
     (receivable.remindCount ?? 0) === 0
       ? paid > 0
-        ? `打擾了～${subject}已收到 ${formatMoney(paid)}，謝謝您！本期尚差 ${amount}，${due}，方便時再麻煩您安排。如果已經匯款，請忽略這則訊息，謝謝您！`
-        : `打擾了～${subject} ${amount}，${due}，目前這邊還沒看到款項，想跟您確認一下，方便時再麻煩您安排。如果已經匯款，請忽略這則訊息，謝謝您！`
-      : `再跟您確認一下${subject}${paid > 0 ? `（已收 ${formatMoney(paid)}）` : ''}尚待付款 ${amount}，${due}，目前已超過 ${receivable.daysOverdue ?? 0} 天。想麻煩您這幾天協助安排，若付款上有任何問題，也歡迎直接跟我說，謝謝您！`
+        ? `打擾了～${subject}已收到 ${formatMoney(paid)}，謝謝您！本期尚差 ${amount}，${due}，方便時再麻煩您安排。${together}如果已經匯款，請忽略這則訊息，謝謝您！`
+        : `打擾了～${subject} ${amount}，${due}，目前這邊還沒看到款項，想跟您確認一下，方便時再麻煩您安排。${together}如果已經匯款，請忽略這則訊息，謝謝您！`
+      : `再跟您確認一下${subject}${paid > 0 ? `（已收 ${formatMoney(paid)}）` : ''}尚待付款 ${amount}，${due}，目前已超過 ${receivable.daysOverdue ?? 0} 天。${together}想麻煩您這幾天協助安排，若付款上有任何問題，也歡迎直接跟我說，謝謝您！`
   const link = receivable.shareToken ? `\n付款明細請看連結：\n${shareUrl(receivable.shareToken)}` : ''
   return toCaseClient({ name: receivable.caseName, clientName: receivable.clientName ?? '' }, `${body}${bankLine(studio)}${link}`, 'paymentReminder')
 }

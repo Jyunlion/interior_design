@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -25,12 +26,22 @@ func TestClientReportsRepairAfterAcceptance(t *testing.T) {
 	if view.Progress.CanRepair {
 		t.Fatal("repair allowed before acceptance")
 	}
+	tc.measureRooms(c.ID, store.MeasurementInput{Name: "主臥", LengthCm: 400, WidthCm: 300}, store.MeasurementInput{Name: "客浴", LengthCm: 200, WidthCm: 150})
+	client.do(http.MethodGet, "/api/share/"+progress.Token, nil, http.StatusOK, &view)
+	if view.Progress.Rooms != nil {
+		t.Fatalf("rooms offered before a repair can be reported: %v", view.Progress.Rooms)
+	}
 	client.do(http.MethodPost, repairsPath, map[string]any{"description": "漏水", "name": "王先生"}, http.StatusConflict, nil)
 
 	var acceptance shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/acceptance-link", c.ID), nil, http.StatusOK, &acceptance)
 	client.do(http.MethodPost, "/api/share/"+acceptance.Token+"/confirm", map[string]string{"name": "王先生"}, http.StatusOK, nil)
 	client.uploadPhotoTo("/api/share/"+acceptance.Token+"/photos", http.StatusBadRequest, nil)
+
+	client.do(http.MethodGet, "/api/share/"+progress.Token, nil, http.StatusOK, &view)
+	if !slices.Equal(view.Progress.Rooms, []string{"主臥", "客浴"}) {
+		t.Fatalf("rooms to repair = %v", view.Progress.Rooms)
+	}
 
 	var uploaded struct{ ID int64 }
 	client.uploadPhotoTo(photosPath, http.StatusCreated, &uploaded)
