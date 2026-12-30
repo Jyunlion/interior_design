@@ -38,7 +38,7 @@ function stubFetch() {
 
 function bodyOf(fetchMock: ReturnType<typeof stubFetch>, path: string) {
   const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith(path))
-  return call ? { method: call[1]?.method, body: JSON.parse(String(call[1]?.body)) } : null
+  return call ? { method: call[1]?.method, body: JSON.parse(String(call[1]?.body ?? null)) } : null
 }
 
 describe('CrewDoneReview', () => {
@@ -92,8 +92,21 @@ describe('CrewDoneReview', () => {
     view.rerender(<MemoryRouter><CrewDoneReview assignment={{ ...unpaid, doneConfirmedAt: '2026-12-21T02:00:00Z' }} run={runNow} /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: '先不填' }))
     expect(await screen.findByText('已確認完工，告訴師傅')).toBeInTheDocument()
+    expect(bodyOf(fetchMock, '/api/schedule/4/pay-skipped')).toMatchObject({ method: 'POST' })
     expect(decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).not.toContain('工錢')
     expect(screen.getByRole('button', { name: '阿明：還沒講好工錢 填上' })).toBeInTheDocument()
+  })
+
+  it('opens the pay form for whoever comes from the home reminder, and closes it for good once skipped', async () => {
+    const fetchMock = stubFetch()
+    const unpaid = { ...assignment, agreedPay: null, dayRate: null, doneConfirmedAt: '2026-12-21T02:00:00Z' }
+    render(<CrewDoneReview assignment={unpaid} run={runNow} payArrival="visit-1" />)
+    expect(screen.getByText('填好工錢，阿明就能請款')).toBeInTheDocument()
+    expect(screen.getByRole('form', { name: '阿明的議定工錢' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '先不填' }))
+    expect(await screen.findByRole('button', { name: '阿明：還沒講好工錢 填上' })).toBeInTheDocument()
+    expect(bodyOf(fetchMock, '/api/schedule/4/pay-skipped')).toMatchObject({ method: 'POST' })
+    expect(screen.queryByRole('link', { name: '傳到 LINE' })).toBeNull()
   })
 
   it('shows only the rework form while it is open', () => {

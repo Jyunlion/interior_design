@@ -400,6 +400,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   workOrders: countedAlert('workOrders', { timing: '等你回覆' }),
   addedWork: countedAlert('addedWork'),
   crewDone: countedAlert('crewDone'),
+  crewPayUnset: countedAlert('crewPayUnset'),
   unpaidLabor: unpaidLaborAlert,
   clientReplies: clientReplyAlerts,
   samplesDue: { notOnCasePage: '樣品按廠商還，一家可能有好幾案的，到「借來的樣品」一次處理' },
