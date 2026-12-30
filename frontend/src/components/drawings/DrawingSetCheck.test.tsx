@@ -107,9 +107,16 @@ describe('DrawingSetCheck', () => {
   })
 
   it('points to the quote and the schedule when there is nothing to go by', async () => {
-    serveDrawings({ documents: [], set: { sheets: [], hasTrades: false } })
+    serveDrawings({ documents: [drawing(1, '平面圖')], set: { sheets: [], hasTrades: false } })
     openTab()
     expect(await screen.findByRole('link', { name: '排好工班' })).toHaveAttribute('href', '/cases/7?tab=schedule')
+  })
+
+  it('leaves an empty tab to one sentence', async () => {
+    serveDrawings({ documents: [], set: { sheets: [], hasTrades: false } })
+    openTab()
+    expect(await screen.findByText('還沒有圖面')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '排好工班' })).not.toBeInTheDocument()
   })
 
   it('stays away from finished cases', async () => {

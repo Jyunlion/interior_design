@@ -16,7 +16,7 @@ const caseData = {
   designStage: { steps: [{ key: 'meet', state: 'done' }, { key: 'measure', state: 'todo', skippable: true }, { key: 'needs', state: 'skipped', skippable: true }], next: 'measure' },
 } as unknown as Case
 
-function show(answer: (url: string, init?: RequestInit) => [unknown, number], shown = caseData) {
+function show(answer: (url: string, init?: RequestInit) => [unknown, number], shown = caseData, nextAbove = false) {
   vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const [body, status] = answer(String(input), init)
     return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
@@ -25,7 +25,7 @@ function show(answer: (url: string, init?: RequestInit) => [unknown, number], sh
   const onShowTab = vi.fn()
   render(
     <MemoryRouter>
-      <DesignOverview caseData={shown} onShowTab={onShowTab} onChanged={onChanged} />
+      <DesignOverview caseData={shown} onShowTab={onShowTab} onChanged={onChanged} nextAbove={nextAbove} />
     </MemoryRouter>,
   )
   return { onChanged, onShowTab }
@@ -50,6 +50,12 @@ describe('DesignOverview', () => {
     expect(await screen.findByRole('link', { name: '丈量現場' })).toHaveAttribute('href', '/cases/7/measurements')
     expect(screen.getByRole('link', { name: '燈具表 還沒開始' })).toHaveAttribute('href', '/cases/7/lights')
     expect(screen.getByRole('link', { name: /^面材表/ })).toHaveTextContent('7 間還沒選')
+  })
+
+  it('leaves the next step to the button above when there is one', async () => {
+    show(() => [overview, 200], caseData, true)
+    expect(await screen.findByRole('link', { name: /^丈量尺寸/ })).toHaveAttribute('href', '/cases/7/measurements')
+    expect(screen.queryByRole('link', { name: '丈量現場' })).not.toBeInTheDocument()
   })
 
   it('says when this phone still holds measurements that were not saved', async () => {

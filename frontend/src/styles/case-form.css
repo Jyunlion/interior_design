@@ -92,3 +92,15 @@
 .download-link:active {
   background: var(--paper);
 }
+
+.budget-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.budget-field > .input {
+  flex: 1;
+  min-width: 0;
+}

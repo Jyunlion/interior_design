@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { sampleCaseApi } from '../../api/sampleCase.ts'
+import { load, store } from '../../lib/deviceStore.ts'
 import { leaveQuietly } from '../../lib/leaving.ts'
 import { shareUrl } from '../../lib/share.ts'
 import { useLoaded } from '../../lib/useLoaded.ts'
-import DeleteConfirm from '../DeleteConfirm.tsx'
+import { useRowMenu } from '../useRowMenu.tsx'
 import '../../styles/sample-case.css'
 
 const tabStops = [
@@ -18,8 +19,13 @@ const pageStops = [
   { label: '師傅頁面', link: 'crew' },
 ] as const
 
+const stopKeys: string[] = [...tabStops.map(({ tab }) => tab), ...pageStops.map(({ link }) => link)]
+
+const seenKey = 'sampleStopsSeen'
+
 function SampleCaseStrip({ shownTab, onShowTab }: { shownTab: string; onShowTab: (tab: string) => void }) {
-  const [removing, setRemoving] = useState(false)
+  const [seen, setSeen] = useState(() => load<string[]>(seenKey, Array.isArray) ?? [])
+  const next = stopKeys.find((key) => !seen.includes(key))
   const links = useLoaded('sample-links', sampleCaseApi.links)
   const navigate = useNavigate()
 
@@ -28,23 +34,34 @@ function SampleCaseStrip({ shownTab, onShowTab }: { shownTab: string; onShowTab:
     leaveQuietly(() => navigate('/', { replace: true }))
   }
 
-  if (removing) {
-    return <DeleteConfirm label="範例案件" onDelete={remove} onCancel={() => setRemoving(false)} />
+  const { menu, confirm } = useRowMenu({ subject: '範例案件', bare: true, remove: { label: '範例案件', action: '刪除範例', onDelete: remove } })
+
+  function visit(key: string) {
+    const stops = [...new Set([...seen, key])]
+    setSeen(stops)
+    store(seenKey, stops)
+  }
+
+  const stopClass = (key: string) => `sample-case__stop${seen.includes(key) ? ' sample-case__stop--seen' : ''}${key === next ? ' sample-case__stop--next' : ''}`
+
+  if (confirm) {
+    return confirm
   }
 
   return (
-    <section className="sample-case" aria-label="範例案件">
+    <section className={`sample-case${seen.length > 0 ? ' sample-case--started' : ''}`} aria-label="範例案件">
       <div className="sample-case__head">
         <p>內容都是虛構的，可以先看：</p>
-        <button type="button" className="button button--danger-text button--small" onClick={() => setRemoving(true)}>
-          刪除範例
-        </button>
+        {menu}
       </div>
       <ol className="sample-case__walk">
         {tabStops.map(({ label, tab }) => (
           <li key={tab}>
-            <button type="button" className="sample-case__stop" aria-current={shownTab === tab || undefined} onClick={() => onShowTab(tab)}>
-              {label}
+            <button type="button" className={stopClass(tab)} aria-current={shownTab === tab || undefined} onClick={() => {
+                visit(tab)
+                onShowTab(tab)
+              }}>
+              <span className="sample-case__label">{label}</span>
             </button>
           </li>
         ))}
@@ -52,8 +69,8 @@ function SampleCaseStrip({ shownTab, onShowTab }: { shownTab: string; onShowTab:
           const token = links.value?.[link]
           return (
             <li key={link}>
-              <a className="sample-case__stop" href={token && shareUrl(token)} target="_blank" rel="noreferrer">
-                {label}
+              <a className={stopClass(link)} href={token && shareUrl(token)} target="_blank" rel="noreferrer" onClick={() => visit(link)}>
+                <span className="sample-case__label">{label}</span>
               </a>
             </li>
           )
