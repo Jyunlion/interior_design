@@ -224,7 +224,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 - 一位一位處理的流程（[pay-crews-in-one-go](plans/2026-12-26-pay-crews-in-one-go.md)）：目前這位放一張大卡，底部「先跳過」加主按鈕（小字寫對象與金額），換人後 0.7 秒內主按鈕按不到，進度存伺服器。要貼到別的 App 的值用 `CopyRows`：整列可點，顯示分段、複製純數字。
 - 不是每天要處理的長清單（收支頁的還沒開發票、最近已付、本月已收、匯出給會計）用 `MoneyFold` 預設收合，標題列寫筆數與合計；從提醒或 `#錨點` 進來時自動展開。
 - 各工種的範本共用 `TradeTemplates`（[trade-templates-list](plans/2026-12-25-trade-templates-list.md)）：一個工種一列、點開一條一格，換列自動存。
-- 工作室資料（[studio-settings-in-sections](plans/2026-12-25-studio-settings-in-sections.md)）：新設定加成 `StudioPartList` 的一列，寫一行現況；只有會讓業主看不到的才標黃點。
+- 工作室資料（[studio-settings-in-sections](plans/2026-12-25-studio-settings-in-sections.md)）：新設定加成 `StudioPartList` 的一列，左邊放 `StudioIcon`，寫一行現況；範本依現場用到的時間排（進場前到驗收後，不分時間的放最後）；只有會讓業主看不到的才標黃點。
 - 空間選項一律用 `lib/roomOffers.ts` 與 `useCaseRooms`，這案的空間在前。補寫以前的日誌不寫「今日」，只預先勾選當天有回報的師傅。
 - 快速新增（[quick-capture](plans/2026-12-24-quick-capture.md)）：儲存按鈕一定寫案名；表單用 `kept` 把草稿留在手機，不詢問就能關；新增一種可以記的內容時加進 `quickKinds`，顯示它的清單用 `useWhenRecorded` 重讀。按過儲存的草稿離線也會自動補存（[quick-capture-offline-send](plans/2026-12-24-quick-capture-offline-send.md)），結果用下方的 `QuickSender` 通知。
 - 離線（[open-offline](plans/2026-12-24-open-offline.md)）：離線資料一律在頂端標「12/24 14:05 的資料」，有網路時旁邊放「更新」；不能離線看的地方顯示「這裡要連線才看得到」（灰字，不是紅色錯誤）。
