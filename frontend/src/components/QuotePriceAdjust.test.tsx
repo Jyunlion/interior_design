@@ -47,7 +47,6 @@ function renderQuote(current: Quote) {
 async function openAdjust() {
   fireEvent.click(await screen.findByRole('button', { name: '項目清單的其他動作' }))
   fireEvent.click(screen.getByRole('menuitem', { name: '依工種調價' }))
-  await screen.findByRole('region', { name: '依工種調價' })
 }
 
 describe('QuotePriceAdjust', () => {

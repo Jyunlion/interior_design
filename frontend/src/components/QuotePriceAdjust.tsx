@@ -4,7 +4,7 @@ import { adjustDrafts, defaultPriceAdjustSettings, draftTrades, parseRule, type 
 import { revealHeading } from '../lib/reveal.ts'
 import { PriceAdjustForm, PriceAdjustPreview } from './PriceAdjustForm.tsx'
 
-export type PriceAdjustProps = {
+type Props = {
   open: boolean
   drafts: DraftItem[]
   onChange: (drafts: DraftItem[]) => void
@@ -13,7 +13,7 @@ export type PriceAdjustProps = {
 
 type Applied = { before: DraftItem[]; after: DraftItem[]; count: number; clamped: number }
 
-function QuotePriceAdjust({ open, drafts, onChange, onClose }: PriceAdjustProps) {
+function QuotePriceAdjust({ open, drafts, onChange, onClose }: Props) {
   const panel = useRef<HTMLElement>(null)
   const [settings, setSettings] = useState<PriceAdjustSettings>(defaultPriceAdjustSettings)
   const [applied, setApplied] = useState<Applied | null>(null)
