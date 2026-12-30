@@ -19,4 +19,12 @@ describe('TapeMeasure', () => {
     const marks = screen.getAllByTestId('tape-mark')
     expect(marks.map((mark) => mark.style.left)).toEqual(['20%', '50%'])
   })
+
+  it('says 100% only when nothing is left to collect', () => {
+    const { rerender } = render(<TapeMeasure total={128340} filled={128000} />)
+    expect(screen.getByRole('img')).toHaveAccessibleName(/，99%$/)
+    expect(screen.getByText(/^99%/)).toBeVisible()
+    rerender(<TapeMeasure total={128340} filled={128340} />)
+    expect(screen.getByRole('img')).toHaveAccessibleName(/，100%$/)
+  })
 })

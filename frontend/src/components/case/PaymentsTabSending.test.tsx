@@ -1,4 +1,4 @@
-import { fireEvent, render as renderPlain, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render as renderPlain, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -47,6 +47,7 @@ function render(tab: ReactElement) {
   return renderPlain(tab, { wrapper: MemoryRouter })
 }
 
+const seenWoodwork = [{ kind: 'payment', targetId: 2, sentAt: now, firstOpenedAt: now, lastOpenedAt: now, openCount: 1 }] as LinkState[]
 const greenSends = () => [...document.querySelectorAll('a.button--line')].map((link) => (link.getAttribute('aria-label') ?? link.textContent ?? '').replaceAll('\u00a0', ' '))
 const openStage = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name.replaceAll(/[\\()+]/g, '\\$&')}`), expanded: false }))
 const link = (name: RegExp) => screen.getByRole('link', { name })
@@ -129,10 +130,27 @@ describe('one send button after a payment request', () => {
     expect(await screen.findByText(/^已請款 2 期，共 NT\$ 170,000/)).toBeInTheDocument()
     expect(screen.getByText('設計費、油漆完工')).toBeInTheDocument()
     await openStage('油漆完工')
-    await waitFor(() => expect(link(/^傳到 LINE：油漆完工/)).toBeInTheDocument())
     expect(greenSends()).toEqual(['傳到 LINE：2 期請款'])
+    expect(screen.queryByRole('link', { name: /^傳到 LINE：(油漆完工|設計費)/ })).toBeNull()
+    const painted = within(document.getElementById('payment-3')!)
+    expect(painted.queryByRole('button', { name: '複製文字' })).toBeNull()
+    expect(painted.getByRole('button', { name: /^2 期同一則/ })).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '完成' }))
     expect(greenSends()).toEqual([])
+    expect(link(/^傳到 LINE：油漆完工/)).toHaveClass('button--secondary')
+  })
+
+  it('still offers the one combined message after leaving without sending it', async () => {
+    const askedToday = { ...requested(now), trigger: undefined }
+    stubPayments({ milestones: [woodwork(), period(3, '油漆完工', 120000, { ...askedToday, shareToken: 'tok3' })], designFees: [designFee({ ...askedToday, shareToken: 'tok9' })] }, { opens: seenWoodwork })
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    await waitFor(() => expect(greenSends()).toEqual(['傳到 LINE：2 期請款']))
+    const text = new URL((link(/^傳到 LINE：2 期請款/) as HTMLAnchorElement).href).searchParams.get('text') ?? ''
+    expect(text).toContain('以下 2 期一起請款，共 NT$ 170,000：')
+    expect(text).toContain('連同其他還沒付的，這次共要付 NT$ 645,833')
+    fireEvent.click(link(/^傳到 LINE：2 期請款/))
+    await openStage('油漆完工')
+    expect(screen.queryByRole('link', { name: /^傳到 LINE：油漆完工/ })).toBeNull()
   })
 
   it('still asks and requests a later period after several were requested together', async () => {
@@ -151,13 +169,19 @@ describe('one send button after a payment request', () => {
   })
 
   it('keeps the period requested today in green after reloading until it is sent', async () => {
-    const earlier = woodwork(requested('2026-12-23T01:00:00Z'))
-    stubPayments({ milestones: [earlier], designFees: [designFee({ ...requested(now), trigger: undefined })] })
+    stubPayments({ milestones: [woodwork()], designFees: [designFee({ ...requested(now), trigger: undefined })] })
     render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
     const send = await screen.findByRole('link', { name: /^傳到 LINE：設計費\sNT\$\s50,000$/ })
     expect(greenSends()).toHaveLength(1)
     fireEvent.click(send)
-    expect(greenSends()).toEqual(['傳到 LINE：工程款（木作完工） NT$ 475,833'])
+    expect(greenSends()).toEqual([])
+  })
+
+  it('puts two periods requested one after the other today into one message', async () => {
+    const earlier = woodwork(requested('2026-12-23T01:00:00Z'))
+    stubPayments({ milestones: [earlier], designFees: [designFee({ ...requested(now), trigger: undefined })] })
+    render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />)
+    await waitFor(() => expect(greenSends()).toEqual(['傳到 LINE：2 期請款']))
   })
 
   it('leaves no green button for a period the client has opened, an older one or an overdue one', async () => {

@@ -18,7 +18,7 @@ import { defaultPaymentDue, plannedDueText } from '../../lib/paymentDue.ts'
 import { combinedRequestLabel, unpaidRequested, checkBankText, dismissedReportMessage, overpaymentOffsetHint, partlyPaid, paymentBalanceText, paymentMessage, readPayment, receiptMessage, remindedText, totalBilledDue, transferReportSummary } from '../../lib/payments.ts'
 import { revealTransferBatch, sharesTransfer } from '../../lib/sharedTransfer.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
-import { type ActiveSend, latestUnsentId, requestLineLabel, type SendTone } from '../../lib/activeSend.ts'
+import { type ActiveSend, requestLineLabel, type SendTone, unsentToday } from '../../lib/activeSend.ts'
 import { revealField, revealWhenSettled, glideTo } from '../../lib/reveal.ts'
 import { markLinkSent } from '../../lib/sentLinks.ts'
 import { lineShareUrl, messageWithLink } from '../../lib/share.ts'
@@ -26,7 +26,7 @@ import { useInvoiceSetting, useReceiptNoInput } from '../../lib/receiptNo.ts'
 import { invoiceCopyText } from '../../lib/invoiceInfo.ts'
 import CopyInvoiceDetails from '../CopyInvoiceDetails.tsx'
 import CombinedPaymentReminder from '../CombinedPaymentReminder.tsx'
-import { CombinedPaymentForm } from '../CombinedPaymentRequest.tsx'
+import { CombinedPaymentForm, CombinedPaymentSend } from '../CombinedPaymentRequest.tsx'
 import ActionBar from '../ActionBar.tsx'
 import CashGapAsk from '../cash/CashGapAsk.tsx'
 import AdvanceItemList from '../AdvanceItemList.tsx'
@@ -68,7 +68,7 @@ import { errorMessage } from '../../api/request.ts'
 import { formatDay } from '../../lib/dateText.ts'
 import { billingDueAnchor, installmentAnchor } from '../../lib/casePlaces.ts'
 import { hasGreeting } from '../../lib/myWords.ts'
-import { installmentLabel, billingReadyMilestones } from '../../lib/installments.ts'
+import { combinedPaymentTotal, installmentLabel, billingReadyMilestones } from '../../lib/installments.ts'
 import { dueOnBill, paymentShortfall, latestPayment, paymentMethodText } from '../../lib/paymentText.ts'
 import type { FindOpen } from '../../lib/useLinkOpens.ts'
 import { useLinkOpens } from '../../lib/useLinkOpens.ts'
@@ -205,7 +205,9 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const billedLink = justBilled && findOpen('payment', justBilled.id)
   const justSent = ['sent', 'seen'].includes(sendPhase(billedLink))
   const inBarId = combinedOpen || confirmingEarly ? undefined : justBilled?.id
-  const unsentId = activeSend || combinedOpen ? undefined : latestUnsentId(allPayments, (id) => sentIds.includes(id) || sendPhase(findOpen('payment', id)) !== 'unsent', today)
+  const unsent = activeSend || combinedOpen ? [] : unsentToday(allPayments, (id) => sentIds.includes(id) || sendPhase(findOpen('payment', id)) !== 'unsent', today)
+  const together = activeSend?.kind === 'combined' ? allPayments.filter(({ id, status }) => status === 'requested' && activeSend.ids.includes(id)) : unsent.length > 1 ? unsent : []
+  const unsentId = unsent.length === 1 ? unsent[0].id : undefined
   const awaitingPayment = unpaidRequested(milestones).filter((m) => dueOnBill(m) > 0)
   const openId = stageToOpen({ justRequested, ready: billingReady, unsentId, next, stages: [...milestones, ...(payments?.designFees ?? []), ...(payments?.advances ?? [])] })?.id
   const dueTogether = totalBilledDue(allPayments)
@@ -388,7 +390,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
       justRequested: justRequested?.id === id,
       opens: openId === id,
       actsInBar: actingInBar === id,
-      leads: openId === id && !barLeads && !activeSend && unsentId !== id,
+      leads: openId === id && !barLeads && !activeSend && unsentId !== id && together.length === 0,
+      together: together.some((other) => other.id === id) ? { count: together.length, onShow: () => glideTo(dueSection.current, { block: 'start' }) } : undefined,
       dueTogether,
       onReply: () => setActiveSend({ kind: 'reply', id }),
       onSent: () => markSent(id),
@@ -396,8 +399,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   }
 
   function showCombined(requested: PaymentMilestone[]) {
-    markSent(...requested.map(({ id }) => id))
-    setActiveSend({ kind: 'combined' })
+    setActiveSend({ kind: 'combined', ids: requested.map(({ id }) => id) })
     refresh()
     if (dueSection.current) {
       revealWhenSettled(dueSection.current)
@@ -405,6 +407,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   }
 
   function closeCombined() {
+    markSent(...together.map(({ id }) => id))
     setCombinedOpen(false)
     setActiveSend(null)
   }
@@ -546,6 +549,19 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     <section className="stack">
       <ErrorText message={error} reveal />
       {payments && <TransferBatches caseData={caseData} milestones={[...payments.designFees, ...payments.milestones, ...payments.advances]} onChanged={refresh} onError={setError} onReply={() => setActiveSend({ kind: 'batch' })} lineTone={toneOf('batch')} />}
+      {!combinedOpen && together.length > 0 && (
+        <div ref={dueSection} className="billing-due">
+          <CombinedPaymentSend
+            caseName={caseData.name}
+            clientName={caseData.clientName}
+            requested={together}
+            owedBefore={dueTogether - combinedPaymentTotal(together)}
+            lineTone={barLeads ? toneOf('combined') : 'primary'}
+            onSent={() => setActiveSend({ kind: 'combined', ids: together.map(({ id }) => id) })}
+            onDone={closeCombined}
+          />
+        </div>
+      )}
       {combinedOpen && (
         <div ref={dueSection} className="billing-due">
           <CombinedPaymentForm
@@ -1201,6 +1217,7 @@ type RowSending = {
   opens: boolean
   actsInBar: boolean
   leads: boolean
+  together?: { count: number; onShow: () => void }
   dueTogether: number
   onReply: () => void
   onSent: () => void
@@ -1688,6 +1705,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
           onShared={shareRequest}
           sentAt={opened?.sentAt}
           undoable={sendPhase(opened) === 'sent'}
+          together={sending.together}
         >
           {foot}
         </RequestTools>
