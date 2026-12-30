@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { neighborNotice } from '../test/neighborNotice.ts'
-import { dayChoices, noisyLines, noticeMessage, noticeText, tidied } from './neighborNotice.ts'
+import { loudChoice, loudDays, loudText, noisyLines, noticeMessage, noticeText, tidied } from './neighborNotice.ts'
 
 describe('the notice for the neighbours', () => {
   it('reads as one message that anyone can forward', () => {
@@ -26,10 +26,18 @@ describe('the notice for the neighbours', () => {
     expect(message).toContain('有事請找：02-27001234')
   })
 
-  it('lists noisy trades by date and offers only shorter counts', () => {
+  it('lists noisy trades by date', () => {
     expect(noisyLines([...neighborNotice.noise].reverse()).map(({ trade }) => trade)).toEqual(['拆除', '水電'])
-    expect(dayChoices(neighborNotice.noise[1])).toEqual([1, 2, 3, 5, 7])
-    expect(dayChoices({ ...neighborNotice.noise[1], days: 4 })).toEqual([1, 2, 3, 4, 5, 7])
+  })
+
+  it('turns the picked last loud day into the choice that is saved', () => {
+    const [demolition, wiring, paint] = neighborNotice.noise
+    expect([demolition, wiring, paint].map(loudDays)).toEqual([5, 3, 0])
+    expect([demolition, wiring, paint].map(loudText)).toEqual(['5 天都吵', '前 3 天會吵', '不會吵'])
+    expect(loudDays({ ...wiring, days: 20 })).toBe(8)
+    expect(loudChoice(wiring, 5)).toEqual({ trade: '水電', on: true, days: 5 })
+    expect(loudChoice(wiring, 8)).toEqual({ trade: '水電', on: true, days: 0 })
+    expect(loudChoice(wiring, 0)).toEqual({ trade: '水電', on: false, days: 0 })
   })
 
   it('tidies what was typed the way it is saved', () => {

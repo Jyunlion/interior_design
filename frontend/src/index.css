@@ -1138,6 +1138,7 @@ button.chip-link {
 
 .sheet--short {
   inset: auto 0 0;
+  max-height: 88dvh;
 }
 
 .sheet::before {

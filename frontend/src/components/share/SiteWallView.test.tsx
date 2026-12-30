@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ShareSiteWall } from '../../api/types.ts'
 import { wallDesk } from '../../test/siteWall.ts'
+import { onSiteToday } from '../../lib/siteWall.ts'
 import SiteWallView from './SiteWallView.tsx'
 
 const { workHours, workCalendar, trades } = wallDesk
@@ -28,6 +29,15 @@ describe('SiteWallView', () => {
   it('puts the scanned trade first and opens it', () => {
     scan('?v=12')
     expect(tradeNames()).toEqual(['木作', '水電'])
+  })
+
+  it('marks the trade that is on site today, and nobody on a day off', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2098-12-30T04:00:00Z'))
+    scan('')
+    expect(screen.getByText('今天').parentElement).toHaveTextContent('水電')
+    vi.useRealTimers()
+    expect(onSiteToday(trades[0].visits, workCalendar, '2099-01-01')).toBe(false)
   })
 
   it('opens the details of the scanned trade', () => {

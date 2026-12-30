@@ -305,7 +305,7 @@ Mobbin、Refero 需要登入，未瀏覽；下列使用體驗準則依公開內�
 **給人看的紙**
 - 設計定案說明書（[design-handbook](plans/2026-12-28-design-handbook.md)）：左側 26mm 主色書背，標籤欄對齊，主色只用在紙上，畫面控制項維持產品色。
 - 勞務報酬單（`components/labor/`，[labor-receipt](plans/2026-12-26-labor-receipt.md)）沿用 `PaperPreview`、`FittedSheet` 與 `usePrintPage`，只用黑白細線；左邊填、右邊預覽，手機上預覽在下面。個資欄一律空白手寫，不問也不存。超商列印說明共用 `PrintAtStore`。
-- 貼牆的紙（`components/wall/`，[site-wall-sheet](plans/2026-12-26-site-wall-sheet.md)）：只用黑白、警示帶、大標題與粗框；字級由 `FittedSheet` 取能放進一張 A4 的最大一級，放不下才分頁。單一頁面的 `@page` 用 `usePrintPage` 套用，不寫在共用 CSS（具名 `@page` 會多印空白頁）。
+- 貼牆的紙（`components/wall/`，[site-wall-sheet](plans/2026-12-26-site-wall-sheet.md)）：只用黑白、警示帶、大標題與粗框；字級由 `FittedSheet` 取能放進一張 A4 的最大一級，放不下才分頁。單一頁面的 `@page` 用 `usePrintPage` 套用，不寫在共用 CSS（具名 `@page` 會多印空白頁）。手機先放成品，紙上可以改的地方疊一個 `PaperEdit`（框加「改」），點了在 `VisitSheet` 裡改；這些框和「今天」都不印。
 - 確認紀錄的列印版不印師傅姓名與設計師私下的字；畫面上有簽名的列用綠邊加簽名縮圖。
 
 **輸入元件**

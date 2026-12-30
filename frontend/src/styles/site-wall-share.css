@@ -64,6 +64,15 @@ details[open] > summary.wall-scan__row::after {
   font-weight: 700;
 }
 
+.wall-scan__now {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
 .wall-scan__days {
   font-size: 1.125rem;
   font-variant-numeric: tabular-nums;

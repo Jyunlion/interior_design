@@ -5790,7 +5790,7 @@ export type NeighborNoticeInput = NeighborNoticeWords & { noise: NeighborNoticeN
 export type NeighborNoticeGivenInput = { key: string; kept: boolean }
 export type NoticeGap = 'schedule' | 'over' | 'hours' | 'hoursPrivate' | 'contact'
 export type NoticeChange = 'period' | 'hours' | 'noisy'
-export type NoisyTrade = { key: string; trade: string; workDays: number; on: boolean; days: number; ranges: { from: string; to: string }[] }
+export type NoisyTrade = { key: string; trade: string; workDays: number; on: boolean; days: number; ranges: { from: string; to: string }[]; dates: string[] }
 export type NeighborNotice = {
   key: string
   ended: boolean

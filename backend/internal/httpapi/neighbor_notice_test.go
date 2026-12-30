@@ -97,6 +97,9 @@ func TestNeighborNoticeKeepsWhatTheDesignerChose(t *testing.T) {
 	if desk.Place != "A棟 5樓" || desk.ContactName != "工地主任 小林" || desk.ContactPhone != "0955 666 777" {
 		t.Errorf("chosen words = %+v", desk)
 	}
+	if days := desk.Noise[2].Dates; len(days) != desk.Noise[2].WorkDays || days[0] != "2027-01-11" {
+		t.Fatalf("every working day can be picked: %v", days)
+	}
 	if desk.Noise[1].On || !slices.Equal(desk.Noise[2].Ranges, []domain.DayRange{{From: "2027-01-11", To: "2027-01-12"}}) {
 		t.Errorf("chosen noise = %+v", desk.Noise)
 	}

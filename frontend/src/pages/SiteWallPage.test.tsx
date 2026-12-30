@@ -51,6 +51,7 @@ describe('SiteWallPage', () => {
   it('prints a held note only after the designer ticks it', async () => {
     open(wallDesk)
     const paper = await whole()
+    fireEvent.click(screen.getByRole('button', { name: '改工地須知' }))
     const door = screen.getByRole('checkbox', { name: /大門密碼 1234#/ })
     expect(door).not.toBeChecked()
     fireEvent.click(door)
@@ -78,6 +79,7 @@ describe('SiteWallPage', () => {
     const calls = open({ ...wallDesk, link: { token: '', stopped: false } })
     const paper = await whole()
     expect(calls).toContain('POST /api/cases/7/site-wall-link')
+    fireEvent.click(screen.getByRole('button', { name: '改 QR code' }))
     fireEvent.click(screen.getByRole('button', { name: '換新的' }))
     expect(calls).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: '確定換新的' }))
@@ -94,6 +96,23 @@ describe('SiteWallPage', () => {
     const calls = open({ ...wallDesk, link: { token: '', stopped: true } })
     await whole()
     expect(calls).toEqual(['GET /api/cases/7/site-wall'])
+  })
+
+  it('marks the trade working today on screen only, and edits the parts of the paper where they are', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const [visit] = wallDesk.trades.flatMap(({ visits }) => visits.filter(({ done }) => !done))
+    vi.setSystemTime(new Date(`${visit.startsOn}T04:00:00Z`))
+    open(wallDesk)
+    const paper = await whole()
+    const marks = within(paper).getAllByText('今天')
+    expect(marks[0]).toHaveClass('no-print')
+    expect(screen.getByText(/^今天在做/)).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(within(paper).getByRole('link', { name: '改進場日期' })).toHaveAttribute('href', '/cases/7?tab=schedule')
+    fireEvent.click(within(paper).getByRole('button', { name: '改地點' }))
+    fireEvent.change(screen.getByRole('textbox', { name: '紙上寫的工地名稱' }), { target: { value: '五樓' } })
+    expect(paper).toHaveTextContent('五樓')
+    vi.useRealTimers()
   })
 
   it('says where to go when no crew is scheduled or the phone is missing', async () => {
