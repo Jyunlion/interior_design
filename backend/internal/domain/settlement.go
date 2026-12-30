@@ -97,6 +97,16 @@ func NewSettlement(quote SettlementQuote, changes []SettlementChange, milestones
 	return s.WithAdvances(nil, nil)
 }
 
+func (s Settlement) Uncovered(milestones []SettlementPayment) int64 {
+	var open int64
+	for _, milestone := range milestones {
+		if milestone.Paid() || milestone.RetentionMonths == 0 {
+			open += max(milestone.Amount-milestone.PaidAmount-milestone.WaivedAmount, 0)
+		}
+	}
+	return max(s.DueNow-open, 0)
+}
+
 func HeldRetention(unpaidRetention, balance int64) int64 {
 	return min(unpaidRetention, max(balance, 0))
 }

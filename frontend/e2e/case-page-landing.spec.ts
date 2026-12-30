@@ -161,9 +161,10 @@ test('a crew on home opens its own card, saving stays on it and says so, and a n
     await page.goto(`/cases/${caseId}?tab=selections`)
     await expect(page.getByText('主浴・鏡櫃')).toBeVisible()
     await page.getByRole('button', { name: '新增選材' }).click()
-    await page.getByLabel('位置').fill('客廳')
+    await page.getByLabel('從相簿選').setInputFiles(photo)
+    await page.getByRole('group', { name: '這案的空間' }).getByRole('button', { name: '客廳', exact: true }).click()
     await page.getByLabel('項目').fill('主燈')
-    await page.getByLabel('品牌、型號或色號').fill('吊燈 A')
+    await expect(page.getByAltText('已上傳照片')).toBeVisible()
     await page.getByRole('button', { name: '加入選材' }).click()
     const added = page.getByRole('listitem').filter({ hasText: '客廳・主燈' })
     await expect(added.getByRole('status')).toHaveText('✓ 已加入')
@@ -261,6 +262,33 @@ test('a picked tab shows its content first without moving, the case opens from i
     await expect(head).toBeHidden()
     await page.goBack()
     await expect(drawings).toBeInViewport()
+  })
+
+  await test.step('another tab picked from far down starts at its top', async () => {
+    for (let day = 0; day < 6; day += 1) {
+      await addCrew(page, caseId, `工種${day}`, '', day + 1, day + 1)
+    }
+    const content = page.locator('[data-tab-content]')
+    const startsAtTop = async () => {
+      await atRest(page)
+      await expect.poll(async () => (await topInView(content)) - (await tabs.evaluate((element) => Math.round(element.getBoundingClientRect().bottom)))).toBeGreaterThanOrEqual(0)
+    }
+    const toBottom = async () => {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      await atRest(page)
+      expect(await scrolled(page)).toBeGreaterThan(150)
+    }
+    for (const name of ['工地', '驗收', '設計', '帳務']) {
+      await page.goto(`/cases/${caseId}?tab=${name === '工地' ? 'design' : 'schedule'}`)
+      await expect(tabs).toBeVisible()
+      await atRest(page)
+      await toBottom()
+      await page.getByRole('tab', { name }).click()
+      await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
+      await startsAtTop()
+    }
+    await page.goto(`/cases/${caseId}?tab=design`)
+    await atRest(page)
   })
 
   await test.step('the bar says what is urgent and opens the list, from which another screen and back returns to it', async () => {

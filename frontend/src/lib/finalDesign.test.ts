@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FinalDesign, OpenFinalItem } from '../api/types.ts'
-import { finalDesignMessage, finalHeadline, gapScreen, groupByCrew, neededText, recordText } from './finalDesign.ts'
+import { finalDesignMessage, finalHeadline, firstTableToDo, gapScreen, groupByCrew, neededText, recordText } from './finalDesign.ts'
 
 const today = '2026-12-23'
 const electrician = { assignmentId: 3, trade: '水電', startsOn: '2026-12-26' }
@@ -20,6 +20,16 @@ describe('final design overview', () => {
     expect(finalHeadline(design({ settled: [quote], absent: ['change_orders'] }))).toBe('都定案了')
     expect(finalHeadline(design({ settled: [quote], absent: ['outlets'] }))).toBe('已開始的都定了')
     expect(finalHeadline(design({}))).toBe('還沒有要定案的內容')
+  })
+
+  it('never says what was started is settled while no table has been started, and picks the tables in the order they are needed', () => {
+    const tables = ['needs', 'outlets', 'lights', 'doors', 'aircons', 'cabinets', 'selections'] as const
+    expect(finalHeadline(design({ settled: [quote], absent: [...tables] }))).toBe('插座、櫃體和選材還沒開始')
+    expect(finalHeadline(design({ absent: [...tables] }))).toBe('插座、櫃體和選材還沒開始')
+    expect(finalHeadline(design({ settled: [quote, tiles], absent: tables.filter((kind) => kind !== 'selections') }))).toBe('已開始的都定了')
+    expect(firstTableToDo({ absent: [...tables] })).toBe('outlets')
+    expect(firstTableToDo({ absent: ['doors', 'selections', 'needs'] })).toBe('selections')
+    expect(firstTableToDo({ absent: ['needs', 'change_orders'] })).toBeUndefined()
   })
 
   it('groups consecutive items by the crew that needs them', () => {

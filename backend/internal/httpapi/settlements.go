@@ -8,13 +8,14 @@ import (
 
 func (a *api) registerSettlements(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
-		"GET /api/cases/{id}/settlement":      a.getSettlement,
-		"POST /api/cases/{id}/settlement":     a.issueSettlement,
-		"POST /api/settlements/{id}/reminded": a.recordSettlementReminder,
-		"POST /api/cases/{id}/refunds":        a.createClientRefund,
-		"POST /api/refunds/{id}/delete":       a.deleteClientRefund,
-		"PATCH /api/refunds/{id}":             a.updateClientRefundInvoice,
-		"GET /api/overpayments":               a.listOpenOverpayments,
+		"GET /api/cases/{id}/settlement":       a.getSettlement,
+		"POST /api/cases/{id}/settlement":      a.issueSettlement,
+		"POST /api/cases/{id}/settlement/rest": a.addSettlementRest,
+		"POST /api/settlements/{id}/reminded":  a.recordSettlementReminder,
+		"POST /api/cases/{id}/refunds":         a.createClientRefund,
+		"POST /api/refunds/{id}/delete":        a.deleteClientRefund,
+		"PATCH /api/refunds/{id}":              a.updateClientRefundInvoice,
+		"GET /api/overpayments":                a.listOpenOverpayments,
 	}
 	for pattern, handler := range routes {
 		mux.HandleFunc(pattern, a.requireDesigner(handler))
@@ -35,8 +36,17 @@ func (a *api) issueSettlement(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	record, err := a.store.IssueSettlement(r.Context(), id)
+	record, err := a.store.IssueSettlement(r.Context(), id, r.URL.Query().Get("leaveOutReported") == "true")
 	respond(w, http.StatusOK, record, err)
+}
+
+func (a *api) addSettlementRest(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	milestone, err := a.store.AddSettlementRest(r.Context(), id)
+	respond(w, http.StatusCreated, milestone, err)
 }
 
 func (a *api) recordSettlementReminder(w http.ResponseWriter, r *http.Request) {

@@ -381,6 +381,27 @@ describe('PunchTab', () => {
       expect(requestsOf(fetchMock)).toEqual(['POST /api/cases/7/acceptance-link'])
     })
 
+    it('points to the schedule while crews are still coming, and a hurried tap calls nobody off', async () => {
+      const visit = { caseName: '林宅', crewPhone: '', endsOn: '2027-01-05', startsOn: '2027-01-05', calledOffAt: null, toldOffAt: null, seenOffAt: null, workerDays: 0, told: null, shareToken: '', claimedPay: 0 }
+      const fetchMock = stubApi([], (url) => {
+        if (url.endsWith('/acceptance-link')) {
+          return { token: 'acc', canClose: false, workLeft: { visits: [{ trade: '油漆', crewName: '阿德', startsOn: '2027-01-05', endsOn: '2027-01-05', coming: true }] } }
+        }
+        return url.includes('/leftover-visits') ? { coming: [{ ...visit, id: 1, trade: '油漆', crewName: '阿德' }], calledOff: [] } : undefined
+      })
+      render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
+      await openStep('業主驗收')
+      fireEvent.click(await screen.findByRole('button', { name: '驗收連結給業主' }))
+      const warning = await screen.findByRole('group', { name: '還沒做完就傳驗收連結' })
+      const picker = await screen.findByRole('group', { name: '哪些不用再進場？', hidden: true })
+      expect(within(warning).getByText(/1\/5 才進場$/)).toBeInTheDocument()
+      expect([...warning.querySelectorAll('.button--primary')].map(({ textContent }) => textContent)).toEqual(['看工地排程'])
+      expect(within(warning).getByRole('link', { name: '看工地排程' })).toHaveAttribute('href', '/cases/7?tab=schedule')
+      expect(picker.closest('details')).not.toHaveAttribute('open')
+      picker.querySelectorAll('button').forEach((button) => fireEvent.click(button))
+      expect(requestsOf(fetchMock)).toEqual(['POST /api/cases/7/acceptance-link'])
+    })
+
     it('closes the visits nobody will come for in one step and says who has to hear about it', async () => {
       const visit = { caseName: '林宅', crewPhone: '', endsOn: '2027-01-05', startsOn: '2027-01-05', calledOffAt: null, toldOffAt: null, seenOffAt: null, workerDays: 0 }
       const painter = { ...visit, id: 1, trade: '油漆', crewName: '阿德', told: { startsOn: '2027-01-04', endsOn: '2027-01-04' }, shareToken: 'paint', claimedPay: 5000 }
@@ -407,10 +428,13 @@ describe('PunchTab', () => {
       render(<PunchTab caseData={caseData} onChanged={() => undefined} />)
       await openStep('業主驗收')
       fireEvent.click(await screen.findByRole('button', { name: '驗收連結給業主' }))
+      fireEvent.click(await screen.findByText('有人不用再進場？'))
       const picker = await screen.findByRole('group', { name: '哪些不用再進場？' })
-      expect(within(picker).getByRole('checkbox', { name: /油漆・阿德.*跟他說過 1\/4.*會留著：請款 NT\$.*5,000/ })).toBeChecked()
-      expect(screen.queryByText('1/5 才進場')).not.toBeInTheDocument()
-      fireEvent.click(within(picker).getByRole('checkbox', { name: /搬運/ }))
+      const painterBox = within(picker).getByRole('checkbox', { name: /油漆・阿德.*跟他說過 1\/4.*會留著：請款 NT\$.*5,000/ })
+      expect(within(picker).getAllByRole('checkbox', { checked: false })).toHaveLength(3)
+      expect(within(picker).getByRole('button', { name: '先選不用再進場的' })).toBeDisabled()
+      fireEvent.click(painterBox)
+      fireEvent.click(within(picker).getByRole('checkbox', { name: /清潔/ }))
       fireEvent.click(within(picker).getByRole('button', { name: '這 2 次不用再進場' }))
 
       const closed = await screen.findByRole('region', { name: '不用再進場的師傅' })

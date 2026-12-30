@@ -1,0 +1,68 @@
+.picture-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.picture-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 104px;
+  padding: 10px 6px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-group);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.picture-tile > svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: var(--primary);
+}
+
+.picture-tile:active {
+  background: var(--primary-soft);
+}
+
+.picture-tile:focus-within {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.picture-tile--camera {
+  grid-column: 1 / -1;
+  min-height: 168px;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  font-size: 1.25rem;
+}
+
+.picture-tile--camera > svg {
+  width: 48px;
+  height: 48px;
+  color: inherit;
+}
+
+.picture-tile--camera:active {
+  background: var(--primary-strong);
+}
+
+.selection-form:focus {
+  outline: none;
+}
+
+.selection-form__libraries {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}

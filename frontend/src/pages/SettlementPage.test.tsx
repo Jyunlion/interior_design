@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Settlement, SettlementOverview, SettlementRecord } from '../api/types.ts'
@@ -121,6 +121,110 @@ describe('SettlementPage', () => {
     expect(bar).toHaveTextContent('業主確認後就鎖定，再有變動要產生新版。')
   })
 
+  describe('while a transfer the client reported is not confirmed', () => {
+    const report = { id: 9, amount: 300000, transferredOn: '2026-12-09', accountLast5: '12345', note: '', reportedBy: '王先生', reportedAt: '2026-12-09T02:00:00Z' }
+    const billed = [{ ...billable[0], status: 'requested', requestedAt: '2026-12-01T00:00:00Z', paidAmount: 0, transferReports: [report] }, billable[1]]
+
+    function show(latest: SettlementRecord | null, milestones: unknown[] = billed) {
+      const calls: { url: string; body?: string }[] = []
+      const respond = { milestones }
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input)
+          if (init?.method === 'POST') {
+            calls.push({ url, body: init.body as string })
+            respond.milestones = url.includes('/record') ? [{ ...billed[0], status: 'paid', transferReports: [] }, billed[1]] : respond.milestones
+            return Promise.resolve(jsonResponse(url.includes('/settlement') ? { ...confirmed, confirmedAt: null, changed: false, shareToken: 'new' } : {}))
+          }
+          const answer = url.endsWith('/settlement') ? { ready: true, current: settlement, latest } : url.endsWith('/payments') ? { milestones: respond.milestones, designFees: [], advances: [] } : url.endsWith('/link-states') ? [] : caseData
+          return Promise.resolve(jsonResponse(answer))
+        }),
+      )
+      render(
+        <MemoryRouter initialEntries={['/cases/3/settlement']}>
+          <Routes>
+            <Route path="/cases/:caseId/settlement" element={<SettlementPage />} />
+          </Routes>
+        </MemoryRouter>,
+      )
+      return calls
+    }
+
+    it('asks to confirm it first, then offers the settlement', async () => {
+      const calls = show(null)
+      const waiting = await screen.findByRole('list', { name: '業主說已經匯款，還沒確認' })
+      expect(waiting).toHaveTextContent('先看存摺或網銀，末五碼 12345 的 NT$ 300,000 真的入帳了再確認。')
+      expect(screen.queryByRole('button', { name: '產生結算單連結' })).toBeNull()
+      expect(screen.getByRole('status')).toHaveTextContent('業主說已匯 NT$ 300,000，還沒確認。現在產生會當作還沒付。')
+      fireEvent.click(within(waiting).getByRole('button', { name: /^確認收款 NT\$\s300,000$/ }))
+      expect(await screen.findByRole('button', { name: '產生結算單連結' })).toBeEnabled()
+      expect(calls).toHaveLength(1)
+      expect(calls[0].url).toBe('/api/transfer-reports/9/record')
+      expect(JSON.parse(calls[0].body ?? '')).toEqual({ paidAmount: 300000, paidOn: '2026-12-09', receiptNo: '', method: 'transfer', accountLast5: '12345' })
+    })
+
+    it('issues without it only when told to, and says so in the message', async () => {
+      const calls = show(null)
+      fireEvent.click(await screen.findByRole('button', { name: '先不算進去，照樣產生' }))
+      const line = await screen.findByRole('link', { name: '傳到 LINE' })
+      expect(calls.map(({ url }) => url)).toEqual(['/api/cases/3/settlement?leaveOutReported=true'])
+      expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('您回報的匯款 NT$ 300,000 確認入帳後會再扣掉')
+    })
+
+    it('confirms one transfer that pays several bills once', async () => {
+      const part = (id: number, amount: number) => ({ ...report, id, amount, batchId: 9, batchTotal: 500000 })
+      const calls = show(null, [{ ...billed[0], transferReports: [part(9, 300000)] }, { ...billable[1], status: 'requested', paidAmount: 0, transferReports: [part(10, 200000)] }])
+      fireEvent.click(await screen.findByRole('button', { name: /^確認收款 NT\$\s500,000$/ }))
+      await screen.findByRole('button', { name: '產生結算單連結' })
+      expect(calls[0].url).toBe('/api/transfer-batches/9/record')
+      expect(JSON.parse(calls[0].body ?? '')).toEqual({ amount: 500000, paidOn: '2026-12-09', accountLast5: '12345', parts: [{ reportId: 9, amount: 300000 }, { reportId: 10, amount: 200000 }] })
+    })
+  })
+
+  it('adds an installment for what the others left out before billing', async () => {
+    const calls: string[] = []
+    let added = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST') {
+          calls.push(url)
+          added = true
+          return Promise.resolve(jsonResponse({}))
+        }
+        const answer = url.endsWith('/settlement') ? { ready: true, current: settlement, latest: { ...confirmed, changed: false }, uncovered: added ? 0 : 200000 } : url.endsWith('/payments') ? { milestones: added ? billable : [billable[0]], designFees: [], advances: [] } : url.endsWith('/link-states') ? [] : url.endsWith('/studio') ? completeStudio : caseData
+        return Promise.resolve(jsonResponse(answer))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={['/cases/3/settlement']}>
+        <Routes>
+          <Route path="/cases/:caseId/settlement" element={<SettlementPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const add = await screen.findByRole('button', { name: /^補一期 NT\$\s200,000，再請款$/ })
+    expect(add.closest('footer')).toHaveTextContent('各期加起來比結算少 NT$ 200,000')
+    fireEvent.click(add)
+    expect(await screen.findByRole('button', { name: /^一起請款（2 期）NT\$\s500,000$/ })).toBeInTheDocument()
+    expect(calls).toEqual(['/api/cases/3/settlement/rest'])
+  })
+
+  it('opens on the sum and keeps the four sections folded', async () => {
+    renderPage({ ready: true, current: { ...settlement, addedTotal: 20000, contractTotal: 520000, paidTotal: 120000, balance: 400000, dueNow: 400000 }, latest: null }, () => confirmed)
+    const summary = await screen.findByRole('region', { name: '本次應付尾款' })
+    expect(summary.textContent?.replaceAll('\u00a0', ' ')).toMatch(/^本次應付尾款NT\$ 400,000.*工程合約NT\$ 500,000＋追加NT\$ 20,000－已收NT\$ 120,000$/)
+    const folds = [...document.querySelectorAll('.statement__fold')]
+    expect(folds.map((fold) => fold.querySelector('h2')?.textContent)).toEqual(['一、工程合約', '二、追加減', '三、已收工程款', '四、尾款'])
+    expect(folds.every((fold) => !fold.hasAttribute('open'))).toBe(true)
+    act(() => void window.dispatchEvent(new Event('beforeprint')))
+    expect(folds.every((fold) => fold.hasAttribute('open'))).toBe(true)
+    act(() => void window.dispatchEvent(new Event('afterprint')))
+    expect(folds.some((fold) => fold.hasAttribute('open'))).toBe(false)
+  })
+
   it('explains that a confirmed quote comes first', async () => {
     renderPage({ ready: false, current: settlement, latest: null }, () => confirmed)
     expect(await screen.findByText('業主確認報價後才能產生結算單。')).toBeInTheDocument()
@@ -145,6 +249,9 @@ describe('SettlementPage', () => {
         }
         if (url.endsWith('/link-states')) {
           return Promise.resolve(jsonResponse([]))
+        }
+        if (url.endsWith('/payments')) {
+          return Promise.resolve(jsonResponse({ milestones: [], designFees: [], advances: [] }))
         }
         return Promise.resolve(jsonResponse(caseData))
       }),
@@ -175,7 +282,7 @@ describe('SettlementPage', () => {
   it('says the client paid and never offers another version for it', async () => {
     const paid = { payments: [], total: 500000, due: 0 }
     renderPage({ ready: true, current: { ...settlement, payments: [], paidTotal: 500000, balance: 0, dueNow: 0 }, latest: { ...confirmed, changed: false, paid } }, () => confirmed)
-    expect(await screen.findByText('業主已付清')).toHaveTextContent('業主已付清NT$ 500,000')
+    expect(await screen.findByText('業主已付清，一共付了')).toHaveTextContent('業主已付清，一共付了NT$ 500,000')
     expect(screen.queryByRole('button', { name: /產生/ })).not.toBeInTheDocument()
     const text = decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')
     expect(text).toContain('「信義區住宅」已收到 NT$ 500,000，尾款已付清，謝謝您')
