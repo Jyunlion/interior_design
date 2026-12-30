@@ -4,9 +4,9 @@ import { formatDay } from '../../lib/dateText.ts'
 import Money from '../Money.tsx'
 import '../../styles/due-bills.css'
 
-type Props = { other: ShareOtherDue; bill: ReactNode; canReport: boolean }
+type Props = { other: ShareOtherDue; bill: ReactNode; canReport: boolean; reportable: number }
 
-function DueBills({ other, bill, canReport }: Props) {
+function DueBills({ other, bill, canReport, reportable }: Props) {
   return (
     <>
       <ul className="due-bills" aria-label="這次要付的每一筆">
@@ -22,7 +22,8 @@ function DueBills({ other, bill, canReport }: Props) {
           </li>
         ))}
       </ul>
-      <p className="hint">{bill && canReport ? '可以一次匯，在這裡回報一次就好；也可以分開付。' : '每一筆都有自己的請款連結。'}</p>
+      {reportable > 1 && <p className="hint">可以一次匯，在這裡回報一次就好；也可以分開付。</p>}
+      {reportable === 0 && <p className="hint">每一筆都有自己的請款連結。</p>}
     </>
   )
 }
