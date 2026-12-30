@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import '../../styles/case-form.css'
+import '../styles/case-form.css'
 
 type Props = { title: string; summary: string; matters: boolean; mustShow?: boolean; children: ReactNode }
 
-function LogFold({ title, summary, matters, mustShow = false, children }: Props) {
+function FieldsFold({ title, summary, matters, mustShow = false, children }: Props) {
   const [choice, setChoice] = useState<boolean | null>(null)
   const open = mustShow || (choice ?? matters)
   return (
@@ -15,6 +15,7 @@ function LogFold({ title, summary, matters, mustShow = false, children }: Props)
           setChoice(event.currentTarget.open)
         }
       }}
+      onInvalidCapture={() => setChoice(true)}
     >
       <summary>
         {title}
@@ -27,4 +28,4 @@ function LogFold({ title, summary, matters, mustShow = false, children }: Props)
   )
 }
 
-export default LogFold
+export default FieldsFold

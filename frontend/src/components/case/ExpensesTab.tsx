@@ -1,50 +1,40 @@
-import MoneyField from '../MoneyField.tsx'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
 import { deleteThenReload } from '../../lib/deleteThenReload.ts'
 import { Link, useLocation, useNavigate } from 'react-router'
-import type { Case, CaseProfit as Profit, CrewContact, Expense, ExpenseInput, LaborReceiptMark, TradeProfit } from '../../api/types.ts'
+import type { Case, CaseProfit as Profit, CrewContact, Expense, LaborReceiptMark, TradeProfit } from '../../api/types.ts'
 import { bareAmount } from '../../lib/cashBalance.ts'
 import { caseLookbackPath } from '../../lib/caseLookbackPath.ts'
 import { missingMaterialsText, profitTrades, tradeName } from '../../lib/caseProfit.ts'
-import { payeeOptions, payeeTrade, type PayeeOption } from '../../lib/crews.ts'
-import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedMargin, expectedPayOnError, expensePayable, finishedMargin, marginTitle, missingEstimateLabel, paidBatchOf, quotedMarginName, totalsByPayee, unfinishedMarginLabel, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
+import { payeeOptions, payeeTrade } from '../../lib/crews.ts'
+import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedMargin, expensePayable, finishedMargin, marginTitle, missingEstimateLabel, paidBatchOf, quotedMarginName, totalsByPayee, unfinishedMarginLabel, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
 import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
-import { formatNearDate, formatMoney, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { formatNearDate, formatMoney, todayInTaipei } from '../../lib/format.ts'
 import ActionBar from '../ActionBar.tsx'
 import CaseProfit from '../CaseProfit.tsx'
 import EmptySketch, { type SketchRow } from '../EmptySketch.tsx'
 import ErrorText from '../ErrorText.tsx'
-import LoadRetryNotice from '../LoadRetryNotice.tsx'
-import { useLoaded, type Needed } from '../../lib/useLoaded.ts'
-import { allLoaded, useWhenLoaded } from '../../lib/useWhenLoaded.ts'
-import MoneyReading from '../MoneyReading.tsx'
-import ExpectedPayOnField from '../ExpectedPayOnField.tsx'
+import { useLoaded, type Loaded } from '../../lib/useLoaded.ts'
 import Money from '../Money.tsx'
 import OpenedForm from '../OpenedForm.tsx'
 import PaidOnField from '../PaidOnField.tsx'
-import PayeeMatchHint from '../PayeeMatchHint.tsx'
 import PaymentNotice from '../PaymentNotice.tsx'
-import PhotoUploader from '../PhotoUploader.tsx'
 import SavedLine from '../SavedLine.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import { glideTo } from '../../lib/reveal.ts'
 import { laborReceiptPath, newLaborReceiptPath } from '../../lib/laborReceipts.ts'
-import { inputInvoiceError, parseInputInvoiceNo, useInvoiceSetting } from '../../lib/receiptNo.ts'
-import { useFieldError } from '../../lib/useFieldError.ts'
-import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
 import { useSavedRow } from '../../lib/useSavedRow.ts'
-import LookupNote from '../LookupNote.tsx'
 import WithholdingHint from '../labor/WithholdingHint.tsx'
 import PhotoViewer from '../present/PhotoViewer.tsx'
 import { usePhotoViewing } from '../../lib/usePhotoViewing.ts'
 import { viewerPhoto } from '../../lib/viewerPhoto.ts'
+import ExpenseForm from './ExpenseForm.tsx'
 import ExpenseList from './ExpenseList.tsx'
 import { sumExpenses } from '../../lib/expenseList.ts'
 import PaidNotice from './PaidNotice.tsx'
 import '../../styles/case-money.css'
-import type { ExpenseDraft } from '../../lib/expenseDraft.ts'
-import type { KeptForm } from '../../lib/keptForm.ts'
+import { emptyExpense } from '../../lib/expenseDraft.ts'
+import { useUsualPayees, type PayeeChoices } from '../../lib/useUsualPayees.ts'
 import { useWhenRecorded } from '../../lib/recorded.ts'
 import { casePageApi } from '../../api/casePage.ts'
 import { expensesApi } from '../../api/expenses.ts'
@@ -144,9 +134,9 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const expenseTotal = costs.reduce((sum, e) => sum + e.amount, 0)
   const unpaidTotal = expenses.filter((e) => !e.paid).reduce((sum, e) => sum + e.amount, 0)
   const completed = Boolean(caseData.acceptedAt || caseData.archivedAt)
-  const payees = totalsByPayee(expenses)
+  const payees = totalsByPayee(expenses).map(({ payee }) => payee)
   const payeeChoices: PayeeChoices = {
-    options: payeeOptions(contacts, payees.map((p) => p.payee)),
+    options: payeeOptions(contacts, payees),
     tradeOf: (payee, trade) => payeeTrade(contacts, payee, trade),
     needs: [contactsInfo],
     contacts,
@@ -238,10 +228,11 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
       )}
       {adding && (
         <OpenedForm label="記一筆支出">
-          <ExpenseForm
+          <NewExpenseForm
             caseId={caseData.id}
-            initial={prefill && { ...emptyInput(), ...prefill }}
-            payees={payeeChoices}
+            initial={prefill && { ...emptyExpense(), ...prefill }}
+            contacts={contactsInfo}
+            inCase={payees}
             submitLabel="記下支出"
             onCancel={() => setAdding(false)}
             onSubmit={async (input) => {
@@ -400,248 +391,11 @@ function TradeCostVariance({ trades }: { trades: TradeProfit[] }) {
   )
 }
 
-const emptyInput = (): ExpenseInput => ({ spentOn: todayInTaipei(), payee: '', trade: '', amount: 0, note: '', paid: true, paidOn: todayInTaipei(), photoIds: [], reimbursable: false, expectedPayOn: '', invoiceNo: '' })
+type NewExpenseFormProps = Omit<ComponentProps<typeof ExpenseForm>, 'payees'> & { contacts: Loaded<CrewContact[]>; inCase: string[] }
 
-export type PayeeChoices = {
-  options: PayeeOption[]
-  tradeOf: (payee: string, trade: string) => string | undefined
-  needs?: Needed[]
-  contacts: CrewContact[]
-  onAliasAdded: (contact: CrewContact) => void
-  suggested?: string[]
-}
-
-type ExpenseField = 'amount' | 'payee' | 'spentOn' | 'invoiceNo'
-
-const missingLabels: Record<Exclude<ExpenseField, 'invoiceNo'>, string> = { amount: '還缺金額', payee: '還缺付給誰', spentOn: '還缺日期' }
-
-const missingErrors: typeof missingLabels = { amount: '請填付了多少', payee: '請點一個對象，或直接打名稱', spentOn: '請選日期' }
-
-type FormProps = {
-  caseId: number
-  initial?: ExpenseInput
-  billed?: boolean
-  payees: PayeeChoices
-  submitLabel: string
-  onSubmit: (input: ExpenseInput) => Promise<boolean>
-  onCancel?: () => void
-  kept?: KeptForm<ExpenseDraft>
-}
-
-export function ExpenseForm({ caseId, initial, billed = false, payees, submitLabel, onSubmit, onCancel, kept }: FormProps) {
-  const [input, setInput] = useState<ExpenseInput>(kept?.initial?.input ?? initial ?? emptyInput())
-  const [amount, setAmount] = useState(kept?.initial?.amount ?? (initial?.amount ? String(initial.amount) : ''))
-  const [busy, setBusy] = useState(false)
-  const [photosPending, setPhotosPending] = useState(kept?.waiting ?? 0)
-  const [invoiceNo, setInvoiceNo] = useState(kept?.initial?.invoiceNo ?? initial?.invoiceNo ?? '')
-  const fields = useFieldError<ExpenseField>()
-  const invoices = useInvoiceSetting()
-  const showInvoiceNo = invoices.issuesInvoices || Boolean(initial?.invoiceNo)
-  const set = (patch: Partial<ExpenseInput>) => setInput((current) => ({ ...current, ...patch }))
-  const [tradePending, setTradePending] = useState(kept?.initial?.tradePending ?? false)
-  const parsed = parseMoney(amount)
-  const validAmount = parsed !== null && parsed > 0 ? parsed : null
-
-  const missing = !kept ? null : validAmount === null ? 'amount' : input.payee.trim() === '' ? 'payee' : input.spentOn === '' ? 'spentOn' : null
-  const complete = (photosPending === 0 || kept) && validAmount !== null && input.payee.trim() !== '' && input.spentOn !== '' && (input.paid || expectedPayOnError(input.expectedPayOn, input.spentOn) === '')
-
-  function pickPayee(payee: string) {
-    fields.clear('payee')
-    const trade = payees.tradeOf(payee, input.trade)
-    setTradePending(!trade && input.trade.trim() === '')
-    set(trade ? { payee, trade } : { payee })
-  }
-
-  const submission = useWhenLoaded(tradePending && !kept ? (payees.needs ?? []) : [], () => void store())
-  const handling = busy || submission.waiting
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    if (missing) {
-      fields.fail(missing, missingErrors[missing])
-    } else if (parseInputInvoiceNo(invoiceNo) === null) {
-      fields.fail('invoiceNo', inputInvoiceError)
-    } else if (!handling) {
-      submission.start()
-    }
-  }
-
-  async function store(): Promise<boolean> {
-    const parsedInvoiceNo = parseInputInvoiceNo(invoiceNo)
-    if (parsedInvoiceNo === null) {
-      fields.fail('invoiceNo', inputInvoiceError)
-      return false
-    }
-    if (!complete || validAmount === null) {
-      return false
-    }
-    const trade = (tradePending && payees.tradeOf(input.payee, input.trade)) || input.trade
-    setBusy(true)
-    const saved = await onSubmit({ ...input, trade, amount: validAmount, invoiceNo: parsedInvoiceNo })
-    setBusy(false)
-    return saved
-  }
-
-  const { form } = useKeepTyping({
-    value: kept ? null : [input, amount, invoiceNo],
-    what: ['支出', input.payee.trim()].filter(Boolean).join(' '),
-    save: async () => !handling && (!tradePending || allLoaded(payees.needs ?? [])) && store(),
-  })
-
-  useEffect(() => kept?.keep({ input, amount, invoiceNo, tradePending }, photosPending), [kept, input, amount, invoiceNo, tradePending, photosPending])
-
-  const dateField = (
-    <label className="field">
-      <span>日期</span>
-      <input className="input" type="date" value={input.spentOn} {...fields.control('spentOn')} onChange={(e) => set({ spentOn: e.target.value })} />
-    </label>
-  )
-  const { ref: amountRef, ...amountControl } = fields.control('amount')
-  const amountField = (
-    <MoneyField
-      label="金額（NT$）"
-      placeholder="例：45000"
-      value={amount}
-      disabled={billed}
-      inputRef={amountRef}
-      {...amountControl}
-      onChange={(text) => {
-        fields.clear('amount')
-        setAmount(text)
-      }}
-    >
-      {amount.trim() === '' && <ErrorText id={fields.errorId('amount')} message={fields.message('amount')} />}
-    </MoneyField>
-  )
-  const noteField = (
-    <label className="field">
-      <span>備註（選填）</span>
-      <input className="input" placeholder="例：配管工資、第二批磁磚" value={input.note} onChange={(e) => set({ note: e.target.value })} />
-    </label>
-  )
-  const details = (
-    <>
-      {!showInvoiceNo && <LookupNote need={invoices} loading="正在載入發票設定…" failed="工作室設定沒載入，不確定要不要填進項發票號碼。" />}
-      {showInvoiceNo && (
-        <label className="field">
-          <span>進項發票號碼（選填）</span>
-          <input
-            className="input"
-            placeholder="例：AB-12345678"
-            maxLength={30}
-            autoCapitalize="characters"
-            value={invoiceNo}
-            {...fields.control('invoiceNo')}
-            onChange={(e) => {
-              setInvoiceNo(e.target.value)
-              fields.clear('invoiceNo')
-            }}
-            onBlur={() => setInvoiceNo((current) => parseInputInvoiceNo(current) || current)}
-          />
-          <ErrorText id={fields.errorId('invoiceNo')} message={fields.message('invoiceNo')} />
-          <span className="hint">開工作室統編的發票才填（2 個英文字母加 8 個數字）</span>
-        </label>
-      )}
-      <label className="checkbox">
-        <input type="checkbox" checked={input.reimbursable} disabled={billed} onChange={(e) => set({ reimbursable: e.target.checked })} />
-        代墊（幫業主買的家電、自選材料，向業主請款）
-      </label>
-      {input.reimbursable && (
-        <p className="hint">
-          {billed
-            ? '這筆已向業主請款，金額不能改；要改請先到收款刪除那筆代墊款請款。'
-            : '代墊款不算進成本與毛利。請款時業主會看到日期、對象、備註與金額，看不到收據照片。'}
-        </p>
-      )}
-      <label className="checkbox">
-        <input type="checkbox" checked={!input.paid} onChange={(e) => set(e.target.checked ? { paid: false, paidOn: '' } : { paid: true, paidOn: todayInTaipei(), expectedPayOn: '' })} />
-        還沒付（師傅請款了但還沒匯，記成應付）
-      </label>
-      {!input.paid && <ExpectedPayOnField value={input.expectedPayOn} spentOn={input.spentOn} onChange={(expectedPayOn) => set({ expectedPayOn })} />}
-      {input.paid && (
-        <label className="field">
-          <span>付款日</span>
-          <input className="input" type="date" max={todayInTaipei()} value={input.paidOn} onChange={(e) => set({ paidOn: e.target.value })} />
-          <span className="hint">月報依這天計算</span>
-        </label>
-      )}
-    </>
-  )
-
-  return (
-    <form ref={form} className="card stack" onSubmit={handleSubmit}>
-      {kept ? (
-        amountField
-      ) : (
-        <div className="grid-2">
-          {dateField}
-          {amountField}
-        </div>
-      )}
-      <MoneyReading text={amount} explained />
-      <div className="grid-2">
-        <label className="field">
-          <span>付給誰</span>
-          <input className="input" list="expense-payees" placeholder="例：阿明、冠軍建材" value={input.payee} {...fields.control('payee')} onChange={(e) => pickPayee(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>工種（選填）</span>
-          <input className="input" placeholder="例：水電" value={input.trade} onChange={(e) => {
-            setTradePending(false)
-            set({ trade: e.target.value })
-          }} />
-        </label>
-      </div>
-      <ErrorText id={fields.errorId('payee')} message={fields.message('payee')} />
-      <PayeeMatchHint contacts={payees.contacts} payee={input.payee} onUseName={pickPayee} onAliasAdded={payees.onAliasAdded} />
-      <datalist id="expense-payees">
-        {payees.options.map((option) => (
-          <option key={option.value} value={option.value} label={option.label || undefined} />
-        ))}
-      </datalist>
-      {payees.suggested && payees.suggested.length > 0 && input.payee.trim() === '' && (
-        <div className="chip-row" role="group" aria-label="常付的對象">
-          {payees.suggested.map((payee) => (
-            <button key={payee} type="button" className="chip-link" onClick={() => pickPayee(payee)}>
-              {payee}
-            </button>
-          ))}
-        </div>
-      )}
-      {!kept && noteField}
-      <div className="field">
-        <span>收據／發票（選填）</span>
-        <PhotoUploader caseId={caseId} photoIds={input.photoIds} onChange={(change) => setInput((current) => ({ ...current, photoIds: change(current.photoIds) }))} addLabel="拍收據或發票" alt="收據照片" onPendingChange={setPhotosPending} {...kept?.photos} />
-      </div>
-      {kept ? (
-        <details className="quick-more" open={fields.message('invoiceNo') !== '' || fields.message('spentOn') !== '' || undefined}>
-          <summary>更多（日期、備註、代墊、還沒付）</summary>
-          <div className="stack">
-            {dateField}
-            {noteField}
-            {details}
-          </div>
-        </details>
-      ) : (
-        details
-      )}
-      <ErrorText message={amount.trim() !== '' && validAmount === null ? '金額請填大於 0 的整數' : ''} />
-      <ErrorText message={input.paid ? '' : expectedPayOnError(input.expectedPayOn, input.spentOn)} />
-      {submission.failed && (
-        <LoadRetryNotice text="師傅通訊錄沒載入，不知道這位是哪個工種，所以還沒儲存。" onRetry={submission.start} skipLabel="照樣儲存" onSkip={submission.skip} />
-      )}
-      <div className="button-row button-row--split">
-        {onCancel && (
-          <button type="button" className="button button--secondary" onClick={onCancel}>
-            取消
-          </button>
-        )}
-        <button type="submit" className={`button ${missing ? 'button--secondary' : 'button--primary'}`} aria-busy={handling} disabled={handling || !(complete || missing)}>
-          {missing ? missingLabels[missing] : handling && !kept ? '處理中…' : submitLabel}
-        </button>
-      </div>
-    </form>
-  )
+function NewExpenseForm({ contacts, inCase, initial, ...form }: NewExpenseFormProps) {
+  const { suggested, ...payees } = useUsualPayees({ caseId: form.caseId, day: todayInTaipei(), contacts, inCase })
+  return <ExpenseForm {...form} initial={initial} payees={initial?.payee ? payees : { ...payees, suggested }} />
 }
 
 function receiptName({ payee }: Expense, index: number): string {

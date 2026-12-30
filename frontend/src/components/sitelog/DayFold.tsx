@@ -1,6 +1,6 @@
 import type { StopReason } from '../../api/types.ts'
 import { type LaborReport, laborReportsText, stopReasonChoices, stopReasonLabel } from '../../lib/stopDays.ts'
-import LogFold from './LogFold.tsx'
+import FieldsFold from '../FieldsFold.tsx'
 import { formatDay } from '../../lib/dateText.ts'
 import SeenBy from '../SeenBy.tsx'
 
@@ -23,7 +23,7 @@ function DayFold({ day, today, writing, dayOffReason, stopped, stopReason, labor
   const date = day === '' ? '還沒選日期' : `${day === today ? '今天 ' : ''}${formatDay(day)}`
   const state = stopped ? `停工${stopReason ? `（${stopReasonLabel(stopReason)}）` : ''}` : dayOffReason ? '不施工日' : ''
   return (
-    <LogFold title="日期與停工" summary={[date, state].filter(Boolean).join('・')} matters={stopped || Boolean(dayOffReason) || (writing && day !== today)} mustShow={missing}>
+    <FieldsFold title="日期與停工" summary={[date, state].filter(Boolean).join('・')} matters={stopped || Boolean(dayOffReason) || (writing && day !== today)} mustShow={missing}>
       <label className="field">
         <span>日期</span>
         <input className="input" type="date" value={day} onChange={(event) => onDay(event.target.value)} />
@@ -57,7 +57,7 @@ function DayFold({ day, today, writing, dayOffReason, stopped, stopReason, labor
           )}
         </>
       )}
-    </LogFold>
+    </FieldsFold>
   )
 }
 
