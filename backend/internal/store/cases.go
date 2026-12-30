@@ -127,6 +127,8 @@ type CaseSummary struct {
 	ChangeDrafts      []int64 `json:"changeDrafts,omitempty"`
 	CrewResultsToTell []int64 `json:"crewResultsToTell,omitempty"`
 
+	ChangeOrdersToShift []int64 `json:"changeOrdersToShift,omitempty"`
+
 	CrewFixes []CrewFixWait `json:"crewFixes,omitempty"`
 
 	SelectionsToRedo  int         `json:"selectionsToRedo,omitempty"`

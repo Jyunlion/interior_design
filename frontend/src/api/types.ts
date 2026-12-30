@@ -171,6 +171,7 @@ export type CaseSummary = {
   changeDrafts?: number[]
   outdatedCreditQuotes?: number[]
   crewResultsToTell?: number[]
+  changeOrdersToShift?: number[]
   selectionsToRedo?: number
   selectionsToPrice?: number
   selectionPrices?: { id: number; owed: number }[]
@@ -475,7 +476,10 @@ export type ChangeOrder = {
   billing?: ChangeOrderBilling
   parked?: boolean
   crewAsked?: CrewCost
+  shift?: ChangeOrderShift
 }
+
+export type ChangeOrderShift = CrewDates & { visitId: number; caseName: string }
 
 export type CrewCost = { trade: string; amount: number; unit: string; quantityMilli: number }
 
@@ -4677,6 +4681,7 @@ export type CrewShiftInput = {
   finishReason: string
   reason: string
   visit: CrewAssignmentInput | null
+  changeOrderId?: number
 }
 
 export type CrewShiftUndoInput = { key: string }

@@ -900,6 +900,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.ChangeDrafts = nil
 	summary.OutdatedCreditQuotes = nil
 	summary.CrewResultsToTell = nil
+	summary.ChangeOrdersToShift = nil
 	summary.SelectionsToRedo = 0
 	summary.SelectionsToPrice = 0
 	summary.SelectionPrices = nil

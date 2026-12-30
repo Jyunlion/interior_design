@@ -97,6 +97,7 @@ const everyKind: Record<Exclude<TaskGroup, 'leads' | 'crewWeek' | 'samplesDue' |
   selectionsToRedo: [{ summary: { selectionsToRedo: 2 }, urgent: 1 }],
   selectionsToPrice: [{ summary: { selectionsToPrice: 1 }, urgent: 0 }],
   changeDrafts: [{ summary: { changeDrafts: [5] }, urgent: 0 }],
+  changeShifts: [{ summary: { changeOrdersToShift: [5] }, urgent: 0 }],
   designSteps: [
     { summary: { designStepsDue: [{ name: '平面配置', dueOn: inDays(-1) }, { name: '施工圖', dueOn: today }, { name: '燈具', dueOn: inDays(3) }] }, urgent: 1 },
     { summary: { designStepsDue: [{ name: '施工圖', dueOn: inDays(3) }] }, urgent: 0 },

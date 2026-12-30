@@ -33,6 +33,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'selectionsToRedo',
   'selectionsToPrice',
   'changeDrafts',
+  'changeShifts',
   'noticeOutdated',
   'designSteps',
   'leads',

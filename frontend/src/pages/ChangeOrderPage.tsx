@@ -6,6 +6,7 @@ import ChangeOrderRecoveryNotice from '../components/ChangeOrderRecoveryNotice.t
 import ActionBar from '../components/ActionBar.tsx'
 import AmountInClientWords from '../components/AmountInClientWords.tsx'
 import ChangeOrderReminder from '../components/ChangeOrderReminder.tsx'
+import ChangeOrderShift from '../components/ChangeOrderShift.tsx'
 import CrewResultNotice from '../components/CrewResultNotice.tsx'
 import DefaultUnitNotice from '../components/DefaultUnitNotice.tsx'
 import ErrorText from '../components/ErrorText.tsx'
@@ -378,6 +379,12 @@ function ChangeOrderPage() {
     setNotice('已記下，首頁不再提醒')
   }
 
+  function settleShift(text: string) {
+    setOrder((current) => current && { ...current, shift: undefined })
+    caseInfo.reload()
+    setNotice(text)
+  }
+
   async function park() {
     if (!order) {
       return
@@ -473,6 +480,7 @@ function ChangeOrderPage() {
         </p>
       )}
       {order && crewResultUntold && <CrewResultNotice caseId={caseId} orderId={order.id} onSettled={settleCrewResult} />}
+      {order?.shift && <ChangeOrderShift order={order} shift={order.shift} quiet={crewResultUntold} onSettled={settleShift} />}
       {remindedAtHome && (
         <div className="notice notice--warning notice--action">
           <span>{stopsCrew ? '師傅停工等這張變更單，還沒傳給業主。' : '這張草稿還沒傳給業主。'}</span>

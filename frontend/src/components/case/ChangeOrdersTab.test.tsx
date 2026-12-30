@@ -85,6 +85,13 @@ describe('ChangeOrdersTab', () => {
     expect(posts).toEqual(['/api/crew-issues/5/decline-extra', '/api/crew-issues/4/change-order'])
   })
 
+  it('keeps a signed order in her turn until the schedule follows the added days', async () => {
+    show({ ...caseData, summary: { ...caseData.summary, changeOrdersToShift: [1] } })
+    const yours = await screen.findByRole('region', { name: '換你處理' })
+    expect(within(yours).getByRole('link', { name: '去順延：#1 取消架高地板' })).toHaveAttribute('href', '/change-orders/1')
+    expect(within(yours).getByText(/排程還沒順延/)).toBeInTheDocument()
+  })
+
   it('does not chase the client of an archived case', async () => {
     show({ ...caseData, archivedAt: '2026-12-01T00:00:00Z' })
     await screen.findByRole('region', { name: '等業主簽' })

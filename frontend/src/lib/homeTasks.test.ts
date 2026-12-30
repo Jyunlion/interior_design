@@ -61,6 +61,7 @@ const oneCase: Expected[] = [
   ['selectionsToRedo', 'now', '業主都不喜歡，要補新選項 1 項', lin({ selectionsToRedo: 1 })],
   ['selectionsToPrice', 'send', '業主選的比報價貴，還沒放進報價 1 項', lin({ selectionsToPrice: 1, selectionPrices: [{ id: 9, owed: 18000 }] })],
   ['changeDrafts', 'send', '變更單草稿還沒傳給業主 1 張', lin({ changeDrafts: [5] })],
+  ['changeShifts', 'prepare', '業主同意加工期，排程還沒順延 1 張', lin({ changeOrdersToShift: [5] })],
   ['changeTotal', 'send', '追加減已超過原報價 20%', lin({ changeOrderWarning: true })],
   ['quoteCredit', 'send', '設計費折抵變了，報價要更新才能簽 1 份', lin({ outdatedCreditQuotes: [6], clientTodos: 1 })],
   ['unsentShares', 'send', '連結做好了，還沒傳給業主 1 份', lin({ unsentShares: 1 })],

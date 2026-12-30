@@ -952,6 +952,17 @@ describe('ChangeOrderPage follow-ups', () => {
     expect(posts).toEqual(['/api/crew-issues/4/dismiss-result'])
   })
 
+  it('offers to shift the later crews once the client agreed to more days, and drops it when told no', async () => {
+    const posts = openOrder({ ...approved, extraDays: 3, shift: { visitId: 5, caseName: '王宅', startsOn: '2026-12-14', endsOn: '2026-12-19' } } as never, { changeOrdersToShift: [9] })
+    const offered = await screen.findByRole('region', { name: '順延排程' })
+    expect(offered).toHaveTextContent('業主同意加 3 天，後面的師傅還是原本的日期')
+    expect(within(offered).getByRole('button', { name: '看順延後的日期' })).toHaveClass('button--primary')
+    expect(posts).toEqual([])
+    fireEvent.click(within(offered).getByRole('button', { name: '不用順延' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: '順延排程' })).toBeNull())
+    expect(posts).toEqual(['/api/change-orders/9/shift-settled'])
+  })
+
   it('says a crew is standing still behind the draft and lets the designer drop it', async () => {
     const posts = openOrder({}, { crewChangeDrafts: [9] })
     expect(await screen.findByText('師傅停工等這張變更單，還沒傳給業主。')).toBeInTheDocument()
