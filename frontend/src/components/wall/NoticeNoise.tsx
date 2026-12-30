@@ -30,11 +30,11 @@ function NoiseRow({ noisy, onChange }: { noisy: NoisyTrade; onChange: Props['onC
             type="button"
             className={`noise-days__day${index > 0 && addDays(dates[index - 1], 1) !== date ? ' noise-days__day--apart' : ''}`}
             aria-pressed={index < loud}
-            aria-label={`吵到 ${formatDay(date)}`}
             onClick={() => pick(index + 1)}
           >
-            {shortDay(date)}
-            <small>{weekdayOf(date)}</small>
+            <span className="visually-hidden">吵到 {formatDay(date)}</span>
+            <span aria-hidden="true">{shortDay(date)}</span>
+            <small aria-hidden="true">{weekdayOf(date)}</small>
           </button>
         ))}
       </div>

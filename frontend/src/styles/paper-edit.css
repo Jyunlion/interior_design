@@ -95,6 +95,7 @@
 }
 
 .noise-days > button {
+  position: relative;
   flex: none;
   display: grid;
   align-content: center;
