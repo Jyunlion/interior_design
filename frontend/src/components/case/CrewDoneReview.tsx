@@ -17,6 +17,7 @@ import { missingPhotoItems } from '../../lib/photoLists.ts'
 import { shareUrl } from '../../lib/share.ts'
 import ErrorText from '../ErrorText.tsx'
 import LoadRetryNotice from '../LoadRetryNotice.tsx'
+import { crewPayAnchor } from '../../lib/casePlaces.ts'
 import CrewPayQuickEdit from '../CrewPayQuickEdit.tsx'
 import MissingPhotosAsk from '../MissingPhotosAsk.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
@@ -34,7 +35,7 @@ import { photoUrl } from '../../api/fileUrls.ts'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
-type Props = { assignment: CrewAssignment; run: Run }
+type Props = { assignment: CrewAssignment; run: Run; payArrival?: string }
 
 type Reply = { title: string; message: (link: string) => string; token: string }
 
@@ -123,12 +124,13 @@ function OpenPunchConfirm({ assignment, text, onCancel, onConfirm }: { assignmen
   )
 }
 
-function CrewDoneReview({ assignment, run }: Props) {
+function CrewDoneReview({ assignment, run, payArrival = '' }: Props) {
   const [reworking, setReworking] = useState(false)
   const [asking, setAsking] = useState<'photos' | 'punch' | null>(null)
   const [reply, setReply] = useState<Reply | null>(null)
   const [unprepared, setUnprepared] = useState<Omit<Reply, 'token'> | null>(null)
   const [askingPay, setAskingPay] = useState(false)
+  const [answeredArrival, setAnsweredArrival] = useState('')
   const [memo, setMemo] = useState<{ text: string; saved: boolean } | null>(null)
   const state = crewReviewState(assignment)
   if (state === 'none') {
@@ -217,6 +219,15 @@ function CrewDoneReview({ assignment, run }: Props) {
     }
   }
 
+  async function skipPay() {
+    if (await run(() => visitsApi.skipCrewPay(assignment.id))) {
+      setAnsweredArrival(payArrival)
+      if (askingPay) {
+        await tellConfirmed()
+      }
+    }
+  }
+
   async function undo() {
     clearReply()
     await run(() => visitsApi.setCrewDoneConfirmed(assignment.id, { confirmed: false }))
@@ -237,6 +248,7 @@ function CrewDoneReview({ assignment, run }: Props) {
   const who = assignment.crewName || `${assignment.trade}師傅`
   const change = assignment.doneChange
   const rework = assignment.rework
+  const payOpen = askingPay || (payArrival !== '' && payArrival !== answeredArrival)
   const pastRequest = pastReworkRequest(assignment)
   return (
     <section className="crew-review stack" aria-label="完工確認">
@@ -324,17 +336,19 @@ function CrewDoneReview({ assignment, run }: Props) {
           }}
         />
       )}
-      {askingPay && state === 'confirmed' && <strong>填好工錢，{who}就能請款</strong>}
       {state === 'confirmed' && payUnset(assignment) && (
-        <CrewPayQuickEdit
-          key={askingPay ? 'asking' : 'later'}
-          crew={assignment}
-          who={who}
-          sendsElsewhere
-          startsOpen={askingPay}
-          onSkip={askingPay ? () => void tellConfirmed() : undefined}
-          onSaved={(saved) => void payFilled(saved)}
-        />
+        <div id={crewPayAnchor(assignment.id)} className="stack">
+          {payOpen && <strong>填好工錢，{who}就能請款</strong>}
+          <CrewPayQuickEdit
+            key={payOpen ? 'asking' : 'later'}
+            crew={assignment}
+            who={who}
+            sendsElsewhere
+            startsOpen={payOpen}
+            onSkip={payOpen ? () => void skipPay() : undefined}
+            onSaved={(saved) => void payFilled(saved)}
+          />
+        </div>
       )}
       {reply && (
         <ShareActions reveal token={reply.token} title={reply.title} previewLabel="預覽師傅畫面" message={reply.message(shareUrl(reply.token))} />

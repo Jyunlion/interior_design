@@ -88,7 +88,7 @@ import { visitsApi } from '../../api/visits.ts'
 import { photoUrl } from '../../api/fileUrls.ts'
 import { errorMessage } from '../../api/request.ts'
 import { formatDay, formatDayRange } from '../../lib/dateText.ts'
-import { type VisitEdit, scheduleAnchor } from '../../lib/casePlaces.ts'
+import { type VisitEdit, crewPayAnchor, scheduleAnchor } from '../../lib/casePlaces.ts'
 import { withoutCrewGap, withoutDrawingUpdates, withoutRepeatedGaps, nothingMissingText } from '../../lib/readinessGaps.ts'
 import type { FindOpen } from '../../lib/useLinkOpens.ts'
 import { useLinkOpens } from '../../lib/useLinkOpens.ts'
@@ -213,7 +213,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const [settledBefore, setSettledBefore] = useState<number[] | null>(null)
   const [finishedChoice, setFinishedChoice] = useState<OpenChoice | null>(null)
   useEffect(() => {
-    const target = loaded && hash.startsWith('#schedule-') ? document.getElementById(hash.slice(1)) : null
+    const target = loaded && /^#(schedule|crew-pay)-/.test(hash) ? document.getElementById(hash.slice(1)) : null
     if (target) {
       return revealWhenSettled(target)
     }
@@ -620,7 +620,7 @@ function statusClass(assignment: CrewAssignment, past: boolean): string {
 type OpenChoice = { visit: string; open: boolean }
 
 function linksToVisit(hash: string, assignmentId: number): boolean {
-  return hash === `#${scheduleAnchor(assignmentId)}` || hash === `#${photoListAnchor(assignmentId)}`
+  return hash === `#${scheduleAnchor(assignmentId)}` || hash === `#${photoListAnchor(assignmentId)}` || hash === `#${crewPayAnchor(assignmentId)}`
 }
 
 function useCrewFold(assignmentId: number, startsOpen: boolean) {
@@ -651,6 +651,8 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
   if (arrivedToEdit) {
     setEditing(arrivedToEdit)
   }
+  const { hash, key: arrival } = useLocation()
+  const payArrival = hash === `#${crewPayAnchor(assignment.id)}` ? arrival : ''
   const [linkToken, setLinkToken] = useState('')
   const [linkWork, setLinkWork] = useState<CrewMessageItem[]>([])
   const [linkSelections, setLinkSelections] = useState<CrewSelectionCount>()
@@ -969,7 +971,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       />
       {assignment.doneNote && <p className="pre-wrap">{assignment.doneNote}</p>}
       <PhotoLinks ids={assignment.photoIds} srcFor={photoUrl} alt={`${assignment.trade}完工照片`} />
-      <CrewDoneReview assignment={assignment} run={run} />
+      <CrewDoneReview assignment={assignment} run={run} payArrival={payArrival} />
       {assignment.nextTrade && <NextTradeNotify quiet={!assignment.doneConfirmedAt || payUnset(assignment)} key={assignment.nextTrade.assignmentId} caseName={assignment.caseName} notice={assignment.nextTrade} caseId={assignment.caseId} onChanged={() => void run(() => Promise.resolve())} />}
       {reply && (
         <ShareActions

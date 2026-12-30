@@ -9,9 +9,9 @@ import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
 
-type Props = UpdateProps & { crew: Pick<ShareCrew, 'leave' | 'labor' | 'doneAt'>; main: boolean }
+type Props = UpdateProps & { crew: Pick<ShareCrew, 'leave' | 'labor' | 'doneAt'>; main: boolean; behind?: boolean }
 
-function CrewLeave({ token, crew, main, onUpdated }: Props) {
+function CrewLeave({ token, crew, main, behind = false, onUpdated }: Props) {
   const signer = useSignerField()
   const { leave, doneAt } = crew
   if (!leave) {
@@ -30,15 +30,17 @@ function CrewLeave({ token, crew, main, onUpdated }: Props) {
   }
 
   const check = { leave, main, done: doneAt !== null, signer: <SignerNameField field={signer} />, onLeave: answer }
-  if (!asksEveryDay(crew) || leave.answer) {
+  const everyDay = asksEveryDay(crew)
+  if (leave.answer || (!everyDay && !behind)) {
     return <LeaveCheck {...check} />
   }
+  if (everyDay && !headingHome()) {
+    return null
+  }
   return (
-    headingHome() && (
-      <ShareFold icon={<CrewIcon shape="leave" />} id="crew-leave-title" title={leaveTitle}>
-        <LeaveCheck {...check} bare />
-      </ShareFold>
-    )
+    <ShareFold icon={<CrewIcon shape="leave" />} id="crew-leave-title" title={leaveTitle} meta={behind ? '還沒看' : undefined} metaTone="todo">
+      <LeaveCheck {...check} bare />
+    </ShareFold>
   )
 }
 

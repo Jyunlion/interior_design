@@ -271,6 +271,8 @@ describe('todayTasks', () => {
     const one = [makeCase(7, '林宅', { crewDoneToConfirm: 2, pendingCrewClaims: 1, crewInsuranceDue: 1 })]
     expect(todayTasks(one, []).map((task) => task.key)).toEqual(['crewClaims', 'crewDone', 'crewInsurance'])
     expect(todayTasks(one, [])[1]).toEqual({ key: 'crewDone', label: '師傅完工待確認 2 項', detail: '林宅', to: '/cases/7?tab=schedule' })
+    const waiting = [makeCase(7, '林宅', { crewPayUnset: [41, 42] })]
+    expect(todayTasks(waiting, [])).toEqual([{ key: 'crewPayUnset', label: '師傅做完了，等你填工錢 2 位', detail: '林宅', to: '/cases/7?tab=schedule#crew-pay-41' }])
     const two = [makeCase(7, '林宅', { crewDoneToConfirm: 1 }), makeCase(8, '陳宅', { crewDoneToConfirm: 2 })]
     expect(todayTasks(two, [])).toEqual([{ key: 'crewDone', label: '師傅完工待確認 3 項', detail: '林宅、陳宅' }])
   })

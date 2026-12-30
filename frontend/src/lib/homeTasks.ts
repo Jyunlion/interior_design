@@ -37,6 +37,7 @@ export const taskPlaces: Record<TaskGroup, HomePlace> = {
   crewClaims: 'reply',
   crewPrices: 'reply',
   crewDone: 'reply',
+  crewPayUnset: 'reply',
   repairs: 'reply',
   delayRisk: 'prepare',
   crewReadiness: 'prepare',
