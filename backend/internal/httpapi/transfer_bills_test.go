@@ -122,18 +122,17 @@ func TestOneTransferForSeveralBillsMustFitWhatIsStillUnreported(t *testing.T) {
 	wrongSum.Amount = 175536
 	twice := transferInput(2000, "2026-12-09", "")
 	twice.Bills = []store.TransferBillInput{{MilestoneID: bills.sign.ID, Amount: 1000}, {MilestoneID: bills.sign.ID, Amount: 1000}}
-	alone := transferInput(1000, "2026-12-09", "")
-	alone.Bills = []store.TransferBillInput{{MilestoneID: bills.sign.ID, Amount: 1000}}
-	withoutThis := transferInput(2000, "2026-12-09", "")
-	withoutThis.Bills = []store.TransferBillInput{{MilestoneID: bills.design.ID, Amount: 1000}, {MilestoneID: stranger.design.ID, Amount: 1000}}
 	negative := bills.transfer(1000, -1)
-	for name, input := range map[string]store.TransferReportInput{"wrong sum": wrongSum, "same bill twice": twice, "one bill": alone, "not this bill": withoutThis, "negative": negative} {
+	for name, input := range map[string]store.TransferReportInput{"wrong sum": wrongSum, "same bill twice": twice, "negative": negative} {
 		t.Run(name, func(t *testing.T) {
 			client.do(http.MethodPost, path, input, http.StatusBadRequest, nil)
 		})
 	}
 	foreign := transferInput(2000, "2026-12-09", "")
 	foreign.Bills = []store.TransferBillInput{{MilestoneID: bills.sign.ID, Amount: 1000}, {MilestoneID: stranger.design.ID, Amount: 1000}}
+	client.do(http.MethodPost, path, foreign, http.StatusConflict, nil)
+	foreign.Bills = foreign.Bills[1:]
+	foreign.Amount = 1000
 	client.do(http.MethodPost, path, foreign, http.StatusConflict, nil)
 
 	tc.recordPayment(bills.design.ID, 2259, "2026-12-05", "")
@@ -149,6 +148,30 @@ func TestOneTransferForSeveralBillsMustFitWhatIsStillUnreported(t *testing.T) {
 	if !reflect.DeepEqual(view.OtherDue, want) {
 		t.Fatalf("still unreported = %+v", view.OtherDue)
 	}
+}
+
+func TestAPaidBillStillTakesTheTransferForTheOtherOpenBills(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	bills := tc.billedTogether()
+	client := tc.anonymous()
+	tc.recordPayment(bills.sign.ID, 123278, "2026-12-05", "")
+	client.do(http.MethodPost, transferPath(bills.sign), transferInput(52259, "2026-12-09", ""), http.StatusConflict, nil)
+
+	input := transferInput(52259, "2026-12-09", "67890")
+	input.Bills = []store.TransferBillInput{{MilestoneID: bills.design.ID, Amount: 52259}}
+	input.PhotoIDs = []int64{uploadedPhotoID(client, "/api/share/"+bills.sign.ShareToken+"/transfer-photos")}
+	var after shareView
+	client.do(http.MethodPost, transferPath(bills.sign), input, http.StatusCreated, &after)
+	if after.OtherDue != nil || len(after.Payment.TransferReports) != 0 {
+		t.Fatalf("paid bill after the report = %+v, other due %+v", after.Payment.TransferReports, after.OtherDue)
+	}
+	reports := tc.bill(bills.design.ID).TransferReports
+	if len(reports) != 1 || reports[0].Amount != 52259 || reports[0].PhotoID == nil || *reports[0].PhotoID != input.PhotoIDs[0] {
+		t.Fatalf("open bill = %+v", reports)
+	}
+	client.uploadPhotoTo("/api/share/"+bills.sign.ShareToken+"/transfer-photos", http.StatusConflict, nil)
 }
 
 func TestOneTransferLeavesOutABillWithdrawnInTheMeantime(t *testing.T) {

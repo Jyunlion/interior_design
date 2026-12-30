@@ -7,6 +7,7 @@ import CopyLineId from '../CopyLineId.tsx'
 import LineShareLink from '../LineShareLink.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
 import { WeeksScale, WeeksTape } from './WeeksTape.tsx'
+import TradeIcon from '../TradeIcon.tsx'
 
 type Props = {
   contact: CrewContact
@@ -39,7 +40,16 @@ function CrewCard({ contact, visits, today, scheduleToken, schedule, scheduleOpe
           {menu}
         </div>
       </div>
-      {contact.trades.length > 0 && <p className="crew-namecard__trades">{contact.trades.join('・')}</p>}
+      {contact.trades.length > 0 && (
+        <p className="crew-namecard__trades">
+          {contact.trades.map((trade) => (
+            <span key={trade} className="trade-name">
+              <TradeIcon trade={trade} />
+              {trade}
+            </span>
+          ))}
+        </p>
+      )}
       {contact.aliases.length > 0 && <p className="muted">別名：{contact.aliases.join('、')}</p>}
       {contact.note && <p className="crew-namecard__note">{contact.note}</p>}
       {confirm}

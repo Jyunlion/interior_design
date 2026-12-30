@@ -12,17 +12,19 @@ import ShareInvoiceInfo from './ShareInvoiceInfo.tsx'
 import TransferReport from './TransferReport.tsx'
 import { formatDate, unbrokenMoney, wholeAmounts } from '../../lib/format.ts'
 import { dueChangedText } from '../../lib/paymentDue.ts'
-import { sharedTransferText } from '../../lib/transferBills.ts'
+import { openTransferBills, sharedTransferText, type TransferBill } from '../../lib/transferBills.ts'
 import { installmentLabel } from '../../lib/installments.ts'
 import { dueOnBill, reportedTransferTotal, remainingDueText, paymentDueText, transferReportedLabel, dismissedReportNotice, changeOrderDeltas, changeOrderNotes } from '../../lib/paymentText.ts'
 
 const reportButtonHint = '匯款後請按下方「我已匯款」，填好金額就會通知設計師。'
 
-function bankHint(canReport: boolean, payment: PaymentMilestone, reported: boolean): string | undefined {
+function bankHint(canReport: boolean, payment: PaymentMilestone, bills: TransferBill[]): string | undefined {
   if (!canReport || !payment.requestedAt) {
     return undefined
   }
-  return reported || payment.dismissedReport ? '' : reportButtonHint
+  const [first] = bills
+  const reportsThisFirst = first?.id === payment.id && !reportedTransferTotal(payment) && !payment.dismissedReport
+  return first && (first.id !== payment.id || reportsThisFirst) ? reportButtonHint : ''
 }
 
 function ChangeOrderNotes({ payment }: { payment: PaymentMilestone }) {
@@ -106,7 +108,10 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments
   const due = dueOnBill(payment)
   const toPay = otherDue?.total ?? due
   const canReport = Boolean(token && onUpdated)
+  const bills = openTransferBills(payment, otherDue)
   const kind = payment.kind === 'design' ? '設計費' : '工程款'
+  const settledHere = due === 0 && toPay > 0
+  const receipt = payment.paidAmount > 0 && <PaymentReceipt payment={payment} caseInfo={caseInfo} studio={studio} />
   const heading = (
     <div className="row">
       <strong>{installmentLabel(payment)}</strong>
@@ -143,6 +148,7 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments
         {otherDue ? (
           <DueBills
             other={otherDue}
+            reportable={canReport ? bills.length : 0}
             canReport={canReport}
             bill={
               due > 0 && (
@@ -160,10 +166,11 @@ function PaymentView({ payment, caseInfo, studio, token, onUpdated, installments
           <BillNotes payment={payment} />
         )}
       </div>
-      {payment.paidAmount > 0 && <PaymentReceipt payment={payment} caseInfo={caseInfo} studio={studio} />}
-      {payment.status !== 'paid' && <BankAccount studio={studio} hint={bankHint(canReport, payment, reported)} />}
+      {!settledHere && receipt}
+      {(payment.status !== 'paid' || toPay > 0) && <BankAccount studio={studio} hint={bankHint(canReport, payment, bills)} />}
       {token && onUpdated && <TransferReport token={token} payment={payment} otherDue={otherDue} onUpdated={onUpdated} />}
-      {reported || payment.status === 'paid' ? <NextStep /> : canReport && <SkipForNow />}
+      {settledHere && receipt}
+      {(reported || payment.status === 'paid') && (bills.length === 0 || bills[0].id === payment.id) ? <NextStep /> : canReport && <SkipForNow />}
       {token && onUpdated && invoice?.enabled && <ShareInvoiceInfo token={token} info={invoice.info ?? null} clientName={caseInfo.clientName} onUpdated={onUpdated} />}
       {installments && <InstallmentSchedule plan={installments} title={`${kind}分期`} />}
     </section>

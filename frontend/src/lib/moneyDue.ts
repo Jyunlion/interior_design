@@ -64,12 +64,12 @@ export function partPaidText({ paidAmount = 0 }: Pick<Receivable, 'paidAmount'>)
   return paidAmount > 0 ? `已收 ${formatMoney(paidAmount)}` : ''
 }
 
-export function receivableReminder(receivable: Receivable, studio: Studio | null): string {
+export function receivableReminder(receivable: Receivable, studio: Studio | null, dueTogether: number): string {
   if (isLate(receivable)) {
-    return overdueNudgeMessage(receivable, studio)
+    return overdueNudgeMessage(receivable, studio, dueTogether)
   }
   const { caseName, clientName = '', name, amount, paidAmount = 0, dueOn, status, requestedAt, shareToken = '' } = receivable
-  const text = paymentMessage({ name: caseName, clientName }, { name, amount: amount + paidAmount, paidAmount, dueOn, status, requestedAt })
+  const text = paymentMessage({ name: caseName, clientName }, { name, amount: amount + paidAmount, paidAmount, dueOn, status, requestedAt }, dueTogether)
   return messageWithLink(text, shareToken)
 }
 
