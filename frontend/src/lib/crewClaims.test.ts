@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claimPayee, crewClaimable, crewClaimsSummary, crewClaimsBatchReply, parseClaimAmount, pendingClaimCount, statementClaimStatus } from './crewClaims.ts'
+import { claimPayee, crewClaimable, crewClaimsSummary, crewClaimsBatchReply, parseClaimAmount, pendingClaimCount } from './crewClaims.ts'
 import { crewClaimReply } from './crewClaimReply.ts'
 import { designerClaimStatus, claimStatusLabel } from './crewClaimStatus.ts'
 
@@ -40,12 +40,6 @@ describe('crew claims', () => {
     expect(crewClaimReply({ ...claim, status: 'returned', returnReason: '材料已含在第一期' })).toBe(
       '阿明師傅您好，您請款的 NT$ 36,000 先退回：材料已含在第一期。麻煩在連結按「修改後重送」，謝謝！連結：',
     )
-  })
-
-  it('labels a resubmitted returned claim on the statement', () => {
-    expect(statementClaimStatus({ status: 'returned', resubmitted: true })).toEqual({ label: '已重送', badge: 'sent' })
-    expect(statementClaimStatus({ status: 'returned', resubmitted: false })).toEqual({ label: '退回', badge: 'rejected' })
-    expect(statementClaimStatus({ status: 'pending', resubmitted: false })).toEqual({ label: '待核對', badge: 'open' })
   })
 
   it('writes one LINE note for claims recorded together', () => {

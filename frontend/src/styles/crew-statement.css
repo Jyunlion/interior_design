@@ -1,0 +1,127 @@
+.statement-tape__bar {
+  position: relative;
+  display: flex;
+  height: 34px;
+  background: #e3e7e4;
+  border-radius: 4px;
+  overflow: hidden;
+  print-color-adjust: exact;
+}
+
+.statement-tape__bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 1px), rgb(28 43 45 / 40%) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
+}
+
+.statement-tape__part {
+  flex: 1 1 0;
+  min-width: 6px;
+}
+
+.statement-tape__part + .statement-tape__part {
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+
+.statement-tape__part--paid {
+  background: var(--tape);
+}
+
+.statement-tape__part--billed {
+  background: repeating-linear-gradient(135deg, #fff 0 4px, var(--tape) 4px 7px);
+}
+
+.statement-tape__part--ready {
+  background: var(--tape-soft);
+}
+
+.statement-tape__unpaid {
+  font-weight: 700;
+}
+
+.statement-tape__unpaid dd {
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
+.statement-line {
+  padding: 0 16px;
+}
+
+.statement-line summary {
+  gap: 0 10px;
+  min-height: 48px;
+  padding: 4px 0;
+  font-weight: 400;
+}
+
+.share-fold .statement-lines {
+  border: 0;
+  border-radius: 0;
+}
+
+.share-fold .statement-line {
+  padding-inline: 0;
+}
+
+.statement-line summary .money {
+  font-weight: 700;
+}
+
+.statement-line__about {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statement-line__about--dated {
+  white-space: normal;
+}
+
+.statement-line details[open] .statement-line__about {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.statement-line__when {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.statement-line__more {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 12px;
+}
+
+.statement-line__more p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.statement-line > .notice {
+  margin-bottom: 12px;
+}
+
+.statement-case {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+html.share-large .statement-line summary {
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
+
+html.share-large .statement-line__about {
+  flex-basis: 100%;
+}
+
+html.share-large .statement-line summary .money {
+  margin-left: auto;
+}

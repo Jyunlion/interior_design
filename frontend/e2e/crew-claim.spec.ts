@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openCrewForm, openHome, openPayAndNotes, typeTradeAndCrew } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, openFold, seedConfirmedQuote, uniqueSuffix } from './journey.ts'
 
 const receipt = {
   name: 'claim-receipt.png',
@@ -122,11 +122,14 @@ test('crew sends a claim with a receipt photo, the designer records it as a paid
 
   await test.step('crew statement lists the paid expense from the claim', async () => {
     await crewPage.goto(statementLink)
-    const caseSection = crewPage.getByRole('region', { name: caseName })
-    const entry = caseSection.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })
-    await expect(entry.getByText(/您的請款/)).toBeVisible()
-    await expect(entry.getByText('36,000')).toBeVisible()
-    await expect(entry.getByText(/^已付/)).toBeVisible()
+    await expect(crewPage.getByRole('region', { name: '合計' }).getByText('NT$ 36,000')).toBeVisible()
+    const paid = crewPage.getByRole('region', { name: '已付 1 筆' })
+    const entry = paid.getByRole('listitem').filter({ hasText: '全室配管配線第一期' })
+    await expect(entry).toBeHidden()
+    await openFold(crewPage, '已付 1 筆')
+    await expect(entry.getByText('NT$ 36,000')).toBeVisible()
+    await entry.locator('summary').click()
+    await expect(entry.getByText(/已付 .+您的請款/)).toBeVisible()
   })
 
   await test.step('crew link links to the shared statement', async () => {
