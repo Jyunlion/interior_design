@@ -10,6 +10,7 @@ import { closedDays, comingVisits, offDaysAhead, openLists } from '../../lib/sit
 import { workTimes, workTimesLine } from '../../lib/workTimes.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
 import DoorLineText from './DoorLineText.tsx'
+import { CabinetPicture, PicturedLine } from './ItemPictures.tsx'
 import AirconLineText from './AirconLineText.tsx'
 import LightLineText from './LightLineText.tsx'
 import OutletLineText from './OutletLineText.tsx'
@@ -79,10 +80,10 @@ function TradeFold({ trade, opened }: { trade: SiteWallTrade; opened: boolean })
             title="櫃體"
             lines={trade.cabinets}
             show={(line) => (
-              <>
+              <PicturedLine picture={<CabinetPicture cabinet={line} />}>
                 <CabinetSpec cabinet={line} />
                 {line.note && <p className="muted">備註：{line.note}</p>}
-              </>
+              </PicturedLine>
             )}
           />
         </div>

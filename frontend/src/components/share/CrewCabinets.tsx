@@ -5,6 +5,7 @@ import { formatDate } from '../../lib/format.ts'
 import { standingClass, type Standing } from '../../lib/crewStanding.ts'
 import CabinetSpec from '../CabinetSpec.tsx'
 import CrewIcon from './CrewIcon.tsx'
+import { CabinetPicture, PicturedLine } from './ItemPictures.tsx'
 import ShareFold from './ShareFold.tsx'
 import '../../styles/needs.css'
 
@@ -34,9 +35,11 @@ function CabinetsBySpace({ lines }: { lines: CrewCabinetLine[] }) {
       <ul className="group">
         {group.lines.map((line) => (
           <li key={line.id} className="group__item">
-            <CabinetSpec cabinet={line} />
-            {line.note && <p className="muted pre-wrap">備註：{line.note}</p>}
-            {cabinetPending(line) && <p className="text-danger">{pendingText(line)}</p>}
+            <PicturedLine picture={<CabinetPicture cabinet={line} />}>
+              <CabinetSpec cabinet={line} />
+              {line.note && <p className="muted pre-wrap">備註：{line.note}</p>}
+              {cabinetPending(line) && <p className="text-danger">{pendingText(line)}</p>}
+            </PicturedLine>
           </li>
         ))}
       </ul>

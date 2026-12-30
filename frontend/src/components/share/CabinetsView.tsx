@@ -8,6 +8,7 @@ import SpacePicker from '../SpacePicker.tsx'
 import { cabinetTexts } from '../../lib/plainTerms.ts'
 import PlainTerms from './PlainTerms.tsx'
 import ClientListView, { type ClientListDesk } from './ClientListView.tsx'
+import { CabinetPicture, PicturedLine } from './ItemPictures.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { shareApi } from '../../api/share.ts'
 
@@ -37,11 +38,11 @@ const desk: ClientListDesk<CabinetLine, CabinetAdditionInput> = {
   noteLabel: (line) => line.name,
   noteExample: '例：想多一格放吸塵器',
   line: (line) => (
-    <>
+    <PicturedLine picture={<CabinetPicture cabinet={line} />}>
       <CabinetSpec cabinet={line} />
       <Fits cabinet={line} />
       {line.note && <p className="muted pre-wrap">備註：{line.note}</p>}
-    </>
+    </PicturedLine>
   ),
   explained: (lines) => <PlainTerms texts={lines.flatMap(cabinetTexts)} />,
   version: (lines) => <CabinetVersion lines={lines} />,
