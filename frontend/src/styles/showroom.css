@@ -67,8 +67,8 @@
 .showroom-stop__return {
   margin: 0 0 8px;
   padding: 8px 12px;
-  border-left: 4px solid var(--tape);
-  background: var(--tape-soft);
+  border-left: 4px solid var(--due);
+  background: var(--due-soft);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
@@ -320,7 +320,7 @@ button.showroom-sample__label {
   flex-direction: column;
   gap: 12px;
   padding: 12px;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--primary);
   background: var(--paper);
 }
 
@@ -541,8 +541,8 @@ button.showroom-sample__label {
 .showroom-item__ordered {
   margin: 0;
   padding: 8px 12px;
-  border-left: 4px solid var(--tape);
-  background: var(--tape-soft);
+  border-left: 4px solid var(--done);
+  background: var(--done-soft);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }

@@ -4,7 +4,7 @@ import Money from '../Money.tsx'
 import PartsTape from './PartsTape.tsx'
 
 const words = { paid: '已付', unpaid: '未付', pending: '核對中' }
-const looks = { paid: 'paid', unpaid: 'billed', pending: 'ready' } as const
+const looks = { paid: 'done', unpaid: 'due', pending: 'tentative' } as const
 
 function StatementTape({ statement }: { statement: CrewStatementShare['statement'] }) {
   const pending = statementGroups(statement).find((group) => group.state === 'pending')

@@ -127,7 +127,7 @@
 .budget-tape__blade {
   position: absolute;
   inset: 4px 0 6px;
-  background: var(--tape);
+  background: var(--amount);
   clip-path: inset(0 calc(100% - var(--now)) 0 0);
   transition: clip-path 0.4s ease-out;
 }
@@ -154,7 +154,7 @@
 .budget-tape__over {
   position: absolute;
   inset: 0 0 0 var(--target);
-  background: repeating-linear-gradient(-55deg, var(--ink) 0 8px, var(--tape) 8px 18px);
+  background: var(--over);
 }
 
 .budget-tape__hook {

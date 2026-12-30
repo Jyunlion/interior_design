@@ -217,6 +217,7 @@
 }
 
 .progress-hero--plain .stage-tape > .tape__track {
+  border-top: 2px solid var(--surface);
   height: auto;
   border-radius: 0;
 }
@@ -245,7 +246,7 @@
   min-height: 48px;
   padding: 11px 16px;
   border-radius: var(--radius-control);
-  background: var(--tape-soft);
+  background: var(--due-soft);
   color: var(--ink);
   text-decoration: none;
 }

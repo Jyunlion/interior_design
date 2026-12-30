@@ -38,8 +38,9 @@
   position: relative;
   height: 22px;
   border-radius: 4px;
-  background: repeating-linear-gradient(135deg, transparent 0 6px, #e3e7e4 6px 7px);
+  background: var(--surface);
   print-color-adjust: exact;
+  box-shadow: var(--edge);
 }
 
 .warranty-tape__period {
@@ -47,20 +48,22 @@
   inset: 0 auto 0 0;
   overflow: hidden;
   border-radius: 4px;
-  background: var(--tape);
+  background: var(--done);
 }
 
 .warranty-tape__period::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 11px, rgb(28 43 45 / 40%) 11px 12px) top / 100% 7px no-repeat;
+  background: repeating-linear-gradient(90deg, transparent 0 10px, var(--tick-on-done) 10px 11px, var(--tick) 11px 12px) top / 100% 7px no-repeat;
 }
 
 .warranty-tape__used {
+  box-sizing: border-box;
+  border: 1px solid var(--muted);
   position: absolute;
   inset: 0 auto 0 0;
-  background: #cfd6d1;
+  background: var(--later);
 }
 
 .warranty-tape__dates {

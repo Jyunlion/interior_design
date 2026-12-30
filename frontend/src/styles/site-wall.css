@@ -56,7 +56,7 @@
 
 .wall-held {
   padding: 10px 12px 4px;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
   background: var(--surface);
 }
 

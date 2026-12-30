@@ -57,7 +57,7 @@
 }
 
 .sheet-item--review {
-  box-shadow: inset 4px 0 var(--tape);
+  box-shadow: inset 4px 0 var(--due);
 }
 
 .sheet-row {

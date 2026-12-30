@@ -12,7 +12,7 @@
 }
 
 .later-item + .later-item {
-  border-top: 1px dashed var(--rule);
+  border-top: 1px solid var(--rule);
 }
 
 .later-item__line {

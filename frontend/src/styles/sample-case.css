@@ -1,7 +1,8 @@
 .sample-case {
   padding: 0 6px 6px 14px;
-  border: 1px dashed var(--muted);
+  border: 0;
   border-radius: var(--radius-group);
+  background: var(--sample);
 }
 
 .sample-case__head {

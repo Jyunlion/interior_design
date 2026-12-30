@@ -34,7 +34,7 @@
   width: var(--ring);
   height: var(--ring);
   margin: calc(var(--ring) / -2) 0 0 calc(var(--ring) / -2);
-  border: 4px solid var(--tape);
+  border: 4px solid var(--marker);
   border-radius: 50%;
   box-shadow:
     0 0 0 2px var(--ink),

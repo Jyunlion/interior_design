@@ -21,5 +21,6 @@ export default defineConfig({
     sequence: { hooks: 'list' },
     setupFiles: ['./src/test/setup.ts'],
     exclude: [...configDefaults.exclude, 'e2e/**'],
+    css: { include: [/\?raw$/] },
   },
 })

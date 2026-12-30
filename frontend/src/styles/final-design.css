@@ -26,7 +26,7 @@
 }
 
 .final-owner__card--designer {
-  border-left-color: var(--tape);
+  border-left-color: var(--due);
 }
 
 .final-open + .final-open,
@@ -80,7 +80,7 @@
 .final-undecided {
   margin: 0 0 12px;
   padding-left: 12px;
-  border-left: 2px dashed var(--rule);
+  border-left: 2px solid var(--rule);
   font-size: 0.9375rem;
 }
 
@@ -243,7 +243,7 @@
 }
 
 .agreed-open {
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
 }
 
 .agreed-space h4 {

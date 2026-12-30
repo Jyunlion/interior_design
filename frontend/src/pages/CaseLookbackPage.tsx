@@ -26,7 +26,7 @@ function Trades({ lookback }: { lookback: CaseLookback }) {
         <section className="stack" aria-label="各工種報的和花的">
           <div className="cut-legend">
             <h2>{reading === '' ? '哪個工種報少了' : '目前記到的'}</h2>
-            <p className="muted">線＝報的成本，斜紋＝超過的。條越粗，報的錢越多。</p>
+            <p className="muted">線＝報的成本，紅＝超過的。條越粗，報的錢越多。</p>
           </div>
           <ul className="lookback-trades">
             {compared.map((trade) => (

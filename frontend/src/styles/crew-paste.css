@@ -59,8 +59,8 @@
 .pasted-row--ask {
   margin: 0 -8px;
   padding: 10px 8px 12px;
-  background: var(--tape-soft);
-  box-shadow: inset 4px 0 0 var(--tape);
+  background: var(--due-soft);
+  box-shadow: inset 4px 0 0 var(--due);
   padding-left: 14px;
 }
 

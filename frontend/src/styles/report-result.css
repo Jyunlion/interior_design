@@ -66,12 +66,13 @@
 
 .report-flow__bar--received {
   background:
-    repeating-linear-gradient(90deg, transparent 0 5px, rgb(28 43 45 / 55%) 5px 6px) left / 100% 45% no-repeat,
-    var(--tape);
+    repeating-linear-gradient(90deg, transparent 0 5px, var(--tick-on-done) 5px 6px) left / 100% 45% no-repeat,
+    var(--done);
 }
 
 .report-flow__bar--spent {
-  background: var(--primary);
+  background: var(--amount);
+  box-shadow: var(--edge);
 }
 
 .report-flow__bar--studio {

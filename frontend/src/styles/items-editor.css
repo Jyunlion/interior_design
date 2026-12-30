@@ -220,8 +220,8 @@
 
 .item-trade__inherited {
   padding: 2px 8px;
-  background: var(--tape);
-  color: var(--ink);
+  background: var(--primary);
+  color: #fff;
   border-radius: var(--radius-control);
   font-size: 0.875rem;
   font-weight: 700;
@@ -229,8 +229,8 @@
 
 .item-trade--inherited {
   padding: 6px 8px;
-  background: var(--tape-soft);
-  border-left: 4px solid var(--tape);
+  background: var(--primary-soft);
+  border-left: 4px solid var(--primary);
   border-radius: var(--radius-control);
 }
 
@@ -253,5 +253,5 @@
 }
 
 .input--unfilled {
-  background: var(--tape-soft);
+  background: var(--due-soft);
 }

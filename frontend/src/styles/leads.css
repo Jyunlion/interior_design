@@ -18,7 +18,7 @@
 }
 
 .prospect--designer {
-  border-left-color: var(--tape);
+  border-left-color: var(--due);
 }
 
 .prospect--opened {
@@ -192,14 +192,14 @@
   margin-bottom: 4px;
   border-right: 2px solid var(--ink);
   background:
-    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgb(28 43 45 / 40%) calc(10% - 1px) 10%) top / 100% 45% no-repeat,
-    #e3e7e4;
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--tick-on-done) calc(10% - 2px) calc(10% - 1px), var(--tick) calc(10% - 1px) 10%) top / 100% 45% no-repeat,
+    var(--later);
 }
 
 .prospect-steps > .prospect-steps__done::before {
-  background:
-    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgb(28 43 45 / 40%) calc(10% - 1px) 10%) top / 100% 45% no-repeat,
-    var(--tape);
+  background: 
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--tick-on-done) calc(10% - 1px) 10%) top / 100% 45% no-repeat,
+    var(--done);
 }
 
 .prospect-steps > *:first-child::before {
@@ -224,11 +224,12 @@
   height: 8px;
   margin: 0;
   border: 0;
-  background: #dbe1dd;
+  background: var(--later);
+  box-shadow: var(--edge);
 }
 
 .prospect-steps--mini > .prospect-steps__done::before {
-  background: var(--tape);
+  background: var(--done);
 }
 
 .prospect-steps--mini > .prospect-steps__now::before {

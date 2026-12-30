@@ -52,8 +52,8 @@
 
 .move-in__item > .move-in__book--now {
   padding: 8px 10px;
-  background: var(--tape-soft);
-  border-left: 4px solid var(--tape);
+  background: var(--due-soft);
+  border-left: 4px solid var(--due);
 }
 
 .move-in__item > .move-in__why {
