@@ -1,4 +1,4 @@
-import type { CrewCaseRecord, CrewContact, CrewJobRecord, CrewRecord, CrewTrack } from '../api/types.ts'
+import type { CrewCaseRecord, CrewJobRecord, CrewRecord, CrewTrack } from '../api/types.ts'
 import { pastDayRange } from './crews.ts'
 import { unbrokenMoney } from './format.ts'
 
@@ -68,8 +68,4 @@ export function crewGlance(track: CrewTrack | undefined): string {
   }
   const facts = [`做過 ${track.jobs} 次`, keyFact(track)].filter(Boolean).join('，')
   return track.lastMemo ? `${facts}・「${track.lastMemo}」` : facts
-}
-
-export function crewOptionText(contact: CrewContact): string {
-  return [contact.name, contact.trades.join('、'), contact.track?.lastMemo || contact.phone].filter(Boolean).join('・')
 }

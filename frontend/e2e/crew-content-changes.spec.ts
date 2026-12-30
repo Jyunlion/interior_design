@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openHome } from './designer.ts'
+import { logIn, openHome, openPayAndNotes } from './designer.ts'
 import { apiCall, expectLinkText, failedApiCalls, openClient, taipeiDaysFromToday, uniqueSuffix } from './journey.ts'
 
 test('changed standards, note and outlets are announced once, and stay marked until the crew has read them on the case link', async ({ page, browser }) => {
@@ -37,6 +37,7 @@ test('changed standards, note and outlets are announced once, and stay marked un
     await row.getByRole('button', { name: /^更多/ }).click()
     await row.getByRole('menuitem', { name: '改期、編輯' }).click()
     const editing = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '取消' }) })
+    await openPayAndNotes(editing)
     const standards = editing.getByRole('group', { name: '施工要求', exact: true })
     await standards.getByRole('checkbox', { name: '先放樣再配管' }).uncheck()
     await standards.getByLabel('加一條這次的要求').fill('完工拍照給我')

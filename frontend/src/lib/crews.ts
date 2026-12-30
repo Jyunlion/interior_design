@@ -103,20 +103,6 @@ export function importNotice(imported: number, candidates: number): string {
   return '排程和支出裡的付款對象都已經在通訊錄了'
 }
 
-export type TradeGroup = { trade: string; contacts: CrewContact[] }
-
-export function contactsByTrade(contacts: CrewContact[]): TradeGroup[] {
-  const groups = new Map<string, CrewContact[]>()
-  for (const contact of contacts) {
-    const trades = contact.trades.length > 0 ? contact.trades : [noTradeLabel]
-    for (const trade of trades) {
-      groups.set(trade, [...(groups.get(trade) ?? []), contact])
-    }
-  }
-  const sorted = [...groups.entries()].map(([trade, list]) => ({ trade, contacts: list }))
-  return [...sorted.filter((group) => group.trade !== noTradeLabel), ...sorted.filter((group) => group.trade === noTradeLabel)]
-}
-
 export function matchesContact(contact: CrewContact, query: string): boolean {
   const wanted = query.trim().toLowerCase()
   if (!wanted) {
@@ -138,16 +124,6 @@ export function directoryCrews(contacts: CrewContact[]): Crew[] {
 export function mergeCrews(directory: Crew[], past: Crew[]): Crew[] {
   const listed = new Set(directory.map((crew) => crew.name))
   return [...directory, ...past.filter((crew) => !listed.has(crew.name))]
-}
-
-export function contactPatch(input: CrewAssignmentInput, contact: CrewContact, trade: string): Partial<CrewAssignmentInput> {
-  const patch: Partial<CrewAssignmentInput> = { crewName: contact.name, crewPhone: contact.phone }
-  if (trade && trade !== noTradeLabel) {
-    patch.trade = trade
-  } else if (!input.trade.trim() && contact.trades.length > 0) {
-    patch.trade = contact.trades[0]
-  }
-  return patch
 }
 
 export function pastDay(isoDate: string, today: string): string {

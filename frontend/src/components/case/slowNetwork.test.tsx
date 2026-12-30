@@ -14,6 +14,7 @@ import FinishChangeNotice from './FinishChangeNotice.tsx'
 import PaymentsTab from './PaymentsTab.tsx'
 import ScheduleTab from './ScheduleTab.tsx'
 import SelectionsTab from './SelectionsTab.tsx'
+import { typeCrew, typeTrade } from '../../test/crewForm.ts'
 
 vi.mock('./lazyMoveIn.ts', () => ({ MoveInCard: () => null }))
 
@@ -131,7 +132,8 @@ describe('scheduling a crew on a slow network', () => {
     const release = server.hold('GET /photo-lists')
     show(<ScheduleTab caseData={caseData} />)
     fireEvent.click(await screen.findByRole('button', { name: '排工班' }))
-    fireEvent.change(await screen.findByLabelText('工種'), { target: { value: '水電' } })
+    await screen.findByRole('group', { name: '哪個工種' })
+    typeTrade('水電')
     const add = screen.getByRole('button', { name: '加入排程' })
     fireEvent.click(add)
     expect(await screen.findByRole('button', { name: '處理中…' })).toBeDisabled()
@@ -161,8 +163,9 @@ describe('a crew that is already booked that day', () => {
 
   async function addCrew() {
     fireEvent.click(await screen.findByRole('button', { name: '排工班' }))
-    fireEvent.change(await screen.findByLabelText('工種'), { target: { value: '水電' } })
-    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
+    await screen.findByRole('group', { name: '哪個工種' })
+    typeTrade('水電')
+    typeCrew('阿明')
     fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
   }
 
@@ -192,9 +195,10 @@ describe('a crew that is already booked that day', () => {
     const release = server.hold('GET /schedule')
     show(<ScheduleTab caseData={caseData} />)
     fireEvent.click(await screen.findByRole('button', { name: '排工班' }))
-    fireEvent.change(await screen.findByLabelText('工種'), { target: { value: '水電' } })
-    fireEvent.change(screen.getByLabelText('師傅'), { target: { value: '阿明' } })
-    expect(await screen.findByDisplayValue('8000')).toBeVisible()
+    await screen.findByRole('group', { name: '哪個工種' })
+    typeTrade('水電')
+    typeCrew('阿明')
+    expect(await screen.findByText('包工 NT$ 8,000（上次的）')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '加入排程' }))
     release()
     await waitFor(() => expect(posts(server)).toHaveLength(1))
