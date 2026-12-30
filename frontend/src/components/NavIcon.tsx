@@ -1,6 +1,6 @@
 import '../styles/nav-icon.css'
 
-type Shape = { body: string; line?: string; detail?: string }
+export type Shape = { body: string; line?: string; detail?: string }
 
 const shapes = {
   cases: { body: 'M4 10.8 12 4l8 6.8V20H4z', detail: 'M9.8 20v-5.6h4.4V20' },
@@ -20,8 +20,7 @@ const shapes = {
 
 export type NavShape = keyof typeof shapes
 
-function NavIcon({ shape }: { shape: NavShape }) {
-  const { body, line, detail }: Shape = shapes[shape]
+export function OutlineIcon({ body, line, detail }: Shape) {
   return (
     <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
       {line && <path d={line} />}
@@ -29,6 +28,10 @@ function NavIcon({ shape }: { shape: NavShape }) {
       {detail && <path className="nav-icon__detail" d={detail} />}
     </svg>
   )
+}
+
+function NavIcon({ shape }: { shape: NavShape }) {
+  return <OutlineIcon {...shapes[shape]} />
 }
 
 export default NavIcon

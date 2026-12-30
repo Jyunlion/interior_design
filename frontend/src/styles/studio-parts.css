@@ -4,6 +4,54 @@
 
 .studio-parts__link > .group__main {
   flex: 1;
+  min-width: 0;
+}
+
+.studio-parts__link > .nav-icon {
+  color: var(--primary);
+}
+
+.studio-steps__when {
+  position: relative;
+  order: -1;
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  width: calc(4em + 18px);
+  padding-left: 18px;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.studio-steps__when::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.studio-steps > li:not(:nth-last-child(-n + 2)) .studio-steps__when::after {
+  content: '';
+  position: absolute;
+  top: calc(50% + 5px);
+  bottom: calc(-50% - 20px);
+  left: 4px;
+  width: 2px;
+  background: var(--primary);
+}
+
+.studio-steps > li:last-child .studio-steps__when {
+  color: var(--muted);
+}
+
+.studio-steps > li:last-child .studio-steps__when::before {
+  border-color: var(--rule);
 }
 
 .studio-parts__link .muted {

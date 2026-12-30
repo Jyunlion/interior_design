@@ -5,13 +5,14 @@ import { photoUrl, thumbUrl } from '../api/fileUrls.ts'
 
 type Props = {
   title: string
-  meta: string
+  meta: ReactNode
   alert?: string
   alertTone?: 'danger' | 'warning' | 'plain'
   first?: boolean
   badge?: ReactNode
   note?: ReactNode
   photoId?: number
+  timeline?: ReactNode
   open: boolean
   onToggle: () => void
   action?: ReactNode
@@ -19,7 +20,7 @@ type Props = {
   children: ReactNode
 }
 
-function MaterialOrderRow({ title, meta, alert, alertTone = 'danger', first = false, badge, note, photoId, open, onToggle, action, below, children }: Props) {
+function MaterialOrderRow({ title, meta, alert, alertTone = 'danger', first = false, badge, note, photoId, timeline, open, onToggle, action, below, children }: Props) {
   const moreId = useId()
   return (
     <li className={first ? 'order-row order-row--first' : 'order-row'}>
@@ -31,7 +32,7 @@ function MaterialOrderRow({ title, meta, alert, alertTone = 'danger', first = fa
             <span className="order-row__title">
               <span className="group__title">{title}</span> {badge}
             </span>{' '}
-            <span className="muted">{meta}</span> {alert && <span className={`order-row__alert${alertTone === 'plain' ? '' : ` text-${alertTone}`}`}>{alert}</span>} {note}
+            <span className="muted">{meta}</span> {alert && <span className={timeline ? 'visually-hidden' : `order-row__alert${alertTone === 'plain' ? '' : ` text-${alertTone}`}`}>{alert}</span>} {timeline} {note}
           </span>
         </button>
         {action}

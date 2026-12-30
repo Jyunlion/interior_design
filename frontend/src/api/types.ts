@@ -5132,6 +5132,7 @@ export type UndecidedMaterial = {
   trade: string
   crewStartsOn: string
   decideBy: string
+  orderBy?: string
   placement?: PlacementKind
   redo: boolean
   due: boolean
