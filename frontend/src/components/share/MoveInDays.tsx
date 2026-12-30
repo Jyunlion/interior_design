@@ -10,7 +10,7 @@ function MoveInDays({ items, today }: Props) {
     return null
   }
   return (
-    <ShareFold id={moveInSection} title="哪天可以搬進來" meta={moveInSummary(items, today)}>
+    <ShareFold id={moveInSection} title="哪天可以搬進來" meta={moveInSummary(items, today)} className="move-in-fold">
       <ul className="move-in">
         {items.map((item) => {
           const change = moveInChange(item, today)

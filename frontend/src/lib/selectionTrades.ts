@@ -1,7 +1,7 @@
 import type { CrewAssignment, Selection } from '../api/types.ts'
 import { sameTrade, tradeKey } from './tradeKey.ts'
 
-const commonTrades = ['泥作', '油漆', '木作', '水電', '系統櫃']
+export const commonTrades = ['泥作', '油漆', '木作', '水電', '系統櫃']
 
 const tradeRules: { words: string[]; trades: string[] }[] = [
   { words: ['窗簾', '捲簾', '百葉'], trades: ['窗簾'] },

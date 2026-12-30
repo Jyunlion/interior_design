@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { logIn, openAcceptanceStep, openCrewForm } from './designer.ts'
+import { logIn, openAcceptanceStep, openCrewForm, typeTradeAndCrew } from './designer.ts'
 import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, signOnPad, taipeiDaysFromToday, taipeiToday, uniqueSuffix } from './journey.ts'
 
 const items = [{ trade: '拆除', name: '室內拆除', unit: '式', quantity: 1, unitPrice: 30000 }]
@@ -108,8 +108,7 @@ test('work calendar with Saturday off warns on a crew schedule that spans it and
     await page.goto(`/cases/${caseId}?tab=schedule`)
     await expect(page.getByRole('heading', { name: '工班排程' })).toBeVisible()
     await openCrewForm(page)
-    await page.getByLabel('工種', { exact: true }).fill('拆除')
-    await page.getByLabel('師傅', { exact: true }).fill(crewName)
+    await typeTradeAndCrew(page, '拆除', crewName)
     await page.getByLabel('進場日').fill(friday)
     await page.getByLabel('完成日（選填）').fill(sunday)
     await expect(page.getByText('共 1 個可施工日')).toBeVisible()

@@ -332,6 +332,7 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
             <AssignmentForm
               startWith={startWith ?? (addingOn ? { startsOn: addingOn, endsOn: addingUntil } : undefined)}
               caseId={caseData.id}
+              inQuote={caseData.unscheduledTrades ?? []}
               calendar={caseData.workCalendar}
               crews={crews}
               contacts={contacts}
@@ -811,6 +812,8 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       <li id={startsAtPay ? undefined : scheduleAnchor(assignment.id)} className="group__item visit visit--editing" hidden={hidden}>
         <Suspense fallback={<p className="muted">載入中…</p>}>
           <AssignmentForm
+            caseId={caseData.id}
+            inQuote={caseData.unscheduledTrades ?? []}
             calendar={calendar}
             crews={knownCrews}
             contacts={contacts}
