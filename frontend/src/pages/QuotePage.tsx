@@ -23,7 +23,7 @@ import ListQuoteImport from '../components/ListQuoteImport.tsx'
 import ListQuoteNotice from '../components/ListQuoteNotice.tsx'
 import MissingItems from '../components/MissingItems.tsx'
 import QuoteCostMarkup from '../components/QuoteCostMarkup.tsx'
-import QuotePriceAdjust from '../components/QuotePriceAdjust.tsx'
+import { QuotePriceAdjust } from '../components/lazyPriceAdjust.ts'
 import QuoteEstimateNote from '../components/QuoteEstimateNote.tsx'
 import QuoteSendCheck from '../components/quoteCheck/LoadQuoteSendCheck.tsx'
 import QuoteExclusions from '../components/QuoteExclusions.tsx'
@@ -202,7 +202,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
     { list: surfaceQuote, listed: surfacesListed },
   ]
   const [waitingQuestions, setWaitingQuestions] = useState(0)
-  const [adjusting, setAdjusting] = useState(false)
+  const [adjusting, setAdjusting] = useState<boolean | null>(null)
   const [markingUp, setMarkingUp] = useState(false)
   const missingItems = useMissingItems(quote?.status === 'draft' ? quote.id : 0, drafts, leftOut)
 
@@ -693,7 +693,11 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           )}
           {quote.status === 'draft' && (
             <>
-              <QuotePriceAdjust open={adjusting} drafts={drafts} onChange={changeItems} onClose={() => setAdjusting(false)} />
+              {adjusting !== null && (
+                <Suspense fallback={<p className="hint">載入中…</p>}>
+                  <QuotePriceAdjust open={adjusting} drafts={drafts} onChange={changeItems} onClose={() => setAdjusting(false)} />
+                </Suspense>
+              )}
               <QuoteCostMarkup open={markingUp} drafts={drafts} onChange={changeItems} onClose={() => setMarkingUp(false)} />
             </>
           )}

@@ -236,3 +236,26 @@
 .crew-share .button {
   text-wrap: balance;
 }
+
+.visit-dates,
+.visit-dates p {
+  margin: 0;
+}
+
+.visit-dates__before {
+  font-size: 1rem;
+}
+
+.visit-dates__before del {
+  color: var(--muted);
+  text-decoration-color: var(--danger);
+  text-decoration-thickness: 2px;
+}
+
+.visit-dates__now {
+  text-decoration: none;
+}
+
+.visit-dates__ask {
+  font-weight: 700;
+}
