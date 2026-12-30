@@ -3,8 +3,8 @@
   flex-direction: column;
   gap: 12px;
   padding: 14px;
-  background: var(--tape-soft);
-  border-left: 4px solid var(--tape);
+  background: var(--due-soft);
+  border-left: 4px solid var(--due);
   border-radius: var(--radius-control);
 }
 
@@ -165,7 +165,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--tape);
+  background: var(--due);
   box-shadow: 0 0 0 1px var(--ink);
   content: '';
 }

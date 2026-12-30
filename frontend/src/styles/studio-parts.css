@@ -75,7 +75,7 @@
   flex: none;
   border: 2px solid var(--ink);
   border-radius: 50%;
-  background: var(--tape);
+  background: var(--due);
   content: '';
 }
 

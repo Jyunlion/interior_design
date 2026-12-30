@@ -6,7 +6,7 @@
 }
 
 .kept-notice__time {
-  color: var(--tape);
+  color: var(--primary-soft);
 }
 
 .kept-notice__update {

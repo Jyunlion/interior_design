@@ -70,7 +70,7 @@
 }
 
 .visit-section--urgent {
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
 }
 
 .visit-section > h3 {
@@ -82,7 +82,7 @@
 
 .visit-section--urgent > h3 {
   padding-bottom: 10px;
-  background: var(--tape-soft);
+  background: var(--due-soft);
   font-size: 1rem;
 }
 

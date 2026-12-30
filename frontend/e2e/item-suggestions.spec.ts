@@ -45,6 +45,8 @@ test('sending a change order with an item left on 式 offers the library unit an
   await page.getByRole('button', { name: '完成這一項' }).click()
 
   await page.getByRole('button', { name: '送給業主簽認' }).click()
+  await page.getByRole('group', { name: `${itemName}的工種` }).getByRole('button', { name: '水電', exact: true }).click()
+  await page.getByRole('button', { name: '送出', exact: true }).click()
   const reminder = page.getByRole('alert').filter({ hasText: '還是預設單位「式」' })
   const shareCard = page.getByRole('region', { name: '業主連結' })
   await skipStudioGateIfShown(page, reminder)

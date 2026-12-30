@@ -24,7 +24,7 @@
 }
 
 .message-preview__bubble > mark {
-  background: var(--tape-soft);
+  background: var(--primary-soft);
   color: inherit;
 }
 
@@ -41,8 +41,8 @@
 .wording__own {
   padding: 1px 6px;
   border-radius: 6px;
-  background: var(--tape);
-  color: var(--ink);
+  background: var(--primary);
+  color: #fff;
   font-size: 0.75rem;
   font-weight: 700;
 }

@@ -83,12 +83,12 @@
 }
 
 .key-holding--collect .key-tag {
-  background: var(--tape-soft);
+  background: var(--due-soft);
   color: var(--ink);
 }
 
 .key-holding--collect .key-tag::before {
-  box-shadow: 0 0 0 1.5px var(--tape);
+  box-shadow: 0 0 0 1.5px var(--due);
 }
 
 .key-holding__text {
@@ -147,9 +147,9 @@
   display: grid;
   gap: 10px;
   padding: 12px;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
   border-radius: var(--radius-control);
-  background: var(--tape-soft);
+  background: var(--due-soft);
   color: var(--ink);
 }
 

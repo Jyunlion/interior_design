@@ -244,6 +244,8 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
     })
   }
 
+  const convertToChangeOrder = () => handle(() => visitsApi.convertCrewIssueToChangeOrder(issue.id))
+
   function convertToTodo() {
     return handle(async () => {
       const updated = await visitsApi.convertCrewIssueToTodo(issue.id)
@@ -258,7 +260,7 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
       ...fixActions(),
       ...(draft ? [{ label: 'LINE 回覆師傅', disabled: busy, onSelect: () => void run(() => share()) }] : []),
       ...(open ? [] : [{ label: replyLabel, disabled: busy, onSelect: () => setReplying(true) }]),
-      ...(issue.changeOrderId ? [] : [{ label: '轉成變更單草稿', disabled: busy, onSelect: () => void handle(() => visitsApi.convertCrewIssueToChangeOrder(issue.id)) }]),
+      ...(issue.changeOrderId || extraPending(issue) ? [] : [{ label: '轉成變更單草稿', disabled: busy, onSelect: () => void convertToChangeOrder() }]),
       ...(issue.todoId ? [] : [{ label: '轉成待辦', disabled: busy, onSelect: () => void convertToTodo() }]),
       ...(issue.resultUntold ? [{ label: '不用通知', disabled: busy, onSelect: () => void run(async () => onUpdated(await visitsApi.dismissCrewIssueResult(issue.id))) }] : []),
       ...(open ? [{ label: '不處理', disabled: busy, onSelect: () => void handle(() => visitsApi.dismissCrewIssue(issue.id)) }] : []),
@@ -372,7 +374,7 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
               <button type="button" className="button button--secondary" disabled={busy} onClick={() => void run(() => share())}>
                 先不開
               </button>
-              <button type="button" className="button button--primary" disabled={busy} onClick={() => void handle(() => visitsApi.convertCrewIssueToChangeOrder(issue.id))}>
+              <button type="button" className="button button--primary" disabled={busy} onClick={() => void convertToChangeOrder()}>
                 開變更單
               </button>
             </div>
@@ -400,6 +402,14 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
           </div>
         )}
         {replying && <ReplyForm issue={issue} busy={busy} onSubmit={(text) => void reply(text)} onCancel={() => setReplying(false)} />}
+        {acting && extraPending(issue) && (
+          <div className="notice notice--action">
+            <strong>{extraAskText(issue)}</strong>
+            <button type="button" className="button button--secondary" disabled={busy} onClick={() => void convertToChangeOrder()}>
+              轉成變更單
+            </button>
+          </div>
+        )}
         {acting && (
           <div className="card-foot">
             {mainAction()}

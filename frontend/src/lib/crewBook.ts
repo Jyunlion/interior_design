@@ -31,8 +31,7 @@ export function crewWhereabouts(visits: CrewBookVisit[], today: string, lastCase
   if (!next) {
     return lastCase ? `沒排，上次 ${lastCase}` : '沒排'
   }
-  const entry = `${formatDay(next.startsOn)}進 ${next.caseName}`
-  return next.startsOn < addDays(today, bookDays) ? entry : `沒排，${entry}`
+  return `${formatDay(next.startsOn)}進 ${next.caseName}`
 }
 
 export function stripSpans(visits: Pick<CrewBookVisit, 'startsOn' | 'endsOn' | 'confirmed'>[], today: string): StripSpan[] {

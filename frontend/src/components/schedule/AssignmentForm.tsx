@@ -141,7 +141,7 @@ function AssignmentForm({ startsAtPay, caseId, inQuote, calendar, crews, contact
   }
 
   const showsRest = initial !== undefined || Boolean(startWith?.startsOn) || trade.trim() !== ''
-  const elsewhere = crewPickOf(input.crewName.trim(), '', contacts, book.value ?? []).visits.filter((visit) => visit.caseId !== caseId)
+  const crewPick = crewPickOf(input.crewName.trim(), '', contacts, book.value ?? [])
   const details = visitDetailsSummary({
     pay: orderDecidesPay ? (initialAmount ?? null) : (amount ?? null),
     perDay: byDay,
@@ -261,7 +261,9 @@ function AssignmentForm({ startsAtPay, caseId, inQuote, calendar, crews, contact
               calendar={crewDays}
               siteVisits={siteVisits.filter(({ id }) => id !== editingId)}
               crewName={input.crewName}
-              elsewhere={elsewhere}
+              caseId={caseId}
+              elsewhere={crewPick.visits.filter((visit) => visit.caseId !== caseId)}
+              unlisted={crewPick.name !== '' && !crewPick.inBook}
               onPick={pickDay}
             />
           </div>

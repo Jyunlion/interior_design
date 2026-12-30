@@ -35,7 +35,7 @@
 .wrap-group:first-of-type .wrap-row--changes,
 .wrap-group:first-of-type .wrap-row--crew,
 .wrap-group:first-of-type .wrap-row--appointment {
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
 }
 
 .wrap-row {
@@ -94,7 +94,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px 12px;
-  background: var(--tape-soft);
+  background: var(--due-soft);
   border-radius: var(--radius-control);
 }
 

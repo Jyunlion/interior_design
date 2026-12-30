@@ -78,7 +78,7 @@
   height: 8px;
   margin-right: 6px;
   border-radius: 50%;
-  background: var(--tape);
+  background: var(--due);
   box-shadow: 0 0 0 1px var(--ink);
   vertical-align: 1px;
   content: '';

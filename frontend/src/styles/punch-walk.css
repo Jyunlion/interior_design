@@ -8,7 +8,7 @@
   flex: none;
   margin: 0 -16px;
   overflow-x: auto;
-  background: var(--tape);
+  background: var(--amount);
   scrollbar-width: none;
 }
 
@@ -49,8 +49,8 @@
 
 .room-tape > [aria-pressed='true'] {
   background: var(--ink);
-  box-shadow: inset 0 -4px var(--tape), inset 0 4px var(--tape);
-  color: var(--tape);
+  box-shadow: inset 0 -4px var(--amount), inset 0 4px var(--amount);
+  color: #fff;
   font-weight: 700;
 }
 
@@ -119,7 +119,7 @@
 }
 
 .walk-word[aria-pressed='true'] {
-  background: var(--tape);
+  background: var(--marker);
   color: var(--ink);
   font-weight: 700;
 }
@@ -155,7 +155,7 @@
 }
 
 .walk-trades > [aria-pressed='true'] {
-  border-color: var(--tape);
+  border-color: var(--marker);
   font-weight: 700;
 }
 
@@ -201,7 +201,7 @@
   align-items: center;
   gap: 12px;
   padding-left: 10px;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
 }
 
 .last-recheck > button {

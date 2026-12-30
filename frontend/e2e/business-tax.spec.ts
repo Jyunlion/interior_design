@@ -68,6 +68,8 @@ test('5% business tax flows from quote through milestones and change order into 
     await expect(page.getByText(/營業稅 NT\$ 600/)).toBeVisible()
     await expect(page.getByText('淨額（含稅）NT$ 12,600')).toBeVisible()
     await page.getByRole('button', { name: '送給業主簽認' }).click()
+    await page.getByRole('group', { name: '玄關收納櫃的工種' }).getByRole('button', { name: '系統櫃', exact: true }).click()
+    await page.getByRole('button', { name: '送出', exact: true }).click()
     const shareCard = page.getByRole('region', { name: '業主連結' })
     await skipStudioGateIfShown(page, shareCard)
     const href = await shareCard.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')

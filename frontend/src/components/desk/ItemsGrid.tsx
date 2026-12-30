@@ -35,6 +35,7 @@ import GridRow, { type RowAct } from './GridRow.tsx'
 import MarginCell from './MarginCell.tsx'
 import PasteSheet from './PasteSheet.tsx'
 import TradeSheet from './TradeSheet.tsx'
+import TradeIcon from '../TradeIcon.tsx'
 import '../../styles/items-grid.css'
 
 export type CellRequest = GridPlace & { seq: number; alerts: Record<string, ItemField>; unanswered?: boolean }
@@ -544,7 +545,8 @@ function ItemsGrid({ items, groups, position, catalog, units, trades, rooms, spa
               <tbody key={group.section} aria-label={group.section}>
                 <tr className="items-grid__trade">
                   <th scope="rowgroup" colSpan={beforeAmount}>
-                    <button type="button" className="items-grid__trade-name" aria-label={`${group.section}，改工種`} onClick={() => setChoosingTrade({ section: group.section })}>
+                    <button type="button" className="items-grid__trade-name trade-name" aria-label={`${group.section}，改工種`} onClick={() => setChoosingTrade({ section: group.section })}>
+                      <TradeIcon trade={group.section} size="small" />
                       {group.section}
                     </button>
                     <span className="items-grid__count">{shown.length < group.items.length ? `找到 ${shown.length} 項` : `${group.count} 項`}</span>

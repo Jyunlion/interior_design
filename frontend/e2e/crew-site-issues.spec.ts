@@ -83,6 +83,8 @@ test('a hidden leak reported on site becomes a change order the client signs bef
     await page.getByLabel('單價（元）').fill('6000')
     await page.getByLabel('工期增加（天）').fill('2')
     await page.getByRole('button', { name: '送給業主簽認' }).click()
+    await page.getByRole('group', { name: '更換牆內水管的工種' }).getByRole('button', { name: '水電', exact: true }).click()
+    await page.getByRole('button', { name: '送出', exact: true }).click()
     const shareCard = page.getByRole('region', { name: '業主連結' })
     await skipStudioGateIfShown(page, shareCard)
     const href = await shareCard.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
@@ -158,9 +160,10 @@ test('the crew withdraws a mistaken report, and a reply reaches the next one', a
   const issues = crewPage.getByRole('region', { name: '現場問題', exact: true })
   const openIssues = () => issues.getByRole('heading', { name: '現場問題' }).click()
 
-  async function report(description: string, button: string) {
+  async function report(description: string, button: string, extra = '') {
     await crewPage.getByRole('button', { name: button }).click()
     await crewPage.getByLabel('發生什麼事').fill(description)
+    await crewPage.getByLabel('要加多少錢（選填）').fill(extra)
     await crewPage.getByRole('button', { name: '送給設計師' }).click()
     await crewPage.getByRole('group').filter({ has: crewPage.getByRole('heading', { name: '現場問題', exact: true }) }).evaluate((fold: HTMLDetailsElement) => {
       fold.open = true
@@ -205,7 +208,8 @@ test('the crew withdraws a mistaken report, and a reply reaches the next one', a
 
   await test.step('an extra the crew asks for waits under the change orders until the designer opens one', async () => {
     const extra = `要多拉一條管 ${suffix}`
-    await report(`${extra}，加 3500 元`, '回報問題')
+    await report(extra, '回報問題', '3500')
+    await expect(issues.getByRole('listitem').filter({ hasText: extra })).toContainText(/要加 NT\$.3,500/)
     await page.reload()
     const item = page.getByRole('region', { name: '師傅回報的現場問題' }).getByRole('listitem').filter({ hasText: extra })
     await item.getByRole('button', { name: '回覆師傅' }).click()

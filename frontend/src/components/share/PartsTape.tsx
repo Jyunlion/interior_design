@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import '../../styles/installment-tape.css'
 
-export type TapePart = { key: string; look: 'paid' | 'ready' | 'billed' | 'rest'; name: string; size: number; value: ReactNode; strong?: boolean }
+export type TapePart = { key: string; look: 'done' | 'tentative' | 'due' | 'later'; name: string; size: number; value: ReactNode; strong?: boolean }
 
 function PartsTape({ parts }: { parts: TapePart[] }) {
   return (

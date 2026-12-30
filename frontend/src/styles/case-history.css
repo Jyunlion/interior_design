@@ -81,7 +81,7 @@
 
 .history-row__unknown {
   padding: 2px 8px;
-  border: 1px dashed var(--muted);
+  border: 1px solid var(--rule);
   border-radius: 6px;
   color: var(--muted);
   font-size: 0.8125rem;

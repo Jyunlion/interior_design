@@ -29,7 +29,7 @@
 .contract-now__pending {
   position: absolute;
   inset: 0 auto 0 0;
-  background: var(--tape-soft);
+  background: var(--tentative);
 }
 
 .contract-now__parts {
@@ -51,8 +51,8 @@
   height: 10px;
   margin-right: 6px;
   border: 1px solid var(--ink);
-  border-radius: 50%;
-  background: var(--tape);
+  border-radius: 2px;
+  background: var(--tentative);
 }
 
 .quote-card {
@@ -173,7 +173,7 @@
 }
 
 .change-row--yours {
-  border-left-color: var(--tape);
+  border-left-color: var(--due);
 }
 
 .change-row__photo {

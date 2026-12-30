@@ -145,7 +145,7 @@
   gap: 8px;
   margin: 0;
   padding: 0 0 0 10px;
-  border-left: 3px solid var(--tape);
+  border-left: 3px solid var(--rule);
   list-style: none;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -210,7 +210,7 @@
   margin: 0 0 8px;
   padding: 2px 10px;
   border-radius: 999px;
-  background: var(--tape);
+  background: var(--due);
   color: var(--ink);
   font-size: 0.875rem;
   font-weight: 700;

@@ -14,7 +14,7 @@
 
 .week-person--next {
   padding-left: 12px;
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--primary);
 }
 
 .week-person__main {

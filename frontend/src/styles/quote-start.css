@@ -29,7 +29,7 @@
 }
 
 .quote-start__part:first-of-type .group > li:first-child {
-  border-left: 6px solid var(--tape);
+  border-left: 6px solid var(--due);
 }
 
 .quote-start__all {

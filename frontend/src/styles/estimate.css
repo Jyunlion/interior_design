@@ -20,8 +20,8 @@
 }
 
 .estimate-budget--over {
-  border-left-color: var(--tape);
-  background: var(--tape-soft);
+  border-left-color: var(--due);
+  background: var(--due-soft);
 }
 
 .estimate-budget p {
@@ -104,8 +104,8 @@
   align-self: flex-start;
   margin: 0;
   padding: 4px 12px;
-  background: var(--tape-soft);
-  border: 1px solid var(--tape);
+  background: var(--surface);
+  border: 1.5px dashed var(--muted);
   border-radius: var(--radius-control);
   font-size: 1.125rem;
   font-weight: 700;

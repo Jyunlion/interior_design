@@ -4,8 +4,8 @@
   flex-shrink: 0;
   gap: 4px;
   padding: 12px 14px;
-  background: var(--tape-soft);
-  border-left: 6px solid var(--tape);
+  background: var(--primary-soft);
+  border-left: 6px solid var(--primary);
   border-radius: var(--radius-control);
 }
 
@@ -30,7 +30,7 @@
 }
 
 .past-line--converted {
-  background: var(--tape-soft);
+  background: var(--primary-soft);
   color: var(--ink);
 }
 

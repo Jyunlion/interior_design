@@ -18,7 +18,7 @@
   padding-top: max(0px, env(safe-area-inset-top) - var(--banners, 0px));
   background: var(--surface);
   border-bottom: 1px solid var(--rule);
-  box-shadow: inset 0 -3px 0 var(--tape);
+  box-shadow: inset 0 -3px 0 var(--due);
 }
 
 .task-round--good {

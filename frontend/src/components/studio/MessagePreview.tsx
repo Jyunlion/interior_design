@@ -19,7 +19,7 @@ function MessagePreview({ style, audience, kind }: Props) {
         {message.slice(from, to)}
         {own.closing && <mark>{own.closing}</mark>}
       </p>
-      <figcaption>黃底是你的話。日期、金額和連結照案件資料帶入，不會跑掉。</figcaption>
+      <figcaption>綠底是你的話。日期、金額和連結照案件資料帶入，不會跑掉。</figcaption>
     </figure>
   )
 }

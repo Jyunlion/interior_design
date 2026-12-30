@@ -79,8 +79,8 @@ function HandoverView({ token, handover, heldRetention, progressToken, onUpdated
       <section className="card stack" aria-label={`共 ${handover.items.length} 項，已收到 ${received} 項`}>
         <PartsTape
           parts={[
-            { key: 'received', look: 'paid', name: '已收到', size: received, value: <strong>{received} 項</strong> },
-            { key: 'pending', look: 'rest', name: '還沒勾', size: pending, value: <strong>{pending} 項</strong> },
+            { key: 'received', look: 'done', name: '已收到', size: received, value: <strong>{received} 項</strong> },
+            { key: 'pending', look: 'due', name: '還沒勾', size: pending, value: <strong>{pending} 項</strong> },
           ]}
         />
       </section>

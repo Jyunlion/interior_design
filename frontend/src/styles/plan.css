@@ -178,7 +178,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 0 8px 0 16px;
-  background: var(--tape-soft);
+  background: var(--primary-soft);
   font-size: 0.875rem;
   font-weight: 700;
 }
@@ -228,7 +228,7 @@
 }
 
 .plan-mark--new .plan-mark__head {
-  fill: var(--tape);
+  fill: var(--marker);
   stroke: var(--ink);
   stroke-width: 2;
   paint-order: normal;
@@ -314,7 +314,7 @@
   padding: 0 8px;
   border: 2px solid #fff;
   border-radius: 999px;
-  background: var(--tape);
+  background: var(--marker);
   color: var(--ink);
   font-size: 0.8125rem;
   font-weight: 700;
@@ -333,7 +333,7 @@
 }
 
 .plan-pin--selected .plan-mark__head {
-  stroke: var(--tape);
+  stroke: var(--marker);
   stroke-width: 5;
 }
 
@@ -342,7 +342,7 @@
 }
 
 .plan-pin--fresh:not(.plan-pin--selected) .plan-mark__head {
-  stroke: var(--tape);
+  stroke: var(--marker);
   stroke-width: 4;
 }
 

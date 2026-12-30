@@ -4,7 +4,7 @@
 
   position: relative;
   height: 34px;
-  background: #e3e7e4;
+  background: var(--later);
   border-radius: 4px;
   overflow: hidden;
   print-color-adjust: exact;
@@ -14,7 +14,9 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 1px), rgb(28 43 45 / 40%) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
+  border-radius: inherit;
+  box-shadow: var(--edge);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 2px), var(--tick-on-done) calc(2% - 2px) calc(2% - 1px), var(--tick-ink) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
 }
 
 .installment-tape__stage {
@@ -27,7 +29,7 @@
   font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1.2;
-  background: linear-gradient(90deg, var(--tape) var(--paid), transparent var(--paid));
+  background: linear-gradient(90deg, var(--done) var(--paid), transparent var(--paid));
 }
 
 .installment-tape__stage:last-child {
@@ -35,13 +37,25 @@
 }
 
 .installment-tape__stage--ready {
-  background: var(--tape-soft);
+  background: var(--due-soft);
 }
 
 .installment-tape__stage--billed {
   background:
-    linear-gradient(90deg, var(--tape) var(--paid), var(--tape-soft) var(--paid) var(--reported), transparent var(--reported)),
-    repeating-linear-gradient(135deg, #fff 0 4px, var(--tape) 4px 7px);
+    linear-gradient(90deg, var(--done) var(--paid), transparent var(--paid)),
+    linear-gradient(90deg, transparent var(--reported), var(--due) var(--reported)),
+    var(--tentative);
+}
+
+.installment-tape__stage--split > span {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.installment-tape__stage--paid {
+  background: var(--done);
+  color: var(--on-done);
 }
 
 .stage-swatch {
@@ -49,22 +63,28 @@
   width: 12px;
   height: 12px;
   border-radius: 2px;
-  background: #cfd6d1;
+  background: var(--later);
+  box-shadow: var(--edge);
+  print-color-adjust: exact;
 }
 
-.stage-swatch--ready,
-.stage-swatch--reported {
-  background: var(--tape-soft);
-  box-shadow: inset 0 0 0 1.5px var(--tape);
+.stage-swatch--ready {
+  background: var(--due-soft);
 }
 
-.stage-swatch--billed {
-  background: repeating-linear-gradient(135deg, #fff 0 2px, var(--tape) 2px 5px);
-  box-shadow: inset 0 0 0 1px var(--tape);
+.stage-swatch--billed,
+.stage-swatch--due {
+  background: var(--due);
 }
 
-.stage-swatch--paid {
-  background: var(--tape);
+.stage-swatch--reported,
+.stage-swatch--tentative {
+  background: var(--tentative);
+}
+
+.stage-swatch--paid,
+.stage-swatch--done {
+  background: var(--done);
 }
 
 .tape-legend {
@@ -100,7 +120,7 @@
   position: relative;
   display: flex;
   height: 34px;
-  background: #e3e7e4;
+  background: var(--later);
   border-radius: 4px;
   overflow: hidden;
   print-color-adjust: exact;
@@ -110,7 +130,9 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 1px), rgb(28 43 45 / 40%) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
+  border-radius: inherit;
+  box-shadow: var(--edge);
+  background: repeating-linear-gradient(90deg, transparent 0 calc(2% - 2px), var(--tick-on-done) calc(2% - 2px) calc(2% - 1px), var(--tick-ink) calc(2% - 1px) 2%) top / 100% 6px no-repeat;
 }
 
 .statement-tape__part {
@@ -122,16 +144,16 @@
   box-shadow: inset 2px 0 0 var(--ink);
 }
 
-.statement-tape__part--paid {
-  background: var(--tape);
+.statement-tape__part--done {
+  background: var(--done);
 }
 
-.statement-tape__part--billed {
-  background: repeating-linear-gradient(135deg, #fff 0 4px, var(--tape) 4px 7px);
+.statement-tape__part--due {
+  background: var(--due);
 }
 
-.statement-tape__part--ready {
-  background: var(--tape-soft);
+.statement-tape__part--tentative {
+  background: var(--tentative);
 }
 
 .statement-tape__unpaid {

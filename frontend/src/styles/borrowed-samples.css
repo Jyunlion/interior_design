@@ -41,7 +41,7 @@
 
 .sample-shelf--late,
 .sample-shelf--soon {
-  box-shadow: inset 4px 0 var(--tape);
+  box-shadow: inset 4px 0 var(--due);
 }
 
 .sample-shelf__head {

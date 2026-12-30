@@ -155,8 +155,8 @@
   align-self: flex-start;
   min-height: 44px;
   padding: 6px 12px;
-  background: var(--tape-soft);
-  border: 2px dashed var(--tape);
+  background: var(--due-soft);
+  border: 2px dashed var(--due);
   border-radius: var(--radius-control);
   color: var(--ink);
   font: inherit;
@@ -189,8 +189,8 @@
 }
 
 .contract-number__input--blank {
-  background: var(--tape-soft);
-  border-color: var(--tape);
+  background: var(--due-soft);
+  border-color: var(--due);
 }
 
 .contract-check {
@@ -212,8 +212,8 @@
 }
 
 .contract-check--blank {
-  background: var(--tape-soft);
-  border: 2px dashed var(--tape);
+  background: var(--due-soft);
+  border: 2px dashed var(--due);
   font-weight: 700;
 }
 

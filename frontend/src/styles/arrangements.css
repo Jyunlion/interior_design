@@ -45,9 +45,9 @@
 .arrange__by--now {
   justify-self: start;
   padding: 0 8px;
-  background: var(--tape-soft);
+  background: var(--due-soft);
   color: var(--ink);
-  border-left: 4px solid var(--tape);
+  border-left: 4px solid var(--due);
 }
 
 .arrange__item--done .arrange__by {
@@ -67,8 +67,8 @@
   gap: 8px;
   margin: 6px 0 0 36px;
   padding: 8px 10px;
-  background: var(--tape-soft);
-  border-left: 4px solid var(--tape);
+  background: var(--due-soft);
+  border-left: 4px solid var(--due);
 }
 
 .arrange__moved > p {

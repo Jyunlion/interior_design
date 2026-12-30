@@ -37,9 +37,9 @@
 .check-row__mark {
   width: 20px;
   height: 20px;
-  border: 2px solid var(--tape);
+  border: 2px solid var(--due);
   border-radius: 50%;
-  background: var(--tape);
+  background: var(--due);
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 16px;

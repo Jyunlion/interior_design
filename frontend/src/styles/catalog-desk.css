@@ -93,7 +93,7 @@
 
   .catalog-table__kept > .button {
     margin-right: -12px;
-    color: var(--tape);
+    color: var(--primary-soft);
   }
 
   .catalog-table > .items-grid {

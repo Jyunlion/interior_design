@@ -2528,3 +2528,4 @@ ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS shift_offered_at TEXT;
 ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS shift_settled_at TEXT;
 
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS pay_skipped_at TEXT;
+ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS extra_amount BIGINT NOT NULL DEFAULT 0;

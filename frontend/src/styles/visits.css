@@ -103,7 +103,7 @@
   border-bottom-right-radius: 0;
   background:
     repeating-linear-gradient(to bottom, transparent 0 calc(100% / var(--days) - 1px), var(--ink) calc(100% / var(--days) - 1px) calc(100% / var(--days))) right / 7px 100% no-repeat,
-    linear-gradient(to bottom, var(--tape) var(--gone), #e6ebe8 var(--gone));
+    linear-gradient(to bottom, var(--done) var(--gone), var(--later) var(--gone));
   content: '';
 }
 
@@ -148,7 +148,7 @@
   height: 10px;
   border: 2px solid var(--ink);
   border-radius: 50%;
-  background: var(--tape);
+  background: var(--due);
   content: '';
 }
 
@@ -182,7 +182,7 @@
   inset: 0 auto 0 0;
   width: 14px;
   border-top-left-radius: inherit;
-  background: repeating-linear-gradient(-45deg, #e6ebe8 0 2px, transparent 2px 6px);
+  background: var(--later);
   content: '';
 }
 
