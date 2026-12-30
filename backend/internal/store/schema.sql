@@ -2521,3 +2521,5 @@ ALTER TABLE case_appointments ALTER COLUMN sends_tracked SET DEFAULT TRUE;
 ALTER TABLE site_logs ADD COLUMN IF NOT EXISTS only_me BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS agreed_pay_set_at TEXT;
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS arrived_at TEXT;
+ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS extra_declined_at TEXT;
+ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS extra_in_pay BIGINT;

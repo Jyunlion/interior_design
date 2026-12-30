@@ -2,6 +2,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { CrewFixer, CrewIssue, CrewIssuePayOffer } from '../../api/types.ts'
 import { answerOrder, changeOrderOutcome, crewFixMessage, crewIssueBadge, crewIssueMessage, draftUnsent, fixHoldsUp, fixOpen, maxCrewIssueReply, needsFollowUp, waitsForFix } from '../../lib/crewIssues.ts'
+import { extraAskText, extraPending } from '../../lib/crewExtras.ts'
 import { newPayText } from '../../lib/crewIssuePay.ts'
 import { fixerName, nextCrewText } from '../../lib/crewFixes.ts'
 import { monthDay } from '../../lib/dateText.ts'
@@ -13,6 +14,7 @@ import { caseTodosAnchor } from '../../lib/todos.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
+import SeenBy from '../SeenBy.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { useGuardedClose, useKeepTyping } from '../../lib/unsavedEdits.ts'
@@ -151,7 +153,7 @@ function IssuePhotos({ ids, onView }: { ids: number[]; onView: (photoId: number)
   )
 }
 
-type Panel = { to: 'reporter' | 'fixer' | 'pay'; token: string; newPay?: string }
+type Panel = { to: 'reporter' | 'fixer' | 'pay' | 'extra'; token: string; newPay?: string }
 
 type ItemProps = { issue: CrewIssue; caseName: string; past?: boolean; onUpdated: (updated: CrewIssue) => void; onTodosAdded?: () => void; onNext?: () => void; onView?: (photoId: number) => void }
 
@@ -192,7 +194,7 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
       if (amount === null) {
         return share()
       }
-      await visitsApi.setCrewAgreedPay(issue.crewAssignmentId, amount)
+      await visitsApi.setCrewAgreedPay(issue.crewAssignmentId, amount, undefined, [{ issueId: issue.id, included: issue.changeOrderStatus === 'approved' }])
       await share(newPayText(offer.agreedPay, amount))
       onUpdated({ ...issue, payOffer: undefined })
     })
@@ -230,6 +232,15 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
       onUpdated(await action())
       setReplying(false)
       await share()
+    })
+  }
+
+  function reply(text: string) {
+    return run(async () => {
+      const replied = await visitsApi.replyCrewIssue(issue.id, text)
+      onUpdated(replied)
+      setReplying(false)
+      await (extraPending(replied) ? setPanel({ to: 'extra', token: '' }) : share())
     })
   }
 
@@ -352,6 +363,21 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
             </div>
           </div>
         )}
+        {panel?.to === 'extra' && (
+          <div className="stack" role="group" aria-label="師傅要加錢">
+            <p className="row">
+              <strong>{extraAskText(issue)}，要請業主簽變更單嗎？</strong> <SeenBy who="me" />
+            </p>
+            <div className="button-row button-row--split">
+              <button type="button" className="button button--secondary" disabled={busy} onClick={() => void run(() => share())}>
+                先不開
+              </button>
+              <button type="button" className="button button--primary" disabled={busy} onClick={() => void handle(() => visitsApi.convertCrewIssueToChangeOrder(issue.id))}>
+                開變更單
+              </button>
+            </div>
+          </div>
+        )}
         {panel?.to === 'pay' && issue.payOffer && (
           <Suspense>
             <CrewPayOffer offer={issue.payOffer} trade={issue.trade.trim()} busy={busy} onChoose={(amount) => void (issue.payOffer && tellWithPay(issue.payOffer, amount))} />
@@ -373,7 +399,7 @@ function IssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded, onN
             </button>
           </div>
         )}
-        {replying && <ReplyForm issue={issue} busy={busy} onSubmit={(reply) => handle(() => visitsApi.replyCrewIssue(issue.id, reply))} onCancel={() => setReplying(false)} />}
+        {replying && <ReplyForm issue={issue} busy={busy} onSubmit={(text) => void reply(text)} onCancel={() => setReplying(false)} />}
         {acting && (
           <div className="card-foot">
             {mainAction()}

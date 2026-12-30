@@ -9,7 +9,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { crewShiftApi } from '../../api/crewShift.ts'
 import { leftoverVisitsApi } from '../../api/leftoverVisits.ts'
 import { rememberDatesTold } from '../../api/crewWeek.ts'
-import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewDates, CrewContact, CrewDrawingNames, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
+import type { CaseCrewAssignment, Case, CrewReadiness, Crew, CrewAssignment, CrewAssignmentInput, CrewDates, CrewContact, CrewDrawingNames, CrewMessageItem, CrewPhotoItem, CrewSelectionCount, CrewExtraAsk, CrewWorkOrder, PhotoList, WorkCalendar, WorkStandardList } from '../../api/types.ts'
 import {
   conflictNotice,
   contactPatch,
@@ -65,6 +65,8 @@ import ActionBar from '../ActionBar.tsx'
 import ScheduleSketch from '../schedule/ScheduleSketch.tsx'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
+import ExtrasInPay from '../ExtrasInPay.tsx'
+import { extraLines, extrasToSave, extrasUndecided, payWithExtras, type ExtraChoices } from '../../lib/crewExtras.ts'
 import NextTradeNotify from '../NextTradeNotify.tsx'
 import OpenedForm from '../OpenedForm.tsx'
 import { useRowMenu } from '../useRowMenu.tsx'
@@ -546,7 +548,7 @@ type FormProps = {
   siteVisits: CrewAssignment[]
   needs: Needed[]
   editingId?: number
-  initial?: CrewAssignmentInput & { photoItems?: CrewPhotoItem[]; workOrders?: CrewWorkOrder[] }
+  initial?: CrewAssignmentInput & { photoItems?: CrewPhotoItem[]; workOrders?: CrewWorkOrder[]; extraAsks?: CrewExtraAsk[] }
   startWith?: Partial<Pick<CrewAssignmentInput, 'trade' | 'crewName' | 'crewPhone' | 'startsOn' | 'endsOn'>>
   submitLabel: string
   onSubmit: (input: CrewAssignmentInput) => Promise<boolean>
@@ -599,6 +601,10 @@ function AssignmentForm({ startsAtPay, caseId, calendar, crews, contacts, photoL
     agreed.type(text)
   }
   const amount = payAmountOf(pay, byDay ? maxDayRate : maxClaimAmount)
+  const [choices, setChoices] = useState<ExtraChoices>({})
+  const [extrasMissed, setExtrasMissed] = useState(false)
+  const asks = byDay || orderDecidesPay || replaced || !amount || amount === initial?.agreedPay ? [] : (initial?.extraAsks ?? [])
+  const undecided = extrasUndecided(asks, choices)
 
   const checks = [bookings, agreed.lookup]
   const uncheckedAtSubmit = useRef({ bookings: false, pay: false })
@@ -626,18 +632,22 @@ function AssignmentForm({ startsAtPay, caseId, calendar, crews, contacts, photoL
   }
 
   const { form, submit } = useKeepTyping({
-    value: [input, agreed.typed, byDay, sameCrew, photos.typed, standards.typed],
-    saved: [opened, initialAmount ? String(initialAmount) : null, Boolean(initial?.dayRate), false, null, null],
+    value: [input, agreed.typed, byDay, sameCrew, photos.typed, standards.typed, choices],
+    saved: [opened, initialAmount ? String(initialAmount) : null, Boolean(initial?.dayRate), false, null, null, {}],
     what: `${input.trade.trim() || '新'}的排程`,
     save: storeOnceChecked,
   })
 
   const close = useGuardedClose(form, () => onClose?.())
 
-  const toSave = (pay: number | null): CrewAssignmentInput => ({ ...input, crewPhone, sameCrew: rename !== 'none' && !replaced ? true : undefined, agreedPay: byDay ? null : pay, dayRate: byDay ? pay : null, photoList: photos.toSave, standards: standards.toSave })
+  const toSave = (pay: number | null): CrewAssignmentInput => ({ ...input, crewPhone, sameCrew: rename !== 'none' && !replaced ? true : undefined, agreedPay: byDay ? null : pay && payWithExtras(pay, asks, choices), dayRate: byDay ? pay : null, photoList: photos.toSave, standards: standards.toSave, ...(asks.length > 0 && { extras: extrasToSave(asks, choices) }) })
 
   async function store(): Promise<boolean> {
     if (amount === undefined) {
+      return false
+    }
+    if (undecided) {
+      setExtrasMissed(true)
       return false
     }
     setGlance({ text: '', about: input })
@@ -777,6 +787,7 @@ function AssignmentForm({ startsAtPay, caseId, calendar, crews, contacts, photoL
           </MoneyField>
           <LookupNote need={agreed.lookup} loading="正在查上次的工錢…" failed="沒查到這位師傅上次的工錢，可以直接填。" />
           <MoneyReading text={pay} explained />
+          <ExtrasInPay asks={asks} pay={amount ?? null} choices={choices} error={extrasMissed && undecided ? '先選追加的錢有沒有含在工錢裡' : ''} onChoose={setChoices} />
         </>
       )}
       {payLeftBehind !== null && (
@@ -809,7 +820,7 @@ function AssignmentForm({ startsAtPay, caseId, calendar, crews, contacts, photoL
       {offersShift?.(input) && (
         <div className="stack">
           {inTheWay && <p className="text-warning">和後面的{inTheWay}撞在一起</p>}
-          <button type="button" className={`button button--block ${inTheWay ? 'button--primary' : 'button--secondary'}`} disabled={handling || amount === undefined || !input.trade.trim() || !allLoaded(needs)} onClick={(event) => amount !== undefined && onShift?.(toSave(amount), event.currentTarget)}>
+          <button type="button" className={`button button--block ${inTheWay ? 'button--primary' : 'button--secondary'}`} disabled={handling || amount === undefined || !input.trade.trim() || !allLoaded(needs)} onClick={(event) => (undecided ? setExtrasMissed(true) : amount !== undefined && onShift?.(toSave(amount), event.currentTarget))}>
             後面的一起順延
           </button>
         </div>
@@ -847,10 +858,13 @@ function AgreedPay({ assignment, shared }: { assignment: CrewAssignment; shared:
   }
   const ordered = Boolean(assignment.workOrders?.length)
   const line = terms.perDay ? null : designerPayLine(terms.amount, assignment.chargedPay ?? assignment.claimedPay, assignment.directPay)
+  const extras = extraLines(assignment)
+  const stated = extras.filter(({ missing }) => !missing).map(({ text }) => `・${text}`)
   const ack = designerPayAckLine(terms, assignment.payAck)
   return (
     <div className="crew-row__pay-line">
-      {line && <p className={line.over ? 'notice notice--warning' : 'muted'}>{line.text}</p>}
+      {line && <p className={line.over ? 'notice notice--warning' : 'muted'}>{[line.text, ...stated]}</p>}
+      {extras.map(({ id, text, missing }) => missing && <p key={id} className="text-warning">{text}</p>)}
       {!ordered && (ack || !shared.has('payNotAgreed')) && (
         <div className="crew-row__pay-ack">
           {ack ? <span className={ack.agreed ? 'crew-status crew-status--confirmed' : 'crew-status crew-status--overdue'}>{ack.text}</span> : <span className="muted">師傅還沒在連結同意工錢</span>}

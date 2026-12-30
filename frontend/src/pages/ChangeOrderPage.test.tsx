@@ -933,7 +933,7 @@ describe('ChangeOrderPage follow-ups', () => {
     expect(posts).toEqual([])
     fireEvent.click(within(notice).getByRole('button', { name: '改工錢並告訴師傅' }))
     const line = await within(notice).findByRole('link', { name: '傳到 LINE' })
-    expect(posts).toEqual(['/api/schedule/5/agreed-pay {"agreedPay":91000}', '/api/schedule/5/link'])
+    expect(posts).toEqual(['/api/schedule/5/agreed-pay {"agreedPay":91000,"extras":[{"issueId":4,"included":true}]}', '/api/schedule/5/link'])
     expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('工錢加 NT$ 3,000，議定工錢改為 NT$ 91,000，請在連結裡確認。')
   })
 

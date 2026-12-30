@@ -47,7 +47,7 @@ function CrewResultNotice({ caseId, orderId, onSettled }: Props) {
   const tellWithPay = (amount: number | null) =>
     run(async () => {
       if (payOffer && amount !== null) {
-        await visitsApi.setCrewAgreedPay(issue.crewAssignmentId, amount)
+        await visitsApi.setCrewAgreedPay(issue.crewAssignmentId, amount, undefined, [{ issueId: issue.id, included: issue.changeOrderStatus === 'approved' }])
         setNewPay(newPayText(payOffer.agreedPay, amount))
       }
       await openLink()
