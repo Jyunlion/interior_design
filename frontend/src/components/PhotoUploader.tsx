@@ -37,6 +37,7 @@ type Props = {
   gridClass?: string
   camera?: boolean
   firstTile?: ReactNode
+  albumTile?: ReactNode
 }
 
 const noPhotos: number[] = []
@@ -99,6 +100,7 @@ function PhotoUploader({
   gridClass = 'photo-grid',
   camera = false,
   firstTile,
+  albumTile,
 }: Props) {
   const { carry } = useContext(DimensionsContext)
   const send = upload ?? ((file: File) => photosApi.uploadPhoto(caseId ?? 0, file))
@@ -356,7 +358,7 @@ function PhotoUploader({
 
   return (
     <div className="stack">
-      <div className={gridClass}>
+      <div className={gridClass} hidden={Boolean(tile)}>
         {tiles}
         {!tiles && photoIds.map((id, index) => (
           <figure key={id} className="photo-grid__item">
@@ -394,15 +396,15 @@ function PhotoUploader({
       </div>
       <UndoNotice removal={removal} />
       {!disabled && !full && (
-        <div className={camera ? 'photo-sources' : 'stack'}>
+        <div className={!camera ? 'stack' : tile ? 'picture-tiles picture-tiles--pair' : 'photo-sources'}>
           {camera && (
-            <label className="button button--secondary photo-sources__camera">
-              拍照
+            <label className={tile ? 'picture-tile picture-tile--camera' : 'button button--secondary photo-sources__camera'}>
+              {tile || '拍照'}
               <input className="visually-hidden" type="file" accept="image/*" capture="environment" onChange={handleFiles} />
             </label>
           )}
-          <label className={tile ? 'picture-tile picture-tile--camera' : 'button button--secondary'}>
-            {tile || addLabel}
+          <label className={!tile ? 'button button--secondary' : camera ? 'picture-tile' : 'picture-tile picture-tile--camera'}>
+            {!tile ? addLabel : camera ? albumTile : tile}
             <input className="visually-hidden" type="file" accept="image/*" multiple aria-label={inputLabel} onChange={handleFiles} />
           </label>
         </div>

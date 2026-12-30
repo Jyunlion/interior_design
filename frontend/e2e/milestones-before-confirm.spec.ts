@@ -65,7 +65,7 @@ test('designer splits a sent quote into 3 periods, client sees them before signi
     await page.goto(`/cases/${caseId}?tab=changes`)
     await page.getByRole('link', { name: '開變更單' }).click()
     await expect(page.getByRole('heading', { name: '新增變更單' })).toBeVisible()
-    await page.getByLabel('標題').fill('加做玄關收納櫃')
+    await page.getByLabel('為什麼要改').fill('加做玄關收納櫃')
     await page.getByLabel('項目名稱').fill('玄關收納櫃')
     await page.getByLabel('單價（元）').fill('12000')
     await page.getByRole('button', { name: '完成這一項' }).click()
