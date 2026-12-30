@@ -1038,6 +1038,7 @@ describe('ScheduleTab', () => {
     expect(primaries()).toEqual(['存工錢'])
     fireEvent.click(within(pay).getByRole('button', { name: '存工錢' }))
     expect(await screen.findByText('已確認完工，告訴師傅')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '傳給師傅' })).toBeNull()
     expect(decodeURIComponent(screen.getByRole('link', { name: '傳到 LINE' }).getAttribute('href') ?? '')).toContain('工錢 NT$ 65,000，在連結裡就能請款')
     expect(screen.queryByText('還沒講好工錢')).toBeNull()
   })
