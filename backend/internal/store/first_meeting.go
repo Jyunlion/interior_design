@@ -85,6 +85,7 @@ type FirstMeetingCase struct {
 type FirstMeetingIntake struct {
 	Budget     int64           `json:"budget"`
 	BudgetText string          `json:"budgetText"`
+	AreaText   string          `json:"areaText,omitempty"`
 	HouseType  IntakeHouseType `json:"houseType"`
 	FinishBy   string          `json:"finishBy"`
 	NeedIntake
@@ -256,7 +257,7 @@ func (s *Store) readFirstMeetingCase(ctx context.Context, caseID int64, meeting 
 	facts := &meeting.Case
 	err := s.db.QueryRowContext(ctx,
 		`SELECT c.name, c.budget, c.area_ping, c.start_on, c.finish_on, c.site_rules, c.first_meeting_done_at IS NOT NULL,
-		   COALESCE((SELECT jsonb_build_object('budget', i.budget, 'budgetText', i.budget_text, 'houseType', i.house_type, 'spaces', i.spaces, 'finishBy', i.finish_by, 'lifestyle', i.lifestyle)
+		   COALESCE((SELECT jsonb_build_object('budget', i.budget, 'budgetText', i.budget_text, 'areaText', i.area_text, 'houseType', i.house_type, 'spaces', i.spaces, 'finishBy', i.finish_by, 'lifestyle', i.lifestyle)
 		     FROM client_intakes i WHERE i.case_id = c.id AND i.submitted_at IS NOT NULL ORDER BY i.id DESC LIMIT 1), 'null')
 		 FROM cases c WHERE c.id = ?`, caseID).
 		Scan(&facts.Name, &facts.Budget, &facts.AreaPing, &facts.StartOn, &facts.FinishOn, &facts.SiteRules, &meeting.Done, &intake)

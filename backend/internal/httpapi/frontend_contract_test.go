@@ -454,8 +454,13 @@ func TestFrontendIntakeChoicesMatchBackend(t *testing.T) {
 			t.Errorf("keep option %s is labelled %q in the backend only", key, label)
 		}
 	}
+	for _, key := range store.IntakeRoomOptions {
+		if label := store.IntakeRoomLabels[key]; label == "" || !strings.Contains(string(source), "{ key: '"+key+"', label: '"+label+"' }") {
+			t.Errorf("room option %s is labelled %q in the backend only", key, label)
+		}
+	}
 	for name, want := range map[string][]string{
-		"petOptions": store.IntakePetOptions, "cookingOptions": store.IntakeCookingOptions, "storageOptions": store.IntakeStorageOptions,
+		"roomOptions": store.IntakeRoomOptions, "petOptions": store.IntakePetOptions, "cookingOptions": store.IntakeCookingOptions, "storageOptions": store.IntakeStorageOptions,
 		"keepOptions": store.IntakeKeepOptions, "styleOptions": store.IntakeStyleOptions,
 	} {
 		block := regexp.MustCompile(name + `: IntakeOption\[\] = \[([^\]]*)\]`).FindSubmatch(source)

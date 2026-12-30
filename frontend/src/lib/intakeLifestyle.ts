@@ -2,6 +2,22 @@ import type { IntakeLifestyle } from '../api/types.ts'
 
 export type IntakeOption = { key: string; label: string }
 
+export const roomOptions: IntakeOption[] = [
+  { key: 'living', label: '客廳' },
+  { key: 'dining', label: '餐廳' },
+  { key: 'kitchen', label: '廚房' },
+  { key: 'bath', label: '浴室' },
+  { key: 'master', label: '主臥' },
+  { key: 'second', label: '次臥' },
+  { key: 'kids', label: '小孩房' },
+  { key: 'elder', label: '長輩房' },
+  { key: 'study', label: '書房' },
+  { key: 'closet', label: '更衣室' },
+  { key: 'store', label: '儲藏室' },
+  { key: 'balcony', label: '陽台' },
+  { key: 'whole', label: '全室' },
+]
+
 export const petOptions: IntakeOption[] = [
   { key: 'cat', label: '貓' },
   { key: 'dog', label: '狗' },
@@ -60,6 +76,7 @@ export const maxHousehold = 20
 export const maxLifestyleNote = 300
 
 export const emptyLifestyle: IntakeLifestyle = {
+  rooms: [],
   adults: 0,
   children: 0,
   elders: 0,
@@ -90,12 +107,13 @@ export function styleNames(keys: string[]): string {
   return labelsOf(styleOptions, keys)
 }
 
-export function lifestyleFacts(lifestyle: IntakeLifestyle): { habits: IntakeFact[]; keep: IntakeFact; styles: IntakeFact[] } {
+export function lifestyleFacts(lifestyle: IntakeLifestyle): { rooms: IntakeFact; habits: IntakeFact[]; keep: IntakeFact; styles: IntakeFact[] } {
   const people = householdOptions
     .filter(({ key }) => lifestyle[key] > 0)
     .map(({ key, label }) => `${label} ${lifestyle[key]} 位`)
     .join('、')
   return {
+    rooms: fact('想要的空間', labelsOf(roomOptions, lifestyle.rooms ?? [])),
     habits: [
       fact('同住成員', people),
       fact('寵物', labelsOf(petOptions, lifestyle.pets)),
@@ -108,11 +126,11 @@ export function lifestyleFacts(lifestyle: IntakeLifestyle): { habits: IntakeFact
 }
 
 export function lifestyleSummary(lifestyle: IntakeLifestyle): string[] {
-  const { habits, keep, styles } = lifestyleFacts(lifestyle)
-  return [...habits, keep, ...styles].filter(({ text }) => text).map(({ title, text }) => `${title}：${text}`)
+  const { rooms, habits, keep, styles } = lifestyleFacts(lifestyle)
+  return [rooms, ...habits, keep, ...styles].filter(({ text }) => text).map(({ title, text }) => `${title}：${text}`)
 }
 
-function toggled(keys: string[], key: string): string[] {
+export function toggled(keys: string[], key: string): string[] {
   return keys.includes(key) ? keys.filter((picked) => picked !== key) : [...keys, key]
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ClientIntake } from '../api/types.ts'
-import { caseDraftFromIntake, intakeMessage, parseAreaPing, intakeStatus, intakeSummary, intakeTitle } from './clientIntakes.ts'
+import { caseDraftFromIntake, intakeAreaText, intakeMessage, monthWithin, parseAreaPing, readIntakeArea, intakeStatus, intakeSummary, intakeTitle } from './clientIntakes.ts'
 import { formatBudget, intakeBudgetPreview, parseBudget, readIntakeBudget, wanFromBudget } from './intakeBudget.ts'
 import { emptyLifestyle, toggleStyle } from './intakeLifestyle.ts'
 
@@ -132,6 +132,9 @@ describe('clientIntakes', () => {
     ['十幾萬', 100000, '十幾萬'],
     ['兩百萬以內', 2000000, '兩百萬以內'],
     ['1-2百萬', 2000000, '1-2百萬'],
+    ['300 萬以上', 0, '300 萬以上'],
+    ['200萬起', 0, '200萬起'],
+    ['100 萬以內', 1000000, '100 萬以內'],
     ['幾百萬', 0, '幾百萬'],
     ['還沒想好', 0, '還沒想好'],
     [' 120 萬 ', 1200000, ''],
@@ -153,6 +156,24 @@ describe('clientIntakes', () => {
     expect(intakeBudgetPreview('一百多萬')).toBe('約 NT$ 1,000,000')
     expect(intakeBudgetPreview('還沒想好')).toBe('會照您寫的內容傳給設計師')
     expect(wanFromBudget(ranged.budget)).toBe('150')
+  })
+
+  it('keeps an area range as words, never as one number', () => {
+    expect(readIntakeArea('20-30 坪')).toEqual({ areaPing: 0, areaText: '20-30 坪' })
+    expect(readIntakeArea('25~30')).toEqual({ areaPing: 0, areaText: '25~30' })
+    expect(readIntakeArea('50 坪以上')).toEqual({ areaPing: 0, areaText: '50 坪以上' })
+    expect(readIntakeArea('28坪')).toEqual({ areaPing: 28, areaText: '' })
+    expect(readIntakeArea('30-20')).toBeNull()
+    expect(readIntakeArea('三十坪')).toBeNull()
+    expect(intakeAreaText({ areaPing: 0, areaText: '25~30' })).toBe('25~30 坪')
+    const ranged: ClientIntake = { ...intake, areaPing: 0, areaText: '20-30 坪', lifestyle: { ...emptyLifestyle, rooms: ['closet', 'master'] } }
+    expect(caseDraftFromIntake(ranged)).toMatchObject({ areaPing: 0, notes: expect.stringContaining('坪數：20-30 坪\n') })
+    expect(intakeSummary(ranged)).toContain('想要的空間：主臥、更衣室')
+  })
+
+  it('turns months from today into a finish month', () => {
+    expect(monthWithin('2026-12-30', 3)).toBe('2027-03')
+    expect(monthWithin('2026-08-31', 6)).toBe('2027-02')
   })
 
   it('reads areas written with 坪', () => {

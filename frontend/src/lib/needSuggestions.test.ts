@@ -14,6 +14,10 @@ describe('needs suggested from the intake', () => {
     expect(needSuggestions(list())).toEqual([])
   })
 
+  it('turns the tapped rooms into wishes for those rooms', () => {
+    expect(short(needSuggestions(list({ lifestyle: { ...emptyLifestyle, rooms: ['closet', 'kitchen'] } })))).toEqual(['廚房｜要重新規劃｜want', '更衣室｜想要有這一間｜want'])
+  })
+
   it('puts written wishes under the space they name', () => {
     const spaces = '客廳：想要大收納櫃\n和室可以睡客人。書房和主臥要隔音；採光要好\n主臥'
     expect(short(needSuggestions(list({ spaces }, ['和室'])))).toEqual([

@@ -1,5 +1,5 @@
 import type { IntakeLifestyle, Need, NeedInput, NeedList, NeedPriority } from '../api/types.ts'
-import { cookingOptions, householdOptions, keepOptions, petOptions, storageOptions, styleOptions, type IntakeOption } from './intakeLifestyle.ts'
+import { cookingOptions, householdOptions, keepOptions, petOptions, roomOptions, storageOptions, styleOptions, type IntakeOption } from './intakeLifestyle.ts'
 import { wholeHome } from './clientList.ts'
 import { alreadyListed, maxNeedText, usualPriority } from './needs.ts'
 import { ownRoomsFirst } from './roomOffers.ts'
@@ -40,6 +40,12 @@ export function knownSpaces(rooms: string[]): string[] {
   return [...new Set([...ownRoomsFirst(rooms), ...moreSpaces])]
 }
 
+const roomsToAdd = ['elder', 'closet', 'store']
+
+export function roomNeed({ key, label }: IntakeOption, source: NeedSource): NeedInput {
+  return needFrom(source, `spaces:${key}`, label, roomsToAdd.includes(key) ? '想要有這一間' : '要重新規劃', 'want')
+}
+
 export function lifestyleNeeds(lifestyle: IntakeLifestyle, source: NeedSource): NeedInput[] {
   const suggestion = (key: string, space: string, text: string, priority: NeedPriority) => needFrom(source, key, space, text, priority)
   const { cooking, storage, pets, keepItems, keepNote, stylesLiked, stylesDisliked, styleNote } = lifestyle
@@ -64,7 +70,8 @@ export function needSuggestions({ needs, rooms, intake }: Pick<NeedList, 'needs'
     const { space, text } = placed(sentence, spaces)
     return needFrom('intake', `spaces:${sentence}`, space, text, usualPriority(sentence))
   })
-  return notListed([...written, ...lifestyleNeeds(intake.lifestyle, 'intake')], needs)
+  const wantedRooms = roomOptions.filter(({ key }) => intake.lifestyle.rooms?.includes(key)).map((room) => roomNeed(room, 'intake'))
+  return notListed([...written, ...wantedRooms, ...lifestyleNeeds(intake.lifestyle, 'intake')], needs)
 }
 
 export function notListed(candidates: NeedInput[], needs: Pick<Need, 'sourceKey' | 'space' | 'text'>[]): NeedInput[] {
