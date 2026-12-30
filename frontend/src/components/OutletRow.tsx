@@ -41,6 +41,7 @@ function OutletRow({ outlet, others, spaces, confirmed, shared, rows, onSave, on
           undoable={!requested}
           fields={(draft, onChange) => <OutletFields value={draft} onChange={onChange} />}
           incomplete={(draft) => !draft.kind.trim()}
+          missing="請選種類，或寫下種類名稱"
           problemOf={(draft) => (outletListed(others, draft) ? '這個空間已經有同樣用途和高度的一項' : '')}
           onDone={() => rows.close(outlet.id)}
           onSave={onSave}

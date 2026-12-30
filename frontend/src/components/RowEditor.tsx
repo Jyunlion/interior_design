@@ -32,7 +32,7 @@ function RowEditor({ rows, row, children }: Props) {
       {kept?.at === row && (
         <div className="row-editor__saved" role="status">
           <span>{texts[kept.phase](kept.what)}</span>
-          {(kept.phase === 'saved' || kept.phase === 'failed') && (
+          {kept.undo && (kept.phase === 'saved' || kept.phase === 'failed') && (
             <button type="button" className="button button--quiet button--small" aria-label={`復原${kept.what}`} onClick={() => void rows.undo()}>
               復原
             </button>
