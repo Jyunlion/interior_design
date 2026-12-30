@@ -148,3 +148,9 @@
     margin-top: 12px;
   }
 }
+
+.material-form .form-fold__later {
+  text-align: right;
+  text-wrap: balance;
+  white-space: normal;
+}
