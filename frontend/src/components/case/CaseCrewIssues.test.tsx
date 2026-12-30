@@ -125,6 +125,26 @@ describe('CaseCrewIssues', () => {
     return { calls, asked: await screen.findByRole('group', { name: '師傅要加錢' }) }
   }
 
+  it('shows the change order right on the card when the crew asks for more money, next to one main button', async () => {
+    const calls = stubApi([extra], { changeOrderId: 21, changeOrderNumber: 2, changeOrderStatus: 'draft' })
+    renderIssues()
+    const convert = await screen.findByRole('button', { name: '轉成變更單' })
+    expect(convert.parentElement).toHaveTextContent(/阿明要加 NT\$ 6,000/)
+    expect(document.querySelectorAll('.button--primary')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: /^更多/ }))
+    expect(screen.queryByRole('menuitem', { name: '轉成變更單草稿' })).toBeNull()
+    fireEvent.click(convert)
+    expect(await screen.findByText('變更單 #2：草稿還沒傳給業主')).toBeInTheDocument()
+    expect(calls[0].url).toBe('/api/crew-issues/4/change-order')
+  })
+
+  it('leaves the change order in the menu when nobody asks for money', async () => {
+    stubApi([open])
+    renderIssues()
+    await screen.findByRole('button', { name: '回覆師傅' })
+    expect(screen.queryByRole('button', { name: '轉成變更單' })).toBeNull()
+  })
+
   it('asks whether the client signs for the extra right after the reply, and turns it into a change order in one tap', async () => {
     const { calls, asked } = await replyTo(extra, [{ status: 'handled', reply: '可以換' }, { changeOrderId: 21, changeOrderNumber: 2, changeOrderStatus: 'draft' }])
     expect(asked).toHaveTextContent(/阿明要加 NT\$ 6,000，要請業主簽變更單嗎？/)

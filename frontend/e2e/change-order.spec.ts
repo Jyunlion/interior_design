@@ -33,6 +33,12 @@ test('designer sends an add-and-deduct change order, client signs, contract tota
     await expect(page.getByText('淨額NT$ 9,000')).toBeVisible()
 
     await page.getByRole('button', { name: '送給業主簽認' }).click()
+    const untraded = page.getByRole('alert').filter({ hasText: '工種' })
+    await expect(untraded).toContainText('2 項還沒選工種')
+    await expect(untraded).toBeInViewport()
+    await untraded.getByRole('group', { name: '更換老舊給水管的工種' }).getByRole('button', { name: '水電', exact: true }).click()
+    await untraded.getByRole('group', { name: '取消主臥線板的工種' }).getByRole('button', { name: '木作', exact: true }).click()
+    await page.getByRole('button', { name: '送出', exact: true }).click()
     const shareCard = page.getByRole('region', { name: '業主連結' })
     await skipStudioGateIfShown(page, shareCard)
     const href = await shareCard.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')

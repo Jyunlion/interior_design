@@ -21,6 +21,7 @@ import ProposalDelete from '../components/ProposalDelete.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import ChangePhotos from '../components/changes/ChangePhotos.tsx'
 import ChangeReason from '../components/changes/ChangeReason.tsx'
+import UntradedNotice from '../components/changes/UntradedNotice.tsx'
 import ItemFacts from '../components/ItemFacts.tsx'
 import SeenBy from '../components/SeenBy.tsx'
 import SentShareCard from '../components/SentShareCard.tsx'
@@ -42,6 +43,7 @@ import { readChangeOrderDraft } from '../lib/drafts.ts'
 import { formatDateTime, formatShortDateTime, todayInTaipei, unbrokenMoney } from '../lib/format.ts'
 import { selectionPath, selectionsFromChangeOrder } from '../lib/selections.ts'
 import { blankItem, crewCostItem, draftAmount, isUntouchedBlank, lumpSumUnit, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
+import { untradedItems } from '../lib/changeTrades.ts'
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
 import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
@@ -124,6 +126,7 @@ function ChangeOrderPage() {
   const createdHere = useRef<number | null>(null)
   const saving = useSingleRun()
   const [sending, setSending] = useState(false)
+  const [askingTrades, setAskingTrades] = useState(false)
   const editor = useRef<LineItemsEditorHandle>(null)
   const titleInput = useRef<HTMLInputElement>(null)
   const amountNotice = useRef<HTMLDivElement>(null)
@@ -365,9 +368,24 @@ function ChangeOrderPage() {
       revealField(amountNotice.current)
       return
     }
-    if (buildInput()) {
-      studioGate.guard(guardUnits)
+    if (!buildInput()) {
+      return
     }
+    if (untradedItems(drafts).length > 0) {
+      unitGuard.close()
+      setAskingTrades(true)
+      return
+    }
+    goOnSending()
+  }
+
+  function goOnSending() {
+    setAskingTrades(false)
+    studioGate.guard(guardUnits)
+  }
+
+  function pickTrade(key: string, trade: string) {
+    setDrafts(drafts.map((item) => (item.key === key ? { ...item, trade } : item)))
   }
 
   function dropAmount() {
@@ -594,6 +612,7 @@ function ChangeOrderPage() {
         </p>
       )}
       </div>
+      {editable && askingTrades && <UntradedNotice caseId={caseId} title={title} drafts={drafts} onPick={pickTrade} onSend={goOnSending} />}
       {editable && <StudioGateNotice gate={studioGate} />}
       {editable && unitGuard.failed && (
         <LoadRetryNotice text="項目庫沒載入，不確定單位和單價有沒有漏改，所以還沒送出。" onRetry={guardUnits} skipLabel="不檢查，照樣傳" onSkip={sendDespiteUnits} />

@@ -84,6 +84,8 @@ test('a hidden leak reported on site becomes a change order the client signs bef
     await page.getByLabel('單價（元）').fill('6000')
     await page.getByLabel('工期增加（天）').fill('2')
     await page.getByRole('button', { name: '送給業主簽認' }).click()
+    await page.getByRole('group', { name: '更換牆內水管的工種' }).getByRole('button', { name: '水電', exact: true }).click()
+    await page.getByRole('button', { name: '送出', exact: true }).click()
     const shareCard = page.getByRole('region', { name: '業主連結' })
     await skipStudioGateIfShown(page, shareCard)
     const href = await shareCard.getByRole('link', { name: '預覽業主畫面' }).getAttribute('href')
