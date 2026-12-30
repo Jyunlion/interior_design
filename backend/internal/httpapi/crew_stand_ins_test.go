@@ -136,7 +136,9 @@ func TestAskedCrewSeesOnlyTheDaysAlreadyBooked(t *testing.T) {
 	if strings.Contains(raw, "林宅") || strings.Contains(raw, "18000") {
 		t.Fatalf("the other case leaks into the question: %s", raw)
 	}
-	booked := func(ask store.VisitAsk) []string { return f.tc.anonymous().shareView(ask.ShareToken).CrewAsk.BookedDays }
+	booked := func(ask store.VisitAsk) []string {
+		return f.tc.anonymous().shareView(ask.ShareToken).CrewAsk.BookedDays
+	}
 	if got, want := booked(asks[0]), []string{"2026-12-10", "2026-12-11", "2026-12-12", "2026-12-14"}; !slices.Equal(got, want) {
 		t.Fatalf("booked days = %v, want %v", got, want)
 	}
