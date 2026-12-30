@@ -3238,58 +3238,6 @@ html {
   color: var(--muted);
 }
 
-.statement-totals {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0;
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-group);
-}
-
-.statement-totals dt {
-  font-size: 0.9375rem;
-}
-
-.statement-totals dd {
-  margin: 0;
-  font-weight: 700;
-}
-
-.statement-totals__unpaid dd {
-  font-size: 1.75rem;
-  font-weight: 800;
-}
-
-.statement-totals__pending {
-  flex: 1 0 100%;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--rule);
-}
-
-.statement-totals__pending dt {
-  font-weight: 700;
-}
-
-.statement-totals__pending dd {
-  font-size: 1.75rem;
-  font-weight: 800;
-}
-
-.statement-totals--waiting .statement-totals__unpaid dd {
-  font-size: 1.25rem;
-}
-
-.statement-totals__note {
-  display: block;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
 .peer-facts {
   display: grid;
   grid-template-columns: auto 1fr;
