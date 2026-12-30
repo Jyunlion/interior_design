@@ -53,6 +53,7 @@ func (a *api) registerCrewIssues(mux *http.ServeMux) {
 		"POST /api/crew-issues/{id}/fix/done":     a.actOnCrewIssue((*store.Store).SettleCrewFix),
 		"POST /api/crew-issues/{id}/fix/cancel":   a.actOnCrewIssue((*store.Store).CancelCrewFix),
 
+		"POST /api/crew-issues/{id}/decline-extra":  a.actOnCrewIssue((*store.Store).DeclineCrewIssueExtra),
 		"POST /api/crew-issues/{id}/dismiss-result": a.actOnCrewIssue((*store.Store).DismissCrewIssueResult),
 	}
 	for pattern, handler := range routes {

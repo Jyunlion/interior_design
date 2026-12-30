@@ -101,6 +101,48 @@ describe('CaseCrewIssues', () => {
     expect(onChanged).toHaveBeenCalled()
   })
 
+  const extra: CrewIssue = { ...open, description: '排水管爛掉，追加 6000', asksExtra: true, extraTotal: 6000 }
+
+  async function replyTo(issue: CrewIssue, updates: Partial<CrewIssue>[]) {
+    const calls: string[] = []
+    let current = issue
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/cases/7/crew-issues')) {
+        return json([issue])
+      }
+      calls.push(url)
+      if (url.endsWith('/link')) {
+        return json({ token: 'crewtoken' })
+      }
+      current = { ...current, ...updates.shift() }
+      return json(current)
+    }))
+    renderIssues()
+    fireEvent.click(await screen.findByRole('button', { name: '回覆師傅' }))
+    fireEvent.change(screen.getByLabelText('回覆師傅'), { target: { value: '可以換' } })
+    fireEvent.click(screen.getByRole('button', { name: '存回覆' }))
+    return { calls, asked: await screen.findByRole('group', { name: '師傅要加錢' }) }
+  }
+
+  it('asks whether the client signs for the extra right after the reply, and turns it into a change order in one tap', async () => {
+    const { calls, asked } = await replyTo(extra, [{ status: 'handled', reply: '可以換' }, { changeOrderId: 21, changeOrderNumber: 2, changeOrderStatus: 'draft' }])
+    expect(asked).toHaveTextContent(/阿明要加 NT\$ 6,000，要請業主簽變更單嗎？/)
+    expect(screen.queryByText('傳 LINE 告訴師傅')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '開變更單' }))
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).toContain('可以換\n要加的錢我先問業主')
+    expect(calls).toEqual(['/api/crew-issues/4/reply', '/api/crew-issues/4/change-order', '/api/schedule/9/link'])
+  })
+
+  it('goes on to LINE without a change order when the designer says not now', async () => {
+    const { calls } = await replyTo(extra, [{ status: 'handled', reply: '可以換' }])
+    fireEvent.click(screen.getByRole('button', { name: '先不開' }))
+    const line = await screen.findByRole('link', { name: '傳到 LINE' })
+    expect(decodeURIComponent(line.getAttribute('href') ?? '')).not.toContain('問業主')
+    expect(calls).toEqual(['/api/crew-issues/4/reply', '/api/schedule/9/link'])
+  })
+
   const taken: CrewIssue = {
     ...open, trade: '木作', crewName: '老林', reporter: '老林', description: '出線盒歪了', takenOverFrom: '水電',
     fixers: [
@@ -224,7 +266,7 @@ describe('CaseCrewIssues', () => {
     expect(calls).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: '改工錢並告訴師傅' }))
     const line = await screen.findByRole('link', { name: '傳到 LINE' })
-    expect(calls[0]).toEqual({ url: '/api/schedule/9/agreed-pay', body: { agreedPay: 91000 } })
+    expect(calls[0]).toEqual({ url: '/api/schedule/9/agreed-pay', body: { agreedPay: 91000, extras: [{ issueId: 4, included: true }] } })
     const message = decodeURIComponent(line.getAttribute('href') ?? '')
     expect(message).toContain('業主同意變更了')
     expect(message).toContain('工錢加 NT$ 3,000，議定工錢改為 NT$ 91,000')

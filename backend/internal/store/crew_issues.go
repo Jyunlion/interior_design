@@ -74,11 +74,16 @@ type CrewIssue struct {
 	Fix               *CrewIssueFix      `json:"fix,omitempty"`
 	Fixers            []CrewFixer        `json:"fixers,omitempty"`
 
+	AsksExtra     bool  `json:"asksExtra,omitempty"`
+	ExtraTotal    int64 `json:"extraTotal,omitempty"`
+	ExtraDeclined bool  `json:"extraDeclined,omitempty"`
+
 	changeOrderDecidedAt *time.Time
+	pay                  crewIssuePayScan
 }
 
 var crewIssueColumns = `i.id, i.case_id, i.crew_assignment_id, a.trade, a.crew_name, i.description, i.waiting, i.reporter, i.status, i.reply,
-	i.todo_id, t.done_at IS NOT NULL, i.change_order_id, COALESCE(o.number, 0), COALESCE(o.status, ''), o.parked_at IS NOT NULL, COALESCE(` + crewResultUntold + `, false), o.decided_at, i.created_at, i.handled_at, i.line_sent_at, COALESCE(k.after_trade, ''), ` + crewIssuePayOffer + `, ` + crewIssueFixColumns
+	i.todo_id, t.done_at IS NOT NULL, i.change_order_id, COALESCE(o.number, 0), COALESCE(o.status, ''), o.parked_at IS NOT NULL, COALESCE(` + crewResultUntold + `, false), o.decided_at, i.created_at, i.handled_at, i.line_sent_at, COALESCE(k.after_trade, ''), ` + crewIssuePayColumns + `, i.extra_declined_at IS NOT NULL, ` + crewIssueFixColumns
 
 const crewIssueFrom = ` FROM crew_issues i JOIN crew_assignments a ON a.id = i.crew_assignment_id
 	LEFT JOIN case_todos t ON t.id = i.todo_id LEFT JOIN change_orders o ON o.id = i.change_order_id LEFT JOIN crew_take_overs k ON k.crew_issue_id = i.id`
@@ -105,13 +110,15 @@ func scanCrewIssue(row rowScanner) (CrewIssue, error) {
 	var issue CrewIssue
 	var todoID, changeOrderID sql.NullInt64
 	var createdAt, fix, visits string
-	var offeredPay sql.NullInt64
-	var addedPay int64
 	var decidedAt, handledAt, lineSentAt sql.NullString
-	if err := row.Scan(&issue.ID, &issue.CaseID, &issue.CrewAssignmentID, &issue.Trade, &issue.CrewName, &issue.Description, &issue.Waiting, &issue.Reporter,
-		&issue.Status, &issue.Reply, &todoID, &issue.TodoDone, &changeOrderID, &issue.ChangeOrderNumber, &issue.ChangeOrderStatus, &issue.ChangeOrderParked, &issue.ResultUntold, &decidedAt, &createdAt, &handledAt, &lineSentAt, &issue.TakenOverFrom, &offeredPay, &addedPay, &fix, &visits); err != nil {
+	targets := []any{&issue.ID, &issue.CaseID, &issue.CrewAssignmentID, &issue.Trade, &issue.CrewName, &issue.Description, &issue.Waiting, &issue.Reporter,
+		&issue.Status, &issue.Reply, &todoID, &issue.TodoDone, &changeOrderID, &issue.ChangeOrderNumber, &issue.ChangeOrderStatus, &issue.ChangeOrderParked, &issue.ResultUntold, &decidedAt, &createdAt, &handledAt, &lineSentAt, &issue.TakenOverFrom}
+	targets = append(targets, issue.pay.targets()...)
+	if err := row.Scan(append(targets, &issue.ExtraDeclined, &fix, &visits)...); err != nil {
 		return CrewIssue{}, err
 	}
+	ask, asks := domain.ExtraPayAskIn(issue.Description)
+	issue.AsksExtra, issue.ExtraTotal = asks, ask.Total
 	if todoID.Valid {
 		issue.TodoID = &todoID.Int64
 	}
@@ -119,7 +126,7 @@ func scanCrewIssue(row rowScanner) (CrewIssue, error) {
 		issue.ChangeOrderID = &changeOrderID.Int64
 	}
 	if issue.ResultUntold {
-		issue.PayOffer = crewIssuePayOfferOf(offeredPay, addedPay)
+		issue.PayOffer = issue.pay.offer(issue.ChangeOrderStatus)
 	}
 	issue.CreatedAt = mustParseTime(createdAt)
 	issue.changeOrderDecidedAt = parseTime(decidedAt)

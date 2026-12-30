@@ -1125,6 +1125,51 @@ describe('ScheduleTab', () => {
     expect(screen.queryByText('還沒講好工錢')).toBeNull()
   })
 
+  function showExtraVisit(agreedPay: number | null, state: 'pending' | 'approved') {
+    const visit = { id: 5, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', trade: '水電', crewName: '阿明', crewPhone: '', startsOn: '2026-11-20', endsOn: '2026-11-22', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, agreedPay, claimedPay: 0, extraAsks: [{ issueId: 4, description: '排水管爛掉，追加 6000', amount: 6000, state, included: false }] }
+    const puts: { url: string; body: Record<string, unknown> }[] = []
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (init?.method === 'PUT') {
+        puts.push({ url, body: JSON.parse(String(init.body)) })
+        return Promise.resolve(jsonResponse(visit))
+      }
+      return Promise.resolve(jsonResponse(url.includes('/crew-last-pay') ? { last: null } : url.endsWith('/7/schedule') ? [visit] : []))
+    }))
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/cases/7', search: '?tab=schedule', hash: '#schedule-5', state: agreedPay ? { edit: 'pay' } : null }]}>
+        <ScheduleTab caseData={caseData} />
+      </MemoryRouter>,
+    )
+    return puts
+  }
+
+  it('asks whether the first agreed pay already has the extra in it before saving', async () => {
+    const puts = showExtraVisit(null, 'pending')
+    fireEvent.click(await screen.findByRole('button', { name: '阿明：還沒講好工錢 填上' }))
+    const form = within(screen.getByRole('form', { name: '阿明的議定工錢' }))
+    fireEvent.change(form.getByRole('textbox'), { target: { value: '71000' } })
+    fireEvent.click(form.getByRole('button', { name: '存工錢' }))
+    expect(form.getByText('先選追加的錢有沒有含在工錢裡')).toBeInTheDocument()
+    expect(puts).toHaveLength(0)
+    expect(form.getByRole('button', { name: '還沒含，等業主同意再加' })).toBeInTheDocument()
+    fireEvent.click(form.getByRole('button', { name: '上面的工錢已含' }))
+    fireEvent.click(form.getByRole('button', { name: '存工錢' }))
+    await vi.waitFor(() => expect(puts).toEqual([{ url: '/api/schedule/5/agreed-pay', body: { agreedPay: 71000, extras: [{ issueId: 4, included: true }] } }]))
+  })
+
+  it('adds the approved extra once when the changed pay leaves it out', async () => {
+    const puts = showExtraVisit(65000, 'approved')
+    const pay = await screen.findByLabelText(/^議定工錢/)
+    expect(screen.queryByRole('group', { name: /^追加/ })).toBeNull()
+    fireEvent.change(pay, { target: { value: '66000' } })
+    fireEvent.click(screen.getByRole('button', { name: '還沒含，現在加上' }))
+    expect(screen.getByText(/^工錢共 NT\$ 72,000$/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(puts[0]?.body).toMatchObject({ agreedPay: 72000, extras: [{ issueId: 4, included: true }] }))
+    expect(await screen.findByText(/^還沒含業主同意的追加 NT\$ 6,000$/)).toHaveClass('text-warning')
+  })
+
   it('shows what goes along with the first message and lets the designer leave a line out', async () => {
     const day = addDays(todayInTaipei(), 5)
     const visit = { id: 9, trade: '泥作', crewName: '阿土', startsOn: day, endsOn: day, caseId: 7, caseName: '陳宅', caseAddress: '', siteRules: '', crewPhone: '', note: '', confirmedAt: null, confirmedBy: '', doneAt: null, doneBy: '', doneNote: '', unfinished: [], photoIds: [], reschedule: null, nextTrade: null, claimedPay: 0, agreedPay: null, standards: ['磁磚留縫 2 mm', '先排磚給我看'], photoItems: [{ id: 1, name: '試水水位', photoIds: [], waived: false }] }

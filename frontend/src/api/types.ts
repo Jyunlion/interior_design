@@ -1456,7 +1456,12 @@ export type CrewAssignmentInput = {
   photoList?: string[]
   standards?: string[]
   sameCrew?: boolean
+  extras?: CrewExtraInPay[]
 }
+
+export type CrewExtraInPay = { issueId: number; included: boolean }
+
+export type CrewExtraAsk = CrewExtraInPay & { description: string; amount: number; state: 'pending' | 'approved' }
 
 export type WorkStandardListInput = {
   trade: string
@@ -1580,6 +1585,7 @@ export type CrewContactDetail = {
 }
 
 export type CrewAssignment = CrewAssignmentInput & {
+  extraAsks?: CrewExtraAsk[]
   takeOver?: CrewTakeOver
   leaves?: VisitLeave[]
   phoneAgreements?: PhoneAgreement[]
@@ -2686,7 +2692,7 @@ export type ShareCrewIssue = {
 
 export type CrewIssueStatus = 'open' | 'handled' | 'dismissed' | 'withdrawn'
 
-export type CrewIssuePayOffer = { agreedPay: number; added: number }
+export type CrewIssuePayOffer = { agreedPay: number; added: number; included?: number }
 
 export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay' | 'fixTrade'> & {
   caseId: number
@@ -2702,6 +2708,9 @@ export type CrewIssue = Omit<ShareCrewIssue, 'progress' | 'extraPay' | 'fixTrade
   changeOrderParked?: boolean
   resultUntold?: boolean
   payOffer?: CrewIssuePayOffer
+  asksExtra?: boolean
+  extraTotal?: number
+  extraDeclined?: boolean
   takenOverFrom?: string
   fix?: CrewIssueFix
   fixers?: CrewFixer[]
@@ -3065,7 +3074,7 @@ export type ChangeOrderBillingPeriod = { number: number; name: string }
 
 export type ChangeOrderBilling = { merged: boolean; newPeriod?: boolean; periods: ChangeOrderBillingPeriod[]; overpaid?: number }
 
-export type CrewAgreedPayInput = { agreedPay: number | null; dayRate?: number | null }
+export type CrewAgreedPayInput = { agreedPay: number | null; dayRate?: number | null; extras?: CrewExtraInPay[] }
 
 export type ClientTodoDoneInput = { name: string; reply: string; photoIds: number[] }
 
