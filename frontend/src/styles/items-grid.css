@@ -166,7 +166,9 @@
   background: var(--paper);
 }
 
-.items-grid .items-grid__trade > * {
+.items-grid .items-grid__trade > *,
+.items-grid__trade-name,
+.items-grid__trade-name ~ * {
   vertical-align: middle;
 }
 

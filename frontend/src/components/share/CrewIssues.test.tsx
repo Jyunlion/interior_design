@@ -73,6 +73,28 @@ describe('CrewIssues', () => {
     expect(calls).toEqual([{ url: '/api/share/abc/crew-issues', body: { name: '阿明', description: '水管位置跟圖不同', waiting: true, photoIds: [] } }])
   })
 
+  it('sends the extra money the crew asks for, and keeps the form when it cannot be read', async () => {
+    const calls = stubFetch()
+    const onUpdated = renderIssues([])
+    fireEvent.click(screen.getByRole('button', { name: '漏水' }))
+    const extra = screen.getByLabelText('要加多少錢（選填）')
+    expect(extra).toHaveAttribute('inputmode', 'numeric')
+    fireEvent.change(extra, { target: { value: '三千' } })
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
+    expect(extra).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText(/要加的錢請填 1 元到/)).toBeInTheDocument()
+    expect(calls).toEqual([])
+    fireEvent.change(extra, { target: { value: '3,000' } })
+    fireEvent.click(screen.getByRole('button', { name: '送給設計師' }))
+    await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled())
+    expect(calls).toEqual([{ url: '/api/share/abc/crew-issues', body: { name: '阿明', description: '漏水', waiting: false, photoIds: [], extraAmount: 3000 } }])
+  })
+
+  it('shows the crew the extra money they asked for', () => {
+    renderIssues([{ ...waiting, extraAmount: 3000 }, { ...waiting, id: 2 }])
+    expect(screen.getAllByText(/^要加 NT\$/).map((line) => line.textContent?.replace(/\s/g, ' '))).toEqual(['要加 NT$ 3,000'])
+  })
+
   it('asks for what happened before sending', () => {
     const calls = stubFetch()
     renderIssues([])

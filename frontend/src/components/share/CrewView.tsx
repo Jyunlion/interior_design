@@ -56,6 +56,7 @@ import { claimableOnceDone } from '../../lib/claimStages.ts'
 import CrewClaims, { claimsTitleId, ClaimNow, ClaimOffer, ClaimWait, ReturnedClaimsNotice } from './CrewClaims.tsx'
 import { useCrewPhotoItems } from './useCrewPhotoItems.ts'
 import PunchFixList from './PunchFixList.tsx'
+import TradeIcon from '../TradeIcon.tsx'
 import CrewIcon from './CrewIcon.tsx'
 import ShareFold from './ShareFold.tsx'
 import SiteMapLink from './SiteMapLink.tsx'
@@ -102,6 +103,7 @@ function CrewSummary({ crew, address, settled, navigates, ref }: { crew: ShareCr
   return (
     <section ref={ref} tabIndex={ref && -1} className={`crew-hero${settled ? ' crew-hero--settled' : ''}`} aria-label="進場資訊">
       <p className="crew-hero__trade">
+        <TradeIcon trade={crew.trade} />
         {crew.trade}
         {crew.crewName && `・${crew.crewName}`}
         <span className={`badge badge--${stage.badge}`}>{stage.text}</span>
@@ -236,6 +238,7 @@ function CalledOffCrew({ token, crew, onUpdated }: CrewViewProps) {
     <section className="stack crew-share">
       <section className="crew-hero" aria-label="進場資訊">
         <p className="crew-hero__trade">
+          <TradeIcon trade={crew.trade} />
           {crew.trade}
           {crew.crewName && `・${crew.crewName}`}
           <span className="badge badge--warning">不用進場了</span>
@@ -405,7 +408,10 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
   const finish = done || focus === 'confirm' || focus === 'arrive' ? null : finishTone(main, started, crew.endsOn <= today)
   const startClaim = () => {
     forget()
-    flushSync(() => setClaiming(true))
+    flushSync(() => {
+      setClaimOffered(false)
+      setClaiming(true)
+    })
     openFold(claimsTitleId)
   }
   const show = (block: CrewBlock) => <Fragment key={block}>{blocks[block]}</Fragment>
@@ -413,7 +419,7 @@ function CrewViewBody({ token, crew, address, defectsFirst = false, onUpdated: s
     <section className="stack crew-share" ref={defectsFirst ? undefined : result} tabIndex={-1}>
       {first.map(show)}
       <CrewSummary ref={defectsFirst ? result : undefined} crew={crew} address={address} settled={done || started} navigates={!beenThere && !(going && tomorrow)} />
-      {reporting === null && <CrewBar told={told} confirmPlace={setConfirmPlace} onArrive={focus === 'arrive' ? async () => onUpdated(await crewShareApi.arrive(token), '✓ 已告訴設計師你到了') : undefined} finish={finish} onFinish={() => startReport('finish')} onIssue={() => startReport('issue')} onClaim={focus !== 'confirm' && afterDone !== 'claimNow' && offersClaim(crew) ? startClaim : undefined} />}
+      {reporting === null && <CrewBar told={told} confirmPlace={setConfirmPlace} onArrive={focus === 'arrive' ? async () => onUpdated(await crewShareApi.arrive(token), '✓ 已告訴設計師你到了') : undefined} finish={finish} onFinish={() => startReport('finish')} onIssue={() => startReport('issue')} onClaim={focus !== 'confirm' && !(afterDone === 'claimNow' && main === 'claim') && offersClaim(crew) ? startClaim : undefined} />}
       {crewLayout(focus, { started, tomorrow, payPending: crewPayAckPending(crew) || answeredPay, going, nameKnown, claim: afterDone, contentChanged: crew.contentUpdate !== undefined, changedAfterDone: crew.contentUpdate?.afterDone, late: pastLastDay(crew, today), leaves: crew.leave !== undefined && !asksEveryDay(crew), takesOver: crew.takeOver !== undefined && crew.startsOn === today }).filter((block) => !first.includes(block)).map(show)}
     </section>
   )

@@ -1,9 +1,12 @@
+import { api } from '../../api/client.ts'
 import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { CaseCrewAssignment, CrewAssignment, CrewBookVisit, WorkCalendar } from '../../api/types.ts'
 import { dayAfterKey, monthsTitle, turnWeeks, weeksFrom, weeksShowing, weekStart } from '../../lib/calendarWeeks.ts'
-import { formatDay, monthDay } from '../../lib/dateText.ts'
+import { addDays, formatDay, monthDay } from '../../lib/dateText.ts'
 import { scheduledCrewsOnDay } from '../../lib/crewsOnDay.ts'
 import { offReason, weekdayLabels } from '../../lib/workCalendar.ts'
+import { useLoaded } from '../../lib/useLoaded.ts'
+import LookupNote from '../LookupNote.tsx'
 import TradeIcon from '../TradeIcon.tsx'
 
 export type DayAsked = 'start' | 'end'
@@ -16,15 +19,18 @@ type Props = {
   calendar?: WorkCalendar
   siteVisits: (CrewAssignment | CaseCrewAssignment)[]
   crewName: string
+  caseId: number
   elsewhere: CrewBookVisit[]
+  unlisted: boolean
   onPick: (day: string) => void
 }
 
 const iconsPerDay = 2
+const daysShown = 28
 
 type DayNotes = { trades: string[]; elsewhere: string; off: string }
 
-function VisitCalendar({ startsOn, endsOn, asked, today, calendar, siteVisits, crewName, elsewhere, onPick }: Props) {
+function VisitCalendar({ startsOn, endsOn, asked, today, calendar, siteVisits, crewName, caseId, elsewhere, unlisted, onPick }: Props) {
   const lastDay = endsOn >= startsOn ? endsOn : startsOn
   const [first, setFirst] = useState(weekStart(startsOn || today))
   const [shownStart, setShownStart] = useState(startsOn)
@@ -45,9 +51,12 @@ function VisitCalendar({ startsOn, endsOn, asked, today, calendar, siteVisits, c
     }
   }, [focusDay])
 
+  const bookings = useLoaded(unlisted ? `crew-days:${first}` : null, () => api.listSchedule(first, addDays(first, daysShown - 1)))
+  const booked = (bookings.value ?? []).filter((visit) => visit.caseId !== caseId && !visit.doneAt && visit.crewName.trim() === crewName.trim())
+
   const notesOf = (day: string): DayNotes => ({
     trades: [...new Set(scheduledCrewsOnDay<CrewAssignment>(siteVisits, day).map(({ trade }) => trade))],
-    elsewhere: elsewhere.find((visit) => visit.startsOn <= day && day <= visit.endsOn)?.caseName ?? '',
+    elsewhere: elsewhere.find((visit) => visit.startsOn <= day && day <= visit.endsOn)?.caseName ?? scheduledCrewsOnDay(booked, day)[0]?.caseName ?? '',
     off: offReason(calendar, day),
   })
 
@@ -149,6 +158,7 @@ function VisitCalendar({ startsOn, endsOn, asked, today, calendar, siteVisits, c
           </li>
         )}
       </ul>
+      {unlisted && <LookupNote need={bookings} failed={`沒查到${crewName}在別案的日子`} />}
     </div>
   )
 }

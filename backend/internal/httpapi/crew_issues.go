@@ -38,6 +38,8 @@ type shareCrewIssue struct {
 
 	ExtraPay store.CrewIssuePay `json:"extraPay,omitempty"`
 	FixTrade string             `json:"fixTrade,omitempty"`
+
+	ExtraAmount int64 `json:"extraAmount,omitempty"`
 }
 
 func (a *api) registerCrewIssues(mux *http.ServeMux) {
@@ -103,7 +105,7 @@ func (a *api) shareCrewIssues(ctx context.Context, assignment store.CrewAssignme
 			fixTrade = issue.Fix.Trade
 		}
 		shared = append(shared, shareCrewIssue{ID: issue.ID, Description: issue.Description, Waiting: issue.Waiting, Reporter: issue.Reporter,
-			Progress: progress, FixTrade: fixTrade, Reply: issue.Reply, CreatedAt: issue.CreatedAt, PhotoIDs: issue.PhotoIDs, ExtraPay: issue.ExtraPay(assignment)})
+			Progress: progress, FixTrade: fixTrade, Reply: issue.Reply, CreatedAt: issue.CreatedAt, PhotoIDs: issue.PhotoIDs, ExtraPay: issue.ExtraPay(assignment), ExtraAmount: issue.ExtraAmount})
 	}
 	return shared, nil
 }

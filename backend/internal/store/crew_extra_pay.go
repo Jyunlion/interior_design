@@ -29,7 +29,7 @@ type CrewExtraInPay struct {
 	Included bool  `json:"included"`
 }
 
-const visitExtraAsks = `COALESCE((SELECT CAST(json_agg(json_build_object('issueId', i.id, 'description', i.description, 'orderStatus', COALESCE(o.status, ''),
+const visitExtraAsks = `COALESCE((SELECT CAST(json_agg(json_build_object('issueId', i.id, 'description', i.description, 'amount', i.extra_amount, 'orderStatus', COALESCE(o.status, ''),
 		'cost', ` + crewIssueOrderCost + `, 'inPay', i.extra_in_pay, 'decidedAt', o.decided_at) ORDER BY i.id) AS TEXT)
 	FROM crew_issues i LEFT JOIN change_orders o ON o.id = i.change_order_id
 	WHERE i.crew_assignment_id = a.id AND i.status NOT IN ('` + string(CrewIssueWithdrawn) + `', '` + string(CrewIssueDismissed) + `')), '')`
@@ -37,6 +37,7 @@ const visitExtraAsks = `COALESCE((SELECT CAST(json_agg(json_build_object('issueI
 type crewExtraScan struct {
 	IssueID     int64             `json:"issueId"`
 	Description string            `json:"description"`
+	Amount      int64             `json:"amount"`
 	OrderStatus ChangeOrderStatus `json:"orderStatus"`
 	Cost        int64             `json:"cost"`
 	InPay       *int64            `json:"inPay"`
@@ -47,7 +48,7 @@ func (scan crewExtraScan) ask(paySetAt *time.Time) (CrewExtraAsk, bool) {
 	if scan.OrderStatus == ChangeOrderRejected {
 		return CrewExtraAsk{}, false
 	}
-	spoken, asks := domain.ExtraPayAskIn(scan.Description)
+	spoken, asks := domain.ExtraPayAskOf(scan.Description, scan.Amount)
 	ask := CrewExtraAsk{IssueID: scan.IssueID, Description: scan.Description, Amount: spoken.Total, State: CrewExtraPending, Included: scan.InPay != nil}
 	if scan.OrderStatus == ChangeOrderApproved {
 		ask.State = CrewExtraApproved

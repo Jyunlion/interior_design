@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import type { CrewIssueInput, ShareCrew, ShareCrewIssue, ShareView } from '../../api/types.ts'
 import { applySituation, crewIssuePayTexts, crewIssueProgressHints, crewIssueProgressLabel, crewIssuesMeta, maxCrewIssuePhotos, maxCrewIssueText, pickedSituation, seePhotos, siteIssueSituations } from '../../lib/crewIssues.ts'
-import { formatDateTime } from '../../lib/format.ts'
+import { maxClaimAmount, parseClaimAmount } from '../../lib/crewClaims.ts'
+import { formatDateTime, unbrokenMoney } from '../../lib/format.ts'
 import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
+import MoneyField from '../MoneyField.tsx'
+import MoneyReading from '../MoneyReading.tsx'
 import PhotoLinks from '../PhotoLinks.tsx'
 import PhotoUploader from '../PhotoUploader.tsx'
 import StatusBadge from '../StatusBadge.tsx'
@@ -70,6 +73,7 @@ function IssueRow({ token, issue, onUpdated }: UpdateProps & { issue: ShareCrewI
         <StatusBadge status={label.badge} label={label.text} />
       </div>
       <p className="pre-wrap">{issue.description}</p>
+      {issue.extraAmount && <strong>要加 {unbrokenMoney(issue.extraAmount)}</strong>}
       <span className="muted">
         {issue.reporter} 回報{open && issue.waiting && '・停下來等回覆'}
       </span>
@@ -90,13 +94,15 @@ type IssueFormProps = UpdateProps & { onClose: () => void; placeholder?: string;
 
 export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴室牆內，水管往右 10 公分', situations = siteIssueSituations, send = (input) => crewShareApi.submitCrewIssue(token, input) }: IssueFormProps) {
   const [description, setDescription] = useState('')
+  const [extra, setExtra] = useState('')
   const [waiting, setWaiting] = useState(false)
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [photosPending, setPhotosPending] = useState(0)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const signer = useSignerField()
-  const field = useFieldError<'description'>()
+  const field = useFieldError<'description' | 'extra'>()
+  const { ref: extraRef, ...extraControl } = field.control('extra')
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -105,13 +111,18 @@ export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴�
       field.fail('description', '請點一種情況、拍照，或寫發生什麼事')
       return
     }
+    const extraAmount = extra.trim() === '' ? undefined : parseClaimAmount(extra)
+    if (extraAmount === null) {
+      field.fail('extra', `要加的錢請填 1 元到 ${unbrokenMoney(maxClaimAmount)}，不加錢就留空`)
+      return
+    }
     if (!signer.name.trim()) {
       setError(missingNameError(signer))
       return
     }
     setBusy(true)
     try {
-      onUpdated(await send({ name: signer.name.trim(), description: happened, waiting, photoIds }), '✓ 已告訴設計師，回覆會寫在「現場問題」')
+      onUpdated(await send({ name: signer.name.trim(), description: happened, waiting, photoIds, extraAmount }), '✓ 已告訴設計師，回覆會寫在「現場問題」')
       signer.remember(signer.name)
       onClose()
     } catch (failure) {
@@ -172,6 +183,20 @@ export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴�
         />
       </label>
       <ErrorText id={field.errorId('description')} message={field.message('description')} />
+      <MoneyField
+        {...extraControl}
+        inputRef={extraRef}
+        label="要加多少錢（選填）"
+        value={extra}
+        placeholder="例：3000"
+        onChange={(text) => {
+          setExtra(text)
+          field.clear('extra')
+        }}
+      >
+        <MoneyReading text={extra} explained={field.message('extra') !== ''} />
+        <ErrorText id={field.errorId('extra')} message={field.message('extra')} />
+      </MoneyField>
       <label className="checkbox">
         <input type="checkbox" checked={waiting} onChange={(e) => setWaiting(e.target.checked)} />
         先停下來等你回覆

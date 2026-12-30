@@ -20,7 +20,7 @@ describe('crewWhereabouts', () => {
     expect(crewWhereabouts([visit('2026-12-24', today)], today)).toBe('今天在 王宅')
     expect(crewWhereabouts([visit(today, '2026-12-26'), visit(today, today, '林宅')], today)).toBe('在 王宅，到 12/26（六），另外 1 處')
     expect(crewWhereabouts([visit('2027-01-07', '2027-01-08')], today)).toBe('1/7（四）進 王宅')
-    expect(crewWhereabouts([visit('2027-01-08', '2027-01-08')], today)).toBe('沒排，1/8（五）進 王宅')
+    expect(crewWhereabouts([visit('2027-01-08', '2027-01-08')], today)).toBe('1/8（五）進 王宅')
     expect(crewWhereabouts([], today, '林宅')).toBe('沒排，上次 林宅')
     expect(crewWhereabouts([], today)).toBe('沒排')
   })

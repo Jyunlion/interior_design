@@ -30,6 +30,7 @@ import Money from './Money.tsx'
 import PastQuoteSheet from './PastQuoteSheet.tsx'
 import QuoteStart from './QuoteStart.tsx'
 import SaveBundleSheet from './SaveBundleSheet.tsx'
+import TradeIconLater from './TradeIconLater.tsx'
 import TradeOrderSheet from './TradeOrderSheet.tsx'
 import UndoNotice from './UndoNotice.tsx'
 import '../styles/items-editor.css'
@@ -772,7 +773,10 @@ function LineItemsEditor({
                 {headed && (
                   <h3 className="trade-group__head">
                     <button type="button" className="trade-group__toggle" aria-expanded={open} disabled={searching} onClick={(event) => toggleSection(section, event.currentTarget)}>
-                      <span className="trade-group__name">{section}</span>
+                      <span className="trade-group__name trade-name">
+                        <TradeIconLater trade={section} />
+                        <span>{section}</span>
+                      </span>
                       <span className="trade-group__count">{searching ? `找到 ${rows.length} 項` : `${group.count} 項`}</span>
                       <Money amount={group.subtotal} />
                       <span className="trade-group__chevron" aria-hidden="true" />
