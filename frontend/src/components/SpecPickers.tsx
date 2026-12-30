@@ -46,9 +46,9 @@ export function Picks<T extends string>({ label, className = 'cabinet-picks', op
   )
 }
 
-type KindProps = { title: string; kinds: string[]; value: string; max: number; placeholder: string; onChange: (kind: string) => void }
+type KindProps = { title: string; kinds: string[]; value: string; max: number; placeholder: string; symbolOf?: (kind: string) => ReactNode; onChange: (kind: string) => void }
 
-export function KindPicker({ title, kinds, value, max, placeholder, onChange }: KindProps) {
+export function KindPicker({ title, kinds, value, max, placeholder, symbolOf, onChange }: KindProps) {
   const titleId = useId()
   const [custom, setCustom] = useState(!kinds.includes(value))
 
@@ -62,13 +62,15 @@ export function KindPicker({ title, kinds, value, max, placeholder, onChange }: 
       <p id={titleId} className="cabinet-label">
         {title}
       </p>
-      <div className="cabinet-picks" role="group" aria-labelledby={titleId}>
+      <div className={symbolOf ? 'symbol-picks' : 'cabinet-picks'} role="group" aria-labelledby={titleId}>
         {kinds.map((kind) => (
           <Chip key={kind} active={!custom && value === kind} onPick={() => pick(kind, false)}>
+            {symbolOf?.(kind)}
             {kind}
           </Chip>
         ))}
         <Chip active={custom} label={`其他${title}`} onPick={() => pick('', true)}>
+          {symbolOf?.('')}
           其他
         </Chip>
       </div>

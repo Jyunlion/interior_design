@@ -38,7 +38,7 @@ export type ClientListDesk<L, A> = ListWording<L> & {
   openRows?: (lines: L[]) => OpenRow[]
   noteLabel: (line: L) => string
   noteExample: string
-  total?: (lines: L[]) => string
+  total?: (lines: L[]) => ReactNode
   line: (line: L) => ReactNode
   explained?: (lines: L[]) => ReactNode
   version: (lines: L[]) => ReactNode
