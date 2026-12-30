@@ -193,5 +193,5 @@ test('a width typed but not saved is saved before the table goes to the client',
   const { shareToken } = (await (await page.request.get(`/api/cases/${caseId}/cabinets`)).json()) as Listed
   const { clientPage } = await openClient(browser)
   await clientPage.goto(`/s/${shareToken}`)
-  await expect(clientPage.getByText(/寬 235/).first()).toBeVisible()
+  await expect(clientPage.getByText(/寬\s235/).first()).toBeVisible()
 })

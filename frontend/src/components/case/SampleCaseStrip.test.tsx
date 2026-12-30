@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SampleCaseStrip from './SampleCaseStrip.tsx'
@@ -25,8 +25,14 @@ function renderStrip(answerDelete: () => Promise<Response>, onShowTab = vi.fn())
   return { asked, onShowTab }
 }
 
+function askToRemove() {
+  fireEvent.click(screen.getByRole('button', { name: '更多：範例案件' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: '刪除範例' }))
+}
+
 describe('SampleCaseStrip', () => {
   afterEach(() => {
+    localStorage.clear()
     vi.unstubAllGlobals()
   })
 
@@ -39,12 +45,25 @@ describe('SampleCaseStrip', () => {
     expect(onShowTab).toHaveBeenCalledWith('proposals')
   })
 
+  it('shrinks to one line once a stop was opened, names the next one and remembers it', async () => {
+    renderStrip(() => json({}))
+    const strip = screen.getByRole('region', { name: '範例案件' })
+    expect(strip).not.toHaveClass('sample-case--started')
+    fireEvent.click(screen.getByRole('button', { name: '提案' }))
+    expect(strip).toHaveClass('sample-case--started')
+    expect(strip.querySelector('.sample-case__stop--next')).toHaveTextContent('報價')
+    cleanup()
+    renderStrip(() => json({}))
+    expect(screen.getByRole('region', { name: '範例案件' })).toHaveClass('sample-case--started')
+    expect(screen.queryByRole('button', { name: '刪除範例' })).toBeNull()
+  })
+
   it('asks before removing the sample, then goes home', async () => {
     const { asked } = renderStrip(() => Promise.resolve(new Response(null, { status: 204 })))
-    fireEvent.click(screen.getByRole('button', { name: '刪除範例' }))
+    askToRemove()
     expect(asked).not.toContain('DELETE /api/sample-case')
     fireEvent.click(screen.getByRole('button', { name: '不刪除' }))
-    fireEvent.click(screen.getByRole('button', { name: '刪除範例' }))
+    askToRemove()
     fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
     expect(await screen.findByText('首頁')).toBeInTheDocument()
     expect(asked.filter((each) => each === 'DELETE /api/sample-case')).toHaveLength(1)
@@ -52,7 +71,7 @@ describe('SampleCaseStrip', () => {
 
   it('stays on the case and says why when it cannot be removed', async () => {
     renderStrip(() => json({ error: 'conflict', message: '伺服器忙碌中' }, 409))
-    fireEvent.click(screen.getByRole('button', { name: '刪除範例' }))
+    askToRemove()
     fireEvent.click(screen.getByRole('button', { name: '確定刪除' }))
     expect(await screen.findByText('伺服器忙碌中')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '確定刪除' })).toBeEnabled()

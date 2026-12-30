@@ -40,7 +40,7 @@ function CrewSends({ of, title, groups, waiting, messageOf, clientFirst = false 
   const { busy, run } = useSingleRun()
   const left = groups.filter((group) => !alreadySent(sent, group))
   const next = left.find(({ tradeKey }) => tradeKey !== panel?.key)
-  const openIsSent = panel !== null && !left.some(({ tradeKey }) => tradeKey === panel.key)
+  const openIsSent = panel !== null && (panel.key === clientKey ? clientTold : !left.some(({ tradeKey }) => tradeKey === panel.key))
 
   const open = (link: () => Promise<Panel>) =>
     void run(async () => {
@@ -131,7 +131,7 @@ function CrewSends({ of, title, groups, waiting, messageOf, clientFirst = false 
         ) : clientFirst && groups.length === 0 && !clientTold && !panel ? (
           clientButton('button--primary')
         ) : (
-          <Link className={`button ${panel && !openIsSent && !clientTold ? 'button--secondary' : 'button--primary'}`} to={punchTabPath(of.id)}>
+          <Link className={`button ${panel && !openIsSent ? 'button--secondary' : 'button--primary'}`} to={punchTabPath(of.id)}>
             回到驗收
           </Link>
         )}

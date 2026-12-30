@@ -972,7 +972,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
                 ↓ 傳之前對一次
               </button>
             ) : (
-              <button type="button" className="button button--primary" disabled={handling} aria-busy={handling} onClick={requestSend}>
+              <button type="button" className={`button ${amounts.total > 0 ? 'button--primary' : 'button--secondary'}`} disabled={handling} aria-busy={handling} onClick={requestSend}>
                 {handling ? '處理中…' : '送給業主確認'}
               </button>
             )}
