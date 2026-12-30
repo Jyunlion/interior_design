@@ -35,7 +35,6 @@ Single source of truth for all AI coding agents; `CLAUDE.md` and `.gemini/settin
 - Never import designer code, even dynamically, from `src/api/request.ts` or other modules share pages reach: it lands in the `shared` chunk clients download.
 - Every query across cases must leave out the sample case (`cases.is_sample`), and its GET must be listed in `TestSampleCaseStaysOutOfTheRestOfTheStudio`.
 - CI (`ci.yml`) runs every job on every PR into `develop` or `main` except docs-only ones. `develop` has no required checks: merge only when backend, frontend and `e2e` are all green.
-- Autopilot opens one PR per item instead of one per batch, overriding the batch, parallel-work and CI-wait rules below: `.agents/skills/repo-operations/references/autopilot-lanes.md`.
 - The owner wants no further paid runs of the drawing review prompt: never add a test or workflow that calls the real Claude API for it. Drawing reviews use Claude only; never route client drawings to Gemini.
 - Releases: the owner's 「上線」 or 「發布」 (or a stop message that asks to go live, such as 「先上線結束」) approves that one release, including its merge. Once the release PR's CI is green, merge it into `main` yourself with a merge commit (never squash), confirm the deploy, then sync `main` back. Without such a message, never merge into `main`. If the PR lists something the owner must do before the release, wait for that first.
 <!-- ai-workflow:project:end -->
