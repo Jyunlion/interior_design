@@ -260,6 +260,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - 日期文字用 `lib/dateText.ts`，電話與地圖連結用 `lib/contactLinks.ts`，照片縮圖連結用 `components/PhotoLinks.tsx`，不在各畫面另寫。
 - 同一清單可連續編輯時，儲存完成只關自己那張表單（`setEditing((current) => (current === editing ? null : current))`），避免慢網路時的 race condition。
 - 測試不呼叫真的 AI，一律用假伺服器。
+- 樣式檔分頁載入，先後順序不固定：元件用到的 class 要由它自己 import 的 CSS 或 `src/index.css` 定義，否則直接打開頁面時會先跑版，等背景預載完才恢復（`e2e/own-styles.spec.ts`）。要蓋過另一個檔案同一個 class 的規則時，選擇器要更具體，不能靠 import 順序。
 - 新的分享種類要加進分享頁資料外洩掃描測試，並在 `components/share/shareViews.ts` 與 `share_preload.go` 的 `shareViewNames` 登記畫面；畫面用到的 `styles/*.css` 由該元件自己 import。
 
 ## 本專案的架構規則

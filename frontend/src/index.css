@@ -395,6 +395,14 @@ textarea.input {
   flex: none;
 }
 
+.action-bar__inner > .item-menu > .button {
+  min-height: 48px;
+}
+
+.action-bar__inner:not(:has(> :not(.button--secondary, .action-bar__total, .item-menu))) > .button--secondary:last-of-type {
+  flex: 1;
+}
+
 .action-bar__total {
   flex: none;
   display: flex;
@@ -1915,6 +1923,7 @@ fieldset.field > legend {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    margin-block: -10px;
   }
 }
 
@@ -2594,9 +2603,13 @@ html {
   padding-bottom: calc(var(--bar-height) + 72px + env(safe-area-inset-bottom));
 }
 
+.button-row--links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));
+}
+
 .button-row--links > .button {
-  flex: 1 1 auto;
-  padding: 0 8px;
+  padding: 0 4px;
   white-space: nowrap;
 }
 
@@ -3505,6 +3518,10 @@ html {
 .waiting-client__actions {
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.share-page--crew .doc-header {
+  padding: 12px 0 10px;
 }
 
 .share-page--crew .doc-header__kind {
@@ -4683,6 +4700,7 @@ html.share-large .items-table tfoot tr {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  margin-block: -10px;
 }
 
 @media print {

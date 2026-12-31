@@ -17,7 +17,7 @@
   flex: none;
 }
 
-.board--desk {
+.board.board--desk {
   --board-day-min: 1.75rem;
   --board-day: minmax(var(--board-day-min), 1fr);
   --board-width: calc(var(--board-site) + 28 * var(--board-day-min));
@@ -466,7 +466,7 @@
 }
 
 @media (min-width: 1024px) and (pointer: fine) {
-  .board--desk {
+  .board.board--desk {
     --board-lane: 2.625rem;
   }
 

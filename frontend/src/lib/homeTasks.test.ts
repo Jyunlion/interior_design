@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Case, CaseSummary, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
 import { caseCounts, homeTasks, keepItems, laterGroups, taskPlaces, totalTitle, urgentTasks, type HomePlace } from './homeTasks.ts'
 import { addDays } from './dateText.ts'
@@ -6,6 +6,14 @@ import type { TaskGroup } from './taskOrder.ts'
 import { todayTaskOrder } from './taskOrder.ts'
 
 const today = '2026-12-22'
+
+beforeAll(() => {
+  vi.useFakeTimers({ now: new Date(`${today}T02:00:00Z`), toFake: ['Date'] })
+})
+
+afterAll(() => {
+  vi.useRealTimers()
+})
 
 const quiet: CaseSummary = {
   confirmedQuoteTotal: 0, approvedChangeTotal: 0, pendingChangeTotal: 0, contractTotal: 0, changeOrderPercent: 0, changeOrderWarning: false, paidTotal: 0,

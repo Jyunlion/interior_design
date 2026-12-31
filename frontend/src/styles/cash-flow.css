@@ -163,7 +163,7 @@
 
 .cash-week__line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(5rem, auto) 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(4.75rem, auto) minmax(5.75rem, auto) 12px;
   align-items: center;
   gap: 0 8px;
   min-height: 48px;

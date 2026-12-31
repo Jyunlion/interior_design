@@ -160,12 +160,6 @@
   outline-offset: 2px;
 }
 
-.quick-icon {
-  flex: none;
-  width: 24px;
-  height: 24px;
-}
-
 .quick-unsaved {
   padding: 10px 14px;
   background: var(--surface);

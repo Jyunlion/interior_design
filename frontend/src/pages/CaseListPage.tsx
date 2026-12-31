@@ -231,7 +231,7 @@ function CaseListPage() {
         )}
         {noLeadsWhileWorking && leadsEntry}
         <BackupReminder status={showHomeWidgets ? backup : null} />
-        <div className={`button-row button-row--split button-row--links home-links${cases === null && !error ? ' home-links--waiting' : ''}`}>
+        <div className={`button-row button-row--links home-links${cases === null && !error ? ' home-links--waiting' : ''}`}>
           {!archived && (
             <button type="button" className="button button--quiet" onClick={openArchive}>
               已封存案件
