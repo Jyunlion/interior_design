@@ -352,8 +352,7 @@ func (s *Store) SaveCrewPhotoItemPhoto(ctx context.Context, assignment CrewAssig
 	return photo, err
 }
 
-const photoTheCrewCanUndo = `link_upload AND site_log_id IS NULL AND photo_spot_id IS NULL
-	AND NOT EXISTS (SELECT 1 FROM before_after_pairs b WHERE b.before_photo_id = photos.id OR b.after_photo_id = photos.id)
+var photoTheCrewCanUndo = `link_upload AND site_log_id IS NULL AND photo_spot_id IS NULL AND ` + unreferencedPhoto + `
 	AND NOT EXISTS (SELECT 1 FROM cases uc WHERE uc.id = photos.case_id AND uc.accepted_at >= photos.created_at)
 	AND NOT EXISTS (SELECT 1 FROM crew_assignments ua WHERE ua.done_confirmed_at >= photos.created_at AND ua.id IN (photos.crew_assignment_id, photos.crew_handoff_assignment_id,
 		(SELECT ci.crew_assignment_id FROM crew_photo_items ci WHERE ci.id = photos.crew_photo_item_id)))`

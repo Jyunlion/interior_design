@@ -14,6 +14,7 @@ type Receivable struct {
 	MilestoneID     int64                `json:"milestoneId"`
 	CaseID          int64                `json:"caseId"`
 	CaseName        string               `json:"caseName"`
+	CaseArchived    bool                 `json:"caseArchived,omitempty"`
 	Name            string               `json:"name"`
 	Amount          int64                `json:"amount"`
 	PaidAmount      int64                `json:"paidAmount"`
@@ -59,6 +60,7 @@ type RetentionReceivable struct {
 }
 
 type Collection struct {
+	PaymentID   int64         `json:"paymentId,omitempty"`
 	MilestoneID int64         `json:"milestoneId"`
 	CaseID      int64         `json:"caseId"`
 	CaseName    string        `json:"caseName"`
@@ -189,7 +191,7 @@ func (s *Store) ReceivablesOverview(ctx context.Context) (ReceivablesOverview, e
 	var book domain.PayeeBook
 	err := s.Together(ctx,
 		func(ctx context.Context) (err error) {
-			if overview.Receivables, err = s.listReceivables(ctx, everyRealCase, now); err != nil {
+			if overview.Receivables, err = s.listReceivablesWithArchived(ctx, now); err != nil {
 				return err
 			}
 			return s.attachReceivableLinks(ctx, overview.Receivables)
@@ -255,15 +257,23 @@ func (o *ReceivablesOverview) summarize() {
 }
 
 func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.Time) ([]Receivable, error) {
+	return s.queryReceivables(ctx, scope, `c.archived_at IS NULL`, now)
+}
+
+func (s *Store) listReceivablesWithArchived(ctx context.Context, now time.Time) ([]Receivable, error) {
+	return s.queryReceivables(ctx, everyRealCase, `TRUE`, now)
+}
+
+func (s *Store) queryReceivables(ctx context.Context, scope caseScope, condition string, now time.Time) ([]Receivable, error) {
 	filter, args := scope.filter("c.id")
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, `+installmentLabel+`, m.amount - m.paid_amount, m.paid_amount, m.requested_at, m.due_on, m.kind,
+		`SELECT m.id, c.id, c.name, c.archived_at IS NOT NULL, `+installmentLabel+`, m.amount - m.paid_amount, m.paid_amount, m.requested_at, m.due_on, m.kind,
 		   c.client_name, m.last_reminded_at, m.remind_count,
 		   EXISTS (SELECT 1 FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = ''),
 		   COALESCE((SELECT SUM(r.amount) FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = ''), 0),
 		   COALESCE((SELECT MIN(r.batch_id) FROM payment_transfer_reports r WHERE r.milestone_id = m.id AND r.resolution = ''), 0)
 		 FROM payment_milestones m JOIN cases c ON c.id = m.case_id
-		 WHERE c.archived_at IS NULL AND `+awaitingClientPayment+` AND `+filter+`
+		 WHERE `+condition+` AND `+awaitingClientPayment+` AND `+filter+`
 		 ORDER BY m.requested_at, m.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list receivables: %w", err)
@@ -274,7 +284,7 @@ func (s *Store) listReceivables(ctx context.Context, scope caseScope, now time.T
 		var r Receivable
 		var requestedAt, remindedAt sql.NullString
 		var agreedDueOn string
-		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.Name, &r.Amount, &r.PaidAmount, &requestedAt, &agreedDueOn, &r.Kind,
+		if err := rows.Scan(&r.MilestoneID, &r.CaseID, &r.CaseName, &r.CaseArchived, &r.Name, &r.Amount, &r.PaidAmount, &requestedAt, &agreedDueOn, &r.Kind,
 			&r.ClientName, &remindedAt, &r.RemindCount, &r.TransferReported, &r.ReportedAmount, &r.transferBatch); err != nil {
 			return nil, fmt.Errorf("scan receivable: %w", err)
 		}
@@ -372,7 +382,7 @@ func (s *Store) listPendingRetention(ctx context.Context, scope caseScope) ([]Re
 
 func (s *Store) listCollections(ctx context.Context, from, to time.Time) ([]Collection, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, `+installmentLabel+`, p.amount, p.paid_at, m.kind, p.method
+		`SELECT p.id, m.id, c.id, c.name, `+installmentLabel+`, p.amount, p.paid_at, m.kind, p.method
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at DESC, p.id DESC`, formatTime(from), formatTime(to))
@@ -384,7 +394,7 @@ func (s *Store) listCollections(ctx context.Context, from, to time.Time) ([]Coll
 	for rows.Next() {
 		var c Collection
 		var paidAt sql.NullString
-		if err := rows.Scan(&c.MilestoneID, &c.CaseID, &c.CaseName, &c.Name, &c.PaidAmount, &paidAt, &c.Kind, &c.Method); err != nil {
+		if err := rows.Scan(&c.PaymentID, &c.MilestoneID, &c.CaseID, &c.CaseName, &c.Name, &c.PaidAmount, &paidAt, &c.Kind, &c.Method); err != nil {
 			return nil, fmt.Errorf("scan collection: %w", err)
 		}
 		if paid := parseTime(paidAt); paid != nil {
@@ -602,8 +612,11 @@ func unbilledCases(cases []activeCaseMoney, billed map[int64]int64) []UnbilledCa
 
 func (s *Store) billedByCase(ctx context.Context) (map[int64]int64, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT case_id, COALESCE(SUM(CASE WHEN paid_at IS NOT NULL THEN paid_amount + waived_amount ELSE amount END), 0)
-		 FROM payment_milestones WHERE kind = 'construction' AND (requested_at IS NOT NULL OR paid_at IS NOT NULL) GROUP BY case_id`)
+		`SELECT case_id, SUM(amount)::bigint FROM (
+		   SELECT case_id, CASE WHEN paid_at IS NOT NULL THEN paid_amount + waived_amount ELSE amount END AS amount
+		     FROM payment_milestones WHERE kind = 'construction' AND (requested_at IS NOT NULL OR paid_at IS NOT NULL)
+		   UNION ALL SELECT case_id, -amount FROM client_refunds
+		 ) billed GROUP BY case_id`)
 	if err != nil {
 		return nil, fmt.Errorf("sum billed: %w", err)
 	}

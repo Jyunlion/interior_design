@@ -92,7 +92,7 @@ function PreBreakRow({ notice, today }: { notice: StopNotice; today: string }) {
 
 const unaskedShown = 3
 
-type Props = { groups: OwedGroup[]; rows: UnaskedRow[]; notices: StopNotice[]; onChanged: () => void } & Omit<OwedRowProps, 'receivable' | 'dueTogether' | 'sendsFirst'>
+type Props = { groups: OwedGroup[]; rows: UnaskedRow[]; notices: StopNotice[]; onChanged: () => void } & Omit<OwedRowProps, 'onAlreadySent' | 'receivable' | 'remindTogether' | 'dueTogether' | 'sendsFirst'>
 
 function MoneyToCollect({ groups, rows, notices, onChanged, ...owed }: Props) {
   const [allShown, setAllShown] = useState(false)
@@ -101,7 +101,7 @@ function MoneyToCollect({ groups, rows, notices, onChanged, ...owed }: Props) {
 
   return (
     <section className="stack" aria-label="該收的錢">
-      {groups.length > 0 ? <OwedMoney groups={groups} {...owed} /> : <p className="empty">沒有請了款還沒收到的錢。</p>}
+      {groups.length > 0 ? <OwedMoney groups={groups} onAlreadySent={onChanged} {...owed} /> : <p className="empty">沒有請了款還沒收到的錢。</p>}
       {(rows.length > 0 || notices.length > 0) && (
         <div id="billable" className="stack owed-group" role="group" aria-label="可以請款">
           <h3 className="section-title">

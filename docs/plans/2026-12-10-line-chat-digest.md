@@ -21,6 +21,7 @@
 1. 案件「工地」分頁的「施工日誌」→「LINE 對話整理」。
 2. 選 `.txt` 檔或貼上文字 → 匯入。系統解析日期、時間、發話者，依日期分組存起來。
 3. 每天早上 7:00（台灣時間）Cloud Scheduler 呼叫 `/api/jobs/daily-digest`，替「最近 7 天內有訊息、還沒整理或整理後又有新訊息」的每個案件每一天產生重點草稿。設計師前一晚或當天早上匯入的都會被整理到；當天才匯入的，也可以在畫面上按「整理」立即產生。
+   - 整理失敗的那一天會寫「整理失敗，請再試一次」，按「整理」或隔天自動整理成功後就消失。畫面與紀錄都不含 AI 服務回的錯誤內容，那只寫進 log。
 4. 草稿內容：進度、問題、決議、待辦、可能的追加減，以及一段日誌草稿文字。
 5. 設計師按「存成施工日誌」→ 進入日誌表單（已帶入日期與內容，可再修改、加照片）→ 儲存後草稿標記為已存。
 6. 「可能的追加減」每一項可按「轉成變更單草稿」，帶入標題與原因，設計師補上項目與金額。
@@ -38,7 +39,7 @@
 | 方法 | 路徑 | 說明 |
 |------|------|------|
 | POST | `/api/cases/{id}/line-imports` | `{chatName, text}` → `{chatName, parsed, imported, duplicates, dates}`，上限 10 MB |
-| GET | `/api/cases/{id}/line-days` | `[{date, messageCount, digest}]`，新到舊 |
+| GET | `/api/cases/{id}/line-days` | `[{date, messageCount, digest, digestFailed}]`，新到舊 |
 | GET | `/api/cases/{id}/line-days/{date}/messages` | 當天原始訊息 |
 | POST | `/api/cases/{id}/line-days/{date}/digest` | 產生或重新產生草稿（已存成日誌的不能重產） |
 | POST | `/api/line-digests/{id}/site-log` | `SiteLogInput` → 建立日誌並把草稿標記為已存 |

@@ -1,5 +1,5 @@
-import { caseInput } from './inputs.ts'
-import type { Case, CaseInput, ClientIntake, ClientIntakeCreateInput, ClientIntakeInput, ClientIntakeShare, IntakeMeetingInput } from './types.ts'
+import { newCaseInput } from './inputs.ts'
+import type { Case, NewCaseInput, ClientIntake, ClientIntakeCreateInput, ClientIntakeInput, ClientIntakeShare, IntakeMeetingInput } from './types.ts'
 import { request } from './request.ts'
 import { clientIntakeCreateInput, clientIntakeInput, intakeMeetingInput } from './shareInputs.ts'
 
@@ -12,7 +12,7 @@ export const intakeApi = {
   enable: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/enable`),
   recordReminder: (id: number) => request<ClientIntake>('POST', `/client-intakes/${id}/reminded`),
   setMeeting: (id: number, input: IntakeMeetingInput) => request<ClientIntake>('PUT', `/client-intakes/${id}/meeting`, intakeMeetingInput(input)),
-  createCase: (id: number, input: CaseInput) => request<Case>('POST', `/client-intakes/${id}/case`, caseInput(input)),
+  createCase: (id: number, input: NewCaseInput) => request<Case>('POST', `/client-intakes/${id}/case`, newCaseInput(input)),
   submit: (token: string, input: ClientIntakeInput) =>
     request<ClientIntakeShare>('PUT', `/share/${encodeURIComponent(token)}/intake`, clientIntakeInput(input)),
   uploadPhoto: (token: string, file: File) => {

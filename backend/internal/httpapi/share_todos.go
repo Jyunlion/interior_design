@@ -266,7 +266,7 @@ func settlementTodo(sources clientTodoSources) []clientTodo {
 		return nil
 	}
 	return []clientTodo{{Kind: todoSettlement, Title: fmt.Sprintf("結算單 第 %d 版", settlement.Version), Amount: max(settlement.DueNow, 0),
-		Token: settlement.ShareToken, targetID: settlement.ID, since: &settlement.IssuedAt, remindedAt: settlement.LastRemindedAt, remindCount: settlement.RemindCount}}
+		Asked: settlement.Questioned, Token: settlement.ShareToken, targetID: settlement.ID, since: &settlement.IssuedAt, remindedAt: settlement.LastRemindedAt, remindCount: settlement.RemindCount}}
 }
 
 func drawingTodos(drawings []store.PendingDocumentApproval) []clientTodo {

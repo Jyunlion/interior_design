@@ -1,4 +1,5 @@
 import type { Payable, Payout, PayoutBoard, PayoutExpense, PayoutPayee, PayNotice, PendingCrewClaim } from '../api/types.ts'
+import { caseLabel } from './caseLabel.ts'
 import { monthDay, formatDay } from './dateText.ts'
 import { isPayableDue, paymentNotice } from './expenses.ts'
 import { daysBetween } from './todos.ts'
@@ -59,10 +60,6 @@ export function payeeDueText(items: Payable[], today: string): string {
 }
 
 type OfCase = { caseId: number; caseName: string; caseArchived?: boolean }
-
-export function caseLabel({ caseName, caseArchived }: Omit<OfCase, 'caseId'>): string {
-  return caseArchived ? `${caseName}（已封存）` : caseName
-}
 
 export function casesText(items: OfCase[]): string {
   const cases = [...new Map(items.map((item) => [item.caseId, item])).values()]

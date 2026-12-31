@@ -215,18 +215,19 @@ func (s *Store) SaveCrewIssuePhoto(ctx context.Context, assignment CrewAssignmen
 	return photo, nil
 }
 
-func (s *Store) CreateCrewIssue(ctx context.Context, assignment CrewAssignment, input CrewIssueInput) (CrewIssue, error) {
+func (s *Store) CreateCrewIssue(ctx context.Context, assignment CrewAssignment, input CrewIssueInput, key string) (CrewIssue, error) {
+	form := sentForm{kind: formCrewIssue, caseID: assignment.CaseID, targetID: assignment.ID, key: key, content: input}
 	input, err := input.normalized()
 	if err != nil {
 		return CrewIssue{}, err
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
+	id, err := s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		var id int64
 		now := s.timestamp()
 		if id, err = insertCrewIssue(ctx, tx, assignment, input, now); err != nil {
-			return err
+			return 0, err
 		}
-		return touchCase(ctx, tx, assignment.CaseID, now)
+		return id, touchCase(ctx, tx, assignment.CaseID, now)
 	})
 	if err != nil {
 		return CrewIssue{}, err
@@ -449,7 +450,7 @@ func (s *Store) DismissCrewIssueResult(ctx context.Context, id int64) (CrewIssue
 		if issue.ChangeOrderStatus != ChangeOrderApproved && issue.ChangeOrderStatus != ChangeOrderRejected {
 			return fmt.Errorf("%w: the change order is not decided yet", ErrWrongState)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE crew_issues SET result_dismissed_at = COALESCE(result_dismissed_at, ?) WHERE id = ?`, now, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE crew_issues SET result_dismissed_at = ? WHERE id = ?`, now, id); err != nil {
 			return fmt.Errorf("dismiss crew issue result: %w", err)
 		}
 		return nil

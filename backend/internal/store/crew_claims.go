@@ -234,40 +234,41 @@ func (s *Store) SaveCrewClaimPhoto(ctx context.Context, assignment CrewAssignmen
 	return photo, nil
 }
 
-func (s *Store) CreateCrewClaim(ctx context.Context, assignment CrewAssignment, input CrewClaimInput) (CrewClaim, error) {
+func (s *Store) CreateCrewClaim(ctx context.Context, assignment CrewAssignment, input CrewClaimInput, key string) (CrewClaim, error) {
+	form := sentForm{kind: formCrewClaim, caseID: assignment.CaseID, targetID: assignment.ID, key: key, content: input}
 	input, err := normalizedCrewClaim(input)
 	if err != nil {
 		return CrewClaim{}, err
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
+	id, err := s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		var id int64
 		now := s.timestamp()
 		var resubmittedFrom int64
 		if input.ResubmittedFrom != nil {
 			resubmittedFrom = *input.ResubmittedFrom
 			if err := replaceCrewClaim(ctx, tx, assignment.ID, resubmittedFrom, now); err != nil {
-				return err
+				return 0, err
 			}
 		}
 		var pending int
 		if err := tx.QueryRowContext(ctx,
 			`SELECT COUNT(*) FROM crew_claims WHERE crew_assignment_id = ? AND status = ?`, assignment.ID, CrewClaimPending).Scan(&pending); err != nil {
-			return fmt.Errorf("count pending crew claims: %w", err)
+			return 0, fmt.Errorf("count pending crew claims: %w", err)
 		}
 		if pending >= maxPendingCrewClaims {
-			return fmt.Errorf("%w: too many pending crew claims", ErrWrongState)
+			return 0, fmt.Errorf("%w: too many pending crew claims", ErrWrongState)
 		}
 		err := tx.QueryRowContext(ctx,
 			`INSERT INTO crew_claims (case_id, crew_assignment_id, amount, description, claimant, status, created_at, resubmitted_from)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 			assignment.CaseID, assignment.ID, input.Amount, input.Description, input.Name, CrewClaimPending, now, input.ResubmittedFrom).Scan(&id)
 		if err != nil {
-			return fmt.Errorf("insert crew claim: %w", err)
+			return 0, fmt.Errorf("insert crew claim: %w", err)
 		}
 		if err := claimCrewClaimPhotos(ctx, tx, assignment.ID, input.PhotoIDs, id, resubmittedFrom); err != nil {
-			return err
+			return 0, err
 		}
-		return touchCase(ctx, tx, assignment.CaseID, now)
+		return id, touchCase(ctx, tx, assignment.CaseID, now)
 	})
 	if err != nil {
 		return CrewClaim{}, err

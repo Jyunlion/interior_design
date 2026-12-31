@@ -76,6 +76,20 @@ describe('CaseListPage reminders', () => {
     vi.useRealTimers()
   })
 
+  it('stays on the page and says so when signing out fails, and leaves once it works', async () => {
+    const fetchMock = stubApi([makeCase(1, '林宅', 0)], {}, { '/auth/logout': { authenticated: false } })
+    const answer = fetchMock.getMockImplementation()
+    let online = false
+    fetchMock.mockImplementation((input, init) => (String(input).includes('/auth/logout') && !online ? Promise.reject(new TypeError('Failed to fetch')) : answer!(input, init)))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '登出' }))
+    expect(await screen.findByText('還沒登出。網路不穩，請稍後再試')).toBeInTheDocument()
+    expect(screen.queryByTestId('where')).toBeNull()
+    online = true
+    fireEvent.click(screen.getByRole('button', { name: '登出' }))
+    expect(await screen.findByTestId('where')).toHaveTextContent('/login')
+  })
+
   it('names one case per row and opens the others in place, without filtering the case list', async () => {
     stubApi([makeCase(1, '林宅', 1), makeCase(2, '陳宅', 0), makeCase(3, '張宅', 2)], {})
     renderPage()

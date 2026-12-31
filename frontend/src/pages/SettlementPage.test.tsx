@@ -48,7 +48,7 @@ function jsonResponse(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 
-function renderPage(overview: SettlementOverview, onIssue: () => SettlementRecord, milestones: unknown[] = billable) {
+function renderPage(overview: SettlementOverview, onIssue: () => SettlementRecord, milestones: unknown[] = billable, paymentsHeld: Promise<void> = Promise.resolve()) {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -63,7 +63,7 @@ function renderPage(overview: SettlementOverview, onIssue: () => SettlementRecor
         return Promise.resolve(jsonResponse([]))
       }
       if (url.endsWith('/payments')) {
-        return Promise.resolve(jsonResponse({ milestones, designFees: [], advances: [] }))
+        return paymentsHeld.then(() => jsonResponse({ milestones, designFees: [], advances: [] }))
       }
       if (url.endsWith('/request')) {
         const found = billable.find(({ id }) => url.includes(`/payments/${id}/`))
@@ -86,6 +86,20 @@ function renderPage(overview: SettlementOverview, onIssue: () => SettlementRecor
 
 describe('SettlementPage', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it('shows the statement only once everything above it has arrived', async () => {
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    renderPage({ ready: true, current: settlement, latest: { ...confirmed, confirmedAt: null, confirmedBy: '', changed: false } }, vi.fn(), billable, held)
+    expect(await screen.findByText('信義區住宅')).toBeInTheDocument()
+    expect(screen.getByText('載入中…')).toBeInTheDocument()
+    expect(screen.queryByText('傳給業主確認結算金額')).toBeNull()
+    release()
+    expect(await screen.findByText('傳給業主確認結算金額')).toBeInTheDocument()
+    expect(screen.queryByText('載入中…')).toBeNull()
+  })
 
   it('warns when a confirmed settlement changed and issues a new version', async () => {
     const issue = vi.fn(() => ({ ...confirmed, id: 8, version: 2, confirmedAt: null, confirmedBy: '', changed: false, shareToken: 'new' }))
@@ -274,6 +288,33 @@ describe('SettlementPage', () => {
       fireEvent.click(link)
       expect(await within(reminder).findByText('上次提醒 12/15・共 2 次')).toBeTruthy()
       expect(posts).toEqual(['/api/settlements/7/reminded'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('lists the question about the amount and stops asking for a signature until it is answered', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const waiting: SettlementRecord = { ...confirmed, confirmedAt: null, confirmedBy: '', changed: false, shareToken: 'set', issuedAt: '2026-12-05T02:00:00Z' }
+    const question = { id: 9, caseId: 3, location: '', description: '拆除費不是講好五萬？', requester: '王先生', status: 'received', reply: '', changeOrderId: null, createdAt: '2026-12-14T02:00:00Z', resolvedAt: null, photoIds: [], sourceKind: 'settlement', sourceId: 7, sourceToken: 'set' }
+    renderPage({ ready: true, current: settlement, latest: waiting }, () => waiting)
+    const plain = vi.mocked(fetch).getMockImplementation()
+    let answered = false
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      const url = String(input)
+      if (url.endsWith('/decline')) {
+        answered = true
+      }
+      return url.includes('client-requests') ? Promise.resolve(jsonResponse(url.endsWith('/decline') ? question : [answered ? { ...question, status: 'declined', reply: '含清運' } : question])) : plain!(input, init)
+    })
+    try {
+      expect(await screen.findByText('拆除費不是講好五萬？')).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: '結算單簽名提醒' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '回覆業主' }))
+      fireEvent.change(screen.getByLabelText('回覆業主（會顯示在結算單連結）'), { target: { value: '含清運' } })
+      fireEvent.click(screen.getByRole('button', { name: '送出回覆' }))
+      expect(await screen.findByRole('region', { name: '結算單簽名提醒' })).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }

@@ -171,21 +171,26 @@ function SharedDocument({ token }: { token: string }) {
   const fingerprint = view && 'fingerprint' in view ? view.fingerprint : undefined
   const measured = view && 'photoDimensions' in view ? view.photoDimensions : undefined
   const dimensions = useMemo(() => dimensionsOf(measured), [measured])
-  const page = useMemo(
-    () => ({
+  const page = useMemo(() => {
+    const refresh = async () => {
+      const isLatest = startRequest()
+      const found = await shareApi.getShare(token)
+      if (isLatest()) {
+        setView(found)
+      }
+      return isLatest()
+    }
+    return {
       fingerprint,
       changed,
+      refresh,
       reload: async () => {
-        const isLatest = startRequest()
-        const found = await shareApi.getShare(token)
-        if (isLatest()) {
-          setView(found)
+        if (await refresh()) {
           setChanged((times) => times + 1)
         }
       },
-    }),
-    [token, fingerprint, changed, startRequest],
-  )
+    }
+  }, [token, fingerprint, changed, startRequest])
 
   if (!view && closedBy) {
     return <ClosedLink message={error} studio={closedBy} />
@@ -399,7 +404,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           {view.kind === 'peer' && view.peer && <PeerView token={token} peer={view.peer} />}
           {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} taxRate={view.selectionTaxRate} signed={view.quoteSigned} family={view.family} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'settlement' && view.settlement && (
-            <SettlementView token={token} record={view.settlement} studio={view.studio} transfer={view.settlementTransfer} onUpdated={setView} />
+            <SettlementView token={token} record={view.settlement} studio={view.studio} transfer={view.settlementTransfer} questions={view.questions} onUpdated={setView} />
           )}
           {view.studio && <StudioFooter studio={view.studio} />}
           <PrintButton onPrint={printWithFoldsOpen}>列印／存成 PDF</PrintButton>

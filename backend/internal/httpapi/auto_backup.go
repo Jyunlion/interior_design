@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"bytes"
 	"compress/gzip"
 	"context"
 	"fmt"
@@ -19,7 +18,8 @@ type autoBackupResult struct {
 	SizeBytes int64  `json:"sizeBytes"`
 	Pruned    int    `json:"pruned"`
 
-	ShareUploads *store.ShareUploadCleanup `json:"shareUploads,omitempty"`
+	ShareUploads  *store.ShareUploadCleanup `json:"shareUploads,omitempty"`
+	FileDeletions *store.FileDeletions      `json:"fileDeletions,omitempty"`
 }
 
 func (a *api) registerAutoBackup(mux *http.ServeMux) {
@@ -47,7 +47,22 @@ func (a *api) runAutoBackup(ctx context.Context) (autoBackupResult, error) {
 		return result, err
 	}
 	result.ShareUploads = a.pruneStaleShareUploads(ctx)
+	result.FileDeletions = a.retryFileDeletions(ctx)
 	return result, nil
+}
+
+func (a *api) retryFileDeletions(ctx context.Context) *store.FileDeletions {
+	result, err := a.store.RetryFileDeletions(ctx)
+	if err != nil {
+		slog.Error("retry of file deletions failed", "event", "file_deletion_failed", "error", err)
+		return nil
+	}
+	level := slog.LevelInfo
+	if result.Waiting > 0 {
+		level = slog.LevelWarn
+	}
+	slog.Log(ctx, level, "file deletions retried", "event", "file_deletion", "deleted", result.Deleted, "waiting", result.Waiting)
+	return &result
 }
 
 func (a *api) pruneStaleShareUploads(ctx context.Context) *store.ShareUploadCleanup {
@@ -72,12 +87,7 @@ func (a *api) reportAutoBackupFailure(ctx context.Context, cause error) {
 
 func (a *api) saveAutoBackup(ctx context.Context) (autoBackupResult, error) {
 	exportedAt := a.store.Now()
-	data, err := a.gzipFullExport(ctx, exportedAt)
-	if err != nil {
-		return autoBackupResult{}, err
-	}
-	fileName := "interior-design-backup-" + exportedAt.In(taipei).Format("20060102") + ".json.gz"
-	saved, err := a.store.SaveAutoBackup(ctx, fileName, data)
+	saved, err := a.store.SaveAutoBackup(ctx, exportedAt, func(w io.Writer) error { return a.gzipFullExport(ctx, w, exportedAt) })
 	if err != nil {
 		return autoBackupResult{}, err
 	}
@@ -89,16 +99,15 @@ func (a *api) saveAutoBackup(ctx context.Context) (autoBackupResult, error) {
 	return autoBackupResult{FileName: saved.FileName, SizeBytes: saved.SizeBytes, Pruned: pruned}, nil
 }
 
-func (a *api) gzipFullExport(ctx context.Context, exportedAt time.Time) ([]byte, error) {
-	var buffer bytes.Buffer
-	writer := gzip.NewWriter(&buffer)
+func (a *api) gzipFullExport(ctx context.Context, w io.Writer, exportedAt time.Time) error {
+	writer := gzip.NewWriter(w)
 	if err := a.writeFullExport(ctx, writer, exportedAt); err != nil {
-		return nil, err
+		return err
 	}
 	if err := writer.Close(); err != nil {
-		return nil, fmt.Errorf("compress backup: %w", err)
+		return fmt.Errorf("compress backup: %w", err)
 	}
-	return buffer.Bytes(), nil
+	return nil
 }
 
 func (a *api) downloadLatestAutoBackup(w http.ResponseWriter, r *http.Request) {

@@ -1,4 +1,4 @@
-import type { CatalogItem, CrewCost, LineItem } from '../api/types.ts'
+import type { CatalogItem, CrewCost, LineItem, LineItemView } from '../api/types.ts'
 import { formatQuantity, lineAmount, parseMoney, parseQuantity } from './format.ts'
 import { sameTrade, tradeKey as canonicalTrade } from './tradeKey.ts'
 import { tradeKey } from './tradeGroups.ts'
@@ -186,6 +186,26 @@ export function toLineItems(drafts: DraftItem[]): ConversionResult {
     })
   }
   return { items, error: '' }
+}
+
+export function toItemViews(drafts: DraftItem[]): LineItemView[] {
+  return drafts
+    .filter((draft) => !isUntouchedBlank(draft))
+    .map((draft) => {
+      const quantity = parseQuantity(draft.quantity) ?? 0
+      return {
+        trade: draft.trade.trim(),
+        name: draft.name.trim(),
+        unit: draft.unit.trim(),
+        quantityMilli: draft.deduction ? -quantity : quantity,
+        unitPrice: parseMoney(draft.unitPrice) ?? 0,
+        brandModel: draft.brandModel.trim(),
+        note: draft.note.trim(),
+        space: draft.space?.trim(),
+        listDetail: listDetailOf(draft),
+        amount: draftAmount(draft),
+      }
+    })
 }
 
 export function draftAmount(draft: DraftItem): number {

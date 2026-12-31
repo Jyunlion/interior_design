@@ -14,6 +14,7 @@ import (
 
 const (
 	maxJSONBytes            = 1 << 20
+	maxAnyBody              = store.MaxDocumentBytes + (1 << 20)
 	maxRequesterHeaderBytes = 500
 )
 
@@ -36,6 +37,8 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "wrong_state", stateMessage(err))
 	case errors.Is(err, store.ErrContentChanged):
 		writeError(w, http.StatusConflict, "content_changed", stateMessage(err))
+	case errors.Is(err, store.ErrAlreadySent):
+		writeError(w, http.StatusConflict, "already_sent", stateMessage(err))
 	case errors.Is(err, store.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid", invalidMessage(err))
 	case store.IsUnstorableText(err):
@@ -63,6 +66,9 @@ var messages = map[string]string{
 	"the neighbour notice has a phone number outside the contact": "電話只能寫在聯絡電話那一格",
 	"the schedule changed after the notice was made":              "排程剛剛改過，你手上這張公告是舊的。看過新的再印或傳一次",
 
+	"the crew asked for other dates since the page was opened":    "師傅剛改了想要的日期，這次沒有存。看過新的再決定",
+	"the client asked for another time since the page was opened": "業主剛改了想要的時間，這次沒有存。看過新的再決定",
+
 	"choose 1 to 30 furnishings":                                 "一次可以列 1 到 30 樣",
 	"a furnishing needs a short name and room":                   "請寫要買什麼，最多 100 字；空間最多 60 字",
 	"the budget is out of range":                                 "預算請填 0 到 1 億元之間的整數",
@@ -74,6 +80,8 @@ var messages = map[string]string{
 	"the client already bought or answered about this item":      "業主已經買了或填過尺寸，不能改。要改請到「業主自備品」",
 	"the placement day is not known yet":                         "還不知道哪天擺場，先訂日期",
 
+	"the deposit deduction is recorded as an expense":         "被扣的錢已記成支出，請先刪掉那筆支出再改",
+	"the catalog prices changed since the preview":            "項目庫的價錢剛改過，請看過新的數字再調",
 	"the item library costs changed":                          "項目庫的成本剛改過，這次沒有存。重新整理後再看一次",
 	"choose the quotes to update":                             "請選要更新哪幾份報價",
 	"choose the costs to update":                              "請選要更新哪幾項",
@@ -510,6 +518,7 @@ var messages = map[string]string{
 	"defect report description is required":                   "請拍照或寫一句哪裡要修",
 	"defect report description is too long":                   "說明請在 500 字以內",
 	"defect report room is too long":                          "空間請在 40 字以內",
+	"new case key is too long":                                "資料格式錯誤，請重新整理再試一次",
 	"defect report key is too long":                           "資料格式錯誤，請重新整理再試一次",
 	"too many open defect reports":                            "已經有 20 處等設計師看，請等設計師回覆後再加",
 	"defects are reported before the acceptance":              "已經簽過驗收，要修的地方請從進度頁報修",
@@ -538,12 +547,16 @@ var messages = map[string]string{
 	"change order is already decided":                         "變更單已經簽認",
 	"change order has no items":                               "變更單沒有任何項目",
 	"only a sent change order can be withdrawn":               "只有已送出的變更單可以收回",
+	"only a declined change order can be revised":             "業主退回的變更單才能修改再傳",
 	"only a sent change order can be reminded":                "只有已送出、業主還沒回覆的變更單可以提醒",
 	"change order is not awaiting a decision":                 "這份變更單目前不需要簽認",
 	"log date must be YYYY-MM-DD":                             "日期格式錯誤",
 	"summary is required":                                     "請填寫今日施工內容",
 	"concealed work needs at least one photo":                 "隱蔽工程請至少上傳一張照片",
 	"milestones cannot be replaced after billing has started": "已開始請款，不能整批修改付款節點",
+	"the form was already sent with other content":            "剛才那次其實已經送出了，這次改的內容沒有存。請按「取消」，看已送出的內容",
+	"a form key has a wrong length":                           "這筆還沒存進去，請重新整理後再送一次",
+	"deleted payments need an installment to stay on":         "這裡有刪除過的收款要留著，請至少保留一期",
 	"payment due date must be YYYY-MM-DD":                     "請選擇付款期限",
 	"payment due date is in the past":                         "付款期限不能早於今天",
 	"payment due date is too far away":                        "付款期限最多一年",
@@ -790,6 +803,9 @@ var messages = map[string]string{
 	"carrier must be a mobile barcode like /ABC1234": "手機條碼載具是「/」加 7 碼英數字，例：/ABC1234",
 	"unknown invoice buyer type":                     "請選擇個人或公司",
 
+	"a problem report needs a note or a photo":                    "請寫一句或加一張圖",
+	"problem report is too long":                                  "最多 1000 字",
+	"problem report page is not in the app":                       "找不到這一頁，請重新整理後再回報",
 	"a borrowed sample needs a vendor":                            "請選或填跟哪個廠商借的",
 	"a borrowed sample needs a return day":                        "請選哪天要還",
 	"a borrowed sample needs a photo or a name":                   "請拍一張照片，或寫是什麼樣品",
@@ -896,14 +912,23 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 }
 
 func decodeJSONLimit(w http.ResponseWriter, r *http.Request, target any, limit int64) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	body := limitBody(w, r, limit)
+	body.setPace(body.paces.json, expectedBytes(r.ContentLength, limit))
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
+		if body.tooSlow {
+			writeError(w, http.StatusRequestTimeout, "body_too_slow", "網路太慢，資料沒有傳完，請再試一次")
+			return false
+		}
 		writeError(w, http.StatusBadRequest, "invalid_json", "資料格式錯誤")
 		return false
 	}
 	return true
+}
+
+func sentKey(r *http.Request) string {
+	return r.Header.Get("Idempotency-Key")
 }
 
 func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {

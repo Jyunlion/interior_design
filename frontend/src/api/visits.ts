@@ -1,7 +1,7 @@
-import type { ConfirmedCrewDone, CrewAssignment, CrewAssignmentInput, StopNotice, StopNoticeInput, StopNoticeSentInput, CrewHandoffHiddenInput, CrewDoneConfirmInput, CrewReworkInput, CrewExtraInPay, CrewIssue, CrewPhotoItem, CrewUnfinishedResolveInput, CrewAgreedPaySaved, Appointment, AppointmentInput, DayReminders, CrewLaborDayInput, ScheduleSite } from './types.ts'
+import type { AppointmentWish, ConfirmedCrewDone, CrewDates, CrewAssignment, CrewAssignmentInput, StopNotice, StopNoticeInput, StopNoticeSentInput, CrewHandoffHiddenInput, CrewDoneConfirmInput, CrewReworkInput, CrewExtraInPay, CrewIssue, CrewPhotoItem, CrewUnfinishedResolveInput, CrewAgreedPaySaved, Appointment, AppointmentInput, DayReminders, CrewLaborDayInput, ScheduleSite } from './types.ts'
 import { request } from './request.ts'
-import { crewAssignmentInput } from './inputs.ts'
-import { crewUnfinishedResolveInput, appointmentInput, crewAgreedPayInput, crewLaborDayInput, stopNoticeInput, stopNoticeSentInput, crewHandoffHiddenInput, crewDoneConfirmInput, crewReworkInput, crewIssueReplyInput, crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, crewFixInput } from './pageInputs.ts'
+import { crewAssignmentInput, crewDatesInput } from './inputs.ts'
+import { appointmentWishInput, crewUnfinishedResolveInput, appointmentInput, crewAgreedPayInput, crewLaborDayInput, stopNoticeInput, stopNoticeSentInput, crewHandoffHiddenInput, crewDoneConfirmInput, crewReworkInput, crewIssueReplyInput, crewPhotoItemPhotosInput, crewPhotoItemWaivedInput, crewFixInput } from './pageInputs.ts'
 
 export const visitsApi = {
   addPhotoItemPhotos: (itemId: number, photoIds: number[]) => request<CrewPhotoItem>('POST', `/photo-items/${itemId}/photos`, crewPhotoItemPhotosInput({ photoIds })),
@@ -36,8 +36,8 @@ export const visitsApi = {
   setCrewLaborDay: (id: number, workOn: string, input: CrewLaborDayInput) =>
     request<CrewAssignment>('PUT', `/schedule/${id}/labor-days/${workOn}`, crewLaborDayInput(input)),
   deleteCrewLaborDay: (id: number, workOn: string) => request<CrewAssignment>('DELETE', `/schedule/${id}/labor-days/${workOn}`),
-  resolveCrewReschedule: (id: number, accept: boolean) =>
-    request<CrewAssignment>('POST', `/schedule/${id}/reschedule/${accept ? 'accept' : 'dismiss'}`),
+  resolveCrewReschedule: (id: number, accept: boolean, seen: CrewDates) =>
+    request<CrewAssignment>('POST', `/schedule/${id}/reschedule/${accept ? 'accept' : 'dismiss'}`, crewDatesInput(seen)),
   resolveCrewUnfinished: (id: number, input: CrewUnfinishedResolveInput) =>
     request<CrewAssignment>('POST', `/schedule/${id}/unfinished/resolve`, crewUnfinishedResolveInput(input)),
   setCrewHandoffHidden: (id: number, input: CrewHandoffHiddenInput) =>
@@ -50,7 +50,7 @@ export const visitsApi = {
     request<Appointment>('POST', `/cases/${caseId}/appointments`, appointmentInput(input)),
   updateAppointment: (id: number, input: AppointmentInput) => request<Appointment>('PUT', `/appointments/${id}`, appointmentInput(input)),
   deleteAppointment: (id: number) => request<void>('DELETE', `/appointments/${id}`),
-  resolveAppointmentReschedule: (id: number, accept: boolean) =>
-    request<Appointment>('POST', `/appointments/${id}/reschedule/${accept ? 'accept' : 'dismiss'}`),
+  resolveAppointmentReschedule: (id: number, accept: boolean, seen: AppointmentWish) =>
+    request<Appointment>('POST', `/appointments/${id}/reschedule/${accept ? 'accept' : 'dismiss'}`, appointmentWishInput(seen)),
   dayReminders: (day: string) => request<DayReminders>('GET', `/day-reminders?day=${encodeURIComponent(day)}`),
 }

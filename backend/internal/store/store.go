@@ -20,6 +20,7 @@ var (
 	ErrInvalid    = errors.New("invalid input")
 
 	ErrContentChanged = errors.New("content changed")
+	ErrAlreadySent    = errors.New("already sent")
 )
 
 const (
@@ -160,6 +161,10 @@ func (s *Store) inTx(ctx context.Context, fn func(*Tx) error) error {
 		return fmt.Errorf("begin tx: %w", err)
 	}
 	err = fn(tx)
+	var discarded []string
+	if err == nil {
+		discarded, err = tx.queueDiscardedFiles(ctx, s.timestamp())
+	}
 	if err == nil && !tx.forSample {
 		err = tx.flush(ctx)
 	}
@@ -169,6 +174,9 @@ func (s *Store) inTx(ctx context.Context, fn func(*Tx) error) error {
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
+	}
+	if !tx.forSample {
+		s.deleteQueuedFiles(ctx, discarded)
 	}
 	return nil
 }

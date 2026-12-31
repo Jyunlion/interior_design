@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BillingReadyMilestone, PaymentMilestone, Receivable, ReceivablesOverview } from '../api/types.ts'
-import { afterPayment, howLongText, lastContactLines, owedGroups, receivableReminder, sumOf, unaskedRows, unreportedDue } from './moneyDue.ts'
+import { afterPayment, caseReminder, howLongText, lastContactLines, owedGroups, receivableReminder, remindersByRow, sumOf, unaskedRows, unreportedDue } from './moneyDue.ts'
 import { formatMoney } from './format.ts'
 import { combinedPaymentMessage, combinedReminderMessage, paymentMessage, receiptMessage, totalBilledDue } from './payments.ts'
 import { barPercent, trendPeak } from './monthTrend.ts'
@@ -42,6 +42,21 @@ describe('owedGroups', () => {
     const soon = receivable(2, 1, { dueOn: '2026-12-22', shareToken: 'tok', amount: 60, paidAmount: 40 })
     expect(receivableReminder(soon, null, 60)).toMatch(/第 2 期 NT\$ 100 已收到 NT\$ 40，謝謝您！尚待付款 NT\$ 60，請於 12\/22.*前付款，明細請看連結：\n.*\/s\/tok$/)
     expect(receivableReminder({ ...soon, daysOverdue: 3 }, null, 60)).toContain('原訂付款期限 12/22')
+  })
+
+  it('puts one reminder per case on its first row that can be reminded', () => {
+    const rows = [receivable(1, 1, { transferReported: true }), receivable(2, 1), receivable(3, 2), receivable(4, 1), receivable(5, 3, { transferReported: true })]
+    expect([...remindersByRow(rows)].map(([row, items]) => [row, items.map(({ milestoneId }) => milestoneId)])).toEqual([[2, [2, 4]], [3, [3]]])
+  })
+
+  it('lists every installment of the case in one message, and leaves out a link that was revoked', () => {
+    const overdue = receivable(1, 1, { status: 'overdue', daysOverdue: 12, amount: 60, paidAmount: 40, shareToken: 'tok1' })
+    const waiting = receivable(2, 1, { dueOn: '2026-12-27', shareToken: '' })
+    const text = caseReminder([overdue, waiting], null, 160, '2026-12-20')
+    expect(text).toContain('第 1 期 NT$ 60（付款期限 12/8')
+    expect(text).toMatch(/・第 1 期.*明細：\n.*\/s\/tok1\n・第 2 期 NT\$ 100，請於 12\/27[^\n：]*前付款\n/)
+    expect(text).toContain('NT$ 160')
+    expect(caseReminder([overdue], null, 60, '2026-12-20')).toBe(receivableReminder(overdue, null, 60))
   })
 })
 

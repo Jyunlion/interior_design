@@ -1,5 +1,5 @@
 import type { ClientRefund, Settlement } from '../api/types.ts'
-import { refundedTotal } from './settlement.ts'
+import { afterRefunds, refundedTotal } from './settlement.ts'
 
 export type SettlementPart = { key: 'contract' | 'added' | 'deducted' | 'received' | 'waived' | 'held' | 'refunded'; label: string; amount: number }
 
@@ -12,7 +12,7 @@ export function settlementParts(settlement: Settlement, refunds: Pick<ClientRefu
     { key: 'deducted', label: '－追減', amount: -settlement.deductedTotal },
     { key: 'received', label: '－已收', amount: settlement.paidTotal },
     { key: 'waived', label: '－折讓', amount: settlement.waivedTotal ?? 0 },
-    { key: 'held', label: '－保留款，之後再結', amount: settlement.retentionHeld },
+    { key: 'held', label: '－保留款，之後再結', amount: afterRefunds(settlement, refundedTotal(refunds)).retentionHeld },
     { key: 'refunded', label: '＋已退款', amount: refundedTotal(refunds) },
   ]
   return parts.filter(({ key, amount }) => key === 'contract' || key === 'received' || amount !== 0)

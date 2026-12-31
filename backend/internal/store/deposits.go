@@ -145,24 +145,22 @@ func (s *Store) GetDeposit(ctx context.Context, id int64) (Deposit, error) {
 	return deposit, nil
 }
 
-func (s *Store) CreateDeposit(ctx context.Context, caseID int64, input DepositInput) (Deposit, error) {
+func (s *Store) CreateDeposit(ctx context.Context, caseID int64, input DepositInput, key string) (Deposit, error) {
+	form := sentForm{kind: formDeposit, caseID: caseID, targetID: caseID, key: key, content: input}
 	input, err := input.normalized()
 	if err != nil {
 		return Deposit{}, err
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
-		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
-			return err
-		}
+	id, err := s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		var id int64
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
 			`INSERT INTO case_deposits (case_id, payee, amount, paid_on, expected_refund_on, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 			caseID, input.Payee, input.Amount, input.PaidOn, input.ExpectedRefundOn, input.Note, now).Scan(&id)
 		if err != nil {
-			return fmt.Errorf("insert deposit: %w", err)
+			return 0, fmt.Errorf("insert deposit: %w", err)
 		}
-		return touchCase(ctx, tx, caseID, now)
+		return id, touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
 		return Deposit{}, err
@@ -189,6 +187,13 @@ func lockDeposit(ctx context.Context, tx *Tx, id int64) (lockedDeposit, error) {
 	return d, nil
 }
 
+func (d lockedDeposit) keepsDeduction(amount, refundedAmount int64, refunded bool) error {
+	if d.expenseID.Valid && (!refunded || d.refundedOn == "" || amount-refundedAmount != d.amount-d.refundedAmount) {
+		return fmt.Errorf("%w: the deposit deduction is recorded as an expense", ErrWrongState)
+	}
+	return nil
+}
+
 func (s *Store) UpdateDeposit(ctx context.Context, id int64, input DepositInput) (Deposit, error) {
 	input, err := input.normalized()
 	if err != nil {
@@ -200,6 +205,9 @@ func (s *Store) UpdateDeposit(ctx context.Context, id int64, input DepositInput)
 			return err
 		}
 		if current.refundedOn != "" {
+			if err := current.keepsDeduction(input.Amount, current.refundedAmount, true); err != nil {
+				return err
+			}
 			if input.Amount < current.refundedAmount {
 				return fmt.Errorf("%w: deposit amount must not be less than the refunded amount", ErrInvalid)
 			}
@@ -240,6 +248,9 @@ func (s *Store) RefundDeposit(ctx context.Context, id int64, input DepositRefund
 		if input.RefundedAmount < 0 || input.RefundedAmount > current.amount {
 			return fmt.Errorf("%w: refunded amount must be between 0 and the deposit amount", ErrInvalid)
 		}
+		if err := current.keepsDeduction(current.amount, input.RefundedAmount, true); err != nil {
+			return err
+		}
 		_, err = tx.ExecContext(ctx, `UPDATE case_deposits SET refunded_on = ?, refunded_amount = ? WHERE id = ?`, input.RefundedOn, input.RefundedAmount, id)
 		if err != nil {
 			return fmt.Errorf("refund deposit: %w", err)
@@ -256,6 +267,9 @@ func (s *Store) UndoDepositRefund(ctx context.Context, id int64) (Deposit, error
 	err := s.inTx(ctx, func(tx *Tx) error {
 		current, err := lockDeposit(ctx, tx, id)
 		if err != nil {
+			return err
+		}
+		if err := current.keepsDeduction(current.amount, 0, false); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE case_deposits SET refunded_on = '', refunded_amount = 0 WHERE id = ?`, id); err != nil {

@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PunchItem, ShareDefectReport, ShareView } from '../../api/types.ts'
 import { loadDefectDraft } from '../../lib/clientDefects.ts'
+import { MemoryRouter } from 'react-router'
+import { ProgressVisitContext } from '../../lib/progressVisit.ts'
 import AcceptanceView from './AcceptanceView.tsx'
 
 type Acceptance = NonNullable<ShareView['acceptance']>
@@ -147,5 +149,32 @@ describe('marking what needs fixing on the acceptance page', () => {
     show({ items: [item], canReport: false, acceptedAt: '2026-12-27T02:00:00Z', acceptedBy: '林太太' })
     expect(screen.getByText('您圈的')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '拍照圈給設計師' })).not.toBeInTheDocument()
+  })
+
+  describe('a way to report a repair after signing', () => {
+    const signed = { canReport: false, acceptedAt: '2026-12-27T02:00:00Z', acceptedBy: '林太太' }
+
+    it('leads back to the warranty card when the client came from the progress page', () => {
+      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ message: '' }, 410))))
+      render(
+        <MemoryRouter>
+          <ProgressVisitContext value={{ token: 'prog', here: false, asking: false }}>
+            <AcceptanceView token={token} acceptance={acceptanceWith({ ...signed, warrantyEndsOn: '2027-12-27' })} progressToken="prog" onUpdated={vi.fn()} />
+          </ProgressVisitContext>
+        </MemoryRouter>,
+      )
+      expect(screen.getByRole('link', { name: '看保固與報修' })).toHaveAttribute('href', '/s/prog#warranty-card-title')
+    })
+
+    it('goes through LINE when there is no progress page', () => {
+      show(signed)
+      const link = screen.getByRole('link', { name: '要報修，用 LINE 跟設計師說' })
+      expect(decodeURIComponent(link.getAttribute('href') ?? '')).toContain('有東西要修')
+    })
+
+    it('is not there before signing', () => {
+      show()
+      expect(screen.queryByRole('link', { name: /報修/ })).not.toBeInTheDocument()
+    })
   })
 })

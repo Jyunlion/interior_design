@@ -192,10 +192,11 @@ func joinLabel(kind, detail string) string {
 	return kind + "・" + detail
 }
 
-func checkPairablePhotos(ctx context.Context, tx *Tx, caseID int64, input BeforeAfterPairInput) error {
+func checkPairablePhotos(ctx context.Context, tx *Tx, caseID, pairID int64, input BeforeAfterPairInput) error {
 	var count int
-	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM photos p WHERE p.case_id = ? AND p.id IN (?, ?) AND `+pairablePhotoFilter,
-		caseID, input.BeforePhotoID, input.AfterPhotoID).Scan(&count)
+	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM photos p WHERE p.case_id = ? AND p.id IN (?, ?) AND ((`+pairablePhotoFilter+`)
+		OR EXISTS (SELECT 1 FROM before_after_pairs kept WHERE kept.id = ? AND p.id IN (kept.before_photo_id, kept.after_photo_id)))`,
+		caseID, input.BeforePhotoID, input.AfterPhotoID, pairID).Scan(&count)
 	if err != nil {
 		return fmt.Errorf("check pairable photos: %w", err)
 	}
@@ -243,7 +244,7 @@ func (s *Store) CreateBeforeAfterPair(ctx context.Context, caseID int64, input B
 }
 
 func (s *Store) insertBeforeAfterPair(ctx context.Context, tx *Tx, caseID int64, input BeforeAfterPairInput, spotID sql.NullInt64) (int64, error) {
-	if err := checkPairablePhotos(ctx, tx, caseID, input); err != nil {
+	if err := checkPairablePhotos(ctx, tx, caseID, 0, input); err != nil {
 		return 0, err
 	}
 	var count, next int
@@ -282,7 +283,7 @@ func (s *Store) UpdateBeforeAfterPair(ctx context.Context, id int64, input Befor
 		return BeforeAfterPair{}, err
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
-		if err := checkPairablePhotos(ctx, tx, current.CaseID, input); err != nil {
+		if err := checkPairablePhotos(ctx, tx, current.CaseID, id, input); err != nil {
 			return err
 		}
 		now := s.timestamp()

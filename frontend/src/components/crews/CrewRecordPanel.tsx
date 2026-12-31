@@ -44,6 +44,11 @@ function JobMemo({ job, name, caseName, alone, onChanged }: { job: CrewJobRecord
   )
 }
 
+function memosToShow(jobs: CrewJobRecord[]): CrewJobRecord[] {
+  const [latest] = [...jobs].sort((a, b) => b.startsOn.localeCompare(a.startsOn) || b.id - a.id)
+  return jobs.filter((job) => job.memo || job === latest)
+}
+
 function CaseRecord({ done, name, today, onChanged }: { done: CrewCaseRecord; name: string; today: string; onChanged: () => void }) {
   const facts = caseLine(done)
   return (
@@ -59,8 +64,8 @@ function CaseRecord({ done, name, today, onChanged }: { done: CrewCaseRecord; na
           {facts && <span className="muted">{facts}</span>}
         </span>
       </Link>
-      {done.jobs.map((job) => (
-        <JobMemo key={job.id} job={job} name={name} caseName={done.caseName} alone={done.jobs.length === 1} onChanged={onChanged} />
+      {memosToShow(done.jobs).map((job) => (
+        <JobMemo key={job.id} job={job} name={name} caseName={done.caseName} alone={new Set(done.jobs.map(({ trade }) => trade)).size === 1} onChanged={onChanged} />
       ))}
     </li>
   )

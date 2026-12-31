@@ -5,7 +5,7 @@ const sources = import.meta.glob<string>(['../components/**/*.tsx', '../pages/**
 const saves = /type="submit"|^\s*(?:儲存|存[^在到檔成放入]{1,4}|改成這天|訂這天|加入清單)\s*$/m
 
 const nothingHereIsSent: readonly string[] = [
-  'components/BankAccountForm.tsx', 'components/borrowed/SampleForm.tsx',
+  'components/BankAccountForm.tsx', 'components/report/ReportSheet.tsx', 'components/borrowed/SampleForm.tsx',
   'components/CatalogItemForm.tsx', 'components/ClientRefunds.tsx', 'components/CrewContactForm.tsx', 'components/CrewInsuranceForm.tsx', 'components/InspirationViewer.tsx',
   'components/NewCrewContact.tsx', 'components/QuoteBundleManager.tsx', 'components/SaveBundleSheet.tsx', 'components/UninvoicedPayments.tsx',
   'components/case/CaseBeforeAfter.tsx', 'components/case/CrewClaimActions.tsx', 'components/case/CaseDelayRisks.tsx', 'components/case/CaseTodos.tsx', 'components/case/CrewDoneReview.tsx', 'components/case/CrewLaborDays.tsx',
@@ -19,7 +19,7 @@ const nothingHereIsSent: readonly string[] = [
 ]
 
 const formTakesThePlaceOfTheSendButton: readonly string[] = [
-  'components/case/CaseCrewIssues.tsx', 'components/case/ClientAppointments.tsx', 'components/case/DesignScheduleTab.tsx', 'components/case/DesignStepForm.tsx',
+  'components/case/CrewIssueItem.tsx', 'components/case/ClientAppointments.tsx', 'components/case/DesignScheduleTab.tsx', 'components/case/DesignStepForm.tsx',
   'components/CaseAreaAsk.tsx', 'components/CrewPayOffer.tsx', 'components/case/MeetingsTab.tsx', 'components/drawings/TradesEditor.tsx', 'components/drawings/UploadForm.tsx', 'components/labor/LaborReceiptForm.tsx', 'components/money/RecordPayment.tsx', 'components/schedule/AssignmentForm.tsx', 'pages/StopNoticesPage.tsx', 'pages/DaysAwayPage.tsx',
 ]
 
@@ -29,7 +29,7 @@ const addsLinesOneByOne: readonly string[] = ['pages/FirstMeetingPage.tsx', 'pag
 
 const plainLineLinks: readonly string[] = [
   'components/AgreedPayConfirm.tsx', 'components/AppointmentReplyActions.tsx', 'components/CaseRemindButton.tsx', 'components/LineShareLink.tsx', 'components/PayablesList.tsx', 'components/TomorrowReminders.tsx',
-  'components/case/CaseClosingPack.tsx', 'components/case/CaseFeedback.tsx', 'components/case/CaseRepairs.tsx',
+  'components/report/ReportSheet.tsx', 'components/case/CaseClosingPack.tsx', 'components/case/CaseFeedback.tsx', 'components/case/CaseRepairs.tsx',
   'components/case/PaymentsTab.tsx', 'components/case/WarrantyCheckin.tsx', 'components/leads/useProspectActions.tsx',
 ]
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ExpenseMatchCandidate, ExpenseStatementMatch } from '../api/types.ts'
@@ -70,6 +70,16 @@ describe('ExpenseReconcile', () => {
     expect(within(recordedLine).getByText(/王宅・特力屋（已記錄的支出（2026\/12\/5 付，差 2 天））/)).toBeInTheDocument()
     expect(within(recordedLine).queryByRole('button')).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').map(([url]) => url)).toEqual(['/api/bank-statements/match-expenses'])
+  })
+
+  it('matches again with the text behind the shown lines, not what was typed since', async () => {
+    const fetchMock = stubFetch()
+    await pasteStatement()
+    fireEvent.change(screen.getByLabelText('貼上信用卡或網銀支出明細'), { target: { value: 'typed since' } })
+    fireEvent.click(screen.getByRole('button', { name: '標記已付 NT$ 12,600' }))
+    const matched = () => fetchMock.mock.calls.filter(([url]) => url === '/api/bank-statements/match-expenses').map(([, init]) => JSON.parse(String(init?.body)).text)
+    await waitFor(() => expect(matched()).toEqual(['card text', 'card text']))
+    expect(await screen.findByText(/✓ 已標記付款/)).toBeInTheDocument()
   })
 
   it('counts one transfer that paid several expenses as recorded and offers nothing to add', async () => {

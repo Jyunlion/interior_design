@@ -2,11 +2,13 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -48,7 +50,11 @@ func (f *fakeSummarizer) Summarize(_ context.Context, request linechat.DayReques
 
 func newLineTestClient(t *testing.T, summarizer linechat.Summarizer) *testClient {
 	t.Helper()
-	dataStore := storetest.Open(t)
+	return newLineTestClientWithStore(t, storetest.Open(t), summarizer)
+}
+
+func newLineTestClientWithStore(t *testing.T, dataStore *store.Store, summarizer linechat.Summarizer) *testClient {
+	t.Helper()
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	tc := &testClient{t: t, store: dataStore, clock: &now}
 	dataStore.SetClock(func() time.Time { return *tc.clock })
@@ -184,6 +190,63 @@ func TestDailyDigestJob(t *testing.T) {
 
 	summarizer.fail = true
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-days/2026-12-01/digest", caseID), nil, http.StatusBadGateway, nil)
+}
+
+func TestAFailedDigestShowsOnItsDayUntilItSucceeds(t *testing.T) {
+	t.Parallel()
+	summarizer := &fakeSummarizer{fail: true}
+	tc := newLineTestClient(t, summarizer)
+	tc.login()
+	caseID := createLineCase(tc)
+	casePath := fmt.Sprintf("/api/cases/%d", caseID)
+	tc.do(http.MethodPost, casePath+"/line-imports", map[string]string{"text": crewExport}, http.StatusOK, nil)
+	failedDays := func() []string {
+		var raw json.RawMessage
+		tc.do(http.MethodGet, casePath+"/line-days", nil, http.StatusOK, &raw)
+		if strings.Contains(string(raw), "upstream") {
+			t.Fatalf("the provider's error reaches the page: %s", raw)
+		}
+		var days []store.LineDay
+		if err := json.Unmarshal(raw, &days); err != nil {
+			t.Fatal(err)
+		}
+		failed := []string{}
+		for _, day := range days {
+			if day.DigestFailed {
+				failed = append(failed, day.Date)
+			}
+		}
+		return failed
+	}
+	if failed := failedDays(); len(failed) != 0 {
+		t.Fatalf("before the job: %v", failed)
+	}
+	for range 2 {
+		if response := tc.runDailyJob(testJobToken, http.StatusOK); response.Failed != 2 {
+			t.Fatalf("job = %+v", response)
+		}
+	}
+	if failed := failedDays(); !slices.Equal(failed, []string{"2026-11-30", "2026-11-29"}) {
+		t.Fatalf("after the job: %v", failed)
+	}
+	summarizer.fail = false
+	tc.do(http.MethodPost, casePath+"/line-days/2026-11-30/digest", nil, http.StatusOK, nil)
+	if failed := failedDays(); !slices.Equal(failed, []string{"2026-11-29"}) {
+		t.Fatalf("after trying again: %v", failed)
+	}
+	if response := tc.runDailyJob(testJobToken, http.StatusOK); response.Generated != 1 {
+		t.Fatalf("the next night = %+v", response)
+	}
+	if failed := failedDays(); len(failed) != 0 {
+		t.Fatalf("after the next night: %v", failed)
+	}
+	summarizer.fail = true
+	tc.do(http.MethodPost, casePath+"/line-days/2026-11-29/digest", nil, http.StatusBadGateway, nil)
+	if failed := failedDays(); !slices.Equal(failed, []string{"2026-11-29"}) {
+		t.Fatalf("after a failed refresh: %v", failed)
+	}
+	tc.do(http.MethodPost, casePath+"/archive", nil, http.StatusOK, nil)
+	tc.do(http.MethodDelete, casePath, nil, http.StatusNoContent, nil)
 }
 
 func TestDailyDigestJobDisabledWithoutToken(t *testing.T) {

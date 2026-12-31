@@ -86,7 +86,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
   - `quotes`（版本；`exclusions` 是不含清單（JSON 字串陣列），和條款一樣隨版本鎖定；`left_out` 記試算拿掉或延後的項目對應哪一條、確認了沒，對外連結要清掉（`domain/left_out.go`）；`superseded` 是沒簽過就改成下一版的，`shown_installments` 存它傳出時的分期與請款時機，`installment_changes` 存簽名或被取代當下和上一版的分期差異，之後不重算）→ `line_items`（`space` 空字串等於全室／未分，存檔時由 `domain.ItemSpace` 統一；`outlet_kind`、`outlet_count` 記來自開關插座表的哪一種、當時幾處；`cabinet_kind`、`cabinet_width_cm` 記來自櫃體表的哪一種、當時共寬幾公分；`surface_kind`、`surface_amount` 記來自面材表的哪一種、當時含損耗幾平方公分（踢腳是公分）；`list_detail` 是帶入當時各空間或各座的明細文字，業主看得到，隨版本凍結；`cases.unneeded_quote_items` 是漏項提醒裡這案標過「不需要」的項目，各版報價共用，不進任何連結）。
   - `crew_price_requests`（向師傅詢價，屬於案件不屬於某一版報價，項目為 JSON）→ `crew_price_quotes`（一位師傅一列；`draft` 是還沒送的，`revision`、`seen_revision`、`used_revision` 比出「新的」與「帶入後改價」；項目可帶 `selectionId` 與 `material`（業主確認的材料文字快照），改選後由設計師更新並算進指紋；每列一個 `crew_price` 連結，頁面不帶案名、業主與地址；`source_text` 是貼上的原文，`pasted_revision` 等於 `revision` 表示這份是貼上的，貼上不產生連結，連結也不帶原文）。
   - `crew_work_orders`（發包單，一個版本一列，內容在 `terms` JSON；`series` 0 是原本那份、1 起是各筆追加，確認過的列不再改寫。工錢仍只看 `crew_assignments.agreed_pay`：有發包單時由它寫入，等於各 `series` 最新確認版的合計，其他路徑不能直接改；`terms.payStages` 是選填的分期 %，各期金額由 `domain.AgreedPaySplit` 算，不存；已請＝待核對照請的、已記帳照記的，另加 `store.directPay` 判定確定屬於這趟的支出）。
-  - `change_orders`（編號由 `nextChangeOrderNumber` 給；刪掉傳過的單時，`cases.last_shown_change_order_number` 記住它的編號）。
+  - `change_orders`（編號由 `nextChangeOrderNumber` 給；刪掉傳過的單時，`cases.last_shown_change_order_number` 記住它的編號；`revises_id` 指向業主退回、由它接續的那一張）。
   - `payment_milestones`／`milestone_payments`、`case_expenses`、`settlements`、`client_refunds`／`deleted_client_refunds`（溢收退款與刪除稽核）。`cases.profit_level_seen` 記設計師看過的預估毛利警示等級，毛利本身不存，每次由 `store/case_profit.go` 算。`payment_transfer_reports.batch_id` 是同一次匯款分到多期的各列，對帳、動態與件數都算一筆。`crew_claims.adjust_reason` 是少記的原因，師傅看得到。
 - **概算**：`case_estimates`（每版一列，`lines` 為 JSON，傳出後鎖定；`given_at` 是第一次真的傳給業主的時間，判斷「業主看過概算」一律用它）；`estimate_defaults` 跨案，記住設計師自己填過的金額（主鍵 `trade_key, house_type, level`）。
 - **業主說的上限**：`cases.client_limit`（含稅，0＝沒說過）只給設計師，分享內容不帶。
@@ -193,6 +193,9 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
   - `inspirations`（靈感圖庫；`saved_at` 空白是上傳了還沒存，7 天後由每日工作清掉；`photos.inspiration_id` 連回圖庫照片，使用次數與業主反應由它算；檔案兩邊各自複製）；`first_meeting_photos`（第一次見面一起看照片時業主的反應，一案一張圖一列）。
   - `portfolio_works` → `portfolio_photos`（作品集，照片複製一份，刪案件不影響作品）與 `portfolio_links`（公開連結一條，另可替一位洽談中的客人挑幾件）；能不能公開由 `store/portfolio_consent.go` 決定：以業主回饋與設計師記的同意中較新的為準，業主不同意就立刻下架，公開頁與照片每次開啟都重新判斷；`agreement_draft` 是未發布的同意草稿，不算同意。`portfolio_photos.is_before` 單獨占一個位置＝沒配對的施工前照片。
   - `catalog_items.last_used_at` 是最近一次隨報價或變更單送出的時間。`catalog_items` 與 `line_items` 的 `price_set_at`、`cost_set_at` 是單價與成本定下的時間，送出時只學比項目庫新的；寫入報價行一律經 `store/price_dates.go`。`line_items.usual_price`、`usual_cost` 記只降給這位客人之前的平常價，項目庫學的是這個（`domain/usual_price.go`）。批次調價前的數字存在 `catalog_adjustments`（留最近 20 次），復原時略過之後又改過的項目。
+- **等著刪的檔案**：`pending_file_deletions`。刪掉有檔案的資料列時，在同一個交易呼叫 `tx.discardFiles`，不要自己呼叫 `photos.Delete`；提交後立刻刪，失敗的由每日工作重試。還沒存進資料列就失敗的上傳用 `deleteBlobs`。
+- **回報的問題**：`problem_reports`（一則最多一張圖，檔名在同一列）；`POST /api/problem-reports` 收 multipart，刪除時連檔案一起刪。
+- **哪些功能有資料**：`GET /api/features-in-use`（`store/features_in_use.go`）一次查完，不存狀態；新增少用的帳務工具時加一個欄位。
 - **單列設定**：`studio_profile`（`year_goal` 不放進 `Studio`，免得跟著工作室資料出去；`brand_color` 只收 `#rrggbb` 或空字串，只出現在業主類分享頁的 `color`；預覽圖 `/share-preview-<hex>.png` 只產生目前的顏色）、`studio_logo`（圖檔存 `BYTEA`）、`studio_todo_templates`、`studio_photo_lists`、`studio_work_standards`（JSON，沒有資料列就用內建預設；施工要求、拍照清單與保養須知的 API 回 `example`，標出和內建內容相同的）。`PATCH /api/studio` 只改有送的欄位，前端一律用它；`PUT` 只留給部署時還開著的舊畫面。
 - **訊息口氣**：`studio_profile.message_style`（JSON，空字串＝預設）隨 `/api/auth/me` 與登入回應給設計師端，`ForClients` 會清掉；前端存在 `lib/keptStyle.ts`。
 - **範例案件**：`cases.is_sample`（唯一索引，只有一筆），內容由 `internal/samplecase` 用一般的 store 函式建立。跨案件的查詢一律排除（`realCases`、`notOfSample`、`NOT c.is_sample`）；搜尋、完整匯出與備份仍包含。改丈量、面材、插座或報價內容時 `TestQuotedQuantitiesMatchTheDesign` 會比對數量；改平面圖要同步 `content.go` 的圖釘座標。
@@ -205,6 +208,8 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - **合併寫入**：不需要看結果的寫入用 `tx.later`，下一次讀取或 commit 前合成一次往返送出；要看影響筆數或 `RETURNING` 的不能用。
 - **不用登入的端點**：新增時要登記在 `public_routes_test.go` 的 `publicRoutes` 並寫明靠什麼保護，否則測試失敗；連結上傳照片一律用 `receiveSharedPhoto`（共用上傳記憶體上限）。讀取只依 IP 限制，不依連結，免得一個人把全家擋在外面；沒存成東西的公開寫入不清分享快取（`store.WithWriteWatch`）。
 - **快速新增**：`POST /api/cases/{id}/quick-records` 帶每份草稿的鑰匙，`quick_records` 與新增同一個交易；冪等：同一把鑰匙再送只回先前那一筆。新的種類加進 `store/quick_records.go` 與 `lib/quickContent.ts`，不要另開會自動重送的端點。同角度照片（`spotPhoto`）也走這裡。可帶 `photoItem: {itemId, photoId}` 存進隱蔽工程項目，項目不在這案回 400。
+- **重送不重複**：會新增一筆錢或一則回報的表單用 `lib/sendOnce.ts`（分享頁用 `useSharedSendOnce`）與 `request.ts` 的 `postOnce`，帶 `Idempotency-Key` 標頭；同一張打開的表單用同一把鑰匙，存成或關掉才換。後端用 `store/sent_forms.go` 的 `createOnce`，在檢查照片與上限之前先查 `sent_forms`，範圍是同一案、同一種表單、同一個對象：內容相同就回先前那一筆，不同就回 409 `already_sent`；沒帶鑰匙照舊新增
+- **建立案件**：`cases.client_key` 是新增案件表單的鑰匙；同一把再送會更新先前那一案，不會多一案（從需求調查建立的也一樣）。
 - **離線**：`frontend/src/offline/` 的 Service Worker 由 `offlineShell.ts` 在 build 時產生 `/sw.js`，只給登入後的設計師頁用；只有 `offline/rules.ts` 列出的讀取端點會存在裝置上，新端點要離線可看才加入，加之前確認沒有成本。`sessions.password_mark` 讓改密碼後舊登入失效。關閉時 `/sw.js` 帶 `X-Offline-App: off`，頁面看到就重複註冊清除程式直到清完；kill switch 見 [deploy.md](deploy.md)。
 - **照片尺寸**：網址加 `?size=thumb`（長邊 480）或 `?size=screen`（長邊 1280），延遲產生（lazy）並存在原檔旁；刪照片一律經過 `withThumbs`，三個檔一起刪。`PhotoUploader` 一次傳一張，順序照選取（`lib/pickOrder.ts`）。`servePhoto` 用 `Photo.Version(size)` 當 ETag，快取一天，過期後沒變就回 304；改縮圖尺寸或品質時會跟著變。
 - **首次載入分檔**：`frontend/codeSplitting.ts` 依 import 關係分成 `core`、`routes`、`shared`（分享頁與首頁都用）、`shared-later`（分享頁與案件頁用、首頁不用）、`share`、`anywhere`、`designer`、`home`、`case`，`share_preload.go` 依網址預載；改檔名或頁面路徑時兩邊一起改（有測試）。首頁與案件頁要保持延遲載入，靜態 import 會讓它們回到入口檔。
@@ -260,6 +265,7 @@ Go 的依賴方向由 golangci-lint `depguard`（`backend/.golangci.yml`）檢�
 - 日期文字用 `lib/dateText.ts`，電話與地圖連結用 `lib/contactLinks.ts`，照片縮圖連結用 `components/PhotoLinks.tsx`，不在各畫面另寫。
 - 同一清單可連續編輯時，儲存完成只關自己那張表單（`setEditing((current) => (current === editing ? null : current))`），避免慢網路時的 race condition。
 - 測試不呼叫真的 AI，一律用假伺服器。
+- 樣式檔分頁載入，先後順序不固定：元件用到的 class 要由它自己 import 的 CSS 或 `src/index.css` 定義，否則直接打開頁面時會先跑版，等背景預載完才恢復（`e2e/own-styles.spec.ts`）。要蓋過另一個檔案同一個 class 的規則時，選擇器要更具體，不能靠 import 順序。
 - 新的分享種類要加進分享頁資料外洩掃描測試，並在 `components/share/shareViews.ts` 與 `share_preload.go` 的 `shareViewNames` 登記畫面；畫面用到的 `styles/*.css` 由該元件自己 import。
 
 ## 本專案的架構規則

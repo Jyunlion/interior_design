@@ -7,18 +7,20 @@ import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { candidateKey, candidateSource, candidateTitle, confidenceLabels, decodeStatementFile, depositBatch, depositPayment, lineChoices, partialNote } from '../lib/bankStatement.ts'
 import { formatDate, formatMoney } from '../lib/format.ts'
+import { useSendOnce } from '../lib/sendOnce.ts'
+import { useStatementMatch } from '../lib/useStatementMatch.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { reportsApi } from '../api/reports.ts'
 import { paymentsApi } from '../api/payments.ts'
 import { errorMessage } from '../api/request.ts'
 
-async function recordDeposit(line: BankMatchLine, candidate: BankMatchCandidate): Promise<void> {
+async function recordDeposit(line: BankMatchLine, candidate: BankMatchCandidate, key: string): Promise<void> {
   switch (candidate.kind) {
     case 'milestone':
-      await paymentsApi.markPaid(candidate.id, depositPayment(line, candidate))
+      await paymentsApi.markPaid(candidate.id, depositPayment(line, candidate), key)
       return
     case 'report':
-      await paymentsApi.recordTransferReport(candidate.id, depositPayment(line, candidate))
+      await paymentsApi.recordTransferReport(candidate.id, depositPayment(line, candidate), key)
       return
     case 'batch':
       await paymentsApi.recordTransferBatch(candidate.id, depositBatch(line, candidate))
@@ -37,7 +39,7 @@ const badgeClass: Record<BankMatchLine['confidence'], string> = {
 type LineProps = {
   line: BankMatchLine
   confirmed: string | undefined
-  onConfirm: (line: BankMatchLine, candidate: BankMatchCandidate) => Promise<void>
+  onConfirm: (line: BankMatchLine, candidate: BankMatchCandidate, key: string) => Promise<void>
   onSkip: (line: BankMatchLine) => void
 }
 
@@ -59,6 +61,7 @@ function DepositLine({ line, confirmed, onConfirm, onSkip }: LineProps) {
   const choices = lineChoices(line)
   const ambiguous = line.confidence === 'ambiguous'
   const [chosenKey, setChosenKey] = useState('')
+  const { sendOnce } = useSendOnce()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const chosen = choices.find((c) => candidateKey(c) === chosenKey) ?? (ambiguous ? undefined : choices[0])
@@ -71,7 +74,7 @@ function DepositLine({ line, confirmed, onConfirm, onSkip }: LineProps) {
     setBusy(true)
     setError('')
     try {
-      await onConfirm(line, chosen)
+      await sendOnce((key) => onConfirm(line, chosen, key))
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -174,26 +177,21 @@ function Summary({ match }: { match: BankStatementMatch }) {
 
 function DepositReconcile() {
   const [text, setText] = useState('')
-  const [match, setMatch] = useState<BankStatementMatch | null>(null)
+  const { match, keyOf, start, again } = useStatementMatch(reportsApi.matchBankStatement)
   const [matching, setMatching] = useState(false)
   const [error, setError] = useState('')
-  const [confirmed, setConfirmed] = useState<Record<number, string>>({})
-  const [skipped, setSkipped] = useState<ReadonlySet<number>>(new Set())
+  const [confirmed, setConfirmed] = useState<Record<string, string>>({})
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set())
 
   const { form } = useKeepTyping<HTMLElement>({ value: match ? '' : text.trim(), what: '貼上的入帳明細' })
-
-  function resetLines() {
-    setConfirmed({})
-    setSkipped(new Set())
-  }
 
   function setSkip(line: BankMatchLine, skip: boolean) {
     setSkipped((current) => {
       const next = new Set(current)
       if (skip) {
-        next.add(line.line)
+        next.add(keyOf(line.line))
       } else {
-        next.delete(line.line)
+        next.delete(keyOf(line.line))
       }
       return next
     })
@@ -203,7 +201,7 @@ function DepositReconcile() {
     setMatching(true)
     setError('')
     try {
-      setMatch(await reportsApi.matchBankStatement(source))
+      await start(source)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -219,19 +217,16 @@ function DepositReconcile() {
     }
     const decoded = decodeStatementFile(await file.arrayBuffer())
     setText(decoded)
-    resetLines()
     await runMatch(decoded)
   }
 
-  async function confirm(line: BankMatchLine, candidate: BankMatchCandidate) {
-    await recordDeposit(line, candidate)
-    setConfirmed((current) => ({ ...current, [line.line]: candidateTitle(candidate) }))
-    try {
-      setMatch(await reportsApi.matchBankStatement(text))
-    } catch {
-      return
-    }
+  async function confirm(line: BankMatchLine, candidate: BankMatchCandidate, key: string) {
+    await recordDeposit(line, candidate, key)
+    setConfirmed((current) => ({ ...current, [keyOf(line.line)]: candidateTitle(candidate) }))
+    await again()
   }
+
+  const passed = match?.lines.filter((line) => skipped.has(keyOf(line.line))) ?? []
 
   return (
     <>
@@ -255,10 +250,7 @@ function DepositReconcile() {
             type="button"
             className="button"
             disabled={matching || text.trim() === ''}
-            onClick={() => {
-              resetLines()
-              void runMatch(text)
-            }}
+            onClick={() => void runMatch(text)}
           >
             {matching ? '比對中…' : '開始對帳'}
           </button>
@@ -274,12 +266,12 @@ function DepositReconcile() {
             <Summary match={match} />
             <ul className="bank-lines">
               {match.lines
-                .filter((line) => !skipped.has(line.line))
+                .filter((line) => !skipped.has(keyOf(line.line)))
                 .map((line) => (
-                  <DepositLine key={line.line} line={line} confirmed={confirmed[line.line]} onConfirm={confirm} onSkip={(l) => setSkip(l, true)} />
+                  <DepositLine key={keyOf(line.line)} line={line} confirmed={confirmed[keyOf(line.line)]} onConfirm={confirm} onSkip={(l) => setSkip(l, true)} />
                 ))}
             </ul>
-            {skipped.size > 0 && <SkippedLines lines={match.lines.filter((line) => skipped.has(line.line))} onUndo={(l) => setSkip(l, false)} />}
+            {passed.length > 0 && <SkippedLines lines={passed} onUndo={(l) => setSkip(l, false)} />}
           </section>
         ))}
     </>

@@ -103,48 +103,55 @@ func isFiveDigits(text string) bool {
 	return true
 }
 
-func (s *Store) ReportTransfer(ctx context.Context, milestoneID int64, input TransferReportInput) error {
-	input, err := s.normalizeTransferReport(input)
+func (s *Store) ReportTransfer(ctx context.Context, milestoneID int64, input TransferReportInput, key string) error {
+	caseID, err := s.caseOfMilestone(ctx, milestoneID)
+	if err != nil {
+		return err
+	}
+	form := sentForm{kind: formTransferReport, caseID: caseID, targetID: milestoneID, key: key, content: input}
+	input, err = s.normalizeTransferReport(input)
 	if err != nil {
 		return err
 	}
 	if len(input.Bills) > 0 {
-		return s.reportTransferForBills(ctx, milestoneID, input)
+		return s.reportTransferForBills(ctx, form, input)
 	}
-	return s.inTx(ctx, func(tx *Tx) error {
-		var caseID, amount, paidAmount int64
+	_, err = s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		var amount, paidAmount int64
 		var requested, closed bool
 		var clientName string
 		err := tx.QueryRowContext(ctx,
-			`SELECT m.case_id, m.amount, m.paid_amount, m.requested_at IS NOT NULL, m.paid_at IS NOT NULL, c.client_name
+			`SELECT m.amount, m.paid_amount, m.requested_at IS NOT NULL, m.paid_at IS NOT NULL, c.client_name
 			 FROM payment_milestones m JOIN cases c ON c.id = m.case_id WHERE m.id = ? FOR UPDATE OF m`, milestoneID).
-			Scan(&caseID, &amount, &paidAmount, &requested, &closed, &clientName)
+			Scan(&amount, &paidAmount, &requested, &closed, &clientName)
 		if err != nil {
-			return notFoundIfNoRows(err)
+			return 0, notFoundIfNoRows(err)
 		}
 		if !requested || closed {
-			return fmt.Errorf("%w: payment is not awaiting a transfer", ErrWrongState)
+			return 0, fmt.Errorf("%w: payment is not awaiting a transfer", ErrWrongState)
 		}
 		if input.Amount <= 0 || input.Amount > amount-paidAmount {
-			return fmt.Errorf("%w: transfer amount must not exceed the amount due", ErrInvalid)
+			return 0, fmt.Errorf("%w: transfer amount must not exceed the amount due", ErrInvalid)
 		}
 		pending, _, err := pendingTransferLoad(ctx, tx, milestoneID)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if pending >= MaxPendingTransferReports {
-			return fmt.Errorf("%w: too many pending transfer reports", ErrWrongState)
+			return 0, fmt.Errorf("%w: too many pending transfer reports", ErrWrongState)
 		}
 		photoID, err := claimTransferPhoto(ctx, tx, milestoneID, input.PhotoIDs)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		now := s.timestamp()
-		if _, err := insertTransferReport(ctx, tx, milestoneID, input.Amount, input, transferReporter(clientName), now, photoID); err != nil {
-			return err
+		id, err := insertTransferReport(ctx, tx, milestoneID, input.Amount, input, transferReporter(clientName), now, photoID)
+		if err != nil {
+			return 0, err
 		}
-		return touchCase(ctx, tx, caseID, now)
+		return id, touchCase(ctx, tx, caseID, now)
 	})
+	return err
 }
 
 func transferReporter(clientName string) string {
@@ -253,7 +260,7 @@ func (s *Store) DismissTransferReport(ctx context.Context, id int64, input Trans
 	return s.GetPayment(ctx, milestoneID)
 }
 
-func (s *Store) RecordTransferReport(ctx context.Context, id int64, input PaymentInput) (PaymentMilestone, error) {
+func (s *Store) RecordTransferReport(ctx context.Context, id int64, input PaymentInput, key string) (PaymentMilestone, error) {
 	if input.Method == PaymentMethodUnrecorded {
 		input.Method = PaymentMethodTransfer
 	}
@@ -261,23 +268,26 @@ func (s *Store) RecordTransferReport(ctx context.Context, id int64, input Paymen
 	if err != nil {
 		return PaymentMilestone{}, err
 	}
-	var milestoneID int64
-	err = s.inTx(ctx, func(tx *Tx) error {
-		var err error
-		milestoneID, err = lockPendingTransferReport(ctx, tx, id)
-		if err != nil {
-			return err
+	var milestoneID, caseID int64
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT m.id, m.case_id FROM payment_transfer_reports r JOIN payment_milestones m ON m.id = r.milestone_id WHERE r.id = ?`, id).Scan(&milestoneID, &caseID); err != nil {
+		return PaymentMilestone{}, notFoundIfNoRows(err)
+	}
+	form := sentForm{kind: formReportedPayment, caseID: caseID, targetID: id, key: key, content: input}
+	_, err = s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		if _, err := lockPendingTransferReport(ctx, tx, id); err != nil {
+			return 0, err
 		}
 		paymentID, err := s.recordPayment(ctx, tx, milestoneID, payment)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE payment_transfer_reports SET resolution = ?, resolved_at = ?, payment_id = ? WHERE id = ?`,
 			transferReportRecorded, s.timestamp(), paymentID, id); err != nil {
-			return fmt.Errorf("link transfer report: %w", err)
+			return 0, fmt.Errorf("link transfer report: %w", err)
 		}
-		return nil
+		return paymentID, nil
 	})
 	if err != nil {
 		return PaymentMilestone{}, err

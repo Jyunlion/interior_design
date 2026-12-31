@@ -11,7 +11,7 @@ import SampleCaseButton from '../components/SampleCaseButton.tsx'
 import RecentList from '../components/search/RecentList.tsx'
 import { type AppFeature, type CaseFeature, caseFeaturePath, findCaseFeatures, findFeatures } from '../lib/appFeatures.ts'
 import { telHref } from '../lib/contactLinks.ts'
-import { formatMoney } from '../lib/format.ts'
+import { unbrokenMoney } from '../lib/format.ts'
 import { isComposing } from '../lib/keyPress.ts'
 import { searchField } from '../lib/openSearch.ts'
 import { rememberSearch } from '../lib/recents.ts'
@@ -40,10 +40,10 @@ function hitMeta(group: SearchGroup, hit: SearchHit): string {
     return hit.caseName
   }
   if (group.kind === 'expense') {
-    return [hit.caseName, hit.date, formatMoney(hit.amount)].filter(Boolean).join('・')
+    return [hit.caseName, hit.date, unbrokenMoney(hit.amount)].filter(Boolean).join('・')
   }
   if (group.kind === 'deposit' || group.kind === 'design_agreement' || (group.kind === 'construction_contract' && hit.amount > 0)) {
-    return [hit.caseName, hit.date, formatMoney(hit.amount), searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
+    return [hit.caseName, hit.date, unbrokenMoney(hit.amount), searchHitStatus(group.kind, hit)].filter(Boolean).join('・')
   }
   if (group.kind === 'crew_request' || group.kind === 'crew_issue' || group.kind === 'appointment') {
     return [hit.caseName, hit.date, searchHitStatus(group.kind, hit)].filter(Boolean).join('・')

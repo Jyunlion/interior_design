@@ -106,7 +106,7 @@
 
 .statement__fold > summary {
   gap: 4px 12px;
-  padding: 8px 14px;
+  padding: 8px 16px;
 }
 
 .statement__fold > summary > .statement__title {

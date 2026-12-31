@@ -37,7 +37,7 @@ describe('selectionOrders', () => {
   })
 
   it('accepts whole days within a year only', () => {
-    expect(['14', ' 7 ', '365'].map(parseLeadDays)).toEqual([14, 7, 365])
+    expect(['14', ' 7 ', '365', '１４'].map(parseLeadDays)).toEqual([14, 7, 365, 14])
     expect(['', '0', '366', '兩週', '1.5', '-3'].map(parseLeadDays)).toEqual([null, null, null, null, null, null])
   })
 

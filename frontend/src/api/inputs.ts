@@ -1,4 +1,4 @@
-import type { CancelAcceptanceInput, CaseInput, ClientErrorInput, ConstructionContractInput, ContractClause, CrewAssignmentInput, CrewDatesTold, CrewDatesToldInput, CrewDatesUntoldInput, CrewInsuranceInput, CrewRequestHandleInput, CrewShiftInput, CrewShiftUndoInput, CrewWeekLinksInput, DefectAcceptInput, DefectAcceptancesInput, DefectAnswersToldInput, DefectDeclineInput, InspirationFromPhotoInput, InvoiceInfoInput, LaterItemInput, LaterItemsInput, PhotoSpotInput, PhotoSpotNameInput, PhotoSpotPhotoInput, PlanPinChangeInput, PlanPinInput, ShiftNoticeInput, TaskSnoozeClearInput, TaskSnoozeInput, TodoAckInput, TodoBulkInput, TodoInput, ValidUntilInput, VisitsCalledOffInput } from './types.ts'
+import type { CrewDates, NewCaseInput, CancelAcceptanceInput, CaseInput, ClientErrorInput, ConstructionContractInput, ContractClause, CrewAssignmentInput, CrewDatesTold, CrewDatesToldInput, CrewDatesUntoldInput, CrewInsuranceInput, CrewRequestHandleInput, CrewShiftInput, CrewShiftUndoInput, CrewWeekLinksInput, DefectAcceptInput, DefectAcceptancesInput, DefectAnswersToldInput, DefectDeclineInput, InspirationFromPhotoInput, InvoiceInfoInput, LaterItemInput, LaterItemsInput, PhotoSpotInput, PhotoSpotNameInput, PhotoSpotPhotoInput, PlanPinChangeInput, PlanPinInput, ShiftNoticeInput, TaskSnoozeClearInput, TaskSnoozeInput, TodoAckInput, TodoBulkInput, TodoInput, ValidUntilInput, VisitsCalledOffInput } from './types.ts'
 
 type Fields<T> = Record<keyof T, true>
 
@@ -6,11 +6,19 @@ export function only<T extends object>(fields: Fields<T>) {
   return (value: T): T => Object.fromEntries(Object.keys(fields).map((key) => [key, value[key as keyof T]])) as T
 }
 
-export const crewAssignmentInput = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true, agreedPay: true, dayRate: true, sundayWork: true, photoList: true, standards: true, sameCrew: true, extras: true })
+export const crewDatesInput = only<CrewDates>({ startsOn: true, endsOn: true })
+const crewAssignmentFields = only<CrewAssignmentInput>({ trade: true, crewName: true, crewPhone: true, startsOn: true, endsOn: true, note: true, agreedPay: true, dayRate: true, sundayWork: true, photoList: true, standards: true, sameCrew: true, extras: true, answersReschedule: true })
+
+export function crewAssignmentInput(input: CrewAssignmentInput): CrewAssignmentInput {
+  const fields = crewAssignmentFields(input)
+  return fields.answersReschedule ? { ...fields, answersReschedule: crewDatesInput(fields.answersReschedule) } : fields
+}
+
 export const todoInput = only<TodoInput>({ title: true, dueOn: true, forClient: true })
 export const clientErrorInput = only<ClientErrorInput>({ kind: true, message: true, stack: true, url: true })
 export const crewRequestHandleInput = only<CrewRequestHandleInput>({ reply: true })
 export const caseInput = only<CaseInput>({ name: true, clientName: true, clientPhone: true, address: true, areaPing: true, needsPermit: true, permitStage: true, notes: true, warrantyStart: true, warrantyMonths: true, startOn: true, finishOn: true, siteRules: true, offWeekdays: true, workOnHolidays: true, extraOffDates: true, workHours: true, budget: true })
+export const newCaseInput = only<NewCaseInput>({ name: true, clientName: true, clientPhone: true, address: true, areaPing: true, needsPermit: true, permitStage: true, notes: true, warrantyStart: true, warrantyMonths: true, startOn: true, finishOn: true, siteRules: true, offWeekdays: true, workOnHolidays: true, extraOffDates: true, workHours: true, budget: true, key: true })
 export const validUntilInput = only<ValidUntilInput>({ validUntil: true })
 export const todoAckInput = only<TodoAckInput>({ note: true })
 export const invoiceInfoInput = only<InvoiceInfoInput>({ buyerType: true, buyerName: true, taxId: true, carrier: true })

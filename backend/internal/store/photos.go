@@ -160,7 +160,7 @@ func (s *Store) savePhoto(ctx context.Context, caseID int64, contentType string,
 		`INSERT INTO photos (case_id, file_name, content_type, created_at, client_upload, transfer_milestone_id, link_upload) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		caseID, fileName, contentType, s.timestamp(), origin.client, origin.transferMilestone, origin.client || origin.link).Scan(&id)
 	if err != nil {
-		_ = s.photos.Delete(ctx, fileName)
+		s.deleteBlobs(ctx, []string{fileName})
 		return Photo{}, fmt.Errorf("insert photo: %w", err)
 	}
 	return s.GetPhoto(ctx, id)
@@ -267,6 +267,19 @@ func (s *Store) GetPhoto(ctx context.Context, id int64) (Photo, error) {
 	}
 	photo.CrewItemAssignmentID = nullableID(crewItemAssignmentID)
 	return photo, nil
+}
+
+func (s *Store) PhotoInUse(ctx context.Context, id int64) bool {
+	var unused bool
+	err := s.db.QueryRowContext(ctx,
+		`SELECT `+uploadedByDesignerOnly+` AND p.punch_item_id IS NULL AND p.punch_fix_item_id IS NULL AND p.change_order_id IS NULL AND p.defect_report_id IS NULL AND p.source_document_id IS NULL
+		        AND NOT `+isCover+` AND NOT `+isClientPhoto+` AND NOT `+inProposal+`
+		        AND NOT EXISTS (SELECT 1 FROM before_after_pairs b WHERE p.id IN (b.before_photo_id, b.after_photo_id))
+		        AND NOT EXISTS (SELECT 1 FROM weekly_report_photos w WHERE p.id IN (w.photo_id, w.before_photo_id))
+		        AND NOT EXISTS (SELECT 1 FROM handover_items h WHERE h.photo_id = p.id)
+		        AND NOT EXISTS (SELECT 1 FROM punch_items k WHERE k.case_id = p.case_id AND p.id IN (k.mark_photo_id, k.recheck_photo_id))
+		 FROM photos p WHERE p.id = ?`, id).Scan(&unused)
+	return err == nil && !unused
 }
 
 func (s *Store) OpenPhoto(ctx context.Context, photo Photo) (io.ReadCloser, int64, error) {

@@ -1,7 +1,7 @@
 import type { CaseSummary, ClientRequest } from '../api/types.ts'
 import { listNames } from './clientListNames.ts'
 
-const sourceNames = { quote: '報價單', design_agreement: '設計委託單', construction_contract: '工程合約書', selections: '選材', drawing_approval: '圖面', meeting: '會議紀錄', ...listNames } as const
+const sourceNames = { quote: '報價單', design_agreement: '設計委託單', construction_contract: '工程合約書', selections: '選材', drawing_approval: '圖面', meeting: '會議紀錄', settlement: '結算單', ...listNames } as const
 
 export function clientRequestSourceName(request: Pick<ClientRequest, 'sourceKind'>): string {
   return request.sourceKind ? sourceNames[request.sourceKind] : ''
@@ -22,32 +22,31 @@ export function questionTitle(request: Pick<ClientRequest, 'location' | 'sourceK
   return asked ? `第 ${asked.version} 版${clientRequestTitle(request)}` : clientRequestTitle(request)
 }
 
-export const questionTabs: Record<DocumentKind, string> = { quote: 'quotes', design_agreement: 'design-agreement', construction_contract: 'quotes', selections: 'selections', drawing_approval: 'documents', meeting: 'meetings', needs: 'changes', outlets: 'changes', lights: 'changes', cabinets: 'changes', doors: 'changes', aircons: 'changes' }
+const questionPlaces: Record<DocumentKind, string> = { quote: '?tab=quotes', design_agreement: '?tab=design-agreement', construction_contract: '?tab=quotes', selections: '?tab=selections', drawing_approval: '?tab=documents', meeting: '?tab=meetings', settlement: '/settlement', needs: '?tab=changes', outlets: '?tab=changes', lights: '?tab=changes', cabinets: '?tab=changes', doors: '?tab=changes', aircons: '?tab=changes' }
+
+export function questionPath(caseId: number, kind?: DocumentKind): string {
+  return `/cases/${caseId}${kind ? questionPlaces[kind] : '?tab=changes'}`
+}
 
 export function isListQuestion({ sourceKind }: Pick<ClientRequest, 'sourceKind'>): boolean {
   return sourceKind !== undefined && sourceKind in listNames
 }
 
-export function askedDocumentTab(title: string): string | undefined {
-  const kinds = Object.keys(questionTabs) as DocumentKind[]
-  const kind = kinds.find((candidate) => title.split('：')[0] === `${sourceNames[candidate]}的問題`)
-  return kind && questionTabs[kind]
+export function askedDocument(title: string): DocumentKind | undefined {
+  const kinds = Object.keys(questionPlaces) as DocumentKind[]
+  return kinds.find((candidate) => title.split('：')[0] === `${sourceNames[candidate]}的問題`)
 }
 
-type OpenQuestions = Pick<CaseSummary, 'openQuoteQuestions' | 'openAgreementQuestions' | 'openContractQuestions' | 'openSelectionQuestions' | 'openDrawingQuestions' | 'openMeetingQuestions'>
+type OpenQuestions = Pick<CaseSummary, 'openQuoteQuestions' | 'openAgreementQuestions' | 'openContractQuestions' | 'openSelectionQuestions' | 'openDrawingQuestions' | 'openMeetingQuestions' | 'openSettlementQuestions'>
 
-export function openRequestTab(summary: OpenQuestions): 'quotes' | 'design-agreement' | 'documents' | 'meetings' | 'selections' | 'changes' {
-  if (summary.openQuoteQuestions || summary.openContractQuestions) {
-    return 'quotes'
-  }
-  if (summary.openAgreementQuestions) {
-    return 'design-agreement'
-  }
-  if (summary.openDrawingQuestions) {
-    return 'documents'
-  }
-  if (summary.openMeetingQuestions) {
-    return 'meetings'
-  }
-  return summary.openSelectionQuestions ? 'selections' : 'changes'
+export function openQuestion(summary: OpenQuestions): DocumentKind | undefined {
+  const waiting: [DocumentKind, number | undefined][] = [
+    ['quote', summary.openQuoteQuestions || summary.openContractQuestions],
+    ['design_agreement', summary.openAgreementQuestions],
+    ['settlement', summary.openSettlementQuestions],
+    ['drawing_approval', summary.openDrawingQuestions],
+    ['meeting', summary.openMeetingQuestions],
+    ['selections', summary.openSelectionQuestions],
+  ]
+  return waiting.find(([, count]) => count)?.[0]
 }

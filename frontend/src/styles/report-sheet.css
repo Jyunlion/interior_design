@@ -1,0 +1,18 @@
+.report-sheet {
+  inset: auto 0 var(--keyboard, 0);
+  max-height: calc(88dvh - var(--keyboard, 0px));
+}
+
+.report-sheet__photo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.report-sheet__photo > canvas {
+  max-width: 60%;
+  max-height: 160px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+}

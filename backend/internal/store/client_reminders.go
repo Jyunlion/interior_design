@@ -65,6 +65,7 @@ func (order ChangeOrder) ForClient() ChangeOrder {
 	order.Items = ItemsForClient(order.Items)
 	order.LastRemindedAt = nil
 	order.RemindCount = 0
+	order.Revises, order.RevisedBy = nil, nil
 	return order
 }
 

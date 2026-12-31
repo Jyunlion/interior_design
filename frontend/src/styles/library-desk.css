@@ -17,10 +17,6 @@
     max-width: 960px;
   }
 
-  .page--wide.inspirations .inspirations__count .button {
-    margin-right: 0;
-  }
-
   .page--wide.inspirations .inspiration-board {
     grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
     gap: 4px;
@@ -163,6 +159,11 @@
 
   .page.materials.desk .material-beside .action-bar {
     padding-inline: 16px;
+  }
+
+  .page.materials.desk > .library-switch {
+    grid-column: 1;
+    width: auto;
   }
 
   .page.materials.desk > .desk__side {

@@ -13,6 +13,7 @@ type PendingSettlement struct {
 	DueNow     int64
 	IssuedAt   time.Time
 	ShareToken string
+	Questioned bool
 
 	LastRemindedAt *time.Time
 	RemindCount    int
@@ -29,16 +30,17 @@ func (s *Store) PendingSettlements(ctx context.Context, caseIDs []int64) (map[in
 	err := eachRow(ctx, s.db, "pending settlements",
 		`SELECT * FROM (
 		   SELECT DISTINCT ON (s.case_id) s.case_id, s.id, s.version, s.snapshot, s.issued_at, s.confirmed_at IS NOT NULL AS confirmed, s.last_reminded_at, s.remind_count,
-		     (SELECT l.token FROM share_links l WHERE l.kind = ? AND l.target_id = s.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1) AS token
+		     (SELECT l.token FROM share_links l WHERE l.kind = ? AND l.target_id = s.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1) AS token,
+		     EXISTS (SELECT 1 FROM client_requests cr WHERE cr.case_id = s.case_id AND cr.source_kind = ? AND cr.source_id = s.id AND cr.status = ?) AS questioned
 		   FROM settlements s WHERE s.case_id = ANY(?) ORDER BY s.case_id, s.version DESC
 		 ) latest WHERE NOT confirmed AND token IS NOT NULL`,
-		[]any{ShareSettlement, caseIDs},
+		[]any{ShareSettlement, ShareSettlement, ClientRequestReceived, caseIDs},
 		func(row rowScanner) error {
 			var entry latestSettlementRow
 			var issuedAt string
 			var confirmed bool
 			var token, remindedAt sql.NullString
-			if err := row.Scan(&entry.caseID, &entry.pending.ID, &entry.pending.Version, &entry.snapshot, &issuedAt, &confirmed, &remindedAt, &entry.pending.RemindCount, &token); err != nil {
+			if err := row.Scan(&entry.caseID, &entry.pending.ID, &entry.pending.Version, &entry.snapshot, &issuedAt, &confirmed, &remindedAt, &entry.pending.RemindCount, &token, &entry.pending.Questioned); err != nil {
 				return err
 			}
 			entry.pending.IssuedAt = mustParseTime(issuedAt)
@@ -60,13 +62,13 @@ func (s *Store) PendingSettlements(ctx context.Context, caseIDs []int64) (map[in
 	}
 	pending := make(map[int64]PendingSettlement, len(latest))
 	for _, entry := range latest {
-		now := current[entry.caseID].settlement
-		same, err := sameSettlement(entry.snapshot, now)
+		now := current[entry.caseID]
+		same, err := sameSettlement(entry.snapshot, now.settlement)
 		if err != nil {
 			return nil, err
 		}
 		if same {
-			entry.pending.DueNow = now.DueNow
+			entry.pending.DueNow = now.afterRefunds().DueNow
 			pending[entry.caseID] = entry.pending
 		}
 	}
@@ -123,7 +125,7 @@ func (s *Store) markSettlementChanges(ctx context.Context, scope caseScope, reco
 		return err
 	}
 	for i := range records {
-		stands, err := stillStands(snapshots[i], records[i].ConfirmedAt != nil, current[records[i].CaseID].settlement)
+		stands, err := stillStands(snapshots[i], records[i].ConfirmedAt != nil, current[records[i].CaseID])
 		if err != nil {
 			return err
 		}

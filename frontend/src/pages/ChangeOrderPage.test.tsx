@@ -85,6 +85,56 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.getByLabelText('數量')).toHaveValue('2')
   })
 
+  it('restores what was typed on a draft made from a crew report after the page was closed, until it is saved or given up', async () => {
+    const asked = { ...saved, title: '水管爛掉', crewAsked: { trade: '水電', amount: 3500, unit: '工', quantityMilli: 2000 } }
+    let stored: object = asked
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body))
+        stored = { ...saved, ...body, items: body.items.map((item: object) => ({ ...item, amount: 12000 })), total: 12000 }
+      }
+      return respond(String(input).endsWith('/change-orders/9') ? stored : String(input).endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '' } : [])
+    }))
+    const open = () => render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const type = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: /水管爛掉/ }))
+      fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '6000' } })
+    }
+    let page = open()
+    await screen.findByRole('button', { name: /水管爛掉/ })
+    expect(localStorage.getItem('changeOrderEdit:9')).toBeNull()
+    await type()
+    page.unmount()
+
+    page = open()
+    expect(await screen.findByText(/^已還原 .+ 還沒儲存的修改。$/)).toBeInTheDocument()
+    expect(screen.getByText('淨額')).toHaveTextContent('NT$ 12,000')
+    fireEvent.click(screen.getByRole('button', { name: '放棄修改' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定放棄修改' }))
+    expect(screen.getByText('淨額')).toHaveTextContent('NT$ 0')
+    await type()
+    page.unmount()
+
+    page = open()
+    expect(await screen.findByText(/^已還原/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('已儲存')).toBeInTheDocument()
+    expect(screen.queryByText(/^已還原/)).toBeNull()
+    await waitFor(() => expect(localStorage.getItem('changeOrderEdit:9')).toBeNull())
+    page.unmount()
+
+    localStorage.setItem('changeOrderEdit:9', JSON.stringify({ title: '舊的', reason: '', drafts: [], photoIds: [], basis: 'an older version', savedAt: '2026-12-09T08:00:00Z' }))
+    open()
+    expect(await screen.findByLabelText(/^為什麼要改/)).toHaveValue('水管爛掉')
+    expect(screen.queryByText(/^已還原/)).toBeNull()
+  })
+
   it('asks for the photo first, then one sentence of why, then the items, and saves without a photo', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => respond(init?.method === 'POST' || String(input).endsWith('/change-orders/9') ? saved : String(input).endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '' } : []))
     vi.stubGlobal('fetch', fetchMock)
@@ -886,6 +936,7 @@ describe('ChangeOrderPage default unit reminder', () => {
     fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('1 項還是預設單位「式」')
+    expect([...document.querySelectorAll('.button--primary')].map(({ textContent }) => textContent)).toEqual(['送給業主簽認'])
     expect(calls.some((call) => call.method === 'POST')).toBe(false)
 
     fireEvent.click(within(alert).getByRole('button', { name: '插座新增 套用項目庫' }))
@@ -946,6 +997,7 @@ describe('ChangeOrderPage items without a trade', () => {
     fireEvent.click(within(within(notice).getByRole('group', { name: '清運的工種' })).getByRole('button', { name: '拆除' }))
     expect(created).toEqual([])
     expect(notice).toHaveTextContent('工種都選好了')
+    expect([...document.querySelectorAll('.button--primary')].map(({ textContent }) => textContent)).toEqual(['送給業主簽認'])
     fireEvent.click(within(notice).getByRole('button', { name: '送出' }))
     expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
     expect(created[0].items.map(({ name, trade }) => [name, trade])).toEqual([['更換給水管', '水電工程'], ['清運', '拆除'], ['補漆', '油漆']])
@@ -1023,6 +1075,12 @@ describe('ChangeOrderPage follow-ups', () => {
 
   const approved = { status: 'approved', decidedBy: '王先生', decidedAt: '2026-12-11T02:00:00Z' }
   const offer = { ...issue, payOffer: { agreedPay: 88000, added: 3000 } }
+
+  it('keeps the signature small beside the status until it is tapped', async () => {
+    openOrder({ ...approved, signed: true }, {})
+    fireEvent.click(await screen.findByRole('button', { name: '看大圖：王先生 的簽名' }))
+    expect(within(screen.getByRole('dialog', { name: '王先生 的簽名' })).getByRole('img')).toBeInTheDocument()
+  })
 
   it('offers the new agreed pay and sends it with the decision', async () => {
     const posts = openOrder(approved, { crewResultsToTell: [9] }, offer)

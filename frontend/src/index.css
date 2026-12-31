@@ -158,10 +158,45 @@ a {
   padding-left: 0;
 }
 
+.report-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.report-button > svg {
+  width: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .page-header__actions {
   display: flex;
   gap: 4px;
+}
+
+.page-header__actions:last-child {
   padding-right: 8px;
+}
+
+@media (width <= 480px) {
+  .page-header .wide-only {
+    display: none;
+  }
+}
+
+.signature-space {
+  flex: none;
+  width: 84px;
+  height: 44px;
 }
 
 .stack {
@@ -175,6 +210,10 @@ a {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+}
+
+.row > h2:has(+ :is(.button, .badge)) {
+  margin-block: 0;
 }
 
 .grid-2 {
@@ -293,6 +332,7 @@ textarea.input {
   font: inherit;
   font-weight: 700;
   text-decoration: none;
+  text-wrap: balance;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -324,6 +364,14 @@ textarea.input {
   border-color: transparent;
   background: transparent;
   color: var(--primary);
+}
+
+:is(.section-title, .row, .phrases__head, .todos__actions, .client-rooms__bar, .quote-items__head, .ask-card__head, .crew-prices-ask__buttons, .search-box, .appointments__head, .page-header__actions, .milestone-split__order, .crew-readiness__line, .sheet-facts__actions, .signer-name) > .button--quiet.button--small:last-child {
+  margin-right: -12px;
+}
+
+.button--quiet.take-back-sent {
+  margin-left: -12px;
 }
 
 .button--line {
@@ -393,6 +441,14 @@ textarea.input {
 
 .action-bar__inner > .button--secondary {
   flex: none;
+}
+
+.action-bar__inner > .item-menu > .button {
+  min-height: 48px;
+}
+
+.action-bar__inner:not(:has(> :not(.button--secondary, .action-bar__total, .item-menu))) > .button--secondary:last-of-type {
+  flex: 1;
 }
 
 .action-bar__total {
@@ -566,6 +622,14 @@ textarea.input {
   margin: 8px 0 -4px;
   font-size: 0.9375rem;
   font-weight: 700;
+}
+
+.section-title:has(> .button) {
+  align-items: center;
+}
+
+.page > header + p {
+  margin-block: 0;
 }
 
 .list {
@@ -1887,6 +1951,14 @@ fieldset.field > legend {
   border-bottom: 1px solid var(--rule);
 }
 
+.report-table :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.report-table :is(th, td):last-child {
+  padding-right: 0;
+}
+
 .report-table thead th {
   color: var(--muted);
   font-weight: 700;
@@ -1912,9 +1984,7 @@ fieldset.field > legend {
 
 @media screen {
   .report-table__case {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
+    padding-block: 13px;
   }
 }
 
@@ -2119,9 +2189,10 @@ fieldset.field > legend {
 
 .statement__row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: 2px 12px;
   padding: 10px 14px;
   border-top: 1px solid var(--rule);
 }
@@ -2132,6 +2203,7 @@ fieldset.field > legend {
 
 .statement__row dt {
   display: flex;
+  flex: 1 1 7.5rem;
   flex-direction: column;
   min-width: 0;
 }
@@ -2142,7 +2214,7 @@ fieldset.field > legend {
 }
 
 .statement__row dd {
-  margin: 0;
+  margin: 0 0 0 auto;
 }
 
 .statement__row--total dt {
@@ -2594,9 +2666,13 @@ html {
   padding-bottom: calc(var(--bar-height) + 72px + env(safe-area-inset-bottom));
 }
 
+.button-row--links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));
+}
+
 .button-row--links > .button {
-  flex: 1 1 auto;
-  padding: 0 8px;
+  padding: 0 4px;
   white-space: nowrap;
 }
 
@@ -3507,6 +3583,10 @@ html {
   gap: 8px;
 }
 
+.share-page--crew .doc-header {
+  padding: 12px 0 10px;
+}
+
 .share-page--crew .doc-header__kind {
   font-size: 1rem;
   color: var(--ink);
@@ -3901,6 +3981,7 @@ html {
 
 .client-item > .button--quiet {
   align-self: flex-start;
+  margin-left: -12px;
 }
 
 .client-item .button-row > .button {
@@ -4683,6 +4764,7 @@ html.share-large .items-table tfoot tr {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  margin-block: -10px;
 }
 
 @media print {

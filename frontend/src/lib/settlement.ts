@@ -27,12 +27,33 @@ export function issueLabel(latest: SettlementRecord | null): string {
   return '產生結算單連結'
 }
 
-export function settlementMessage(caseData: Pick<Case, 'name' | 'clientName'>, settlement: Settlement, reported = 0): string {
+type Settled = Pick<Settlement, 'balance' | 'retention' | 'retentionHeld' | 'dueNow'>
+
+export function afterRefunds<T extends Settled>(settlement: T, refunded: number): T {
+  if (refunded === 0) {
+    return settlement
+  }
+  const balance = settlement.balance + refunded
+  const retentionHeld = Math.min(settlement.retention.reduce((sum, { amount }) => sum + amount, 0), Math.max(balance, 0))
+  return { ...settlement, balance, retentionHeld, dueNow: balance - retentionHeld }
+}
+
+function dueText(before: number, after: number): string {
+  if (after < 0) {
+    return `溢收 ${formatMoney(-after)}`
+  }
+  return before < 0 && after === 0 ? '溢收已全數退還' : `本次尾款 ${formatMoney(after)}`
+}
+
+export function settlementMessage(caseData: Pick<Case, 'name' | 'clientName'>, settlement: Settlement, reported = 0, refunds: Pick<ClientRefund, 'amount'>[] = []): string {
+  const refunded = refundedTotal(refunds)
+  const { dueNow, retentionHeld } = afterRefunds(settlement, refunded)
+  const returned = refunded > 0 ? `，已退還 ${formatMoney(refunded)}` : ''
   const waiting = reported > 0 ? `；您回報的匯款 ${formatMoney(reported)} 確認入帳後會再扣掉` : ''
-  const due = settlement.dueNow >= 0 ? `本次尾款 ${formatMoney(settlement.dueNow)}` : `溢收 ${formatMoney(-settlement.dueNow)}`
-  const retention = settlement.retentionHeld > 0 ? `（保留款 ${formatMoney(settlement.retentionHeld)} 日後再收）` : ''
+  const due = dueText(settlement.dueNow, dueNow)
+  const retention = retentionHeld > 0 ? `（保留款 ${formatMoney(retentionHeld)} 日後再收）` : ''
   const advance = (settlement.advanceBalance ?? 0) > 0 ? `；另有代墊款 ${formatMoney(settlement.advanceBalance ?? 0)} 待收` : ''
-  return toCaseClient(caseData, `「${caseData.name}」完工結算：工程總價 ${formatMoney(settlement.contractTotal)}，已收 ${formatMoney(settlement.paidTotal)}，${due}${retention}${advance}${waiting}。明細請看連結，核對無誤後麻煩在頁面上簽名確認：`)
+  return toCaseClient(caseData, `「${caseData.name}」完工結算：工程總價 ${formatMoney(settlement.contractTotal)}，已收 ${formatMoney(settlement.paidTotal)}${returned}，${due}${retention}${advance}${waiting}。明細請看連結，核對無誤後麻煩在頁面上簽名確認：`)
 }
 
 export function settlementPaidMessage(caseData: Pick<Case, 'name' | 'clientName'>, paid: SettlementPaid): string {
@@ -40,9 +61,9 @@ export function settlementPaidMessage(caseData: Pick<Case, 'name' | 'clientName'
   return toCaseClient(caseData, `「${caseData.name}」已收到 ${formatMoney(paid.total)}，${left}。付款紀錄和您簽名的結算單都在這裡：`)
 }
 
-export function settlementConfirmHint(settlement: Pick<Settlement, 'dueNow'>, refunds: Pick<ClientRefund, 'amount'>[]): string {
+export function settlementConfirmHint(settlement: Settled, refunds: Pick<ClientRefund, 'amount'>[]): string {
   const after = '之後若有變動，設計師會另開新版結算單請您確認。'
-  if (settlement.dueNow >= 0) {
+  if (settlement.dueNow >= 0 || afterRefunds(settlement, refundedTotal(refunds)).dueNow > 0) {
     return `確認後代表您同意以上結算金額，尾款依此支付；${after}`
   }
   const how = refunds.length > 0 ? '溢收款依上方退款紀錄退還' : '設計師會與您確認退還方式'
@@ -53,15 +74,15 @@ export function refundedTotal(refunds: Pick<ClientRefund, 'amount'>[]): number {
   return refunds.reduce((sum, refund) => sum + refund.amount, 0)
 }
 
-export function amountDue(settlement: Pick<Settlement, 'dueNow'>, refunds: Pick<ClientRefund, 'amount'>[]): { label: string; amount: number } {
-  const after = settlement.dueNow + refundedTotal(refunds)
+export function amountDue(settlement: Settled, refunds: Pick<ClientRefund, 'amount'>[]): { label: string; amount: number } {
+  const after = afterRefunds(settlement, refundedTotal(refunds)).dueNow
   if (after < 0) {
     return { label: refunds.length > 0 ? '尚未退還' : '溢收金額', amount: -after }
   }
   if (refunds.length === 0) {
     return { label: '本次應付尾款', amount: after }
   }
-  return { label: after === 0 ? '溢收已全數退還' : '退款後應付', amount: after }
+  return { label: after === 0 && settlement.dueNow < 0 ? '溢收已全數退還' : '退款後應付', amount: after }
 }
 
 export function refundMessage(

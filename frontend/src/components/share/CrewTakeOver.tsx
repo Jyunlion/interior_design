@@ -105,7 +105,7 @@ function CrewTakeOver({ token, crew, today, main, onUpdated }: Props) {
     return <Answered takeOver={takeOver} today={today} onProblem={arriving ? () => setReporting(true) : undefined} />
   }
   const answers = reporting ? (
-    <IssueForm token={token} onUpdated={onUpdated} onClose={() => setReporting(false)} situations={takeOverSituations} placeholder={`例：${takeOver.afterTrade}做好的地方，門邊有一條縫`} send={send} />
+    <IssueForm token={token} onUpdated={onUpdated} onClose={() => setReporting(false)} situations={takeOverSituations} placeholder={`例：${takeOver.afterTrade}做好的地方，門邊有一條縫`} send={(input) => send(input)} />
   ) : ahead ? (
     <button type="button" className="button button--secondary button--block no-print" onClick={() => setReporting(true)}>
       先去看過，有問題拍照回報

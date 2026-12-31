@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { type OwedGroup, sumOf, unreportedDue } from '../../lib/moneyDue.ts'
+import { type OwedGroup, remindersByRow, sumOf, unreportedDue } from '../../lib/moneyDue.ts'
 import { foldRows } from '../../lib/foldRows.ts'
 import { useWideScreen } from '../../lib/useWideScreen.ts'
 import Money from '../Money.tsx'
@@ -8,13 +8,14 @@ import { OwedListRow, type OwedRowProps, OwedTableRow } from './OwedRow.tsx'
 
 const calmRowsShown = 6
 
-type Props = { groups: OwedGroup[] } & Omit<OwedRowProps, 'receivable' | 'dueTogether' | 'sendsFirst'>
+type Props = { groups: OwedGroup[] } & Omit<OwedRowProps, 'receivable' | 'remindTogether' | 'dueTogether' | 'sendsFirst'>
 
 function OwedMoney({ groups, ...row }: Props) {
   const wide = useWideScreen()
   const [allShown, setAllShown] = useState(false)
   const sendsFirst = groups.find(({ late }) => late)?.items.find((item) => !item.transferReported)?.milestoneId
   const everyItem = groups.flatMap(({ items }) => items)
+  const reminders = remindersByRow(everyItem)
   const Row = wide ? OwedTableRow : OwedListRow
 
   const shown = groups.map((group) => {
@@ -24,7 +25,7 @@ function OwedMoney({ groups, ...row }: Props) {
       total: sumOf(group.items),
       more: <MoreRows hidden={hidden} open={allShown} onToggle={() => setAllShown(!allShown)} unit="筆" />,
       hidden,
-      rows: (allShown ? group.items : first).map((item) => <Row key={item.milestoneId} receivable={item} dueTogether={unreportedDue(everyItem, item.caseId)} sendsFirst={item.milestoneId === sendsFirst} {...row} />),
+      rows: (allShown ? group.items : first).map((item) => <Row key={item.milestoneId} receivable={item} remindTogether={reminders.get(item.milestoneId) ?? []} dueTogether={unreportedDue(everyItem, item.caseId)} sendsFirst={item.milestoneId === sendsFirst} {...row} />),
     }
   })
 

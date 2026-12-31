@@ -37,6 +37,28 @@ describe('photo limit', () => {
     expect(screen.getAllByAltText('補做照片')).toHaveLength(2)
   })
 
+  it.each([
+    { picked: 5, note: '最多 10 張，有 3 張沒有加入' },
+    { picked: 2, note: null },
+  ])('uploads only the photos that still fit and tells how many were left out ($picked picked)', async ({ picked, note }) => {
+    let nextId = 100
+    const send = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ id: ++nextId }), { status: 201, headers: { 'Content-Type': 'application/json' } })))
+    vi.stubGlobal('fetch', send)
+    const crew = { photoIds: [1, 2, 3, 4, 5, 6, 7, 8], work: { items: [] }, unfinished: [], doneAt: null, startsOn: '2026-12-23', endsOn: '2026-12-24' } as unknown as ShareCrew
+    render(<CrewDone token="crew" crew={crew} onUpdated={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText('拍照或選照片（最多 10 張）'), { target: { files: Array.from({ length: picked }, (_, index) => new File(['x'], `${index}.jpg`, { type: 'image/jpeg' })) } })
+    await waitFor(() => expect(screen.getAllByAltText('完工照片')).toHaveLength(10))
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText(/張沒有加入/)?.textContent ?? null).toBe(note)
+    fireEvent.click(screen.getByRole('button', { name: '移除照片 1' }))
+    expect(screen.queryByText(/張沒有加入/)).toBeNull()
+  })
+
+  it('never throws away a photo after it was uploaded', () => {
+    const trimming = Object.entries(sources).filter(([, source]) => /change\([\w.]*\)\.slice\(/.test(source)).map(([file]) => file)
+    expect(trimming).toEqual([])
+  })
+
   it('never disables a photo field because it is full', () => {
     const fields = Object.entries(sources).flatMap(([file, source]) => uploaders(source).map((props) => ({ file, props })))
     expect(fields.length).toBeGreaterThan(20)

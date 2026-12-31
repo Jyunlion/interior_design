@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -90,6 +91,8 @@ type CaseSummary struct {
 	OpenSelectionQuestions int `json:"openSelectionQuestions,omitempty"`
 	OpenDrawingQuestions   int `json:"openDrawingQuestions,omitempty"`
 	OpenMeetingQuestions   int `json:"openMeetingQuestions,omitempty"`
+
+	OpenSettlementQuestions int `json:"openSettlementQuestions,omitempty"`
 
 	QuestionedDrawings []int64 `json:"-"`
 	QuestionedMeetings []int64 `json:"-"`
@@ -333,27 +336,67 @@ func scanCase(row interface{ Scan(...any) error }, extra ...any) (Case, error) {
 	return c, nil
 }
 
-func (s *Store) CreateCase(ctx context.Context, input CaseInput) (Case, error) {
+const maxNewCaseKeyBytes = 64
+
+var errCaseCreatedBefore = fmt.Errorf("%w: this form already created a case", ErrWrongState)
+
+type NewCaseInput struct {
+	CaseInput
+	Key string `json:"key,omitempty"`
+}
+
+func (input NewCaseInput) normalized() (NewCaseInput, error) {
+	input.Key = strings.TrimSpace(input.Key)
+	if len(input.Key) > maxNewCaseKeyBytes {
+		return input, fmt.Errorf("%w: new case key is too long", ErrInvalid)
+	}
+	var err error
+	input.CaseInput, err = input.CaseInput.normalized()
+	return input, err
+}
+
+func (s *Store) CreateCase(ctx context.Context, input NewCaseInput) (Case, error) {
 	input, err := input.normalized()
 	if err != nil {
 		return Case{}, err
 	}
-	id, err := insertCase(ctx, s.db, input, s.timestamp())
+	var id int64
+	err = s.inTx(ctx, func(tx *Tx) error {
+		now := s.timestamp()
+		if id, err = insertCase(ctx, tx, input, now); errors.Is(err, errCaseCreatedBefore) {
+			id, err = updateCaseCreatedBefore(ctx, tx, input, now)
+		}
+		return err
+	})
 	if err != nil {
 		return Case{}, err
 	}
 	return s.GetCase(ctx, id)
 }
 
-func insertCase(ctx context.Context, q scopeQueryer, input CaseInput, now string) (int64, error) {
+func updateCaseCreatedBefore(ctx context.Context, tx *Tx, input NewCaseInput, now string) (int64, error) {
+	if input.Key == "" {
+		return 0, ErrNotFound
+	}
 	var id int64
-	err := q.QueryRowContext(ctx,
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE client_key = ? FOR UPDATE`, input.Key).Scan(&id); err != nil {
+		return 0, notFoundIfNoRows(err)
+	}
+	return id, updateCaseRow(ctx, tx, id, input.CaseInput, now)
+}
+
+func insertCase(ctx context.Context, tx *Tx, input NewCaseInput, now string) (int64, error) {
+	var id int64
+	err := tx.QueryRowContext(ctx,
 		`INSERT INTO cases (name, client_name, client_phone, address, area_ping, needs_permit, permit_stage, notes, warranty_start, warranty_months, start_on, finish_on, site_rules, budget,
-		 off_weekdays, work_on_holidays, extra_off_dates, work_hours, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		 off_weekdays, work_on_holidays, extra_off_dates, work_hours, client_key, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (client_key) WHERE client_key <> '' DO NOTHING RETURNING id`,
 		input.Name, input.ClientName, input.ClientPhone, input.Address, input.AreaPing, boolToInt(input.NeedsPermit), input.PermitStage, input.Notes,
 		input.WarrantyStart, input.WarrantyMonths, input.StartOn, input.FinishOn, input.SiteRules, input.Budget,
-		encodeOffWeekdays(input.OffWeekdays), input.WorkOnHolidays, encodeDates(input.ExtraOffDates), input.WorkHours, now, now).Scan(&id)
+		encodeOffWeekdays(input.OffWeekdays), input.WorkOnHolidays, encodeDates(input.ExtraOffDates), input.WorkHours, input.Key, now, now).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, errCaseCreatedBefore
+	}
 	if err != nil {
 		return 0, fmt.Errorf("insert case: %w", err)
 	}

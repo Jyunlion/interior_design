@@ -29,6 +29,7 @@ describe('percent helpers', () => {
 
   it('parses percentages up to 100', () => {
     expect(parsePercent('30')).toBe(30)
+    expect(parsePercent('３０％')).toBe(30)
     expect(parsePercent('12.5%')).toBe(12.5)
     expect(parsePercent('120')).toBeNull()
     expect(parsePercent('abc')).toBeNull()

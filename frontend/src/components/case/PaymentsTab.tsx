@@ -34,7 +34,8 @@ import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StudioGateNotice from '../StudioGateNotice.tsx'
-import { useGuardedClose, useKeepTyping, useNothingUnsaved, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
+import { useSendOnce } from '../../lib/sendOnce.ts'
+import { differs, useGuardedClose, useKeepTyping, useNothingUnsaved, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import { movedEarlier } from '../../lib/movedEarlier.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
@@ -130,6 +131,11 @@ function isFinalPayment(drafts: DraftMilestone[], { finalPayment, suggested }: {
 
 const requestCooldownMs = 800
 
+function sameDrafts(drafts: DraftMilestone[], others: DraftMilestone[]): boolean {
+  const typed = (list: DraftMilestone[]) => list.map(({ name, amount, percentMilli }) => ({ name, amount, percentMilli }))
+  return !differs(typed(drafts), typed(others))
+}
+
 function splitOf({ milestones, suggested }: Payments) {
   return milestones.length > 0 ? milestones : suggested
 }
@@ -219,7 +225,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const finalPayment = payments?.splitBase?.finalPayment ?? 0
   const finalChosen = payments !== null && isFinalPayment(drafts, { finalPayment, suggested: payments.suggested })
   const baseLabel = beforeConfirm ? '報價' : '合約'
-  const unbilled = contractTotal - milestoneTotal
+  const unbilled = contractTotal + (caseData.summary.refundedTotal ?? 0) - milestoneTotal
   const agreedLines = milestones.map((m) => ({ amount: m.amount, changes: (m.adjustments ?? []).map((a) => a.amount) }))
   const breakdowns = agreedBreakdowns(agreedLines)
   const shares = agreedShares(agreedLines)
@@ -261,6 +267,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     onChanged()
   }
 
+  const draftsNow = useLatestCallback(() => drafts)
+
   async function saveMilestones(): Promise<boolean> {
     const inputs: MilestoneInput[] = []
     for (const [index, draft] of drafts.entries()) {
@@ -280,12 +288,16 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     try {
       const result = await paymentsApi.replacePayments(caseData.id, inputs)
       setPayments(result)
+      changed()
+      onChanged()
+      if (!sameDrafts(draftsNow(), drafts)) {
+        setSplitError('儲存的同時內容又改了，剛改的還沒存，請再按一次')
+        return false
+      }
       const saved = toDrafts(result.milestones)
       setDrafts(saved)
       setSavedDrafts(saved)
-      changed()
       setSplitError('')
-      onChanged()
       return true
     } catch (failure) {
       setSplitError(errorMessage(failure))
@@ -965,6 +977,7 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
   const [formError, setFormError] = useState('')
+  const { sendOnce, closeForm } = useSendOnce(onChanged)
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
     onError('')
@@ -995,7 +1008,7 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
       return false
     }
     setFormError('')
-    const added = await run(() => paymentsApi.addDesignFee(caseData.id, { name: name.trim(), amount: parsed }))
+    const added = await run(() => sendOnce((key) => paymentsApi.addDesignFee(caseData.id, { name: name.trim(), amount: parsed }, key)))
     if (added) {
       setAdding(false)
       setName('')
@@ -1056,7 +1069,14 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
           <MoneyReading text={amount} />
           <ErrorText message={formError} />
           <div className="button-row button-row--split">
-            <button type="button" className="button button--secondary" onClick={() => setAdding(false)}>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => {
+                setAdding(false)
+                closeForm()
+              }}
+            >
               取消
             </button>
             <button type="submit" className="button button--primary">
@@ -1446,7 +1466,15 @@ function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onCha
 
 function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, requesting = false, onRequest, due = false, unpaidBefore = '', onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details, share, breakdown, shareOf, rowRef, owedBefore, offsetHint = '', plannedDue }: RowProps) {
   const [paying, setPaying] = useState(false)
-  const [amount, setAmount] = useState(String(paymentShortfall(milestone) || milestone.amount))
+  const owedAmount = String(paymentShortfall(milestone) || milestone.amount)
+  const [amount, setAmount] = useState(owedAmount)
+  const [filledFor, setFilledFor] = useState(owedAmount)
+  if (filledFor !== owedAmount) {
+    setFilledFor(owedAmount)
+    if (!paying) {
+      setAmount(owedAmount)
+    }
+  }
   const [paidOn, setPaidOn] = useState(todayInTaipei())
   const receiptNo = useReceiptNoInput(milestone.receiptNo)
   const { issuesInvoices } = useInvoiceSetting()
@@ -1472,10 +1500,12 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
   const typedPayment = [amount, paidOn, receiptNo.value, method, accountLast5]
   const [payError, setPayError] = useState('')
   const [payingFrom, setPayingFrom] = useState(typedPayment)
-  const { form: paymentForm } = useKeepTyping<HTMLDivElement>({ value: paying ? typedPayment : payingFrom, saved: payingFrom, what: `${installmentLabel(milestone)}的收款`, save: handlePaid })
+  const [savingPayment, setSavingPayment] = useState(false)
+  const { sendOnce, closeForm } = useSendOnce(onChanged)
+  const { form: paymentForm, submit: submitPayment } = useKeepTyping<HTMLDivElement>({ value: paying ? typedPayment : payingFrom, saved: payingFrom, what: `${installmentLabel(milestone)}的收款`, save: handlePaid })
 
   function startPaying(filled: { amount?: string; paidOn?: string; accountLast5?: string } = {}) {
-    const next = { amount, paidOn, accountLast5, ...filled }
+    const next = { amount, paidOn: todayInTaipei(), accountLast5, ...filled }
     setAmount(next.amount)
     setPaidOn(next.paidOn)
     setMethod('transfer')
@@ -1492,11 +1522,14 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
     }
     const { input } = read
     let paid: PaymentMilestone
+    setSavingPayment(true)
     try {
-      paid = fromReport ? await paymentsApi.recordTransferReport(fromReport.id, input) : await paymentsApi.markPaid(milestone.id, input)
+      paid = await sendOnce((key) => (fromReport ? paymentsApi.recordTransferReport(fromReport.id, input, key) : paymentsApi.markPaid(milestone.id, input, key)))
     } catch (failure) {
       setPayError(errorMessage(failure))
       return false
+    } finally {
+      setSavingPayment(false)
     }
     setPayError('')
     setPaying(false)
@@ -1518,10 +1551,10 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
     setPaying(false)
     setPayError('')
     setFromReport(null)
-    setAmount(String(paymentShortfall(milestone) || milestone.amount))
-    setPaidOn(todayInTaipei())
+    setAmount(owedAmount)
     setMethod('transfer')
     setAccountLast5('')
+    closeForm()
   }
 
   const stopDismissing = (id: number) => setDismissing((current) => current.filter((other) => other !== id))
@@ -1767,10 +1800,10 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
           {receiptNo.hint && <p className="hint">{receiptNo.hint}</p>}
           <ErrorText message={payError} />
           <div className="button-row button-row--split">
-            <button type="button" className="button button--secondary" onClick={cancelPaying}>
+            <button type="button" className="button button--secondary" disabled={savingPayment} onClick={cancelPaying}>
               取消
             </button>
-            <button type="button" className="button button--primary" onClick={handlePaid}>
+            <button type="button" className="button button--primary" disabled={savingPayment} onClick={submitPayment}>
               確認收款
             </button>
           </div>

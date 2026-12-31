@@ -252,6 +252,10 @@ test('closing pack appears only after acceptance and shows acceptance, warranty,
     await expect(payments.getByText('已付合計')).toBeVisible()
     await expect(payments.getByText('尚未付合計')).toBeVisible()
     await expect(clientPage.getByRole('button', { name: '列印或存成 PDF' })).toBeVisible()
+    await clientPage.setViewportSize({ width: 360, height: 640 })
+    await clientPage.evaluate(() => document.documentElement.classList.add('share-large'))
+    const oneLine = await payments.getByText('尚未付合計').evaluate((label) => label.getBoundingClientRect().height < 2 * Number.parseFloat(getComputedStyle(label).fontSize))
+    expect(oneLine).toBe(true)
   })
 
   await client.close()

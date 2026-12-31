@@ -607,11 +607,13 @@ func (a *api) buildShareView(ctx context.Context, link store.ShareLink) (shareVi
 			}))
 		return view, err
 	case store.ShareSettlement:
-		record, err := a.store.GetSettlement(ctx, link.TargetID)
-		if err != nil {
+		var record store.SettlementRecord
+		var questions []store.ClientRequest
+		if err := a.store.Together(ctx, readByID(&record, link.TargetID, a.store.GetSettlement), a.questionsRead(c.ID, link, &questions)); err != nil {
 			return shareView{}, err
 		}
 		view.Settlement = shareSettlement(record)
+		view.Questions = &shareQuestions{CanAsk: settlementOpen(record), Items: questions}
 		if settlementTakesTransfers(record) {
 			transfer, err := a.store.SettlementTransfer(ctx, link.CaseID)
 			view.Transfer = &transfer
@@ -895,6 +897,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.OpenSelectionQuestions = 0
 	summary.OpenDrawingQuestions = 0
 	summary.OpenMeetingQuestions = 0
+	summary.OpenSettlementQuestions = 0
 	summary.OpenCrewRequests = 0
 	summary.NextCrewRequest = nil
 	summary.WeeklyReport = nil
@@ -976,6 +979,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.PayablesDue = 0
 	summary.PayablesDueAmount = 0
 	summary.PayablesDueOn = ""
+	summary.ProfitDrop = nil
 	return summary
 }
 
@@ -1120,7 +1124,7 @@ func (a *api) getSharePhoto(w http.ResponseWriter, r *http.Request) {
 
 func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	if link.Kind == store.SharePeer {
-		return photo.CaseID == link.CaseID && !photo.InOwnLog
+		return photo.CaseID == link.CaseID && !photo.InOwnLog && photo.TransferMilestoneID == nil
 	}
 	if link.Kind == store.ShareCrew && photo.CrewClaimAssignmentID != nil && *photo.CrewClaimAssignmentID == link.TargetID {
 		return photo.CaseID == link.CaseID

@@ -62,7 +62,7 @@ function ScheduleBoard({ rows, dates, today, clashes, away, shownDay, onOpen, de
           {desk &&
             monthSpans(dates).map(({ label, start, span }) => (
               <span key={start} className={`board__month${start > 0 ? ' board__month--next' : ''}`} style={{ gridColumn: `${start + 2} / span ${span}` }}>
-                <span>{label}</span>
+                {span > 1 && <span>{label}</span>}
               </span>
             ))}
           {dates.map((day) => (
@@ -78,7 +78,7 @@ function ScheduleBoard({ rows, dates, today, clashes, away, shownDay, onOpen, de
         </div>
         <ul className="board__sites" aria-label={`各工地這${desk ? '四' : '兩'}週的行程`}>
           {rows.map((row) => (
-            <li key={row.caseId} data-case={row.caseId} className="board__row" style={{ gridTemplateRows: `repeat(${row.lanes}, var(--board-lane))` }}>
+            <li key={row.caseId} data-case={row.caseId} className="board__row" style={{ gridTemplateRows: `repeat(${row.lanes}, minmax(var(--board-lane), auto))` }}>
               <Link className="board__site" to={row.caseId === 0 ? '/intakes' : `/cases/${row.caseId}?tab=schedule`} title={desk && row.name}>
                 <span className="board__name">{row.name}</span>
                 {row.unbooked && <span className="board__unbooked">還沒排</span>}

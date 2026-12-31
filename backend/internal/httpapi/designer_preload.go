@@ -87,6 +87,7 @@ var designerPageSources = map[string]string{
 	"/studio/photo-lists":                     "src/pages/PhotoListsPage.tsx",
 	"/studio/todo-templates":                  "src/pages/TodoTemplatesPage.tsx",
 	"/studio/stop-notices":                    "src/pages/StopNoticesPage.tsx",
+	"/studio/problem-reports":                 "src/pages/ProblemReportsPage.tsx",
 	"/studio/days-away":                       "src/pages/DaysAwayPage.tsx",
 	"/studio":                                 "src/pages/StudioPage.tsx",
 	"/studio/{part}":                          "src/pages/StudioPage.tsx",

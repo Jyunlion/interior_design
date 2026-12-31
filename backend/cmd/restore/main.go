@@ -78,6 +78,7 @@ var tableLabels = map[string]string{
 	"share_links":                "分享連結",
 	"line_messages":              "LINE 對話",
 	"line_digests":               "LINE 摘要",
+	"line_digest_failures":       "沒整理成功的 LINE 對話",
 	"case_expenses":              "支出",
 	"material_selections":        "選材",
 	"selection_take_backs":       "業主收回的選材回覆",
@@ -137,6 +138,8 @@ var tableLabels = map[string]string{
 	"crew_photo_items":           "隱蔽工程要拍的項目",
 	"studio_care_guides":         "保養須知",
 	"site_log_phrases":           "日誌常用片語",
+	"problem_reports":            "回報的問題",
+	"pending_file_deletions":     "等著刪的檔案",
 	"calendar_feed":              "行事曆訂閱",
 	"backup_log":                 "備份紀錄",
 }

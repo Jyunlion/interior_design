@@ -23,17 +23,18 @@ export function formatQuantity(quantityMilli: number): string {
 }
 
 export function parseQuantity(text: string): number | null {
-  const trimmed = text.trim()
-  if (!/^-?\d+(\.\d{1,3})?$/.test(trimmed)) {
-    return null
-  }
-  return Math.round(Number(trimmed) * 1000)
+  const cleaned = withoutSeparators(text)
+  return /^-?\d+(\.\d{1,3})?$/.test(cleaned) ? Math.round(Number(cleaned) * 1000) : null
 }
 
 export function halfWidth(text: string): string {
   return text.replace(/[\uFF01-\uFF5E\u3000]/g, (char) =>
     char === '\u3000' ? ' ' : String.fromCharCode(char.charCodeAt(0) - 0xfee0),
   )
+}
+
+export function onlyDigits(text: string): string {
+  return halfWidth(text).replace(/\D/g, '')
 }
 
 function withoutSeparators(text: string): string {
@@ -135,6 +136,10 @@ export function tapeRatio(value: number, total: number): number {
     return 0
   }
   return Math.min(Math.max(value / total, 0), 1)
+}
+
+export function spentPercent(spent: number, whole: number): number {
+  return spent < whole ? filledPercent(spent, whole) : Math.round((spent / whole) * 100)
 }
 
 export function filledPercent(value: number, total: number): number {

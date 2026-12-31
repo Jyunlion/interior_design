@@ -2,10 +2,6 @@
   display: none;
 }
 
-.action-bar__inner > .item-menu > .button {
-  min-height: 48px;
-}
-
 .sheet-row__main:active {
   background: var(--paper);
 }

@@ -16,6 +16,10 @@
   gap: 8px;
 }
 
+.site-keys__head > h2 {
+  margin: 0;
+}
+
 .site-keys__list,
 .key-row__holdings,
 .key-row__moves ol {

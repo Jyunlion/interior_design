@@ -33,10 +33,10 @@ func (a *api) getStudioLogo(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) saveStudioLogo(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, store.MaxStudioLogoBytes+(1<<20))
+	body := limitBody(w, r, store.MaxStudioLogoBytes+(1<<20))
 	file, header, err := r.FormFile("logo")
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid", "請選擇標誌圖片（5 MB 以內）")
+		body.refuse(w, "請選擇標誌圖片（5 MB 以內）")
 		return
 	}
 	defer func() { _ = file.Close() }()

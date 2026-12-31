@@ -7,6 +7,7 @@ import { taipeiDay } from './dateText.ts'
 export const maxCrewIssuePhotos = 5
 export const maxCrewIssueText = 500
 export const maxCrewIssueReply = 300
+export const issuePhotoAlt = '師傅拍的現場問題'
 
 export const siteIssueSituations = ['漏水', '尺寸不合', '材料不對', '位置跟圖不同', '現場不能施工']
 export const takeOverSituations = ['沒做完', '裂開', '撞到', '漏水', '不平']

@@ -11,7 +11,7 @@ import (
 func TestWriteWatchSeesOnlySavedChanges(t *testing.T) {
 	t.Parallel()
 	s := storetest.Open(t)
-	saved, err := s.CreateCase(t.Context(), store.CaseInput{Name: "林宅"})
+	saved, err := s.CreateCase(t.Context(), store.NewCaseInput{CaseInput: store.CaseInput{Name: "林宅"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -20,11 +20,14 @@ func TestWriteWatchSeesOnlySavedChanges(t *testing.T) {
 		wrote bool
 		fails bool
 	}{
-		"read":            {do: func(ctx context.Context) error { _, err := s.GetCase(ctx, saved.ID); return err }},
-		"refused before":  {do: func(ctx context.Context) error { _, err := s.CreateCase(ctx, store.CaseInput{}); return err }, fails: true},
+		"read": {do: func(ctx context.Context) error { _, err := s.GetCase(ctx, saved.ID); return err }},
+		"refused before": {do: func(ctx context.Context) error {
+			_, err := s.CreateCase(ctx, store.NewCaseInput{CaseInput: store.CaseInput{}})
+			return err
+		}, fails: true},
 		"written, undone": {do: func(ctx context.Context) error { return s.WriteLater(ctx, `SELECT 1 / 0`, newCase("李宅")) }, fails: true},
 		"insert": {do: func(ctx context.Context) error {
-			_, err := s.CreateCase(ctx, store.CaseInput{Name: "王宅"})
+			_, err := s.CreateCase(ctx, store.NewCaseInput{CaseInput: store.CaseInput{Name: "王宅"}})
 			return err
 		}, wrote: true},
 		"alone, no commit": {do: func(ctx context.Context) error { return s.RecordLoginFailure(ctx, "203.0.113.9") }, wrote: true},

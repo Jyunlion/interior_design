@@ -58,6 +58,7 @@ test('the next trade looks at what the previous one left, and the designer can t
 
   await test.step('the designer finds the list in the studio settings', async () => {
     await page.goto('/studio')
+    await page.getByText(/^還沒用到的 \d+ 項/).click()
     await page.getByRole('link', { name: /^接手前要看的地方/ }).click()
     await page.getByRole('button', { name: /^油漆 .*5 項/ }).click()
     await expect(page.getByRole('textbox', { name: '第 2 項' })).toHaveValue('釘頭沒有凸出來')
@@ -99,7 +100,7 @@ test('the crew that did the previous work is asked back to fix it, and the crew 
   await test.step('one tap asks the electrician back, the next sends it on LINE', async () => {
     await page.goto(`/cases/${caseId}?tab=schedule#crew-issues`)
     await issues.getByRole('button', { name: `請水電 ${electrician}回來改` }).click()
-    await sendToLine(issues.getByRole('link', { name: '傳到 LINE' }))
+    await sendToLine(issues.getByRole('link', { name: /^LINE 傳給.+師傅$/ }))
     await expect(issues.getByText('（1 件等師傅回來改）')).toBeVisible()
     await openHome(page)
     await expect(homeTask(page, caseName, `等水電 ${electrician}回來改`)).toBeVisible()
@@ -130,7 +131,7 @@ test('the crew that did the previous work is asked back to fix it, and the crew 
     await openHome(page)
     await homeTask(page, caseName, `水電 ${electrician}說改好了，等你看過`).click()
     await issues.getByRole('button', { name: '看過了，改好了' }).click()
-    await sendToLine(issues.getByRole('link', { name: '傳到 LINE' }))
+    await sendToLine(issues.getByRole('link', { name: /^LINE 傳給.+師傅$/ }))
     await carpenterPage.reload()
     await expect(holds).toHaveCount(0)
     await carpenterPage.getByRole('heading', { name: '現場問題' }).click()

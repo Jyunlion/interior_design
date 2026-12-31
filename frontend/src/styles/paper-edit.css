@@ -27,6 +27,14 @@
     line-height: calc(18px / var(--paper-scale, 1));
   }
 
+  .wall-head__aside > .paper-edit::after {
+    top: calc(-20px / var(--paper-scale, 1));
+  }
+
+  .notice-period > .paper-edit::after {
+    top: calc(4px / var(--paper-scale, 1));
+  }
+
   .paper-edit:active {
     background: color-mix(in srgb, var(--primary) 12%, transparent);
   }

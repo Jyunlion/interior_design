@@ -1,6 +1,11 @@
 package store
 
-import "context"
+import (
+	"context"
+	"slices"
+)
+
+const casesPerExportBatch = 25
 
 type CaseRecords struct {
 	Quotes         []Quote            `json:"quotes"`
@@ -178,15 +183,26 @@ func (s *Store) EachCaseExport(ctx context.Context, visit func(CaseWithSummary, 
 		}
 		cases = append(cases, listed...)
 	}
-	byID := make(map[int64]Case, len(cases))
-	for _, c := range cases {
-		byID[c.ID] = c.Case
+	for batch := range slices.Chunk(cases, casesPerExportBatch) {
+		if err := s.exportCaseBatch(ctx, batch, visit); err != nil {
+			return err
+		}
+		ctx = withoutQueryCount(ctx)
 	}
-	sets, err := s.loadCaseRecordSets(ctx, everyCase, byID)
+	return nil
+}
+
+func (s *Store) exportCaseBatch(ctx context.Context, batch []CaseWithSummary, visit func(CaseWithSummary, CaseRecords) error) error {
+	ids := make([]int64, len(batch))
+	byID := make(map[int64]Case, len(batch))
+	for i, c := range batch {
+		ids[i], byID[c.ID] = c.ID, c.Case
+	}
+	sets, err := s.loadCaseRecordSets(ctx, someCases(ids), byID)
 	if err != nil {
 		return err
 	}
-	for _, c := range cases {
+	for _, c := range batch {
 		if err := visit(c, sets.of(c.ID)); err != nil {
 			return err
 		}

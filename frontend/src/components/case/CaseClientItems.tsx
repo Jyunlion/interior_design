@@ -27,9 +27,11 @@ const badgeClasses: Record<ClientItemStatus, string> = { pending: 'badge--attent
 
 type Trades = CaseClientItemsData['trades']
 
-const emptyInput: ClientItemInput = { name: '', quantity: 1, specNote: '', neededBy: '', trade: '', status: 'pending', needsSize: false }
+type Draft = ClientItemInput & { status: ClientItemStatus }
 
-function toInput(item: ClientItem): ClientItemInput {
+const emptyInput: Draft = { name: '', quantity: 1, specNote: '', neededBy: '', trade: '', status: 'pending', needsSize: false }
+
+function toInput(item: ClientItem): Draft {
   const { name, quantity, specNote, neededBy, trade, status, needsSize } = item
   return { name, quantity, specNote, neededBy, trade, status, needsSize }
 }
@@ -41,7 +43,7 @@ function statusNote(item: ClientItem): string {
   return `業主 ${formatShortDateTime(item.statusAt)} 回報${clientItemStatusLabels[item.status]}`
 }
 
-type FormProps = { initial: ClientItemInput; undoable?: boolean; trades: Trades; onSave: (input: ClientItemInput) => Promise<boolean>; onDelete?: () => Promise<unknown>; onCancel: () => void }
+type FormProps = { initial: Draft; undoable?: boolean; trades: Trades; onSave: (input: ClientItemInput) => Promise<boolean>; onDelete?: () => Promise<unknown>; onCancel: () => void }
 
 function ClientItemForm({ initial, undoable = false, trades, onSave, onDelete, onCancel }: FormProps) {
   const [opened] = useState(initial)
@@ -53,18 +55,22 @@ function ClientItemForm({ initial, undoable = false, trades, onSave, onDelete, o
   const tradeStart = trades.find((t) => sameTrade(t.trade, input.trade))
   const suggestion = tradeStart ? suggestedNeededBy(tradeStart.startsOn) : ''
 
-  function set<K extends keyof ClientItemInput>(key: K, value: ClientItemInput[K]) {
+  function set<K extends keyof Draft>(key: K, value: Draft[K]) {
     setInput((current) => ({ ...current, [key]: value }))
+  }
+
+  function send(values: Draft): Promise<boolean> {
+    return onSave({ ...values, status: input.status === opened.status ? undefined : values.status })
   }
 
   async function store(): Promise<boolean> {
     setBusy(true)
-    const saved = await onSave({ ...input, quantity: Math.max(1, Math.trunc(input.quantity) || 1) })
+    const saved = await send({ ...input, quantity: Math.max(1, Math.trunc(input.quantity) || 1) })
     setBusy(false)
     return saved
   }
 
-  useUnsavedEdit({ dirty: differs(input, opened), what: input.name.trim() || '自備品', save: async () => input.name.trim() !== '' && !busy && store(), undo: undoable ? () => onSave(opened) : undefined, element: form })
+  useUnsavedEdit({ dirty: differs(input, opened), what: input.name.trim() || '自備品', save: async () => input.name.trim() !== '' && !busy && store(), undo: undoable ? () => send(opened) : undefined, element: form })
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()

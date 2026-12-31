@@ -170,18 +170,14 @@ func (s *Store) getExpense(ctx context.Context, id int64) (Expense, error) {
 	return expense, nil
 }
 
-func (s *Store) CreateExpense(ctx context.Context, caseID int64, input ExpenseInput) (Expense, error) {
+func (s *Store) CreateExpense(ctx context.Context, caseID int64, input ExpenseInput, key string) (Expense, error) {
+	form := sentForm{kind: formExpense, caseID: caseID, targetID: caseID, key: key, content: input}
 	input, err := s.newExpenseInput(input)
 	if err != nil {
 		return Expense{}, err
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
-		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
-			return err
-		}
-		id, err = s.addExpense(ctx, tx, caseID, input)
-		return err
+	id, err := s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		return s.addExpense(ctx, tx, caseID, input)
 	})
 	if err != nil {
 		return Expense{}, err

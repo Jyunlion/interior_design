@@ -1,5 +1,6 @@
 import type { Settlement, SettlementRecord } from '../api/types.ts'
 import { unbrokenMoney } from './format.ts'
+import { afterRefunds } from './settlement.ts'
 
 type PaidRecord = Pick<SettlementRecord, 'settlement' | 'refundedTotal'> & { paid: NonNullable<SettlementRecord['paid']> }
 
@@ -36,6 +37,6 @@ export function signedDueNote(record: Pick<SettlementRecord, 'paid'>): string {
   return record.paid.due > 0 ? `結算當時的金額，還剩 ${unbrokenMoney(record.paid.due)}` : '結算當時的金額，已付清'
 }
 
-export function stillOwed(record: Pick<SettlementRecord, 'paid' | 'settlement'>): number {
-  return record.paid ? record.paid.due : record.settlement.dueNow
+export function stillOwed(record: Pick<SettlementRecord, 'paid' | 'settlement' | 'refundedTotal'>): number {
+  return record.paid ? record.paid.due : afterRefunds(record.settlement, record.refundedTotal ?? 0).dueNow
 }

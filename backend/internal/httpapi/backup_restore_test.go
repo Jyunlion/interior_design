@@ -135,6 +135,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.replyPrice(price.ShareToken, unitPrices(true, 450), http.StatusOK)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-price-quotes/%d/use", price.ID), store.CrewPriceUseInput{Revision: 1, Used: true}, http.StatusOK, nil)
 	tc.borrow(store.BorrowedSamplesInput{BorrowedPlaceInput: store.BorrowedPlaceInput{Vendor: "冠軍建材", ReturnOn: "2026-12-15", CaseID: caseID}, Samples: []store.BorrowedPieceInput{{Name: "灰色霧面磚", PhotoID: uploadedPhotoID(tc, "/api/borrowed-sample-photos")}}})
+	tc.reportProblem(map[string]string{"page": "/money", "note": "看不懂毛利"}, http.StatusCreated)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", caseID), map[string]any{"name": "林宅", "finishOn": "2027-01-31"}, http.StatusOK, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", caseID), map[string]any{"name": "林宅", "finishOn": "2027-02-15", "finishChangeReason": "追加工程"}, http.StatusOK, nil)
 	crewToken := tc.crewLink(caseID, "水電")
@@ -234,7 +235,7 @@ func seedEveryBackupTable(tc *testClient) {
 	electrician := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2027-01-15", EndsOn: "2027-01-16"})
 	client.do(http.MethodPost, "/api/share/"+tc.assignmentLink(electrician)+"/drawing-views", store.DrawingViewInput{Name: "阿明", DocumentID: secondPlan.ID}, http.StatusOK, nil)
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "燈飾店", Amount: 6000, Paid: true})
-	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 20000, ExpectedPayOn: "2026-12-10"})
+	tc.withKey(formKey("e")).addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 20000, ExpectedPayOn: "2026-12-10"})
 	signedPay := tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 21000, Paid: true, PaidOn: "2026-12-01"})
 	nothingHeld := int64(0)
 	receipt := tc.makeLaborReceipt(store.LaborReceiptInput{Name: "陳大明", Lines: []store.LaborReceiptLine{{ExpenseID: signedPay.ID, Amount: 21000, Work: "林宅 水電"}}, Withholding: &nothingHeld})
@@ -359,6 +360,9 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), map[string]any{"items": []map[string]any{{"name": "主臥", "lengthCm": 420, "widthCm": 360, "heightCm": 280, "note": "含衣櫃", "openings": []map[string]any{{"kind": "door", "widthCm": 90, "heightCm": 210, "count": 1}}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-imports", caseID), map[string]string{"text": crewExport}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-days/2026-11-30/digest", caseID), nil, http.StatusOK, nil)
+	if err := tc.store.RecordLineDigestFailure(tc.t.Context(), caseID, "2026-11-29"); err != nil {
+		tc.t.Fatal(err)
+	}
 
 	var progress shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)
@@ -449,9 +453,12 @@ func seedEveryBackupTable(tc *testClient) {
 
 func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	t.Parallel()
-	source := newLineTestClient(t, &fakeSummarizer{})
+	blobsDir := t.TempDir()
+	blobs := newStubbornBlobs(t, blobsDir)
+	source := newLineTestClientWithStore(t, storetest.OpenWithPhotos(t, blobs), &fakeSummarizer{})
 	source.login()
 	seedEveryBackupTable(source)
+	leaveFileDeletionsWaiting(source, blobs)
 	first := source.rawExport()
 
 	tables := backupTablesOf(t, first)
@@ -738,7 +745,7 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 		}
 	}
 
-	targetStore := storetest.Open(t)
+	targetStore := storetest.OpenWithPhotos(t, blobs)
 	counts, err := targetStore.RestoreTables(context.Background(), tables, false)
 	if err != nil || len(counts) != len(tables) {
 		t.Fatalf("dry run: %v %+v", err, counts)
@@ -752,6 +759,17 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	second := target.rawExport()
 	if differing := differingSections(withoutExportTimes(first), withoutExportTimes(second)); len(differing) > 0 {
 		t.Fatalf("export after restore differs in %v", differing)
+	}
+
+	live, dead := fileNamesIn(t, tables["photos"]), fileNamesIn(t, tables["pending_file_deletions"])
+	if deletions, err := targetStore.RetryFileDeletions(t.Context()); err != nil || deletions != (store.FileDeletions{Deleted: len(dead)}) {
+		t.Fatalf("file deletions carried over: %+v %v", deletions, err)
+	}
+	if missing := missingFiles(blobsDir, live); len(missing) > 0 {
+		t.Fatalf("files of live cases deleted after a restore: %v", missing)
+	}
+	if missing := missingFiles(blobsDir, dead); len(missing) != len(dead) {
+		t.Fatalf("files of deleted data left after a restore: %d of %d", len(dead)-len(missing), len(dead))
 	}
 
 	var created store.CaseWithSummary

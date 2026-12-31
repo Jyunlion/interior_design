@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
@@ -151,7 +152,40 @@ func (s *Store) RequestCrewReschedule(ctx context.Context, id int64, input CrewR
 	return s.GetCrewAssignment(ctx, id)
 }
 
-func (s *Store) ResolveCrewReschedule(ctx context.Context, id int64, accept bool) (CrewAssignment, error) {
+var errRescheduleChanged = fmt.Errorf("%w: the crew asked for other dates since the page was opened", ErrContentChanged)
+
+func (request CrewRescheduleRequest) shows(seen *CrewDates) bool {
+	return seen == nil || *seen == CrewDates{StartsOn: request.StartsOn, EndsOn: request.EndsOn}
+}
+
+func (request CrewRescheduleRequest) lock(ctx context.Context, tx *Tx, id int64) error {
+	var unchanged bool
+	if err := tx.QueryRowContext(ctx,
+		`SELECT reschedule_requested_at IS NOT NULL AND reschedule_starts_on = ? AND reschedule_ends_on = ? FROM crew_assignments WHERE id = ? FOR UPDATE`,
+		cmp.Or(request.PickedStartsOn, request.StartsOn), request.EndsOn, id).Scan(&unchanged); err != nil {
+		return notFoundIfNoRows(err)
+	}
+	if !unchanged {
+		return errRescheduleChanged
+	}
+	return nil
+}
+
+func (s *Store) seenReschedule(ctx context.Context, id int64, seen *CrewDates) (*CrewRescheduleRequest, error) {
+	if seen == nil {
+		return nil, nil
+	}
+	current, err := s.GetCrewAssignment(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if current.Reschedule == nil || !current.Reschedule.shows(seen) {
+		return nil, errRescheduleChanged
+	}
+	return current.Reschedule, nil
+}
+
+func (s *Store) ResolveCrewReschedule(ctx context.Context, id int64, accept bool, seen *CrewDates) (CrewAssignment, error) {
 	current, err := s.GetCrewAssignment(ctx, id)
 	if err != nil {
 		return CrewAssignment{}, err
@@ -159,13 +193,19 @@ func (s *Store) ResolveCrewReschedule(ctx context.Context, id int64, accept bool
 	if current.Reschedule == nil {
 		return CrewAssignment{}, fmt.Errorf("%w: no reschedule request", ErrWrongState)
 	}
-	if !accept {
-		if _, err := s.db.ExecContext(ctx, `UPDATE crew_assignments SET reschedule_requested_at = NULL WHERE id = ?`, id); err != nil {
-			return CrewAssignment{}, fmt.Errorf("dismiss crew reschedule: %w", err)
-		}
-		return s.GetCrewAssignment(ctx, id)
+	if !current.Reschedule.shows(seen) {
+		return CrewAssignment{}, errRescheduleChanged
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
+		if err := current.Reschedule.lock(ctx, tx, id); err != nil {
+			return err
+		}
+		if !accept {
+			if _, err := tx.ExecContext(ctx, `UPDATE crew_assignments SET reschedule_requested_at = NULL WHERE id = ?`, id); err != nil {
+				return fmt.Errorf("dismiss crew reschedule: %w", err)
+			}
+			return nil
+		}
 		now := s.timestamp()
 		accepted := CrewDates{StartsOn: current.Reschedule.StartsOn, EndsOn: current.Reschedule.EndsOn}
 		if err := moveCrewDates(ctx, tx, id, accepted, now); err != nil {
@@ -174,7 +214,7 @@ func (s *Store) ResolveCrewReschedule(ctx context.Context, id int64, accept bool
 		_, err := tx.ExecContext(ctx,
 			`UPDATE crew_assignments SET starts_on = ?, ends_on = ?,
 			 reschedule_requested_at = NULL, confirmed_at = NULL, confirmed_by = ''
-			 WHERE id = ? AND reschedule_requested_at IS NOT NULL`, accepted.StartsOn, accepted.EndsOn, id)
+			 WHERE id = ?`, accepted.StartsOn, accepted.EndsOn, id)
 		if err != nil {
 			return fmt.Errorf("accept crew reschedule: %w", err)
 		}

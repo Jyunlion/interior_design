@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { PaymentMilestone, ShareOtherDue, ShareView } from '../../api/types.ts'
-import { unbrokenMoney, wholeAmounts, parseMoney, todayInTaipei } from '../../lib/format.ts'
-import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
+import { onlyDigits, unbrokenMoney, wholeAmounts, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { useReloadWhenChanged, useSharedSendOnce } from '../../lib/sharedPage.ts'
 import { maxPendingReports, openTransferBills, sharedTransferText, splitTransfer, totalDue, type TransferBill } from '../../lib/transferBills.ts'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
@@ -29,6 +29,7 @@ export function TransferForm({ token, limit: shortfall, suggested, bills = [], t
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [photosPending, setPhotosPending] = useState(0)
   const reloadWhenChanged = useReloadWhenChanged()
+  const sendOnce = useSharedSendOnce()
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -45,7 +46,8 @@ export function TransferForm({ token, limit: shortfall, suggested, bills = [], t
     const parts = splitTransfer(bills, value).filter((part) => part.amount > 0)
     const split = parts.length > 1 || parts.some(({ id }) => id !== thisBillId)
     try {
-      const view = await shareApi.reportTransfer(token, { amount: value, transferredOn, accountLast5, note: note.trim(), photoIds, bills: split ? parts.map(({ id, amount: share }) => ({ milestoneId: id, amount: share })) : [] })
+      const report = { amount: value, transferredOn, accountLast5, note: note.trim(), photoIds, bills: split ? parts.map(({ id, amount: share }) => ({ milestoneId: id, amount: share })) : [] }
+      const view = await sendOnce((key) => shareApi.reportTransfer(token, report, key))
       onUpdated(view, value)
     } catch (failure) {
       await reloadWhenChanged(failure)
@@ -79,7 +81,7 @@ export function TransferForm({ token, limit: shortfall, suggested, bills = [], t
           autoComplete="off"
           maxLength={5}
           value={accountLast5}
-          onChange={(e) => setAccountLast5(e.target.value.replace(/\D/g, '').slice(0, 5))}
+          onChange={(e) => setAccountLast5(onlyDigits(e.target.value).slice(0, 5))}
           placeholder="例：12345"
         />
       </label>
@@ -94,8 +96,8 @@ export function TransferForm({ token, limit: shortfall, suggested, bills = [], t
           upload={(file) => shareApi.uploadTransferPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
-          onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
-          full={photoIds.length >= maxPhotos}
+          onChange={setPhotoIds}
+          max={maxPhotos}
           addLabel="拍照或選截圖"
           alt="轉帳截圖"
         />

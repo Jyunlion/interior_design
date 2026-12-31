@@ -6,7 +6,7 @@ import { bareAmount } from '../../lib/cashBalance.ts'
 import { caseLookbackPath } from '../../lib/caseLookbackPath.ts'
 import { missingMaterialsText, profitTrades, tradeName } from '../../lib/caseProfit.ts'
 import { payeeOptions, payeeTrade } from '../../lib/crews.ts'
-import { advanceTotals, costExpenses, costVariance, costVarianceAnchor, expectedMargin, expensePayable, finishedMargin, marginTitle, missingEstimateLabel, paidBatchOf, quotedMarginName, totalsByPayee, unfinishedMarginLabel, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
+import { advanceTotals, costExpenses, costsToCome, costVariance, costVarianceAnchor, expectedMargin, expensePayable, finishedMargin, marginTitle, missingEstimateLabel, paidBatchOf, quotedMarginName, totalsByPayee, unfinishedMarginLabel, validPaidOn, withPercent, type CostVarianceRow, type PaidBatch } from '../../lib/expenses.ts'
 import type { ExpensePrefill } from '../../lib/expensePrefill.ts'
 import { formatNearDate, formatMoney, todayInTaipei } from '../../lib/format.ts'
 import ActionBar from '../ActionBar.tsx'
@@ -23,6 +23,7 @@ import { useRowMenu } from '../useRowMenu.tsx'
 import { glideTo } from '../../lib/reveal.ts'
 import { laborReceiptPath, newLaborReceiptPath } from '../../lib/laborReceipts.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
+import { useSendOnce } from '../../lib/sendOnce.ts'
 import { useSavedRow } from '../../lib/useSavedRow.ts'
 import WithholdingHint from '../labor/WithholdingHint.tsx'
 import PhotoViewer from '../present/PhotoViewer.tsx'
@@ -63,6 +64,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const [justPaid, setJustPaid] = useState<{ expense: Expense; paidOn: string } | null>(null)
   const [notice, setNotice] = useState<PaidBatch | null>(null)
   const viewing = usePhotoViewing()
+  const { sendOnce, closeForm } = useSendOnce(load)
   const savedRow = useSavedRow(
     'expense',
     expenses.map(({ id }) => id),
@@ -234,9 +236,12 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
             contacts={contactsInfo}
             inCase={payees}
             submitLabel="記下支出"
-            onCancel={() => setAdding(false)}
+            onCancel={() => {
+              setAdding(false)
+              closeForm()
+            }}
             onSubmit={async (input) => {
-              const saved = await run(async () => savedRow.mark((await expensesApi.createExpense(caseData.id, input)).id, '已記下'))
+              const saved = await run(async () => savedRow.mark((await sendOnce((key) => expensesApi.createExpense(caseData.id, input, key))).id, '已記下'))
               if (saved) {
                 setAdding(false)
               }
@@ -285,13 +290,21 @@ function FinishedMargins({ revenue, spent, profit }: { revenue: number; spent: n
   const estimatedCost = (profit?.trades ?? []).reduce((sum, trade) => sum + trade.estimatedCost, 0)
   const missing = (profit?.trades ?? []).some((trade) => trade.missingCost > 0)
   const estimate = expectedMargin(revenue, estimatedCost, missing)
-  const { complete, margin } = finishedMargin(revenue, { ...profit, expenseTotal: spent })
+  const { complete, margin, waiting } = finishedMargin(revenue, { ...profit, expenseTotal: spent })
   return (
     <>
       <div>
         <dt>{estimate ? marginTitle(quotedMarginName, estimate) : quotedMarginName}</dt>
         <dd>{estimate ? <Money amount={estimate.amount} /> : <span className="muted">{missingEstimateLabel}</span>}</dd>
       </div>
+      {waiting > 0 && (
+        <div>
+          <dt>{costsToCome}</dt>
+          <dd>
+            <Money amount={waiting} />
+          </dd>
+        </div>
+      )}
       <div className="figure-list__total">
         <dt>{complete ? withPercent('實際毛利', margin) : unfinishedMarginLabel}</dt>
         <dd>

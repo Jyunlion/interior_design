@@ -7,14 +7,16 @@ import HelpFold from '../components/HelpFold.tsx'
 import LongList from '../components/LongList.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PrintReportButton from '../components/report/PrintReportButton.tsx'
 import PeriodStepper from '../components/PeriodStepper.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
 import ReportResult, { type ReportFlow } from '../components/money/ReportResult.tsx'
+import { caseLabel } from '../lib/caseLabel.ts'
 import { caseLookbackPath } from '../lib/caseLookbackPath.ts'
 import { monthDay } from '../lib/dateText.ts'
 import { acceptedCaseMargins, acceptedCaseTotals, costsToCome, type AcceptedCaseMargins, type Deduction, quotedMarginName, unfinishedCostsText } from '../lib/expenses.ts'
-import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
+import { formatDate, formatMoney, unbrokenMoney, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel } from '../lib/payments.ts'
 import { monthChoices } from '../lib/reportPeriods.ts'
 import { monthTitle } from '../lib/siteDiary.ts'
@@ -256,7 +258,7 @@ function ReportRows({ report }: { report: MonthlyReport }) {
               </thead>
               <tbody>
                 {shown.map((c) => (
-                  <tr key={c.refundId ? `refund-${c.refundId}` : c.milestoneId}>
+                  <tr key={c.refundId ? `refund-${c.refundId}` : `payment-${c.paymentId}`}>
                     <td className="date">{monthDay(c.paidOn)}</td>
                     <CaseCell caseName={c.caseName} detail={c.name}>
                       {c.advance && <span className="report-table__sub">代墊款收回</span>}
@@ -380,7 +382,7 @@ function ReportRows({ report }: { report: MonthlyReport }) {
       </ReportSection>
 
       {(report.depositMoves ?? []).length > 0 && (
-        <ReportSection title="押金" note={`不算收支：付出 ${formatMoney(report.depositsPaid ?? 0)}、退回 ${formatMoney(report.depositsRefunded ?? 0)}`}>
+        <ReportSection title="押金" note={`不算收支：付出 ${unbrokenMoney(report.depositsPaid ?? 0)}、退回 ${unbrokenMoney(report.depositsRefunded ?? 0)}`}>
           <table className="report-table">
             <thead>
               <tr>
@@ -448,7 +450,7 @@ function ReportRows({ report }: { report: MonthlyReport }) {
             {report.receivables.map((r) => (
               <tr key={r.milestoneId}>
                 <td className="date">{formatDate(r.requestedAt)}</td>
-                <CaseCell caseName={r.caseName} detail={r.name}>
+                <CaseCell caseName={caseLabel(r)} detail={r.name}>
                   <span className={`report-table__sub${r.status === 'overdue' ? ' text-danger' : ''}`}>
                     {r.status === 'overdue' ? '逾期' : r.status === 'partial' ? '部分收款' : '已請款'}
                     {r.daysOutstanding >= 0 && `，${r.daysOutstanding} 天`}
@@ -535,9 +537,7 @@ function MonthlyReportPage() {
         title="月報"
         backTo="/money"
         actions={
-          <button type="button" className="button button--secondary button--small" onClick={() => window.print()} disabled={!report}>
-            列印／存 PDF
-          </button>
+          <PrintReportButton disabled={!report} />
         }
       />
       <PeriodStepper label="月份" unit="個月" value={month} newestFirst={monthChoices(today, month)} onChange={(picked) => setSearchParams({ month: picked }, { replace: true })} />

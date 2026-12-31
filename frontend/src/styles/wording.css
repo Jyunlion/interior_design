@@ -52,7 +52,7 @@
   margin-left: -16px;
 }
 
-@media screen and (min-width: 1024px) {
+@media screen and (min-width: 1240px) {
   .studio-part:has(> .wording) {
     max-width: none;
   }

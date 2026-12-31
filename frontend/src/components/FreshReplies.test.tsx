@@ -39,3 +39,8 @@ it('folds a long list', () => {
 it('shows nothing without new replies', () => {
   expect(show([]).container).toBeEmptyDOMElement()
 })
+
+it('keeps an amount in one piece', () => {
+  show([{ ...question, title: '水電 NT$ 6,000' }])
+  expect(screen.getByRole('link').textContent).toContain('NT$\u00a06,000')
+})

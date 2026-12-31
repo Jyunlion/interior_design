@@ -76,9 +76,7 @@ function InspirationsPage() {
   }
 
   function replacePhotos(change: (current: Inspiration[]) => Inspiration[]) {
-    if (library.value) {
-      library.set({ ...library.value, photos: change(library.value.photos) })
-    }
+    library.change((latest) => ({ ...latest, photos: change(latest.photos) }))
   }
 
   function toggle({ id }: Inspiration) {

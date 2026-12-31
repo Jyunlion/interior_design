@@ -18,6 +18,7 @@ import CashGapAsk from '../components/cash/CashGapAsk.tsx'
 import CrewPricePanel from '../components/CrewPricePanel.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import { ReplacedQuoteNotice, ReviseSentQuote, SignedStillStands, UnsentVersionNotice } from '../components/QuoteNextVersion.tsx'
+import QuotePrint from '../components/QuotePrint.tsx'
 import QuoteMilestones from '../components/QuoteMilestones.tsx'
 import ListQuoteImport from '../components/ListQuoteImport.tsx'
 import ListQuoteNotice from '../components/ListQuoteNotice.tsx'
@@ -51,7 +52,7 @@ import { filledExclusions, maxExclusions, withExclusions } from '../lib/exclusio
 import { confirmLeftOut } from '../lib/leftOut.ts'
 import { estimateExplanation } from '../lib/estimateExplanation.ts'
 import { formatDateTime, formatShortDateTime, moneyExample, parseMoney, unbrokenMoney } from '../lib/format.ts'
-import { draftAmount, itemsWithoutQuantity, onlyBlankRowsDiffer, toDraftItems, toLineItems, unpricedItems, withKeysOf, type DraftItem } from '../lib/items.ts'
+import { draftAmount, itemsWithoutQuantity, onlyBlankRowsDiffer, toDraftItems, toItemViews, toLineItems, unpricedItems, withKeysOf, type DraftItem } from '../lib/items.ts'
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
 import type { SaveState } from '../lib/saveStatus.ts'
 import { clearLocalQuote, loadLocalQuote, saveLocalQuote } from '../lib/localDrafts.ts'
@@ -655,7 +656,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
                       : '等業主在 LINE 點連結確認'}
               </span>
               {quote.signed && (
-                <Suspense>
+                <Suspense fallback={<span className="signature-space" />}>
                   <SignatureThumb src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />
                 </Suspense>
               )}
@@ -984,6 +985,16 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
           <SendDocumentLink token={quote.shareToken} message={message} needs={messageNeeds} link={findOpen('quote', quote.id)} onShared={() => setNotice('')} />
         )}
       </ActionBar>
+      <QuotePrint
+        quote={quote}
+        caseName={caseData?.name ?? ''}
+        items={quote.status === 'draft' ? toItemViews(drafts) : quote.items}
+        amounts={amounts}
+        exclusions={filledExclusions(quote.status === 'draft' ? exclusions : (quote.exclusions ?? []))}
+        terms={quote.status === 'draft' ? terms : quote.terms}
+        milestones={showMilestones ? milestones : []}
+        signature={quote.signed ? signatureUrl('quote', quote.id) : ''}
+      />
     </main>
   )
 }

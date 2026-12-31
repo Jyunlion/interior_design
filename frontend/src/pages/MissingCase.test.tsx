@@ -48,7 +48,8 @@ it.each([
   open(path, route, <Page />)
   expect(await screen.findByText('找不到這個案件，可能已經刪除。')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '返回' })).toHaveAttribute('href', '/')
-  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  const notReporting = screen.queryAllByRole('button').filter((button) => button.getAttribute('aria-label') !== '卡住了，回報這一頁')
+  expect(notReporting).toEqual([])
 })
 
 it('still offers a retry when the server only failed for now', async () => {

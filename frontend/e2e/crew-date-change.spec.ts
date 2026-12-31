@@ -272,7 +272,7 @@ test('designer drags a crew to other dates on the four-week board at the desk', 
   await page.setViewportSize({ width: 1280, height: 800 })
   await logIn(page)
   const ids: number[] = []
-  for (const site of ['甲', '乙']) {
+  for (const site of ['甲安康路二段林宅', '乙']) {
     const { id } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: `桌面${site}${suffix}`, ...worksEveryDay })
     ids.push(id)
   }
@@ -283,6 +283,8 @@ test('designer drags a crew to other dates on the four-week board at the desk', 
   await page.goto('/schedule')
   await expect(page.getByRole('list', { name: '各工地這四週的行程' })).toBeVisible()
   await expectNoSidewaysScroll(page)
+  const siteName = page.locator('.board__name', { hasText: `桌面甲安康路二段林宅${suffix}` })
+  expect(await siteName.evaluate((name) => name.scrollWidth <= name.clientWidth && name.scrollHeight <= name.clientHeight + 1), 'the whole case name shows').toBe(true)
   const bar = page.getByRole('button', { name: new RegExp(`^木作，${crewName}，.+，桌面甲`) })
   const panel = page.getByRole('dialog', { name: `木作・${crewName}` })
   const status = page.getByRole('status')

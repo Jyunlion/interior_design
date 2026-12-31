@@ -1,6 +1,6 @@
 import type { BillingReadyMilestone, PaymentMilestone, Receivable, ReceivablesOverview, Studio } from '../api/types.ts'
 import { formatMoney, formatNearDate } from './format.ts'
-import { billingByCase, overdueNudgeMessage, paymentMessage } from './payments.ts'
+import { billingByCase, combinedReminderMessage, overdueNudgeMessage, paymentMessage } from './payments.ts'
 import { messageWithLink } from './share.ts'
 import { daysBetween } from './todos.ts'
 import { billingDuePath } from './casePlaces.ts'
@@ -62,6 +62,19 @@ export function lastContactLines(receivable: Receivable): string[] {
 
 export function partPaidText({ paidAmount = 0 }: Pick<Receivable, 'paidAmount'>): string {
   return paidAmount > 0 ? `已收 ${formatMoney(paidAmount)}` : ''
+}
+
+export function remindersByRow(rows: Receivable[]): Map<number, Receivable[]> {
+  return new Map(billingByCase(rows.filter(({ transferReported }) => !transferReported)).map(({ items }) => [items[0].milestoneId, items]))
+}
+
+export function caseReminder(items: Receivable[], studio: Studio | null, dueTogether: number, today: string): string {
+  const [first] = items
+  if (items.length === 1) {
+    return receivableReminder(first, studio, dueTogether)
+  }
+  const lines = items.map(({ name, amount, paidAmount = 0, dueOn, status, requestedAt, shareToken = '' }) => ({ name, amount: amount + paidAmount, paidAmount, dueOn, status, requestedAt, shareToken }))
+  return combinedReminderMessage({ name: first.caseName, clientName: first.clientName ?? '' }, lines, dueTogether, today)
 }
 
 export function receivableReminder(receivable: Receivable, studio: Studio | null, dueTogether: number): string {

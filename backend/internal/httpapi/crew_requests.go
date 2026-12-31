@@ -101,7 +101,7 @@ func (a *api) submitCrewRequest(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if _, err := a.store.CreateCrewRequest(r.Context(), assignment, input); err != nil {
+	if _, err := a.store.CreateCrewRequest(r.Context(), assignment, input, sentKey(r)); err != nil {
 		writeStoreError(w, err)
 		return
 	}

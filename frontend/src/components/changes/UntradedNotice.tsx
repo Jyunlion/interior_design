@@ -60,7 +60,7 @@ function UntradedNotice({ caseId, title, drafts, onPick, onSend }: Props) {
         </ul>
       )}
       <div className="button-row button-row--split">
-        <button type="button" className={items.length > 0 ? 'button button--quiet' : 'button button--primary'} onClick={onSend}>
+        <button type="button" className={items.length > 0 ? 'button button--quiet' : 'button button--secondary'} onClick={onSend}>
           {items.length > 0 ? '照樣送出' : '送出'}
         </button>
       </div>

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import SignatureImage from '../components/SignatureImage.tsx'
+import { SignatureThumb } from '../components/signedQuote/lazySignedQuote.ts'
 import type { CatalogItem, ChangeOrder, ChangeOrderInput, Measurement, Selection, SelectionTakeBack } from '../api/types.ts'
 import ChangeOrderRecoveryNotice from '../components/ChangeOrderRecoveryNotice.tsx'
 import ActionBar from '../components/ActionBar.tsx'
@@ -21,6 +21,7 @@ import ProposalDelete from '../components/ProposalDelete.tsx'
 import QuoteMargin from '../components/QuoteMargin.tsx'
 import ChangePhotos from '../components/changes/ChangePhotos.tsx'
 import ChangeReason from '../components/changes/ChangeReason.tsx'
+import ChangeRevisions from '../components/changes/ChangeRevisions.tsx'
 import UntradedNotice from '../components/changes/UntradedNotice.tsx'
 import ItemFacts from '../components/ItemFacts.tsx'
 import SeenBy from '../components/SeenBy.tsx'
@@ -40,12 +41,13 @@ import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { changeOrderNeedsReminder } from '../lib/clientReminders.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
-import { formatDateTime, formatShortDateTime, todayInTaipei, unbrokenMoney } from '../lib/format.ts'
+import { formatDateTime, formatShortDateTime, parseWholeNumber, todayInTaipei, unbrokenMoney } from '../lib/format.ts'
 import { selectionPath, selectionsFromChangeOrder } from '../lib/selections.ts'
 import { blankItem, crewCostItem, draftAmount, isUntouchedBlank, lumpSumUnit, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { untradedItems } from '../lib/changeTrades.ts'
+import { leftOutLines, readLeftOut } from '../lib/changeRevisions.ts'
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
-import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
+import { clearLocalChangeOrder, clearLocalChangeOrderEdit, loadLocalChangeOrder, loadLocalChangeOrderEdit, saveLocalChangeOrder, saveLocalChangeOrderEdit } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { useNeedSpaces } from '../lib/useNeedSpaces.ts'
 import { useLatestCallback } from '../lib/useLatestCallback.ts'
@@ -72,9 +74,20 @@ import { selectionTitle } from '../lib/selectionDecisions.ts'
 import { useLinkOpens } from '../lib/useLinkOpens.ts'
 import SendDocumentLink from '../components/SendDocumentLink.tsx'
 
+type Content = { title: string; reason: string; drafts: DraftItem[]; photoIds: number[]; extraDays: string; replyDays: number }
+
+const emptyContent = (): Content => ({ title: '', reason: '', drafts: [blankItem()], photoIds: [], extraDays: '', replyDays: 0 })
+
+function contentOf({ title, reason, items, photoIds, extraDays, replyDays, crewAsked }: ChangeOrder): Content {
+  return { title, reason, drafts: crewAsked ? [crewCostItem(crewAsked, title)] : toDraftItems(items), photoIds, extraDays: extraDays > 0 ? String(extraDays) : '', replyDays }
+}
+
 const replyDayOptions = [0, 1, 3, 7, 14]
 
-function deleteConsequence(selections: Selection[], fromRequest: boolean, stopsCrew: boolean): string {
+function deleteConsequence(order: ChangeOrder, selections: Selection[], fromRequest: boolean, stopsCrew: boolean): string {
+  if (order.revises) {
+    return `業主退回的 #${order.revises.number} 會留著，要改可以再按一次「修改再傳」。`
+  }
   const returned = [
     selections.length > 0 ? `「${selections.map(selectionTitle).join('、')}」的價差會放回選材頁` : '',
     fromRequest ? '業主提的需求會變回還沒處理' : '',
@@ -84,6 +97,15 @@ function deleteConsequence(selections: Selection[], fromRequest: boolean, stopsC
 }
 
 function ChangeOrderPage() {
+  const { orderId } = useParams()
+  const [opened, setOpened] = useState({ orderId, savedAs: '', round: 0 })
+  if (opened.orderId !== orderId) {
+    setOpened(opened.savedAs === orderId ? { ...opened, orderId } : { orderId, savedAs: '', round: opened.round + 1 })
+  }
+  return <ChangeOrderEditor key={opened.round} onSavedAs={(id) => setOpened((current) => ({ ...current, savedAs: String(id) }))} />
+}
+
+function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
   const params = useParams()
   const navigate = useNavigate()
   const [query] = useSearchParams()
@@ -121,6 +143,7 @@ function ChangeOrderPage() {
   const [removing, setRemoving] = useState(false)
   const [takenBackToEdit, setTakenBackToEdit] = useState(false)
   const [amountAllowed, setAmountAllowed] = useState('')
+  const [leftOut] = useState(() => readLeftOut(location.state))
   const [refused, setRefused] = useState<{ deleted: boolean; selections: Selection[] } | null>(null)
   const findOpen = useLinkOpens(orderId === null ? 0 : caseId)
   const createdHere = useRef<number | null>(null)
@@ -148,6 +171,16 @@ function ChangeOrderPage() {
   const afterSign = editable && caseData ? afterSignGap(caseData.budget, caseData.summary?.contractTotal ?? 0, draftTotal) : null
   const draftBillingText = useChangeOrderBillingPreview(caseId, orderId, draftTotal, title, editable && !removing && (orderId === null || order !== null))
 
+  function fill({ title, reason, drafts, photoIds, extraDays, replyDays }: Content): Content {
+    setTitle(title)
+    setReason(reason)
+    setDrafts(drafts)
+    setPhotoIds(photoIds)
+    setExtraDays(extraDays)
+    setReplyDays(replyDays)
+    return { title, reason, drafts, photoIds, extraDays, replyDays }
+  }
+
   useEffect(() => {
     if (orderId === null || orderId === createdHere.current) {
       return
@@ -155,18 +188,14 @@ function ChangeOrderPage() {
     quotesApi
       .getChangeOrder(orderId)
       .then((loaded) => {
-        const { title, reason, photoIds, replyDays } = loaded
-        const drafts = loaded.crewAsked ? [crewCostItem(loaded.crewAsked, title)] : toDraftItems(loaded.items)
-        const extraDays = loaded.extraDays > 0 ? String(loaded.extraDays) : ''
+        const local = loadLocalChangeOrderEdit(loaded)
         setOrder(loaded)
         setCaseId(loaded.caseId)
-        setTitle(title)
-        setReason(reason)
-        setDrafts(drafts)
-        setPhotoIds(photoIds)
-        setExtraDays(extraDays)
-        setReplyDays(replyDays)
-        setOpened(JSON.stringify({ title, reason, drafts, photoIds, extraDays, replyDays }))
+        setRestored(local)
+        setOpened(JSON.stringify(fill(contentOf(loaded))))
+        if (local) {
+          fill({ ...contentOf(loaded), ...local })
+        }
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [orderId])
@@ -183,15 +212,28 @@ function ChangeOrderPage() {
     }
   }, [startsNew, caseId, orderId, title, reason, drafts, photoIds, extraDays, replyDays])
 
+  useEffect(() => {
+    if (!order) {
+      return
+    }
+    if (order.status === 'draft' && typed !== opened) {
+      saveLocalChangeOrderEdit(order, JSON.parse(typed) as Content)
+    } else {
+      clearLocalChangeOrderEdit(order.id)
+    }
+  }, [order, typed, opened])
+
+  const photosKey = orderId !== null ? `changeOrderEdit:${orderId}` : startsNew ? `changeOrder:${caseId}` : undefined
+
   function discardRestored() {
     setRestored(null)
-    setTitle('')
-    setReason('')
-    setDrafts([blankItem()])
-    setPhotoIds([])
-    setExtraDays('')
-    setReplyDays(0)
-    void clearPendingPhotos(`changeOrder:${caseId}`).then(() => setUploaderRound((round) => round + 1))
+    const kept = fill(order ? contentOf(order) : emptyContent())
+    if (order) {
+      setOpened(JSON.stringify(kept))
+    }
+    if (photosKey) {
+      void clearPendingPhotos(photosKey).then(() => setUploaderRound((round) => round + 1))
+    }
   }
 
   useEffect(() => {
@@ -221,8 +263,8 @@ function ChangeOrderPage() {
     if (blockWrong(typed.drafts)) {
       return null
     }
-    const days = extraDays.trim() === '' ? 0 : Number(extraDays)
-    if (!Number.isInteger(days) || days < 0 || days > 365) {
+    const days = extraDays.trim() === '' ? 0 : parseWholeNumber(extraDays)
+    if (days === null || days < 0 || days > 365) {
       setError('工期增加天數請填 0 到 365 的整數')
       return null
     }
@@ -237,6 +279,7 @@ function ChangeOrderPage() {
   async function store(input: ChangeOrderInput, target: number | null): Promise<ChangeOrder> {
     const saved = target === null ? await quotesApi.createChangeOrder(caseId, input) : await quotesApi.updateChangeOrder(target, input)
     setOrder(saved)
+    setRestored(null)
     setError('')
     setRefused(null)
     const billed = new Set(input.items.map((item) => item.selectionId))
@@ -249,7 +292,11 @@ function ChangeOrderPage() {
       caseInfo.reload()
     }
     if (target === null) {
+      if (order) {
+        clearLocalChangeOrderEdit(order.id)
+      }
       createdHere.current = saved.id
+      onSavedAs(saved.id)
       setOrderId(saved.id)
       leaveQuietly(() => navigate(`/change-orders/${saved.id}`, { replace: true }))
     }
@@ -300,7 +347,7 @@ function ChangeOrderPage() {
     return (await save()) !== null
   }
 
-  const keptOnThisPhone = startsNew && orderId === null
+  const keptOnThisPhone = startsNew || order !== null
   const { form: editing } = useKeepTyping<HTMLDivElement>({ value: editable && !keptOnThisPhone ? typed : opened, saved: opened, what: title.trim() || '變更單', save: saveBeforeLeaving })
 
   async function offerToKeepTyped(failure: unknown): Promise<boolean> {
@@ -422,6 +469,15 @@ function ChangeOrderPage() {
     }
   }
 
+  async function revise(declined: ChangeOrder) {
+    try {
+      const revision = await quotesApi.reviseChangeOrder(declined.id)
+      await navigate(`/change-orders/${revision.id}${location.search}`, { state: { leftOut: leftOutLines(declined, revision) } })
+    } catch (failure) {
+      setError(errorMessage(failure))
+    }
+  }
+
   async function remove() {
     if (!order) {
       return
@@ -429,6 +485,7 @@ function ChangeOrderPage() {
     setRemoving(true)
     try {
       await quotesApi.deleteChangeOrder(order.id)
+      clearLocalChangeOrderEdit(order.id)
       leaveQuietly(() => navigate(backTo, { replace: true }))
     } catch (failure) {
       setRemoving(false)
@@ -477,7 +534,7 @@ function ChangeOrderPage() {
   const crewResultUntold = order !== null && Boolean(caseData?.summary?.crewResultsToTell?.includes(order.id))
   const deleteDraft = (action: string) =>
     order?.status === 'draft' && (
-      <ProposalDelete label={`變更單 #${order.number}`} action={action} consequence={deleteConsequence(pickedSelections, origin !== undefined, stopsCrew)} needs={[caseInfo, requestsInfo, selectionsInfo]} onDelete={remove} />
+      <ProposalDelete label={`變更單 #${order.number}`} action={action} consequence={deleteConsequence(order, pickedSelections, origin !== undefined, stopsCrew)} needs={[caseInfo, requestsInfo, selectionsInfo]} onDelete={remove} />
     )
   const awaitingClient = order?.status === 'sent' && order.shareToken !== ''
   const messageNeeds = [caseInfo, requestsInfo]
@@ -491,18 +548,24 @@ function ChangeOrderPage() {
         <SentShareCard token={order.shareToken} message={message} needs={messageNeeds} link={findOpen('change_order', order.id)} sentFromBar />
       )}
       {order && !awaitingClient && (
-        <p className="row">
+        <div className="row">
           <StatusBadge status={order.status} />
           {order.decidedBy && (
             <span className="muted">
               {' '}
-              {order.decidedBy} 於 {formatDateTime(order.decidedAt)}
-              {order.status === 'approved' ? '同意' : '退回'}
+              {order.decidedBy} 於 {formatDateTime(order.decidedAt)} {order.status === 'approved' ? '同意' : '退回'}
             </span>
           )}
-        </p>
+          {order.signed && (
+            <Suspense fallback={<span className="signature-space" />}>
+              <SignatureThumb src={signatureUrl('change_order', order.id)} name={order.decidedBy} />
+            </Suspense>
+          )}
+        </div>
       )}
-      {order && crewResultUntold && <CrewResultNotice caseId={caseId} orderId={order.id} onSettled={settleCrewResult} />}
+      {order && crewResultUntold && <CrewResultNotice caseId={caseId} orderId={order.id} quiet={order.status === 'rejected'} onSettled={settleCrewResult} />}
+      {order && <ChangeRevisions order={order} />}
+      {leftOut.length > 0 && <p className="notice notice--warning">「{leftOut.join('、')}」業主正在重選或已開在別張，沒有放進這張。</p>}
       {order?.shift && <ChangeOrderShift order={order} shift={order.shift} quiet={crewResultUntold} onSettled={settleShift} />}
       {remindedAtHome && (
         <div className="notice notice--warning notice--action">
@@ -523,16 +586,15 @@ function ChangeOrderPage() {
           {pickedSelections.some(({ inPersonAt }) => inPersonAt) ? '來自當面選定的選材：' : '來自業主確認的選材：'}<Link to={selectionPath(caseId, pickedSelections[0].id)}>{pickedSelections.map(selectionTitle).join('、')}</Link>
         </p>
       )}
-      {order?.signed && <SignatureImage src={signatureUrl('change_order', order.id)} name={order.decidedBy} />}
       {order?.rejectReason && <p className="notice notice--warning">退回原因：{order.rejectReason}</p>}
       <ErrorText message={error} reveal />
       {refused && recovery && <ChangeOrderRecoveryNotice deleted={refused.deleted} recovery={recovery} onSave={saveTyped} />}
-      {restored && orderId === null && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restored.savedAt)} 還沒儲存的變更單。`} action="清空重寫" onDiscard={discardRestored} />}
+      {restored && editable && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restored.savedAt)} 還沒儲存的${order ? '修改' : '變更單'}。`} action={order ? '放棄修改' : '清空重寫'} onDiscard={discardRestored} />}
       {editable ? (
         <div ref={editing} className="stack">
           <div className="quote-desk change-start">
             <div className="quote-desk__column">
-              {caseId > 0 && <ChangePhotos key={uploaderRound} caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} onPendingChange={setPhotosPending} persistKey={startsNew && orderId === null ? `changeOrder:${caseId}` : undefined} />}
+              {caseId > 0 && <ChangePhotos key={uploaderRound} caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} onPendingChange={setPhotosPending} persistKey={photosKey} />}
             </div>
             <div className="quote-desk__column">
               <ChangeReason inputRef={titleInput} title={title} reason={reason} onTitle={setTitle} onReason={setReason} />
@@ -645,6 +707,11 @@ function ChangeOrderPage() {
               {handling ? '處理中…' : '送給業主簽認'}
             </button>
           </>
+        )}
+        {order?.status === 'rejected' && !order.revisedBy && (
+          <button type="button" className="button button--primary" disabled={saving.busy} aria-busy={saving.busy} onClick={() => void saving.run(() => revise(order))}>
+            {saving.busy ? '處理中…' : '修改再傳'}
+          </button>
         )}
         {order && awaitingClient && (
           <SendDocumentLink token={order.shareToken} message={message} needs={messageNeeds} link={findOpen('change_order', order.id)} onShared={() => setNotice('')} />

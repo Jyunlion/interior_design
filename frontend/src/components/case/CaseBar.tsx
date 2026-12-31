@@ -3,6 +3,7 @@ import type { Case } from '../../api/types.ts'
 import CaseCover from '../CaseCover.tsx'
 import PlanTile from '../PlanTile.tsx'
 import { CallLink, MapLink } from './CaseContact.tsx'
+import ReportButton from '../report/ReportButton.tsx'
 import '../../styles/case-bar.css'
 
 type Props = { caseData: Case; backTo: string; urgent: number; onOpen: () => void }
@@ -26,9 +27,10 @@ function CaseBar({ caseData, backTo, urgent, onOpen }: Props) {
         </button>
       </div>
       <div className="page-header__actions">
-        <CallLink phone={clientPhone} />
-        <MapLink address={address} />
+        <CallLink phone={clientPhone} asIcon />
+        <MapLink address={address} asIcon />
       </div>
+      <ReportButton title={name} />
     </header>
   )
 }

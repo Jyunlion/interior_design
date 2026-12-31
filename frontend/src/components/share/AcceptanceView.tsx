@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import SignatureImage from '../SignatureImage.tsx'
 import type { ShareView } from '../../api/types.ts'
-import { warrantyPath } from '../../lib/afterAcceptance.ts'
+import { warrantyPath, warrantyPlace } from '../../lib/afterAcceptance.ts'
 import { leftToSign } from '../../lib/acceptanceItems.ts'
 import { loadDefectDraft, waitsForAnswer } from '../../lib/clientDefects.ts'
 import { formatDateTime } from '../../lib/format.ts'
@@ -9,18 +9,36 @@ import { formatPlanDay } from '../../lib/plannedDates.ts'
 import { useProgressVisit } from '../../lib/progressVisit.ts'
 import { useShareConfirm } from '../../lib/sharedPage.ts'
 import AcceptanceItems from './AcceptanceItems.tsx'
+import BackToProgress from './BackToProgress.tsx'
 import ConfirmForm from './ConfirmForm.tsx'
 import DefectReportForm from './DefectReportForm.tsx'
 import NextStep from './NextStep.tsx'
 import OwnDefectReports from './OwnDefectReports.tsx'
+import TellDesigner from './TellDesigner.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import '../../styles/defect-reports.css'
 import { shareSignatureUrl } from '../../api/shareUrls.ts'
 
 type Acceptance = NonNullable<ShareView['acceptance']>
 
+type RepairEntryProps = { visited: string; progressToken?: string; warrantyEndsOn?: string }
+
+function RepairEntry({ visited, progressToken, warrantyEndsOn }: RepairEntryProps) {
+  if (visited) {
+    return <BackToProgress token={visited} place={warrantyPlace(warrantyEndsOn)} className="button button--secondary" label="看保固與報修" />
+  }
+  if (progressToken) {
+    return (
+      <a className="button button--primary no-print" href={warrantyPath(progressToken, warrantyEndsOn)}>
+        看保固與報修
+      </a>
+    )
+  }
+  return <TellDesigner about="驗收過的地方" asks="有東西要修" label="要報修，用 LINE 跟設計師說" />
+}
+
 function AcceptanceNextSteps({ warrantyEndsOn, progressToken }: { warrantyEndsOn?: string; progressToken?: string }) {
-  const cameFromProgress = Boolean(useProgressVisit().token)
+  const { token: visited } = useProgressVisit()
   return (
     <section className="card stack" aria-labelledby="acceptance-next-title">
       <h2 id="acceptance-next-title">接下來</h2>
@@ -29,11 +47,7 @@ function AcceptanceNextSteps({ warrantyEndsOn, progressToken }: { warrantyEndsOn
         {warrantyEndsOn && <li>保固到 {formatPlanDay(warrantyEndsOn)}。</li>}
         <li>{progressToken ? '之後有東西要修，打開進度頁拍照報修。' : '之後有東西要修，直接用 LINE 跟設計師說。'}</li>
       </ul>
-      {progressToken && !cameFromProgress && (
-        <a className="button button--primary no-print" href={warrantyPath(progressToken, warrantyEndsOn)}>
-          看保固與報修
-        </a>
-      )}
+      <RepairEntry visited={visited} progressToken={progressToken} warrantyEndsOn={warrantyEndsOn} />
     </section>
   )
 }

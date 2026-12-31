@@ -28,7 +28,7 @@ const report: MonthlyReport = {
   overdue: 400000,
   retentionDue: 50000,
   collections: [
-    { milestoneId: 1, caseId: 1, caseName: '王宅', clientName: '王先生', name: '第 1 期', paidOn: '2026-11-30', paidAmount: 300000, receiptNo: 'AB-11111111', method: 'transfer', accountLast5: '54321' },
+    { paymentId: 1, milestoneId: 1, caseId: 1, caseName: '王宅', clientName: '王先生', name: '第 1 期', paidOn: '2026-11-30', paidAmount: 300000, receiptNo: 'AB-11111111', method: 'transfer', accountLast5: '54321' },
   ],
   expenses: [{ expenseId: 1, caseId: 1, caseName: '王宅', spentOn: '2026-10-28', paidOn: '2026-11-03', payee: '阿明', trade: '水電', amount: 80000, paid: true }],
   unpaidExpenses: [
@@ -147,6 +147,16 @@ describe('MonthlyReportPage', () => {
     expect(within(empty).queryByRole('link', { name: '下載驗收案件毛利 CSV' })).toBeNull()
   })
 
+  it('keeps one row per payment when one installment was paid in parts', async () => {
+    const complaints = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const parts = [report.collections[0], { ...report.collections[0], paymentId: 2, paidAmount: 1 }]
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ...report, collections: parts }), { headers: { 'Content-Type': 'application/json' } }))))
+    renderPage('/money/report?month=2026-11')
+    expect(within(await screen.findByRole('region', { name: '收款明細' })).getAllByRole('row')).toHaveLength(3)
+    expect(complaints).not.toHaveBeenCalled()
+    complaints.mockRestore()
+  })
+
   it('subtotals the month collections by payment method', async () => {
     const withMethods: MonthlyReport = {
       ...report,
@@ -176,7 +186,7 @@ describe('MonthlyReportPage', () => {
       studio: { ...report.studio, issuesInvoices: true },
       uninvoicedCount: 2,
       uninvoicedTotal: 45000,
-      collections: [...report.collections, { milestoneId: 9, caseId: 1, caseName: '王宅', clientName: '', name: '代墊款', paidOn: '2026-11-30', paidAmount: 32000, receiptNo: '', advance: true, invoiceNotNeeded: true }],
+      collections: [...report.collections, { paymentId: 2, milestoneId: 9, caseId: 1, caseName: '王宅', clientName: '', name: '代墊款', paidOn: '2026-11-30', paidAmount: 32000, receiptNo: '', advance: true, invoiceNotNeeded: true }],
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(withInvoices), { headers: { 'Content-Type': 'application/json' } }))))
     renderPage('/money/report?month=2026-11')
@@ -217,7 +227,7 @@ describe('MonthlyReportPage', () => {
       ...report,
       advanceIn: 32000,
       advanceOut: 38000,
-      collections: [...report.collections, { milestoneId: 9, caseId: 1, caseName: '王宅', clientName: '', name: '代墊款', paidOn: '2026-11-30', paidAmount: 32000, receiptNo: '', advance: true }],
+      collections: [...report.collections, { paymentId: 2, milestoneId: 9, caseId: 1, caseName: '王宅', clientName: '', name: '代墊款', paidOn: '2026-11-30', paidAmount: 32000, receiptNo: '', advance: true }],
       expenses: [...report.expenses, { expenseId: 4, caseId: 1, caseName: '王宅', spentOn: '2026-11-20', paidOn: '2026-11-20', payee: '全國電子', trade: '', amount: 38000, paid: true, advance: true }],
     }
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(withAdvances), { headers: { 'Content-Type': 'application/json' } }))))

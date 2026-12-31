@@ -22,7 +22,7 @@ type caseExport struct {
 
 func (a *api) exportAll(w http.ResponseWriter, r *http.Request) {
 	exportedAt := a.store.Now()
-	response := &lazyExportResponse{w: w, fileName: "interior-design-backup-" + exportedAt.In(taipei).Format("20060102") + ".json"}
+	response := &lazyExportResponse{w: w, fileName: store.BackupFileStem + exportedAt.In(taipei).Format("20060102") + ".json"}
 	err := a.writeFullExport(r.Context(), response, exportedAt)
 	if err == nil {
 		err = response.flush()

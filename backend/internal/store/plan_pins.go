@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"io"
-	"log/slog"
 	"maps"
 	"math"
 	"slices"
@@ -308,7 +307,7 @@ func (s *Store) SavePlanImage(ctx context.Context, documentID int64, input PlanI
 	if err := s.photos.Put(ctx, fileName, contentType, content); err != nil {
 		return DrawingPlan{}, fmt.Errorf("store plan image: %w", err)
 	}
-	unused := fileName
+	saved := false
 	change := s.changePins
 	if input.OnlyMissing {
 		change = s.fillPlan
@@ -326,13 +325,14 @@ func (s *Store) SavePlanImage(ctx context.Context, documentID int64, input PlanI
 			fileName, input.Page, min(input.Pages, maxPlanPage), drawing.groupID, documentID); err != nil {
 			return fmt.Errorf("save plan image: %w", err)
 		}
-		unused = replaced
+		saved = true
+		if replaced != "" {
+			tx.discardFiles([]string{replaced})
+		}
 		return nil
 	})
-	if unused != "" {
-		if deleteErr := s.photos.Delete(context.WithoutCancel(ctx), unused); deleteErr != nil {
-			slog.Warn("delete unused plan image", "document", documentID, "error", deleteErr)
-		}
+	if err != nil || !saved {
+		s.deleteBlobs(ctx, []string{fileName})
 	}
 	return plan, err
 }

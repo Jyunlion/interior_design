@@ -277,3 +277,35 @@ func TestDesignerMarksAppointmentAsAgreed(t *testing.T) {
 		t.Fatalf("the client's own reply stays: %+v", appointment)
 	}
 }
+
+func TestAcceptingAnswersOnlyTheTimeTheDesignerSaw(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("改時間宅")
+	var visit store.Appointment
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/appointments", caseID), store.AppointmentInput{StartsOn: "2026-12-20", StartsAt: "14:00", Title: "選材"}, http.StatusCreated, &visit)
+	var link shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &link)
+	ask := func(startsAt string) {
+		tc.anonymous().do(http.MethodPost, fmt.Sprintf("/api/share/%s/appointments/%d/reply", link.Token, visit.ID),
+			store.AppointmentReplyInput{Name: "王太太", Status: store.AppointmentReplyReschedule, StartsOn: "2026-12-22", StartsAt: startsAt}, http.StatusOK, nil)
+	}
+	ask("10:00")
+	ask("16:30")
+	path := fmt.Sprintf("/api/appointments/%d/reschedule/", visit.ID)
+	seen := store.AppointmentWish{StartsOn: "2026-12-22", StartsAt: "10:00"}
+
+	var refused errorResponse
+	tc.do(http.MethodPost, path+"accept", seen, http.StatusConflict, &refused)
+	if refused.Error != "content_changed" || !strings.Contains(refused.Message, "業主剛改了想要的時間") {
+		t.Fatalf("the designer is told %+v", refused)
+	}
+	tc.do(http.MethodPost, path+"dismiss", seen, http.StatusConflict, nil)
+
+	var accepted store.Appointment
+	tc.do(http.MethodPost, path+"accept", store.AppointmentWish{StartsOn: "2026-12-22", StartsAt: "16:30"}, http.StatusOK, &accepted)
+	if accepted.StartsOn != "2026-12-22" || accepted.StartsAt != "16:30" || accepted.Reply != nil {
+		t.Fatalf("accepted = %+v", accepted)
+	}
+}

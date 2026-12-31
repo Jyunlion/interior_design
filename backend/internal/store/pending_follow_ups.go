@@ -39,6 +39,8 @@ type pendingFollowUps struct {
 	QuestionedDrawings []int64 `json:"questionedDrawings"`
 	QuestionedMeetings []int64 `json:"questionedMeetings"`
 
+	QuestionedSettlements []int64 `json:"questionedSettlements"`
+
 	WorkAddedAfterDone *constructionWork `json:"workAddedAfterDone"`
 
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes"`
@@ -52,7 +54,7 @@ type pendingFollowUps struct {
 }
 
 var crewResultUntold = `(o.status IN ('` + string(ChangeOrderApproved) + `', '` + string(ChangeOrderRejected) + `') AND i.status <> '` + string(CrewIssueWithdrawn) + `'
-	AND i.result_dismissed_at IS NULL AND (i.line_sent_at IS NULL OR i.line_sent_at < o.decided_at) AND NOT ` + crewLeftFor("i.crew_assignment_id") + `)`
+	AND (i.result_dismissed_at IS NULL OR i.result_dismissed_at < o.decided_at) AND (i.line_sent_at IS NULL OR i.line_sent_at < o.decided_at) AND NOT ` + crewLeftFor("i.crew_assignment_id") + `)`
 
 func crewLeftFor(assignmentID string) string {
 	return `EXISTS (SELECT 1 FROM crew_assignments gone WHERE gone.id = ` + assignmentID + ` AND gone.done_at IS NOT NULL AND (gone.rework_requested_at IS NULL OR gone.rework_done_at IS NOT NULL))`
@@ -95,6 +97,7 @@ var pendingFollowUpsColumn = `
 		'crewPayUnset', ` + crewPayUnsetColumn + `,
 		'questionedDrawings', ` + openQuestionSources(ShareDrawingApproval) + `,
 		'questionedMeetings', ` + openQuestionSources(ShareMeeting) + `,
+		'questionedSettlements', ` + openQuestionSources(ShareSettlement) + `,
 		'workAddedAfterDone', ` + workAddedAfterDoneColumn + `,
 		'waitingSince', ` + waitingSinceColumn + `,
 		'crewReschedules', ` + crewReschedulesColumn + `,
@@ -125,6 +128,7 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString, today string
 	summary.WorkOrdersQuestioned = pending.WorkOrdersQuestioned
 	summary.QuestionedDrawings, summary.OpenDrawingQuestions = pending.QuestionedDrawings, len(pending.QuestionedDrawings)
 	summary.QuestionedMeetings, summary.OpenMeetingQuestions = pending.QuestionedMeetings, len(pending.QuestionedMeetings)
+	summary.OpenSettlementQuestions = len(pending.QuestionedSettlements)
 	if pending.WorkAddedAfterDone != nil {
 		summary.AddedAfterDone = domain.AddedAfterDone(pending.WorkAddedAfterDone.toSchedule())
 	}

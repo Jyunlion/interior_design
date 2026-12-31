@@ -148,33 +148,31 @@ func scanClientRefund(row rowScanner) (ClientRefund, error) {
 	return refund, nil
 }
 
-func (s *Store) CreateClientRefund(ctx context.Context, caseID int64, input ClientRefundInput) (ClientRefund, error) {
+func (s *Store) CreateClientRefund(ctx context.Context, caseID int64, input ClientRefundInput, key string) (ClientRefund, error) {
+	form := sentForm{kind: formClientRefund, caseID: caseID, targetID: caseID, key: key, content: input, locksCase: true}
 	input, err := input.normalized(s.today())
 	if err != nil {
 		return ClientRefund{}, err
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
-		if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ? FOR UPDATE`, caseID).Scan(&caseID); err != nil {
-			return notFoundIfNoRows(err)
-		}
+	id, err := s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		var id int64
 		refundable, err := caseRefundable(ctx, tx, caseID)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if refundable == 0 {
-			return fmt.Errorf("%w: case has no overpayment to refund", ErrWrongState)
+			return 0, fmt.Errorf("%w: case has no overpayment to refund", ErrWrongState)
 		}
 		if input.Amount > refundable {
-			return fmt.Errorf("%w: refund exceeds the overpaid amount %d", ErrWrongState, refundable)
+			return 0, fmt.Errorf("%w: refund exceeds the overpaid amount %d", ErrWrongState, refundable)
 		}
 		now := s.timestamp()
 		if err := tx.QueryRowContext(ctx,
 			`INSERT INTO client_refunds (case_id, refunded_on, amount, method, note, account_last5, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 			caseID, input.RefundedOn, input.Amount, input.Method, input.Note, input.AccountLast5, now).Scan(&id); err != nil {
-			return fmt.Errorf("insert client refund: %w", err)
+			return 0, fmt.Errorf("insert client refund: %w", err)
 		}
-		return touchCase(ctx, tx, caseID, now)
+		return id, touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
 		return ClientRefund{}, err
@@ -216,18 +214,14 @@ func (s *Store) UpdateClientRefundInvoice(ctx context.Context, id int64, input C
 }
 
 func caseRefundable(ctx context.Context, q queryer, caseID int64) (int64, error) {
-	current, ready, err := computeSettlement(ctx, q, caseID)
+	current, err := computeSettlement(ctx, q, caseID)
 	if err != nil {
 		return 0, err
 	}
-	if !ready {
+	if !current.ready {
 		return 0, fmt.Errorf("%w: refunds need a confirmed quote", ErrWrongState)
 	}
-	totals, err := refundTotals(ctx, q, []int64{caseID})
-	if err != nil {
-		return 0, err
-	}
-	return domain.RefundableAmount(current.Balance, totals[caseID]), nil
+	return domain.RefundableAmount(current.settlement.Balance, current.refunded), nil
 }
 
 func (s *Store) DeleteClientRefund(ctx context.Context, id int64, input ClientRefundDeleteInput) error {
@@ -289,21 +283,6 @@ func (s *Store) deletedClientRefunds(ctx context.Context, caseID int64) ([]Delet
 			return nil
 		})
 	return deleted, err
-}
-
-func refundTotals(ctx context.Context, q queryer, caseIDs []int64) (map[int64]int64, error) {
-	totals := map[int64]int64{}
-	err := eachRow(ctx, q, "client refund totals",
-		`SELECT case_id, SUM(amount) FROM client_refunds WHERE case_id = ANY(?) GROUP BY case_id`, []any{caseIDs},
-		func(row rowScanner) error {
-			var caseID, total int64
-			if err := row.Scan(&caseID, &total); err != nil {
-				return err
-			}
-			totals[caseID] = total
-			return nil
-		})
-	return totals, err
 }
 
 func sumRefunds(refunds []ClientRefund) int64 {

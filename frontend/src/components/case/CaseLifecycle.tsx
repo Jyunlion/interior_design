@@ -2,8 +2,11 @@ import { useState } from 'react'
 import type { Case } from '../../api/types.ts'
 import { forgetCase } from '../../lib/recents.ts'
 import ErrorText from '../ErrorText.tsx'
+import { casePageApi } from '../../api/casePage.ts'
 import { casesApi } from '../../api/cases.ts'
 import { errorMessage } from '../../api/request.ts'
+import { unpaidMoney, type UnpaidMoney } from '../../lib/unpaidMoney.ts'
+import UnpaidMoneyNotice from './UnpaidMoneyNotice.tsx'
 
 const deleteConfirmWord = '刪除'
 
@@ -16,6 +19,7 @@ type Props = {
 function CaseLifecycle({ caseData, onChanged, onDeleted }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [unpaid, setUnpaid] = useState<UnpaidMoney | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [confirmText, setConfirmText] = useState('')
 
@@ -31,7 +35,21 @@ function CaseLifecycle({ caseData, onChanged, onDeleted }: Props) {
     }
   }
 
-  const archive = () => run(async () => onChanged(await casesApi.archiveCase(caseData.id)))
+  const archive = () =>
+    run(async () => {
+      const archived = await casesApi.archiveCase(caseData.id)
+      setUnpaid(null)
+      onChanged(archived)
+    })
+  const checkThenArchive = () =>
+    run(async () => {
+      const left = unpaidMoney(await casePageApi.listPayments(caseData.id), caseData.summary.contractTotal + (caseData.summary.refundedTotal ?? 0))
+      if (left.asked + left.notAsked > 0) {
+        setUnpaid(left)
+      } else {
+        await archive()
+      }
+    })
   const restore = () => run(async () => onChanged(await casesApi.unarchiveCase(caseData.id)))
   const remove = () =>
     run(async () => {
@@ -44,9 +62,17 @@ function CaseLifecycle({ caseData, onChanged, onDeleted }: Props) {
     return (
       <section className="stack">
         <ErrorText message={error} />
-        <button type="button" className="button button--danger-text button--block" disabled={busy} onClick={archive}>
-          封存案件
-        </button>
+        {unpaid ? (
+          <UnpaidMoneyNotice caseId={caseData.id} unpaid={unpaid}>
+            <button type="button" className="button button--danger-text" disabled={busy} onClick={archive}>
+              仍要封存
+            </button>
+          </UnpaidMoneyNotice>
+        ) : (
+          <button type="button" className="button button--danger-text button--block" disabled={busy} onClick={checkThenArchive}>
+            封存案件
+          </button>
+        )}
         <p className="hint">從列表隱藏，隨時可以還原。封存後才能永久刪除。</p>
       </section>
     )

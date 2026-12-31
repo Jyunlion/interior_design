@@ -88,6 +88,12 @@ describe('nextStep', () => {
     expect(nextStep(left(expired, { ...needs, asked: true }, selections), 'x', today)?.key).toBe('s')
   })
 
+  it('does not ask for a signature on a settlement whose question waits for the designer', () => {
+    const settlement = todo({ kind: 'settlement', title: '結算單 第 1 版', token: 't', asked: true })
+    expect(nextStep(left(settlement), 'x', today)).toBeNull()
+    expect(clientTodoTitle(settlement)).toBe('結算金額的疑問')
+  })
+
   it('names each step the same way however the rest of the list changes', () => {
     const sizes = todo({ kind: 'item_sizes', title: '家電尺寸', count: 3, dueOn: '2026-12-20' })
     const needs = todo({ kind: 'needs', title: '需求清單', token: 'n' })

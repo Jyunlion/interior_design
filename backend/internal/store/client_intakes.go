@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"regexp"
 	"slices"
 	"strings"
@@ -421,8 +420,7 @@ func (s *Store) SubmitClientIntake(ctx context.Context, token string, input Clie
 	if err != nil {
 		return fmt.Errorf("encode intake lifestyle: %w", err)
 	}
-	var dropped []string
-	err = s.inTx(ctx, func(tx *Tx) error {
+	return s.inTx(ctx, func(tx *Tx) error {
 		id, locked, err := s.activeIntakeID(ctx, tx, token, true)
 		if err != nil {
 			return err
@@ -433,10 +431,11 @@ func (s *Store) SubmitClientIntake(ctx context.Context, token string, input Clie
 		if err := keepIntakePhotos(ctx, tx, id, input.IntakePhotoGroups); err != nil {
 			return err
 		}
-		dropped, err = dropUnkeptIntakePhotos(ctx, tx, id)
+		dropped, err := dropUnkeptIntakePhotos(ctx, tx, id)
 		if err != nil {
 			return err
 		}
+		tx.discardFiles(withThumbs(dropped))
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
 			`UPDATE client_intakes SET contact_name = ?, phone = ?, address = ?, area_ping = ?, budget = ?, house_type = ?, spaces = ?, finish_by = ?, lifestyle = ?, budget_text = ?, area_text = ?,
@@ -447,11 +446,6 @@ func (s *Store) SubmitClientIntake(ctx context.Context, token string, input Clie
 		}
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-	s.deleteBlobs(ctx, withThumbs(dropped))
-	return nil
 }
 
 func keepIntakePhotos(ctx context.Context, tx *Tx, intakeID int64, photos IntakePhotoGroups) error {
@@ -492,14 +486,6 @@ func dropUnkeptIntakePhotos(ctx context.Context, tx *Tx, intakeID int64) ([]stri
 		names = append(names, name)
 	}
 	return names, rows.Err()
-}
-
-func (s *Store) deleteBlobs(ctx context.Context, names []string) {
-	for _, name := range names {
-		if err := s.photos.Delete(ctx, name); err != nil {
-			slog.Warn("delete photo file", "file", name, "error", err)
-		}
-	}
 }
 
 func (s *Store) CheckIntakeUpload(ctx context.Context, token string) error {
@@ -554,7 +540,7 @@ func (s *Store) SaveClientIntakePhoto(ctx context.Context, token, contentType st
 		`INSERT INTO client_intake_photos (intake_id, file_name, content_type, created_at) VALUES (?, ?, ?, ?) RETURNING id`,
 		id, fileName, contentType, s.timestamp()).Scan(&photoID)
 	if err != nil {
-		_ = s.photos.Delete(ctx, fileName)
+		s.deleteBlobs(ctx, []string{fileName})
 		return 0, fmt.Errorf("insert intake photo: %w", err)
 	}
 	return photoID, nil
@@ -595,7 +581,7 @@ func (s *Store) OpenIntakePhotoSized(ctx context.Context, photo IntakePhoto, siz
 	return s.openSized(ctx, photo.fileName, size, func() (io.ReadCloser, int64, error) { return s.OpenIntakePhoto(ctx, photo) })
 }
 
-func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input CaseInput) (Case, error) {
+func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input NewCaseInput) (Case, error) {
 	input, err := input.normalized()
 	if err != nil {
 		return Case{}, err
@@ -607,6 +593,7 @@ func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input 
 	var caseID int64
 	var unused []string
 	err = s.inTx(ctx, func(tx *Tx) error {
+		now := s.timestamp()
 		var submitted, converted bool
 		err := tx.QueryRowContext(ctx,
 			`SELECT submitted_at IS NOT NULL, converted_at IS NOT NULL FROM client_intakes WHERE id = ? FOR UPDATE`, intakeID).Scan(&submitted, &converted)
@@ -614,12 +601,15 @@ func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input 
 			return notFoundIfNoRows(err)
 		}
 		if converted {
-			return fmt.Errorf("%w: intake is already a case", ErrWrongState)
+			unused = copiedFileNames(copies)
+			if caseID, err = updateCaseCreatedBefore(ctx, tx, input, now); errors.Is(err, ErrNotFound) {
+				return fmt.Errorf("%w: intake is already a case", ErrWrongState)
+			}
+			return err
 		}
 		if !submitted {
 			return fmt.Errorf("%w: intake is not submitted yet", ErrWrongState)
 		}
-		now := s.timestamp()
 		caseID, err = insertCase(ctx, tx, input, now)
 		if err != nil {
 			return err

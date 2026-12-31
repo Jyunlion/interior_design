@@ -8,29 +8,27 @@ import (
 
 const maxDesignFees = 10
 
-func (s *Store) AddDesignFee(ctx context.Context, caseID int64, input MilestoneInput) (PaymentMilestone, error) {
+func (s *Store) AddDesignFee(ctx context.Context, caseID int64, input MilestoneInput, key string) (PaymentMilestone, error) {
+	form := sentForm{kind: formDesignFee, caseID: caseID, targetID: caseID, key: key, content: input}
 	input.Name = strings.TrimSpace(input.Name)
 	if input.Name == "" || input.Amount <= 0 {
 		return PaymentMilestone{}, fmt.Errorf("%w: design fee needs a name and a positive amount", ErrInvalid)
 	}
-	var id int64
-	err := s.inTx(ctx, func(tx *Tx) error {
-		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
-			return err
-		}
+	id, err := s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		var id int64
 		var count int
 		if err := tx.QueryRowContext(ctx,
 			`SELECT COUNT(*) FROM payment_milestones WHERE case_id = ? AND kind = ? AND design_agreement_id IS NULL AND extra_revision_no = 0`, caseID, MilestoneDesign).Scan(&count); err != nil {
-			return fmt.Errorf("count design fees: %w", err)
+			return 0, fmt.Errorf("count design fees: %w", err)
 		}
 		if count >= maxDesignFees {
-			return fmt.Errorf("%w: too many design fees", ErrInvalid)
+			return 0, fmt.Errorf("%w: too many design fees", ErrInvalid)
 		}
 		var err error
 		if id, err = insertDesignFee(ctx, tx, caseID, input, 0); err != nil {
-			return err
+			return 0, err
 		}
-		return touchCase(ctx, tx, caseID, s.timestamp())
+		return id, touchCase(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
 		return PaymentMilestone{}, err

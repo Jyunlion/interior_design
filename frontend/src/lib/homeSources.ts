@@ -1,7 +1,7 @@
 import { api } from '../api/client.ts'
 import { crewWeekApi } from '../api/crewWeek.ts'
 import { request } from '../api/request.ts'
-import type { BorrowedDue, TaskSnooze } from '../api/types.ts'
+import type { ArchivedReply, BorrowedDue, TaskSnooze } from '../api/types.ts'
 import { comingMonday, needsSending, weekPlanTime } from './crewWeek.ts'
 import { todayInTaipei } from './format.ts'
 import { homeTasks, keepItems, type HomeSources, type HomeTask } from './homeTasks.ts'
@@ -21,6 +21,7 @@ const loads: { [Part in keyof Listed]: () => Promise<Listed[Part]> } = {
   weekCrews: crewsToSend,
   todos: api.listDueTodos,
   samples: () => request<BorrowedDue[]>('GET', '/borrowed-samples/due'),
+  archivedReplies: () => request<ArchivedReply[]>('GET', '/archived-replies'),
 }
 
 export function asList<T>(answer: T[]): T[] {

@@ -13,6 +13,7 @@ import { missingNameError, useSignerField } from '../../lib/signerName.ts'
 import SignerNameField from './SignerNameField.tsx'
 import { crewShareApi } from '../../api/crewShare.ts'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { useSharedSendOnce } from '../../lib/sharedPage.ts'
 import { errorMessage } from '../../api/request.ts'
 
 const statusLabels = { open: '等設計師處理', handled: '設計師已處理' }
@@ -43,6 +44,7 @@ function RequestForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () 
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [photosPending, setPhotosPending] = useState(0)
   const signer = useSignerField()
+  const sendOnce = useSharedSendOnce()
   const name = signer.name
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -60,7 +62,7 @@ function RequestForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () 
     }
     setBusy(true)
     try {
-      onUpdated(await crewShareApi.submitCrewRequest(token, { name: name.trim(), item: composed, quantity: quantity.trim(), neededOn, photoIds }), '✓ 已告訴設計師，處理好會寫在「叫料」')
+      onUpdated(await sendOnce((key) => crewShareApi.submitCrewRequest(token, { name: name.trim(), item: composed, quantity: quantity.trim(), neededOn, photoIds }, key)), '✓ 已告訴設計師，處理好會寫在「叫料」')
       signer.remember(name)
       onClose()
     } catch (failure) {
@@ -117,8 +119,8 @@ function RequestForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () 
         upload={(file) => crewShareApi.uploadCrewRequestPhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
-        onChange={(change) => setPhotoIds((ids) => change(ids).slice(-1))}
-        full={photoIds.length >= 1}
+        onChange={setPhotoIds}
+        max={1}
         addLabel="拍一張照片（選填）"
         alt="叫料照片"
       />

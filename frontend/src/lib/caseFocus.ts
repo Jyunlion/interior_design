@@ -21,7 +21,7 @@ import { profitDropText } from './profitDrop.ts'
 import { neighborNoticePath } from './neighborNoticePath.ts'
 import { keysOutText } from './keyPlace.ts'
 import { waitingCrewIssues, otherOpenCrewIssues, materialOrderAlertCount } from './summaryCounts.ts'
-import { openRequestTab } from './clientRequestNames.ts'
+import { openQuestion, questionPath } from './clientRequestNames.ts'
 import { caseVisitsPath } from './agendaPath.ts'
 
 export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'crewFixes' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'changeShifts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'crewPayUnset' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop' | 'keysToCollect' | 'noticeOutdated'
@@ -133,7 +133,7 @@ function clientReplyPath({ id, summary }: Case): string {
     return caseVisitsPath(id)
   }
   if (summary.openClientRequests) {
-    return `/cases/${id}?tab=${openRequestTab(summary)}`
+    return questionPath(id, openQuestion(summary))
   }
   if (summary.listsAsked?.length) {
     return listPath(summary.listsAsked[0], id)
@@ -153,7 +153,7 @@ function clientReplyPath({ id, summary }: Case): string {
   if (replied) {
     return listPath(replied[0], id)
   }
-  return summary.sizesToReview ? itemSizesPath(id) : `/cases/${id}?tab=${openRequestTab(summary)}`
+  return summary.sizesToReview ? itemSizesPath(id) : questionPath(id, openQuestion(summary))
 }
 
 function changeOrderPath(orderIds: number[] | undefined, fallback: string): string {
@@ -278,7 +278,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   crewIssues: '師傅回報現場問題',
   drawingUpdates: '圖面或施工內容改了，師傅還沒看過',
   crewChangeDrafts: '草稿還沒傳給業主，師傅停工中',
-  crewResults: '業主已回覆，還沒告訴師傅',
+  crewResults: '變更單的結果還沒告訴師傅',
   crewReschedules: '師傅要改期',
   standInAnswers: '師傅回覆能不能來',
   crewDatesUntold: '改了日期，還沒告訴師傅',

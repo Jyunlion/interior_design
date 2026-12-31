@@ -200,11 +200,11 @@ function SchedulePage() {
         backTo="/"
         actions={
           <>
-            <Link className="button button--quiet button--small" to={halfYearPath()}>
-              接下來半年
+            <Link className="button button--quiet button--small" to={halfYearPath()} aria-label="接下來半年">
+              半年
             </Link>
-            <Link className="button button--quiet button--small" to="/crews">
-              師傅通訊錄
+            <Link className="button button--quiet button--small" to="/crews" aria-label="師傅通訊錄">
+              通訊錄
             </Link>
           </>
         }

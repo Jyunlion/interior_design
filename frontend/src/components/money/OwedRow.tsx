@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { PaymentMilestone, Receivable, Studio } from '../../api/types.ts'
 import { howLongText, isLate, lastContactLines, partPaidText } from '../../lib/moneyDue.ts'
+import { caseLabel } from '../../lib/caseLabel.ts'
 import { formatNearDate } from '../../lib/format.ts'
 import { deadlineLabel } from '../../lib/payments.ts'
 import type { Loaded } from '../../lib/useLoaded.ts'
@@ -12,15 +13,17 @@ import { installmentPath } from '../../lib/casePlaces.ts'
 
 export type OwedRowProps = {
   receivable: Receivable
+  remindTogether: Receivable[]
   dueTogether: number
   today: string
   sendsFirst: boolean
   studio: Loaded<Studio>
-  onReminded: (id: number) => void
+  onReminded: (ids: number[]) => void
   onPaid: (receivable: Receivable, paid: PaymentMilestone) => void
+  onAlreadySent: () => unknown
 }
 
-export function OwedListRow({ receivable, today, onPaid, ...actions }: OwedRowProps) {
+export function OwedListRow({ receivable, today, onPaid, onAlreadySent, ...actions }: OwedRowProps) {
   const [paying, setPaying] = useState(false)
   const paid = (milestone: PaymentMilestone) => {
     setPaying(false)
@@ -30,7 +33,7 @@ export function OwedListRow({ receivable, today, onPaid, ...actions }: OwedRowPr
     <li className="owed">
       <Link className="group__link owed__link" to={installmentPath(receivable.caseId, receivable.milestoneId)}>
         <span className="group__main">
-          <span className="group__title">{receivable.caseName}</span>
+          <span className="group__title">{caseLabel(receivable)}</span>
           <span>{receivable.name}</span>
         </span>
         <span className="group__aside">
@@ -43,17 +46,17 @@ export function OwedListRow({ receivable, today, onPaid, ...actions }: OwedRowPr
       </Link>
       <p className="muted owed__facts">{[partPaidText(receivable), deadlineLabel(receivable.dueOn), ...lastContactLines(receivable)].filter(Boolean).join('・')}</p>
       {paying ? (
-        <RecordPayment receivable={receivable} onPaid={paid} onCancel={() => setPaying(false)} />
+        <RecordPayment receivable={receivable} onPaid={paid} onAlreadySent={onAlreadySent} onCancel={() => setPaying(false)} />
       ) : (
         <div className="owed__actions">
-          <OwedActions receivable={receivable} onPay={() => setPaying(true)} {...actions} />
+          <OwedActions receivable={receivable} today={today} onPay={() => setPaying(true)} {...actions} />
         </div>
       )}
     </li>
   )
 }
 
-export function OwedTableRow({ receivable, today, onPaid, ...actions }: OwedRowProps) {
+export function OwedTableRow({ receivable, today, onPaid, onAlreadySent, ...actions }: OwedRowProps) {
   const [paying, setPaying] = useState(false)
   const paid = (milestone: PaymentMilestone) => {
     setPaying(false)
@@ -65,7 +68,7 @@ export function OwedTableRow({ receivable, today, onPaid, ...actions }: OwedRowP
     <>
       <tr>
         <th scope="row">
-          <Link to={path}>{receivable.caseName}</Link>
+          <Link to={path}>{caseLabel(receivable)}</Link>
         </th>
         <td>{receivable.name}</td>
         <td className="owed-table__number">
@@ -83,14 +86,14 @@ export function OwedTableRow({ receivable, today, onPaid, ...actions }: OwedRowP
         </td>
         <td>
           <span className="owed__actions">
-            <OwedActions short receivable={receivable} onPay={() => setPaying(true)} {...actions} />
+            <OwedActions short receivable={receivable} today={today} onPay={() => setPaying(true)} {...actions} />
           </span>
         </td>
       </tr>
       {paying && (
         <tr>
           <td colSpan={6}>
-            <RecordPayment receivable={receivable} onPaid={paid} onCancel={() => setPaying(false)} />
+            <RecordPayment receivable={receivable} onPaid={paid} onAlreadySent={onAlreadySent} onCancel={() => setPaying(false)} />
           </td>
         </tr>
       )}

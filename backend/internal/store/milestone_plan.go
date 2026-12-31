@@ -200,15 +200,11 @@ func withOverpaid(ctx context.Context, q queryer, caseID int64, billing *ChangeO
 	if total >= 0 {
 		return billing, nil
 	}
-	current, ready, err := computeSettlement(ctx, q, caseID)
-	if err != nil || !ready {
+	current, err := computeSettlement(ctx, q, caseID)
+	if err != nil || !current.ready {
 		return billing, err
 	}
-	refunded, err := refundTotals(ctx, q, []int64{caseID})
-	if err != nil {
-		return nil, err
-	}
-	billing.Overpaid = domain.RefundableAmount(current.Balance+total, refunded[caseID])
+	billing.Overpaid = domain.RefundableAmount(current.settlement.Balance+total, current.refunded)
 	return billing, nil
 }
 

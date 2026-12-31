@@ -117,20 +117,21 @@ func (c Case) CanReportRepair() bool {
 	return c.AcceptedAt != nil || c.WarrantyStart != ""
 }
 
-func (s *Store) CreateRepair(ctx context.Context, caseID int64, input RepairInput, by Requester) (RepairRequest, error) {
+func (s *Store) CreateRepair(ctx context.Context, caseID int64, input RepairInput, by Requester, key string) (RepairRequest, error) {
+	form := sentForm{kind: formRepair, caseID: caseID, targetID: caseID, key: key, content: input}
 	input, err := input.normalized()
 	if err != nil {
 		return RepairRequest{}, err
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
+	id, err := s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		var id int64
 		var open int
 		if err := tx.QueryRowContext(ctx,
 			`SELECT COUNT(*) FROM repair_requests WHERE case_id = ? AND status = ?`, caseID, RepairOpen).Scan(&open); err != nil {
-			return fmt.Errorf("count open repairs: %w", err)
+			return 0, fmt.Errorf("count open repairs: %w", err)
 		}
 		if open >= maxOpenRepairs {
-			return fmt.Errorf("%w: too many open repairs", ErrWrongState)
+			return 0, fmt.Errorf("%w: too many open repairs", ErrWrongState)
 		}
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
@@ -138,12 +139,12 @@ func (s *Store) CreateRepair(ctx context.Context, caseID int64, input RepairInpu
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 			caseID, input.Location, input.Description, input.Name, RepairOpen, now, by.IP, by.UserAgent).Scan(&id)
 		if err != nil {
-			return fmt.Errorf("insert repair: %w", err)
+			return 0, fmt.Errorf("insert repair: %w", err)
 		}
 		if err := attachUnclaimedClientPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerRepair, id); err != nil {
-			return err
+			return 0, err
 		}
-		return touchCase(ctx, tx, caseID, now)
+		return id, touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
 		return RepairRequest{}, err

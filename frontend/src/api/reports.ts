@@ -1,8 +1,9 @@
-import type { AnnualSummary, PayeeAnnual, YearEndCheck, ReceivablesOverview, UninvoicedPayment, TaxPeriodReport, CashFlow, MonthlyReport, BankStatementMatch, ExpenseStatementMatch, CashBalance, CashBalanceInput, StudioCostInput, StudioCostMonthInput, StudioCosts } from './types.ts'
+import type { FeaturesInUse, AnnualSummary, PayeeAnnual, YearEndCheck, ReceivablesOverview, UninvoicedPayment, TaxPeriodReport, CashFlow, MonthlyReport, BankStatementMatch, ExpenseStatementMatch, CashBalance, CashBalanceInput, StudioCostInput, StudioCostMonthInput, StudioCosts } from './types.ts'
 import { request } from './request.ts'
 import { bankStatementInput, cashBalanceInput, studioCostInput, studioCostMonthInput } from './pageInputs.ts'
 
 export const reportsApi = {
+  featuresInUse: () => request<FeaturesInUse>('GET', '/features-in-use'),
   receivables: () => request<ReceivablesOverview>('GET', '/receivables'),
   uninvoicedPayments: (month: string) =>
     request<UninvoicedPayment[]>('GET', month ? `/uninvoiced-payments?month=${encodeURIComponent(month)}` : '/uninvoiced-payments'),

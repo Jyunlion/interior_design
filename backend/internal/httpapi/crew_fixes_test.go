@@ -351,7 +351,7 @@ func TestAskingForAFixTellsNobodyMoreThanTheyNeed(t *testing.T) {
 		"the painter":   {painter, []string{"老林木工", "0987654321", "87654"}},
 		"the carpenter": {carpenter, []string{"阿彩"}},
 		"the client":    {client, []string{"天花板板縫翹起來", `"crewFixes"`}},
-		"a peer":        {peer, []string{`"fixers"`, `"fix":`}},
+		"a peer":        {peer, []string{`"fixers"`, `"fix":`, `"crewFixes"`, `"crewReadiness"`}},
 	} {
 		for _, private := range check.hidden {
 			if strings.Contains(check.body, private) {

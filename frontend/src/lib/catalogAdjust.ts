@@ -8,9 +8,9 @@ export const purposes: { value: AdjustPurpose; label: string }[] = [
   { value: 'price', label: '我要調售價' },
 ]
 
-export function adjustInput(purpose: AdjustPurpose, trades: string[], rule: PriceAdjustRule | null, mode: PriceAdjustRule['mode'], keepMargin: boolean, itemIds: number[] | null = null): CatalogPriceAdjustInput {
+export function adjustInput(purpose: AdjustPurpose, trades: string[], rule: PriceAdjustRule | null, mode: PriceAdjustRule['mode'], keepMargin: boolean, picked: CatalogPriceChange[] | null = null): CatalogPriceAdjustInput {
   const cost = purpose === 'cost'
-  return { trades, mode, value: rule?.value ?? 0, includeCost: cost, keepPrice: cost && !keepMargin, keepMargin: cost && keepMargin, itemIds }
+  return { trades, mode, value: rule?.value ?? 0, includeCost: cost, keepPrice: cost && !keepMargin, keepMargin: cost && keepMargin, itemIds: picked?.map(({ id }) => id) ?? null, seen: picked?.map(({ id, oldPrice, oldCost }) => ({ id, price: oldPrice, cost: oldCost })) ?? null }
 }
 
 function marginOf(price: number, cost: number): number {

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Settlement, SettlementRecord, ShareView } from '../../api/types.ts'
@@ -67,6 +67,28 @@ describe('SettlementView', () => {
     expect(await screen.findByText('營業稅 5%')).toBeInTheDocument()
     expect(screen.getByText('合約金額（含稅）')).toBeInTheDocument()
     expect(screen.getAllByText('NT$ 525,000')).not.toHaveLength(0)
+  })
+
+  it('lets the client question the amount instead of signing, and shows the answer there', async () => {
+    const asked = { id: 3, caseId: 1, location: '', description: '拆除費不是五萬？', requester: '王先生', status: 'declined' as const, reply: '含清運', changeOrderId: null, createdAt: '2026-12-02T02:00:00Z', resolvedAt: null, photoIds: [], sourceKind: 'settlement' as const, sourceId: 5 }
+    const fetchMock = vi.fn((_: RequestInfo | URL, init?: RequestInit) =>
+      Promise.resolve(jsonResponse({ ...view(), questions: { canAsk: true, items: init?.method === 'POST' ? [asked] : [] } })))
+    renderShare(fetchMock)
+    fireEvent.click(await screen.findByRole('button', { name: '金額有疑問，先問設計師' }))
+    const form = screen.getByRole('form', { name: '簽名前想問的' })
+    fireEvent.change(within(form).getByLabelText('想問什麼'), { target: { value: '拆除費不是五萬？' } })
+    fireEvent.change(within(form).getByLabelText('您的姓名'), { target: { value: '王先生' } })
+    fireEvent.click(within(form).getByRole('button', { name: '送給設計師' }))
+    expect(await screen.findByText('設計師回覆：含清運')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '我確認結算金額' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).toContain('/api/share/abc/requests')
+  })
+
+  it('does not take questions on a signed settlement', async () => {
+    renderShare(vi.fn(() => Promise.resolve(jsonResponse({ ...view({ confirmedAt: '2026-12-02T02:00:00Z', confirmedBy: '王先生' }), questions: { canAsk: false, items: [] } }))))
+    expect(await screen.findByText(/王先生 已於/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /疑問/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /有地方要改/ })).not.toBeInTheDocument()
   })
 
   it('shows the contract, change orders, payments and balance and lets the client sign', async () => {

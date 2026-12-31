@@ -105,6 +105,12 @@ describe('ReceivablesPage, who owes me', () => {
     expect(screen.getByRole('complementary', { name: '剛記的收款' }).querySelector('[role=status]')?.children).toHaveLength(3)
   })
 
+  it('marks what an archived case still owes', async () => {
+    heldServer({ 'GET /receivables': { body: overviewOf([{ ...late, caseArchived: true }]) }, 'GET /studio': { body: completeStudio }, 'GET /': { body: [] } })
+    open()
+    expect(within(await screen.findByRole('group', { name: '逾期' })).getByText('王宅（已封存）')).toBeInTheDocument()
+  })
+
   it('reminds before the deadline too, and records it', async () => {
     const server = heldServer({ 'GET /receivables': { body: overviewOf([soon]) }, 'GET /studio': { body: completeStudio }, 'POST /payments/3/reminded': { body: {} }, 'GET /': { body: [] } })
     open()
@@ -112,6 +118,31 @@ describe('ReceivablesPage, who owes me', () => {
     expect(new URL(remind.getAttribute('href') ?? '').searchParams.get('text')).toContain('「林宅」訂金 NT$ 50,000 請款通知，請於 12/20')
     fireEvent.click(remind)
     await waitFor(() => expect(server.sent('POST', '/payments/3/reminded')).toHaveLength(1))
+  })
+
+  it.each([[390, '傳催款訊息（2 期）'], [1280, '催款（2 期）']])('sends one message for every installment of a case and records them all (%ipx)', async (width, label) => {
+    stubScreenWidth(width)
+    const next: Receivable = { ...soon, milestoneId: 4, caseId: 1, caseName: '王宅', name: '第 3 期', shareToken: 'pay4' }
+    const told: Receivable = { ...next, milestoneId: 5, name: '第 4 期', transferReported: true }
+    const server = heldServer({
+      'GET /receivables': { body: overviewOf([late, soon, next, told]) },
+      'GET /studio': { body: completeStudio },
+      'POST /payments/2/reminded': { body: {} },
+      'POST /payments/4/reminded': { body: {} },
+      'GET /': { body: [] },
+    })
+    open()
+    const remind = await screen.findByRole('link', { name: '傳催款訊息：王宅 2 期' })
+    expect(remind).toHaveTextContent(label)
+    expect(screen.getAllByRole('link', { name: /^(再?傳催款訊息|提醒付款)：/ })).toHaveLength(2)
+    const text = new URL(remind.getAttribute('href') ?? '').searchParams.get('text')
+    expect(text).toContain('/s/pay2')
+    expect(text).toContain('/s/pay4')
+    expect(text).not.toContain('第 4 期')
+    expect(screen.getByRole('button', { name: '記收款：王宅 第 3 期' })).toBeInTheDocument()
+    fireEvent.click(remind)
+    await waitFor(() => expect(server.sent('POST', '/payments/4/reminded')).toHaveLength(1))
+    expect(server.sent('POST', '/payments/2/reminded')).toHaveLength(1)
   })
 
   it('remembers whether she last looked at paying, while links still open their own side', async () => {

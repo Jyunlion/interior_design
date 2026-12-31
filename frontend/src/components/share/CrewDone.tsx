@@ -144,8 +144,8 @@ function CrewDone({ token, crew, onUpdated, onClose, onFinished, photos }: Props
         upload={(file) => crewShareApi.uploadCrewPhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
-        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
-        full={photoIds.length >= maxPhotos}
+        onChange={setPhotoIds}
+        max={maxPhotos}
         addLabel={photos && photos.items.length > 0 ? `其他完工照片（最多 ${maxPhotos} 張）` : `拍照或選照片（最多 ${maxPhotos} 張）`}
         alt="完工照片"
       />
@@ -192,8 +192,8 @@ function CrewDone({ token, crew, onUpdated, onClose, onFinished, photos }: Props
           upload={(file) => crewShareApi.uploadCrewHandoffPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={handoffPhotoIds}
-          onChange={(change) => setHandoffPhotoIds((ids) => change(ids).slice(0, maxHandoffPhotos))}
-          full={handoffPhotoIds.length >= maxHandoffPhotos}
+          onChange={setHandoffPhotoIds}
+          max={maxHandoffPhotos}
           addLabel={`拍管線位置（最多 ${maxHandoffPhotos} 張）`}
           alt="交接照片"
         />

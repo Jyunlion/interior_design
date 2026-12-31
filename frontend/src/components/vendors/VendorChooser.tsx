@@ -10,6 +10,7 @@ import PeriodStepper from '../PeriodStepper.tsx'
 import { casePageApi } from '../../api/casePage.ts'
 import { crewsApi } from '../../api/crews.ts'
 import { errorMessage } from '../../api/request.ts'
+import '../../styles/money-fold.css'
 
 type Props = { month: string; today: string; vendors: VendorSummary[] | null; onMonth: (month: string) => void; onMerged: () => void; children?: ReactNode }
 

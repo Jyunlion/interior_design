@@ -87,6 +87,7 @@ function CaseListPage() {
   const [stage, setStage] = useState<CaseStage | 'all'>('all')
   const [setupShown, setSetupShown] = useState(false)
   const [error, setError] = useState('')
+  const [logoutError, setLogoutError] = useState('')
   const [casesHeading, setCasesHeading] = useState<HTMLElement | null>(null)
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -102,8 +103,12 @@ function CaseListPage() {
   useEffect(endRound, [])
 
   async function handleLogout() {
-    await api.logout().catch(() => undefined)
-    navigate('/login')
+    try {
+      await api.logout()
+      navigate('/login')
+    } catch (failure) {
+      setLogoutError(`還沒登出。${errorMessage(failure)}`)
+    }
   }
 
   function markReminded(caseId: number) {
@@ -231,7 +236,7 @@ function CaseListPage() {
         )}
         {noLeadsWhileWorking && leadsEntry}
         <BackupReminder status={showHomeWidgets ? backup : null} />
-        <div className={`button-row button-row--split button-row--links home-links${cases === null && !error ? ' home-links--waiting' : ''}`}>
+        <div className={`button-row button-row--links home-links${cases === null && !error ? ' home-links--waiting' : ''}`}>
           {!archived && (
             <button type="button" className="button button--quiet" onClick={openArchive}>
               已封存案件
@@ -261,6 +266,7 @@ function CaseListPage() {
             登出
           </button>
         </div>
+        <ErrorText message={logoutError} reveal />
       </div>
       <AppNav />
     </main>

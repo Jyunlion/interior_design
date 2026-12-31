@@ -14,7 +14,7 @@ export function allOf(needs: Needed[]): Needed {
 
 export type NeededCase = Needed & { missing: boolean }
 
-export type Loaded<T> = NeededCase & { value: T | null; error: string; set: (value: T) => void }
+export type Loaded<T> = NeededCase & { value: T | null; error: string; set: (value: T) => void; change: (next: (latest: T) => T) => void }
 
 const blank = { phase: 'loading', value: null, error: '', missing: false } as const
 
@@ -66,5 +66,13 @@ export function useLoaded<T>(key: string | null, load: () => Promise<T>): Loaded
   )
 
   const current = state.key === key ? state : { key, ...blank }
-  return { phase: current.phase, value: current.value, error: current.error, missing: current.missing, reload, set }
+  const change = useLatestCallback((next: (latest: T) => T) => {
+    if (current.value === null) {
+      reload()
+      return
+    }
+    source.current++
+    setState((latest) => (latest.key === key && latest.value !== null ? { ...latest, value: next(latest.value) } : latest))
+  })
+  return { phase: current.phase, value: current.value, error: current.error, missing: current.missing, reload, set, change }
 }

@@ -5,6 +5,7 @@ import type { Case, ChangeOrder, CrewIssue, LinkState } from '../../api/types.ts
 import { signedAmount } from '../../lib/budgetGap.ts'
 import { changeOrderReminderDue, changeOrderWaitedDays, crewWaitsFor, groupChangeOrders, waitsForShift } from '../../lib/changeOrderGroups.ts'
 import { changeOrderReminderMessage, remindedOnText } from '../../lib/clientReminders.ts'
+import { revisedByText } from '../../lib/changeRevisions.ts'
 import { extraAskText, extraPending } from '../../lib/crewExtras.ts'
 import { monthDay, taipeiDay } from '../../lib/dateText.ts'
 import { todayInTaipei } from '../../lib/format.ts'
@@ -37,6 +38,7 @@ function YourTurnRow({ order, crewWaits, toShift, today }: { order: ChangeOrder;
   const facts = draft ? (
     <>
       <Waited days={days} text="草稿放了" none="今天開的草稿" />
+      {order.revises && <span>改自業主退回的 #{order.revises.number}</span>}
       {crewWaits && <span className="text-danger">師傅停工等這張</span>}
     </>
   ) : (
@@ -154,9 +156,12 @@ function OrderFold({ title, orders, total }: { title: string; orders: ChangeOrde
             order={order}
             facts={
               order.decidedAt && (
-                <span>
-                  {order.decidedBy} {monthDay(taipeiDay(order.decidedAt))} {order.status === 'approved' ? '同意' : `退回${order.rejectReason ? `：${order.rejectReason}` : ''}`}
-                </span>
+                <>
+                  <span>
+                    {order.decidedBy} {monthDay(taipeiDay(order.decidedAt))} {order.status === 'approved' ? '同意' : `退回${order.rejectReason ? `：${order.rejectReason}` : ''}`}
+                  </span>
+                  {order.revisedBy && <span>{revisedByText(order.revisedBy)}</span>}
+                </>
               )
             }
           />

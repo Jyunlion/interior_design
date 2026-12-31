@@ -175,13 +175,14 @@ func (s *Store) UpdateInspiration(ctx context.Context, id int64, input Inspirati
 }
 
 func (s *Store) DeleteInspiration(ctx context.Context, id int64) error {
-	var fileName string
-	err := s.db.QueryRowContext(ctx, `DELETE FROM inspirations WHERE id = ? AND saved_at IS NOT NULL RETURNING file_name`, id).Scan(&fileName)
-	if err != nil {
-		return notFoundIfNoRows(err)
-	}
-	s.deleteBlobs(ctx, withThumbs([]string{fileName}))
-	return nil
+	return s.inTx(ctx, func(tx *Tx) error {
+		var fileName string
+		if err := tx.QueryRowContext(ctx, `DELETE FROM inspirations WHERE id = ? AND saved_at IS NOT NULL RETURNING file_name`, id).Scan(&fileName); err != nil {
+			return notFoundIfNoRows(err)
+		}
+		tx.discardFiles(withThumbs([]string{fileName}))
+		return nil
+	})
 }
 
 func addInspirationTags(ctx context.Context, tx *Tx, ids []int64, room string, styles []string, onlyBlank bool, now string) (int64, error) {

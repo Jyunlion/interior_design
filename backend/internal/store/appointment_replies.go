@@ -109,7 +109,14 @@ func (s *Store) ReplyAppointment(ctx context.Context, caseID, id int64, input Ap
 	return s.getAppointment(ctx, id)
 }
 
-func (s *Store) ResolveAppointmentReschedule(ctx context.Context, id int64, accept bool) (Appointment, error) {
+type AppointmentWish struct {
+	StartsOn string `json:"startsOn"`
+	StartsAt string `json:"startsAt"`
+}
+
+var errAppointmentWishChanged = fmt.Errorf("%w: the client asked for another time since the page was opened", ErrContentChanged)
+
+func (s *Store) ResolveAppointmentReschedule(ctx context.Context, id int64, accept bool, seen *AppointmentWish) (Appointment, error) {
 	current, err := s.getAppointment(ctx, id)
 	if err != nil {
 		return Appointment{}, err
@@ -117,16 +124,25 @@ func (s *Store) ResolveAppointmentReschedule(ctx context.Context, id int64, acce
 	if current.Reply == nil || current.Reply.Status != AppointmentReplyReschedule {
 		return Appointment{}, fmt.Errorf("%w: no appointment reschedule request", ErrWrongState)
 	}
-	query, args := `UPDATE case_appointments SET reply_status = '', reply_at = NULL WHERE id = ? AND reply_status = ?`, []any{id, AppointmentReplyReschedule}
+	wish := AppointmentWish{StartsOn: current.Reply.StartsOn, StartsAt: current.Reply.StartsAt}
+	if seen != nil && *seen != wish {
+		return Appointment{}, errAppointmentWishChanged
+	}
+	const unchanged = ` WHERE id = ? AND reply_status = ? AND reply_starts_on = ? AND reply_starts_at = ?`
+	query, args := `UPDATE case_appointments SET reply_status = '', reply_at = NULL`+unchanged, []any{id, AppointmentReplyReschedule, wish.StartsOn, wish.StartsAt}
 	if accept {
 		args = append([]any{s.timestamp()}, args...)
 		query = `UPDATE case_appointments SET starts_on = reply_starts_on,
 		 starts_at = CASE WHEN reply_starts_at = '' THEN starts_at ELSE reply_starts_at END,
-		 reply_status = '', reply_at = NULL, move_told_at = NULL, sent_at = NULL, sends_tracked = TRUE, content_changed_at = ? WHERE id = ? AND reply_status = ?`
+		 reply_status = '', reply_at = NULL, move_told_at = NULL, sent_at = NULL, sends_tracked = TRUE, content_changed_at = ?` + unchanged
 	}
 	err = s.inTx(ctx, func(tx *Tx) error {
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+		result, err := tx.ExecContext(ctx, query, args...)
+		if err != nil {
 			return fmt.Errorf("resolve appointment reschedule: %w", err)
+		}
+		if affected, _ := result.RowsAffected(); affected == 0 {
+			return errAppointmentWishChanged
 		}
 		return touchCase(ctx, tx, current.CaseID, s.timestamp())
 	})

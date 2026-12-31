@@ -1,7 +1,6 @@
 import type { Activity, ActivityKind, Case, TaskSnoozeClearInput } from '../api/types.ts'
 import { taipeiDay } from './dateText.ts'
 import type { HomeTask } from './homeTasks.ts'
-import { answersSelections, isSignature } from './recentActivity.ts'
 import type { TaskGroup } from './taskOrder.ts'
 
 export type ReplyFeed = { waiting: Activity[]; since: string }
@@ -34,17 +33,7 @@ const taskGroupsOf: Partial<Record<ActivityKind, TaskGroup[]>> = {
   change_order_rejected: ['crewResults'],
 }
 
-const reportsOnly: readonly ActivityKind[] = ['crew_claim', 'crew_done', 'crew_leftover_done', 'crew_rework_done', 'transfer_reported', 'repair_reported']
-
-function turnOf(activity: Activity): number {
-  if (isSignature(activity)) {
-    return -1
-  }
-  if (reportsOnly.includes(activity.kind)) {
-    return 2
-  }
-  return answersSelections(activity) ? 1 : 0
-}
+const alwaysListed: readonly ActivityKind[] = ['change_order_approved', 'change_order_rejected', 'selections_rejected', 'crew_reschedule', 'visit_answered', 'appointment_reschedule']
 
 const oneAnswerAtATime: readonly ActivityKind[] = ['transfer_reported', 'visit_answered', 'repair_reported', 'selections_rejected']
 
@@ -66,13 +55,16 @@ function olderOnesWait({ kind, caseId }: Activity, groups: TaskGroup[], { cases,
 
 export function freshReplies(sources: Sources): Activity[] {
   const { waiting, since, atTop, snoozed } = sources
-  const fresh = waiting.filter((activity) => {
+  const justIn = waiting.filter((activity) => {
     const groups = taskGroupsOf[activity.kind] ?? []
-    if (activity.at < since || putOff(activity, groups, snoozed) || readAtTop(activity, groups, atTop)) {
+    if (activity.at < since || putOff(activity, groups, snoozed)) {
       return false
     }
     const sameKind = waiting.filter(({ kind, caseId }) => kind === activity.kind && caseId === activity.caseId)
     return !olderOnesWait(activity, groups, sources) || sameKind.at(-1) !== activity
   })
-  return fresh.sort((a, b) => turnOf(a) - turnOf(b))
+  const [newest, ...older] = justIn.sort((a, b) => b.at.localeCompare(a.at))
+  const notBelow = (activity: Activity) => alwaysListed.includes(activity.kind) || !readAtTop(activity, taskGroupsOf[activity.kind] ?? [], atTop)
+  const rest = older.filter(notBelow)
+  return newest && (rest.length > 0 || notBelow(newest)) ? [newest, ...rest] : []
 }

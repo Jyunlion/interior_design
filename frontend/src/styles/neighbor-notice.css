@@ -139,3 +139,7 @@
 .notice-foot__printed {
   font-size: 0.7em;
 }
+
+.notice-message__phone {
+  white-space: nowrap;
+}

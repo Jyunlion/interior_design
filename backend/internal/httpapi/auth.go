@@ -18,6 +18,7 @@ import (
 const (
 	sessionCookie     = "session"
 	householdIPv6Bits = 64
+	maxLoginBytes     = 4 << 10
 )
 
 type loginRequest struct {
@@ -37,7 +38,7 @@ func (a *api) registerAuth(mux *http.ServeMux) {
 
 func (a *api) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var request loginRequest
-	if !decodeJSON(w, r, &request) {
+	if !decodeJSONLimit(w, r, &request, maxLoginBytes) {
 		return
 	}
 	if a.password == "" {

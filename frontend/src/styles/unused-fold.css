@@ -1,0 +1,26 @@
+.unused-fold__summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  cursor: pointer;
+}
+
+.unused-fold__title {
+  flex: none;
+  font-weight: 700;
+}
+
+.unused-fold__names {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unused-fold[open] .unused-fold__names {
+  visibility: hidden;
+}

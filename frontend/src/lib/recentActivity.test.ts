@@ -34,7 +34,6 @@ describe('replies still listed above', () => {
     ['defect_reported', { openDefectReports: 1 }],
     ['selections_rejected', { selectionsToRedo: 1 }],
     ['proposal_change_asked', { proposalsAsked: [4] }],
-    ['change_order_approved', { crewResultsToTell: [5] }],
   ] as [ActivityKind, Partial<CaseSummary>][])('hides %s only while the home row is there', (kind, summary) => {
     expect(titles([reply(kind, '這件', 3)], summary)).toEqual([])
     expect(titles([reply(kind, '這件', 3)], {})).toEqual(['這件'])
@@ -55,6 +54,20 @@ describe('replies still listed above', () => {
     const { waiting, others } = splitListed({ activities: answers, since }, caseWaiting({}), [])
     expect(waiting.map(({ title }) => title)).toEqual(['選材 3 項', '客廳 地磚'])
     expect(others.map(({ title }) => title)).toEqual(['昨天的'])
+  })
+
+  it('puts what a client answered in an archived case among the fresh replies, except what home lists as a task', () => {
+    const archived = { caseId: 8, archived: true }
+    const answers = [reply('settlement_signed', '結算單 第 1 版', 9, archived), reply('change_order_approved', '#1 追加', 8, archived), reply('change_order_approved', '昨天的', 2, archived), reply('transfer_reported', '尾款', 9, archived), reply('repair_reported', '報修', 9, archived)]
+    const { waiting, others } = splitListed({ activities: answers, since }, [], [])
+    expect(waiting.map(({ title }) => title)).toEqual(['結算單 第 1 版', '#1 追加'])
+    expect(others.map(({ title }) => title)).toEqual(['尾款', '報修', '昨天的'])
+  })
+
+  it.each(['change_order_rejected', 'change_order_approved', 'selection_taken_back'] as ActivityKind[])('keeps %s among the fresh replies for a day even when nobody else needs telling', (kind) => {
+    const answers = [reply(kind, '今天的', 9), reply(kind, '昨天的', 3)]
+    const { waiting, others } = splitListed({ activities: answers, since }, caseWaiting({ crewResultsToTell: [5] }), [])
+    expect([waiting, others].map((list) => list.map(({ title }) => title))).toEqual([['今天的'], ['昨天的']])
   })
 
   it('puts a signature among the fresh replies for a day', () => {

@@ -175,7 +175,7 @@ describe('TodayTasks groups', () => {
     renderTasks([inCase(1, '林宅', { openCrewIssues: 1, waitingCrewIssues: 1, crewChangeDrafts: [4], crewResultsToTell: [5], paymentOverdueDays: 3, pendingTransferReports: 1, billingReady: 1, overdueDeposits: 1 })])
     const more = await screen.findByRole('button', { name: '還有 4 件' })
     const urgent = more.closest('ul') as HTMLElement
-    expect(titles(urgent)).toEqual(['師傅停下來等你回覆 1 件', '草稿還沒傳給業主，師傅停工中 1 張', '業主已回覆，還沒告訴師傅 1 件'])
+    expect(titles(urgent)).toEqual(['師傅停下來等你回覆 1 件', '草稿還沒傳給業主，師傅停工中 1 張', '變更單的結果還沒告訴師傅 1 件'])
     fireEvent.click(more)
     expect(titles(urgent).slice(3)).toEqual(['業主已回報匯款，等你確認 1 筆', '請款逾期 3 天', '可以請款 1 期', '押金到期未退 1 筆'])
     fireEvent.click(screen.getByRole('button', { name: '收起' }))

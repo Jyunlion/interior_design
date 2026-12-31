@@ -145,6 +145,23 @@ test('5% business tax flows from quote through milestones and change order into 
     await expect(statement.locator('.statement__row', { hasText: '本次應付尾款' })).toContainText('NT$ 96,600')
   })
 
+  await test.step('the client questions the amount, and the designer answers on the settlement page', async () => {
+    await clientPage.getByRole('button', { name: '金額有疑問，先問設計師' }).click()
+    const form = clientPage.getByRole('form', { name: '簽名前想問的' })
+    await form.getByLabel('想問什麼').fill('變更單的稅是不是算了兩次？')
+    await form.getByRole('button', { name: '送給設計師' }).click()
+    await expect(clientPage.getByText('設計師已收到，回覆會寫在這裡。')).toBeVisible()
+    await page.reload()
+    const questions = page.getByRole('region', { name: '業主簽名前的提問' })
+    await expect(questions).toContainText('變更單的稅是不是算了兩次？')
+    await questions.getByRole('button', { name: '回覆業主' }).click()
+    await questions.getByLabel('回覆業主（會顯示在結算單連結）').fill('沒有，稅只算一次，明細在下面')
+    await questions.getByRole('button', { name: '送出回覆' }).click()
+    await expect(questions).toContainText('已回覆：沒有，稅只算一次，明細在下面')
+    await clientPage.reload()
+    await expect(clientPage.getByText('設計師回覆：沒有，稅只算一次，明細在下面')).toBeVisible()
+  })
+
   await test.step('paying what the client signed for says paid without another signature', async () => {
     await clientPage.getByLabel('您的姓名').fill('吳小姐')
     await signOnPad(clientPage)

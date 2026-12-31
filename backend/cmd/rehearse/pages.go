@@ -41,6 +41,7 @@ var tablesByResource = map[string]string{
 	"photos":                 "photos",
 	"portfolio/photos":       "portfolio_photos",
 	"portfolio/works":        "portfolio_works",
+	"problem-reports":        "problem_reports",
 	"proposals":              "design_proposals",
 	"quote-bundles":          "quote_bundles",
 	"quotes":                 "quotes",

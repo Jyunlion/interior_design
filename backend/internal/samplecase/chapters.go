@@ -195,7 +195,7 @@ func (s *story) receiveFirstInstallment(ctx context.Context, first store.Payment
 		return err
 	}
 	s.on(-37, 13, 20)
-	_, err := s.MarkPaid(ctx, first.ID, store.PaymentInput{PaidAmount: first.Amount, PaidOn: s.days.on(-37), Method: store.PaymentMethodTransfer, AccountLast5: "00000"})
+	_, err := s.MarkPaid(ctx, first.ID, store.PaymentInput{PaidAmount: first.Amount, PaidOn: s.days.on(-37), Method: store.PaymentMethodTransfer, AccountLast5: "00000"}, "")
 	return err
 }
 
@@ -565,7 +565,7 @@ func (s *story) finishVisit(ctx context.Context, id int64, visit crewVisit) erro
 		return err
 	}
 	paidOn := s.days.on(visit.to)
-	_, err := s.CreateExpense(ctx, s.CaseID, store.ExpenseInput{SpentOn: paidOn, Payee: visit.crew, Trade: visit.trade, Amount: visit.agreedPay, Note: "工錢", Paid: true, PaidOn: paidOn})
+	_, err := s.CreateExpense(ctx, s.CaseID, store.ExpenseInput{SpentOn: paidOn, Payee: visit.crew, Trade: visit.trade, Amount: visit.agreedPay, Note: "工錢", Paid: true, PaidOn: paidOn}, "")
 	return err
 }
 

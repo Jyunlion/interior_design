@@ -1,4 +1,5 @@
 import type { Measurement, SurfaceChoice, SurfaceFinish, SurfaceFinishInput, SurfaceInput, SurfaceKey, SurfaceSchedule } from '../api/types.ts'
+import { parseWholeNumber } from './format.ts'
 import { type SharedSpecs, sharedSpecs } from './sharedSpecs.ts'
 import { cm2PerPing, cmPerChi, doorWidthsCm, floorCm2, formatTenths, openingGaps, openingsCm2, perimeterCm, skirtingCm, tenths, wallCm2 } from './measurements.ts'
 
@@ -229,7 +230,8 @@ export function finishDraft(finish?: SurfaceFinishInput | null): FinishDraft {
 }
 
 function centimetres(text: string): number {
-  return /^\d{1,5}$/.test(text.trim()) ? Number(text) : 0
+  const typed = parseWholeNumber(text) ?? 0
+  return typed > 0 && typed <= 99999 ? typed : 0
 }
 
 export function readDraft({ part, width, height, selectionId, material, wastePercent, skipped }: FinishDraft): SurfaceFinishInput {

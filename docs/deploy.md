@@ -29,7 +29,7 @@
 | 網站與 API | Google Cloud Run（`us-central1`） | 每月 200 萬次請求、18 萬 vCPU 秒，閒置時不計費 |
 | 資料庫 | [Neon](https://neon.com) PostgreSQL（AWS US East 2） | 每個專案 1GB、每月 100 CU 小時，免綁卡 |
 | 照片 | Google Cloud Storage（`us-central1`） | 5GB |
-| 映像檔 | Artifact Registry（`us-central1`） | 0.5GB，只保留最新 3 版 |
+| 映像檔 | Artifact Registry（`us-central1`） | 0.5GB，只保留最新 3 版；標籤是部署的那個 commit 前 12 碼 |
 
 全部放在美國機房是為了吃免費額度，從台灣連線每次操作大約多 0.2 秒。Google Cloud 一定要綁卡才能開通，正常用量不會產生費用，建議設定預算提醒。Cloud Run 閒置時會關機，隔一段時間第一次打開會慢 1～2 秒。
 
@@ -38,7 +38,7 @@
 | 項目 | 做法 |
 |------|------|
 | 功能變更 | 各自的分支 → PR 到 `develop` → CI 通過後由 AI 合併 → `deploy-dev.yml` 自動部署測試站 |
-| 上線 | 說「上線」「發布」，AI 從 `develop` 切暫時分支 `release/<日期>` 開 PR 到 `main`（已合併的來源分支會自動刪除，所以不用 `develop`）；CI 通過後由 AI 用 merge commit 合併（不要 squash），有需要你先做的事才會停下來等你。`main` 的 CI 通過後 `deploy.yml` 自動部署，也可在 Actions → Deploy → Run workflow 手動執行；secrets 沒設齊時跳過部署 |
+| 上線 | 說「上線」「發布」，AI 從 `develop` 切暫時分支 `release/<日期>` 開 PR 到 `main`（已合併的來源分支會自動刪除，所以不用 `develop`）；CI 通過後由 AI 用 merge commit 合併（不要 squash），有需要你先做的事才會停下來等你。`main` 的 CI 通過後 `deploy.yml` 自動部署，也可在 Actions → Deploy → Run workflow 手動執行（Branch 要改選 `main`，選到別的分支會失敗、不會部署）；secrets 沒設齊時跳過部署 |
 | CI | repo 自 2026-12-11 公開，Actions 免費。每個 PR 都跑完整 CI（後端測試 `backend-test` 分三份、檢查 `backend-lint`，PR 到 `main` 時再加升級演練 `backend-upgrade`，由 `backend` 彙總；端對端 `e2e-test` 分四份：`main` 兩份、`studio-global`、WebKit，由 `e2e` 彙總；彙總的任一份失敗它就失敗。Go 編譯與瀏覽器快取由 `warm-cache.yml` 準備。另有前端、漏洞掃描、`workflows`（actionlint、zizmor、Dependabot schema）、Docker 建置），只改文件的 PR 不跑；合併進 `main` 後只再跑後端與前端 |
 | 套件更新 | Dependabot 每週一 08:00（台北）對 `develop` 開分類合併的 PR（Go、npm、Docker 映像、Actions），新版本冷卻 7 天。小版本更新在檢查全綠後由 `ci.yml` 的 `dependabot-merge` 自動合併並部署測試站；大版本、Actions 更新和檢查失敗的留給 AI 看過再處理，每週研究排程（週一 08:47）會順便清掉。Go 小版本與 Node 大版本要連同 `go.mod`、`ci.yml`、golangci-lint 手動升級，後端測試 `internal/repocheck` 會擋下版本不一致 |
 | Ruleset `protect-develop` | 禁止刪除 `develop`、禁止 force push |
@@ -88,9 +88,9 @@ PR 到 `main` 時由 CI 自動執行：正式版建資料後，反覆升級與 r
    - `GCP_SA_KEY`：上一步最後印出的那一長串英數字（一整行，從頭複製到尾，不要包含指令提示字元）
    - `DATABASE_URL`：Neon 的連線字串
    - `DESIGNER_PASSWORD`：設計師登入密碼（建議 12 字以上）
-5. 到 Actions → Deploy → Run workflow，跑完後在該次執行的 Summary 會看到網址（`https://interior-design-....run.app`）。
+5. 到 Actions → Deploy → Run workflow（Branch 改選 `main`），跑完後在該次執行的 Summary 會看到網址（`https://interior-design-....run.app`）。
 
-要改密碼：更新 `DESIGNER_PASSWORD` secret，再手動執行一次 Deploy。
+要改密碼：更新 `DESIGNER_PASSWORD` secret，再手動執行一次 Deploy（Branch 選 `main`）。
 
 要重新產生部署金鑰（例如 `GCP_SA_KEY` 貼錯）：在 Cloud Shell 執行下面三行，把印出的一整行貼到 `GCP_SA_KEY`。
 
@@ -106,12 +106,13 @@ rm key.json
 
 ### 每日自動備份
 
-- 內容和「下載全部資料備份」相同，gzip 壓縮後存到照片的儲存空間（`PHOTO_BUCKET`，沒設時 `DATA_DIR/uploads`）的 `backups/interior-design-backup-YYYYMMDD.json.gz`（台灣日期；冪等，同一天重跑會覆蓋），每次執行後刪除 30 天以前的檔案。照片、文件、分享連結的網址都讀不到 `backups/` 底下的檔案；只有登入後在「工作室資料 › 備份」按「下載最近的自動備份」能下載。
+- 內容和「下載全部資料備份」相同，gzip 壓縮後存到照片的儲存空間（`PHOTO_BUCKET`，沒設時 `DATA_DIR/uploads`）的 `backups/interior-design-backup-YYYYMMDD-HHMMSS.json.gz`（台灣時間；同一天重跑時先存好新的一份，再刪掉當天舊的，失敗時舊的還在），每次執行後刪除 30 天以前的檔案。照片、文件、分享連結的網址都讀不到 `backups/` 底下的檔案；只有登入後在「工作室資料 › 備份」按「下載最近的自動備份」能下載。
 - 備份成功後接著清理分享連結上傳、7 天以上還沒附到任何紀錄的照片（業主、師傅、轉帳截圖、需求單照片；設計師自己上傳的不動），檔案和資料列一起刪；檔案刪不掉時保留資料列，隔天再試。每次最多各 500 張，結果寫在回應的 `shareUploads` 與結構化 log `share_upload_cleanup`（失敗為 `share_upload_cleanup_failed`）。
+- 最後重試還沒刪掉的檔案（`pending_file_deletions`，例如刪案時儲存空間沒回應），每次最多 3000 個；結果在回應的 `fileDeletions`（`deleted`、`waiting`）與 log `file_deletion`，還有沒刪掉的為 `WARNING`。這張表也在備份裡：還原後會接著刪，裡面只有已刪資料的檔案。
 - 觸發：`POST /api/jobs/daily-digest`（LINE 每日整理的排程）會先做備份；沒有設定那個排程的話，另建一個只呼叫 `POST /api/jobs/daily-backup` 的排程（同樣帶 `X-Job-Token`）。設定方式：照「LINE 對話每日整理」第 2～4 步設定 `JOB_TOKEN` 與排程（不用申請 AI 金鑰）；只要備份的話，第 4 步的工作名稱改 `daily-backup`、`--uri` 改 `$URL/api/jobs/daily-backup`、`--attempt-deadline` 改 `300s`。
 - 用量：50 個案件一份約 0.2～2 MB，30 份約 6～60 MB，遠低於 Cloud Storage 免費額度。
 - 失敗警示：每次失敗都記下時間與錯誤摘要（`auto_backup_failures`，只留最近一次，網址中的帳密會遮掉），並寫一行 `severity=ERROR`、`event=auto_backup_failed` 的結構化 log，可在 Cloud Logging 用 `jsonPayload.event="auto_backup_failed"` 篩選或建立通知。自動備份成功過之後，若台灣日期已 2 天沒有成功（例如排程被停掉）或最近一次執行失敗，首頁會顯示「自動備份已經 N 天沒有成功」警示並連到「工作室資料」，該頁顯示最近一次失敗的原因；從沒設定排程的安裝不會被提醒。
-- 自動備份檔可直接還原：`go run ./cmd/restore --dry-run interior-design-backup-YYYYMMDD.json.gz`（還原工具會自動解壓縮）。
+- 自動備份檔可直接還原：`go run ./cmd/restore --dry-run interior-design-backup-YYYYMMDD-HHMMSS.json.gz`（還原工具會自動解壓縮）。
 
 ### 從備份還原（`backend/cmd/restore`）
 
@@ -152,7 +153,7 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 2. 到 GitHub repo 的 Settings → Secrets and variables → Actions，新增 repository secret：
    - `GEMINI_API_KEY` 或 `ANTHROPIC_API_KEY`：上一步的金鑰（兩個都設時用 Gemini）
    - `JOB_TOKEN`：自己設一串 32 字以上的隨機英數字（可在 Cloud Shell 執行 `openssl rand -hex 24` 產生）
-3. 到 Actions → Deploy → Run workflow 重新部署。
+3. 到 Actions → Deploy → Run workflow（Branch 選 `main`）重新部署。
 4. 在 Cloud Shell 建立每天早上 7 點（台灣時間）的排程（Cloud Scheduler 每個帳單帳戶每月 3 個工作免費）。把 `JOB_TOKEN` 換成第 2 步的值：
 
    ```bash
@@ -174,7 +175,7 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 ## AI 檢查圖面（選用）
 
 1. 在 [Claude Console](https://platform.claude.com/) 建立 API key，存成 repository secret `ANTHROPIC_API_KEY`（設定位置同上一節）。
-2. 測試站：Actions → Deploy dev → Run workflow；正式站：Actions → Deploy → Run workflow。之後案件「工地 → 圖面」的圖面檔會出現「AI 檢查這張圖」。
+2. 測試站：Actions → Deploy dev → Run workflow；正式站：Actions → Deploy → Run workflow（Branch 選 `main`）。之後案件「工地 → 圖面」的圖面檔會出現「AI 檢查這張圖」。
 
 - 費用：每檢查一次才計費，依 Opus 5.6 定價（每百萬 token 輸入 US$4、輸出 US$20）估計一張圖約 US$0.05～0.2，頁數多的 PDF 更高。額度用完時 API 會停，畫面會說明原因，其他功能不受影響。
 - 送出的內容、遮蔽規則與限制見[計畫](plans/2026-12-22-drawing-ai-review.md)。Opus 5.6 會保留請求內容 30 天，預設不用於訓練。
@@ -204,7 +205,7 @@ LINE 沒有 API 能讀個人帳號的私訊，所以要由設計師把對話匯�
 
 ## 查錯誤日誌
 
-後端日誌是 Cloud Logging 能直接解析的 JSON（`severity`、`message`、`httpRequest`）。只記錄 5xx 錯誤（含錯誤原因與 panic 堆疊）、超過 2 秒的慢請求、每次呼叫 Claude 的 token 用量（`message="claude usage"`，附功能、模型與輸入輸出數），以及單一請求跑超過 100 次 SQL 查詢的請求（`message="many queries"`，附查詢次數與路由樣式如 `GET /api/cases/{id}/export`，用來及早發現 N+1；完整備份 `GET /api/export` 與每日自動備份每張資料表固定讀一次，門檻是 300 次），正常請求不記錄；網址中的分享連結 token、行事曆私密網址會換成 `***`，查詢字串與請求內容一律不記錄。手機或瀏覽器上的畫面錯誤會送到 `POST /api/client-errors`，記成 `message="client error"`（每個 IP 每分鐘最多 5 筆、每頁最多 5 筆）。
+後端日誌是 Cloud Logging 能直接解析的 JSON（`severity`、`message`、`httpRequest`）。只記錄 5xx 錯誤（含錯誤原因與 panic 堆疊）、超過 2 秒的慢請求、每次呼叫 Claude 的 token 用量（`message="claude usage"`，附功能、模型與輸入輸出數），以及單一請求跑超過 100 次 SQL 查詢的請求（`message="many queries"`，附查詢次數與路由樣式如 `GET /api/cases/{id}/export`，用來及早發現 N+1；完整備份 `GET /api/export` 與每日自動備份門檻是 300 次，案件內容每 25 案重複同一組查詢，只算第一批），正常請求不記錄；網址中的分享連結 token、行事曆私密網址會換成 `***`，查詢字串與請求內容一律不記錄。手機或瀏覽器上的畫面錯誤會送到 `POST /api/client-errors`，記成 `message="client error"`（每個 IP 每分鐘最多 5 筆、每頁最多 5 筆）。
 
 在 Cloud Shell 查最近一天的錯誤：
 

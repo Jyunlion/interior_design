@@ -113,6 +113,8 @@ function replyExample(request: ClientRequest): string {
       return '例如：這款是霧面的，好清也不滑'
     case 'drawing_approval':
       return '例如：可以，我加上去再傳新版給您'
+    case 'settlement':
+      return '例如：拆除含清運，明細我用 LINE 傳給您'
     case 'meeting':
       return '例如：您說得對，我改好再傳給您'
     default:

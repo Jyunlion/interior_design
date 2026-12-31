@@ -120,6 +120,10 @@
   gap: 8px;
 }
 
+.work-form__more > .button--quiet:first-child {
+  margin-left: -12px;
+}
+
 .work-consent {
   scroll-margin: calc(var(--header-height) + 8px) 0 calc(var(--bar-height) + 72px);
   display: flex;
@@ -326,10 +330,6 @@
 }
 
 @media screen and (min-width: 1024px) {
-  .page--wide > .library-switch {
-    width: min(640px, 100%);
-  }
-
   .portfolio-list--sent {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 300px;

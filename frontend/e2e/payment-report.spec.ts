@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts'
 import { homeTask, logIn, openHome, skipStudioGateIfShown } from './designer.ts'
-import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, signOnPad, uniqueSuffix } from './journey.ts'
+import { apiCall, failedApiCalls, openClient, seedConfirmedQuote, signOnPad, taipeiToday, uniqueSuffix } from './journey.ts'
 
 test('client reports a transfer, designer records it as received, client sees paid', async ({ page, browser }) => {
   const caseName = `E2E 王宅收款 ${uniqueSuffix()}`
@@ -61,16 +61,38 @@ test('client reports a transfer, designer records it as received, client sees pa
   })
 
   await test.step('once the client signs the acceptance, the case leads to billing that installment', async () => {
-    const acceptance = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/acceptance-link`)
-    await clientPage.goto(`/s/${acceptance.token}`)
+    await apiCall(page, 'POST', `/cases/${caseId}/acceptance-link`)
+    const progress = await apiCall<{ token: string }>(page, 'POST', `/cases/${caseId}/progress-link`)
+    await clientPage.goto(`/s/${progress.token}`)
+    await clientPage.getByRole('link', { name: /驗收/ }).first().click()
     await clientPage.getByLabel('您的姓名').fill('林小姐')
     await signOnPad(clientPage)
     await clientPage.getByRole('button', { name: '我確認驗收完成' }).click()
     await expect(clientPage.getByText(/林小姐 已於 .+簽認驗收完成/)).toBeVisible()
+    await clientPage.getByRole('link', { name: '看保固與報修' }).click()
+    await expect(clientPage).toHaveURL(new RegExp(`/s/${progress.token}`))
+    await expect(clientPage.getByRole('heading', { name: '保固卡' })).toBeInViewport()
+    await expect(clientPage.getByRole('button', { name: '我要報修' })).toBeVisible()
     await page.goto(`/cases/${caseId}`)
     await page.getByRole('region', { name: '這個案件要處理的事' }).getByRole('link', { name: /^可以請款 1 期/ }).click()
     await expect(page.getByRole('listitem').filter({ hasText: '完工驗收' }).getByText(/^請款時機：驗收完成，.+ 已達成$/)).toBeVisible()
     await expect(page.getByRole('button', { name: '請款：工程款（完工驗收） NT$ 24,000' })).toBeVisible()
+  })
+
+  await test.step('the year table keeps the case name on the line of its numbers', async () => {
+    await page.goto(`/money/year?year=${taipeiToday().slice(0, 4)}`)
+    const row = page.getByRole('row').filter({ hasText: caseName })
+    await expect(row).toBeVisible()
+    const offBy = await row.evaluate((tr) => {
+      const lineOf = (element: Element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return range.getClientRects()[0].bottom
+      }
+      const [name, number] = [tr.querySelector('.report-table__case'), tr.querySelector('.report-table__lead')]
+      return name && number ? Math.abs(lineOf(name) - lineOf(number)) : Infinity
+    })
+    expect(offBy).toBeLessThanOrEqual(2)
   })
 
   await client.close()

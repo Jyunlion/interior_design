@@ -68,7 +68,9 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/cases":                                   a.listCases,
 		"GET /api/activity":                                a.listActivity,
+		"GET /api/archived-replies":                        a.listArchivedReplies,
 		"GET /api/receivables":                             a.receivablesOverview,
+		"GET /api/features-in-use":                         a.featuresInUse,
 		"GET /api/studio":                                  a.getStudio,
 		"GET /api/studio/next-quote":                       a.nextQuoteTerms,
 		"GET /api/holiday-coverage":                        a.holidayCoverage,
@@ -169,6 +171,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 		"GET /api/change-orders/{id}/change-order.xlsx":    a.exportChangeOrderXLSX,
 		"POST /api/change-orders/{id}/send":                a.sendChangeOrder,
 		"POST /api/change-orders/{id}/withdraw":            a.withdrawChangeOrder,
+		"POST /api/change-orders/{id}/revise":              a.reviseChangeOrder,
 		"POST /api/change-orders/{id}/shift-settled":       a.settleChangeOrderShift,
 		"POST /api/change-orders/{id}/park":                a.parkChangeOrder,
 		"POST /api/change-orders/{id}/reminded":            a.recordChangeOrderReminder,
@@ -264,6 +267,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	a.registerMaterials(mux)
 	a.registerInspirations(mux)
 	a.registerBorrowedSamples(mux)
+	a.registerProblemReports(mux)
 	a.registerPortfolio(mux)
 	a.registerClientFeedback(mux)
 	a.registerHandover(mux)
@@ -319,7 +323,7 @@ func (a *api) listCases(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) createCase(w http.ResponseWriter, r *http.Request) {
-	var input store.CaseInput
+	var input store.NewCaseInput
 	if !decodeJSON(w, r, &input) {
 		return
 	}
@@ -734,6 +738,15 @@ func (a *api) withdrawChangeOrder(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, order, err)
 }
 
+func (a *api) reviseChangeOrder(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	order, err := a.store.ReviseChangeOrder(r.Context(), id)
+	respond(w, http.StatusOK, order, err)
+}
+
 func (a *api) parkChangeOrder(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
@@ -839,7 +852,7 @@ func (a *api) addDesignFee(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	fee, err := a.store.AddDesignFee(r.Context(), id, input)
+	fee, err := a.store.AddDesignFee(r.Context(), id, input, sentKey(r))
 	respond(w, http.StatusCreated, fee, err)
 }
 
@@ -960,7 +973,7 @@ func (a *api) markPaid(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	milestone, err := a.store.MarkPaid(r.Context(), id, request)
+	milestone, err := a.store.MarkPaid(r.Context(), id, request, sentKey(r))
 	respond(w, http.StatusOK, milestone, err)
 }
 
@@ -1082,10 +1095,10 @@ func (a *api) uploadPhoto(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, store.MaxPhotoBytes+(1<<20))
+	body := limitBody(w, r, store.MaxPhotoBytes+(1<<20))
 	file, header, err := r.FormFile("photo")
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid", "請選擇照片（15 MB 以內）")
+		body.refuse(w, "請選擇照片（15 MB 以內）")
 		return
 	}
 	defer func() { _ = file.Close() }()
@@ -1181,6 +1194,11 @@ func (a *api) listActivity(w http.ResponseWriter, r *http.Request) {
 	}
 	entries, err := a.withActivityNextTrades(r.Context(), activities)
 	respond(w, http.StatusOK, entries, err)
+}
+
+func (a *api) listArchivedReplies(w http.ResponseWriter, r *http.Request) {
+	replies, err := a.store.ListArchivedReplies(r.Context())
+	respond(w, http.StatusOK, replies, err)
 }
 
 type activityEntry struct {

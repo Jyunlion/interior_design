@@ -1,5 +1,5 @@
 import type { ArrangementDoneInput, AskDoorsChangeInput, ConfirmDoorsInput, AskAirconsChangeInput, ConfirmAirconsInput, AgreedDesign, CrewStatementShare, CrewScheduleShare, ProposalReplyInput, RepairInput, ShareView, ShareClosing, ShareTodosLeft, ClientRequestInput, DrawingViewInput, InvoiceInfoInput, ClientIntakeShare, TransferReportInput, AppointmentReplyInput, ClientTodoDoneInput, ClientItemStatus, ClientFeedbackInput, SelectionAnswers, SelectionTakeBackInput, ProposalOpinionInput, SelectionOpinionInput, SharedFamily, AskNeedsChangeInput, ConfirmNeedsInput, AskOutletsChangeInput, ConfirmOutletsInput, AskCabinetsChangeInput, ConfirmCabinetsInput, AskLightsChangeInput, ConfirmLightsInput, ClientItemSizeReplyInput, SeenDesignDate } from './types.ts'
-import { request } from './request.ts'
+import { postOnce, request } from './request.ts'
 import { shareDocumentUrl } from './shareUrls.ts'
 import { invoiceInfoInput } from './inputs.ts'
 import { arrangementDoneInput, repairInput, clientRequestInput, transferReportInput, appointmentReplyInput, clientTodoDoneInput, clientItemStatusInput, clientItemSizeReplyInput, clientFeedbackInput, proposalReplyInput, selectionReplyInput, selectionTakeBackInput, designDatesSeenInput, drawingViewInput, confirmDoorsInput, askDoorsChangeInput, confirmAirconsInput, askAirconsChangeInput, confirmNeedsInput, askNeedsChangeInput, confirmOutletsInput, askOutletsChangeInput, confirmCabinetsInput, askCabinetsChangeInput, selectionOpinionInput, proposalOpinionInput, confirmLightsInput, askLightsChangeInput } from './shareInputs.ts'
@@ -45,17 +45,17 @@ export const shareApi = {
     form.append('photo', file)
     return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/photos`, form)
   },
-  reportRepair: (token: string, input: RepairInput) =>
-    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/repairs`, repairInput(input)),
-  submitClientRequest: (token: string, input: ClientRequestInput) =>
-    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/requests`, clientRequestInput(input)),
+  reportRepair: (token: string, input: RepairInput, key: string) =>
+    postOnce<ShareView>(key, `/share/${encodeURIComponent(token)}/repairs`, repairInput(input)),
+  submitClientRequest: (token: string, input: ClientRequestInput, key: string) =>
+    postOnce<ShareView>(key, `/share/${encodeURIComponent(token)}/requests`, clientRequestInput(input)),
   uploadTransferPhoto: (token: string, file: File) => {
     const form = new FormData()
     form.append('photo', file)
     return request<{ id: number }>('POST', `/share/${encodeURIComponent(token)}/transfer-photos`, form)
   },
-  reportTransfer: (token: string, input: TransferReportInput) =>
-    request<ShareView>('POST', `/share/${encodeURIComponent(token)}/transfer`, transferReportInput(input)),
+  reportTransfer: (token: string, input: TransferReportInput, key: string) =>
+    postOnce<ShareView>(key, `/share/${encodeURIComponent(token)}/transfer`, transferReportInput(input)),
   rejectShare: (token: string, name: string, reason: string) =>
     request<ShareView>('POST', `/share/${encodeURIComponent(token)}/reject`, { name, reason }),
   confirmNeeds: (token: string, input: ConfirmNeedsInput) => request<ShareView>('POST', `/share/${encodeURIComponent(token)}/needs-confirm`, confirmNeedsInput(input)),

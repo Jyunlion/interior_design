@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import QuotePage from './QuotePage.tsx'
@@ -29,6 +29,40 @@ function open(quote: object) {
 }
 
 const row = (name: string) => screen.getByText(name).closest('tr')
+
+describe('QuotePage on paper', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  async function print(quote: object) {
+    open(quote)
+    await screen.findByRole('heading', { name: '第 1 版報價' })
+    act(() => void window.dispatchEvent(new Event('beforeprint')))
+    return screen.getByRole('article')
+  }
+
+  it('prints a draft as a document with every item and the total, and no buttons or costs', async () => {
+    const paper = await print({ ...signed, status: 'draft', signed: false, confirmedBy: '', confirmedAt: null, shareToken: '', discount: 5000, taxRate: 5, tax: 4750, total: 99750, terms: '保固一年', exclusions: ['窗簾'] })
+    expect(paper).toHaveTextContent('第 1 版報價・草稿')
+    for (const text of ['全室配電', '平釘天花板', '窗簾', '保固一年', '優惠折讓', '營業稅 5%']) {
+      expect(paper).toHaveTextContent(text)
+    }
+    expect(within(paper).getAllByRole('row').at(-1)).toHaveTextContent(/計.*NT\$ 99,750/)
+    expect(paper).not.toHaveTextContent(/成本|毛利|51,234|18,765/)
+    expect(within(paper).queryByRole('button')).toBeNull()
+    expect(within(paper).queryByRole('textbox')).toBeNull()
+    act(() => void window.dispatchEvent(new Event('afterprint')))
+    expect(screen.queryByRole('article')).toBeNull()
+  })
+
+  it('prints who signed and the signature', async () => {
+    const paper = await print(signed)
+    expect(paper).toHaveTextContent('林小安 於')
+    expect(within(paper).getByRole('img', { name: '林小安 的簽名' })).toBeInTheDocument()
+  })
+})
 
 describe('QuotePage of a signed quote', () => {
   afterEach(() => {

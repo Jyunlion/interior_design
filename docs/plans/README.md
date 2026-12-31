@@ -454,3 +454,7 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [first-words-become-needs](2026-12-28-first-words-become-needs.md) | 新增案件寫的內容一鍵變成需求初稿；一定要／不要照選的顯示；換誰處理同一個判斷 | #717 |
 | [screens-that-guide](2026-12-29-screens-that-guide.md) | 用畫面引導：空白畫面示意、表單先問哪一間、開向與櫃型用圖選、誰看得到標記、結帳報表手機版面；展開箭頭、分享頁先看到要做的事、滑過才顯示 | #729～#742；第十五輪的畫面項目（#756、#761～#766、#768～#771、#773、#774、#778、#780、#781）與 #791、#795、#801、#802、#804、#806、#807、#812、#820、#833、#836 規則在 [design.md](../design.md) |
 | [first-time-unaided](2026-12-29-first-time-unaided.md) | 第一次用不看說明：傳了沒看得出來、從來電到見面、數量不偷填、日誌只給自己看、業主待辦一份清單、師傅頁常用按鈕固定、還沒定的只有一份、結算後請款、師傅到場與改期 | #743～#751、#753 |
+| [archived-case-money](2026-12-31-archived-case-money.md) | 封存前提醒還沒收的錢；封存後的應收照算，業主的新動作列在首頁 | #842 |
+| [revise-declined-change-order](2026-12-31-revise-declined-change-order.md) | 業主退回的變更單按「修改再傳」開一張帶好內容的新草稿 | #843 |
+| [settlement-question](2026-12-31-settlement-question.md) | 結算單金額有疑問，先問再簽 | #846 |
+| [ready-for-first-trial](2026-12-31-ready-for-first-trial.md) | 真人試用前：沒資料的功能收起來、每頁「？」回報卡住的地方、[試用說明](../trial-guide.md) | #847～#849 |

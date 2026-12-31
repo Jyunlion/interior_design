@@ -70,6 +70,42 @@ describe('CaseClientItems', () => {
     expect(created?.body).toEqual({ name: '嵌燈', quantity: 12, specNote: '開孔 9.5 cm', neededBy: '2026-12-20', trade: '水電', status: 'bought', needsSize: false })
   })
 
+  it('sends the status only when the designer changed it, so the client\'s own report stays', async () => {
+    const requests = stubApi([item({})], '')
+    const section = await renderSection()
+    const puts = () => requests.filter((r) => r.method === 'PUT').map((r) => r.body)
+    fireEvent.click(await within(section).findByRole('button', { name: '編輯：嵌燈' }))
+    fireEvent.change(within(section).getByLabelText(/^規格提醒（選填）/), { target: { value: '開孔 9.5 cm' } })
+    fireEvent.click(within(section).getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(puts()).toEqual([{ name: '嵌燈', quantity: 12, specNote: '開孔 9.5 cm', neededBy: '', trade: '', needsSize: false }]))
+
+    fireEvent.click(await within(section).findByRole('button', { name: '編輯：嵌燈' }))
+    fireEvent.click(within(section).getByRole('button', { name: '已送到工地' }))
+    fireEvent.click(within(section).getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(puts()[1]).toMatchObject({ status: 'delivered' }))
+  })
+
+  it.each([
+    ['only the note', false],
+    ['the status too', true],
+  ])('undoes an edit that changed %s without touching a status it did not change', async (_, changesStatus) => {
+    const requests = stubApi([item({}), item({ id: 2, name: '窗簾' })], '')
+    const section = await renderSection()
+    const puts = () => requests.filter((r) => r.method === 'PUT').map((r) => r.body as { specNote: string; status?: string })
+    fireEvent.click(await within(section).findByRole('button', { name: '編輯：嵌燈' }))
+    fireEvent.change(within(section).getByLabelText(/^規格提醒（選填）/), { target: { value: '開孔 9.5 cm' } })
+    if (changesStatus) {
+      fireEvent.click(within(section).getByRole('button', { name: '已買' }))
+    }
+    fireEvent.click(within(section).getByRole('button', { name: '編輯：窗簾' }))
+    fireEvent.click(await within(section).findByRole('button', { name: '復原「嵌燈」' }))
+    await vi.waitFor(() => expect(puts()).toHaveLength(2))
+    expect(puts().map(({ specNote, status }) => [specNote, status])).toEqual([
+      ['開孔 9.5 cm', changesStatus ? 'bought' : undefined],
+      ['', changesStatus ? 'pending' : undefined],
+    ])
+  })
+
   it('suggests the needed-by date when the trade is written differently from the schedule', async () => {
     stubApi([], '', [{ trade: '水電工程', startsOn: '2026-12-22' }])
     const section = await renderSection(vi.fn())
