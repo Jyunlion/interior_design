@@ -21,7 +21,7 @@ import { profitDropText } from './profitDrop.ts'
 import { neighborNoticePath } from './neighborNoticePath.ts'
 import { keysOutText } from './keyPlace.ts'
 import { waitingCrewIssues, otherOpenCrewIssues, materialOrderAlertCount } from './summaryCounts.ts'
-import { openRequestTab } from './clientRequestNames.ts'
+import { openQuestion, questionPath } from './clientRequestNames.ts'
 import { caseVisitsPath } from './agendaPath.ts'
 
 export type TodayFocus = 'crewIssuesWaiting' | 'crewChangeDrafts' | 'crewResults' | 'crewReschedules' | 'standInAnswers' | 'crewDatesUntold' | 'crewFixes' | 'unsentShares' | 'selectionsToRedo' | 'selectionsToPrice' | 'changeDrafts' | 'changeShifts' | 'quoteCredit' | 'crewIssues' | 'drawingUpdates' | 'delayRisk' | 'crewReadiness' | 'warrantyCheckin' | 'remind' | 'drawings' | 'crewClaims' | 'crewPrices' | 'workOrders' | 'addedWork' | 'unpaidLabor' | 'clientReplies' | 'clientItems' | 'materialOrders' | 'feedback' | 'weeklyReport' | 'crewInsurance' | 'crewDone' | 'crewPayUnset' | 'designSteps' | 'selectionsToOrder' | 'overduePayments' | 'transferReports' | 'clientLate' | 'crewRequests' | 'crewReports' | 'repairs' | 'defectReports' | 'punch' | 'overdueDeposits' | 'depositDates' | 'changeTotal' | 'profitDrop' | 'keysToCollect' | 'noticeOutdated'
@@ -133,7 +133,7 @@ function clientReplyPath({ id, summary }: Case): string {
     return caseVisitsPath(id)
   }
   if (summary.openClientRequests) {
-    return `/cases/${id}?tab=${openRequestTab(summary)}`
+    return questionPath(id, openQuestion(summary))
   }
   if (summary.listsAsked?.length) {
     return listPath(summary.listsAsked[0], id)
@@ -153,7 +153,7 @@ function clientReplyPath({ id, summary }: Case): string {
   if (replied) {
     return listPath(replied[0], id)
   }
-  return summary.sizesToReview ? itemSizesPath(id) : `/cases/${id}?tab=${openRequestTab(summary)}`
+  return summary.sizesToReview ? itemSizesPath(id) : questionPath(id, openQuestion(summary))
 }
 
 function changeOrderPath(orderIds: number[] | undefined, fallback: string): string {

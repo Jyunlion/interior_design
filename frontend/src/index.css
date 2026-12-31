@@ -1949,10 +1949,7 @@ fieldset.field > legend {
 
 @media screen {
   .report-table__case {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    margin-block: -10px;
+    padding-block: 13px;
   }
 }
 

@@ -279,6 +279,33 @@ describe('SettlementPage', () => {
     }
   })
 
+  it('lists the question about the amount and stops asking for a signature until it is answered', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'))
+    const waiting: SettlementRecord = { ...confirmed, confirmedAt: null, confirmedBy: '', changed: false, shareToken: 'set', issuedAt: '2026-12-05T02:00:00Z' }
+    const question = { id: 9, caseId: 3, location: '', description: '拆除費不是講好五萬？', requester: '王先生', status: 'received', reply: '', changeOrderId: null, createdAt: '2026-12-14T02:00:00Z', resolvedAt: null, photoIds: [], sourceKind: 'settlement', sourceId: 7, sourceToken: 'set' }
+    renderPage({ ready: true, current: settlement, latest: waiting }, () => waiting)
+    const plain = vi.mocked(fetch).getMockImplementation()
+    let answered = false
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      const url = String(input)
+      if (url.endsWith('/decline')) {
+        answered = true
+      }
+      return url.includes('client-requests') ? Promise.resolve(jsonResponse(url.endsWith('/decline') ? question : [answered ? { ...question, status: 'declined', reply: '含清運' } : question])) : plain!(input, init)
+    })
+    try {
+      expect(await screen.findByText('拆除費不是講好五萬？')).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: '結算單簽名提醒' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '回覆業主' }))
+      fireEvent.change(screen.getByLabelText('回覆業主（會顯示在結算單連結）'), { target: { value: '含清運' } })
+      fireEvent.click(screen.getByRole('button', { name: '送出回覆' }))
+      expect(await screen.findByRole('region', { name: '結算單簽名提醒' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('says the client paid and never offers another version for it', async () => {
     const paid = { payments: [], total: 500000, due: 0 }
     renderPage({ ready: true, current: { ...settlement, payments: [], paidTotal: 500000, balance: 0, dueNow: 0 }, latest: { ...confirmed, changed: false, paid } }, () => confirmed)

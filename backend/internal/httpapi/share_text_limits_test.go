@@ -165,6 +165,7 @@ func (tc *testClient) clientForms() []shareTextForm {
 	tc.do(http.MethodPut, "/api/studio", map[string]any{"name": "林設計", "issuesInvoices": true}, http.StatusOK, nil)
 	_, milestones := tc.requestedMilestoneFor("王先生", 60000)
 	payment := milestones[0].ShareToken
+	_, settlement := tc.pendingSettlementCase()
 	var selectionsLink shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/selections-link", caseID), nil, http.StatusOK, &selectionsLink)
 	answered := tc.addSelection(caseID, store.SelectionInput{Item: "地磚", Spec: "霧面灰"})
@@ -221,6 +222,7 @@ func (tc *testClient) clientForms() []shareTextForm {
 		{route: "POST /api/share/{token}/requests", token: progress, input: store.ClientRequestInput{Name: "王小明", Location: "主臥", Description: "想加插座"}},
 		{route: "POST /api/share/{token}/requests", token: tc.requestDrawingApproval(tc.plan(caseID, map[string]string{"title": "平面圖", "category": "drawing"}).ID, http.StatusOK),
 			input: store.ClientRequestInput{Name: "王小明", Description: "插座夠嗎"}, ignored: []string{"location"}},
+		{route: "POST /api/share/{token}/requests", token: settlement.ShareToken, input: store.ClientRequestInput{Name: "王小明", Description: "金額好像多算了"}, ignored: []string{"location"}},
 		{route: "POST /api/share/{token}/requests", token: tc.sentMeeting(caseID, "第一次會議").ShareToken, input: store.ClientRequestInput{Name: "王小明", Description: "櫃子到頂嗎"}, ignored: []string{"location"}},
 		{route: "POST /api/share/{token}/requests", token: selectionsLink.Token, input: store.ClientRequestInput{Name: "王小明", Description: "會不會滑", SelectionID: undecided.ID}, ignored: []string{"location"}},
 		{route: "POST /api/share/{token}/todos/{id}/done", token: progress, id: todo.ID, input: store.ClientTodoDoneInput{Name: "王小明", Reply: "選好了"}},

@@ -5,7 +5,7 @@ import { standInPath } from './standInPath.ts'
 import { caseTodosAnchor } from './todos.ts'
 import type { ListKind } from './casePlaces.ts'
 import { listPath, itemSizesPath, crewClaimsAnchor, crewIssuesPath, schedulePath } from './casePlaces.ts'
-import { askedDocumentTab } from './clientRequestNames.ts'
+import { askedDocument, questionPath } from './clientRequestNames.ts'
 
 const verbs: Record<ActivityKind, string> = {
   quote_confirmed: '確認了',
@@ -169,8 +169,10 @@ export function activityPath(activity: Activity): string {
   if (section) {
     return `/cases/${activity.caseId}#${section}`
   }
-  const tab = (activity.kind === 'client_request' && askedDocumentTab(activity.title)) || tabs[activity.kind]
-  return `/cases/${activity.caseId}?tab=${tab}`
+  if (activity.kind === 'client_request') {
+    return questionPath(activity.caseId, askedDocument(activity.title))
+  }
+  return `/cases/${activity.caseId}?tab=${tabs[activity.kind]}`
 }
 
 export function activityTitle(activity: Activity): string {

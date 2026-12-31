@@ -7,7 +7,7 @@ import { formatDay } from './dateText.ts'
 import { listPath, caseFormPath } from './casePlaces.ts'
 import { appointmentDayLabel } from './appointmentDays.ts'
 import { leftOpenText } from './leftOpen.ts'
-import { clientRequestSourceName, questionTabs } from './clientRequestNames.ts'
+import { clientRequestSourceName, questionPath } from './clientRequestNames.ts'
 
 export const agendaTitleLimit = 200
 export const agendaDecisionLimit = 300
@@ -240,8 +240,7 @@ export function lineScreen(caseId: number, line: AgendaLine): { to: string; labe
     case 'promise':
       return null
     case 'request': {
-      const tab = line.source ? questionTabs[line.source] : 'changes'
-      return { to: viaAgendaPath(`/cases/${caseId}?tab=${tab}`), label: '去回覆業主' }
+      return { to: viaAgendaPath(questionPath(caseId, line.source)), label: '去回覆業主' }
     }
     case 'intake':
       return intakeScreen(caseId, line.key)

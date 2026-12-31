@@ -14,6 +14,7 @@ import { caseTodosAnchor } from './todos.ts'
 import { unsentInSummaries, unsentParts, unsentTitle } from './unsentShares.ts'
 import { waitedDays, waitedText } from './waitingSince.ts'
 import { formatDay, addDays } from './dateText.ts'
+import { questionPath } from './clientRequestNames.ts'
 import { listPath, itemSizesPath, needsPath, crewClaimsAnchor, billingDuePath, transferReportPath, clientRefundsPath, warrantyCheckinAnchor, caseFormPath } from './casePlaces.ts'
 import { listNames } from './clientListNames.ts'
 import { dueSelectionTitle, entryText } from './selectionDecisions.ts'
@@ -99,13 +100,14 @@ function overpaymentAlert({ id, summary }: Case): CaseAlert[] {
   }))
 }
 
-function clientRequestAlerts(summary: CaseSummary): CaseAlert[] {
+function clientRequestAlerts({ id, summary }: Pick<Case, 'id' | 'summary'>): CaseAlert[] {
   const onQuote = summary.openQuoteQuestions ?? 0
   const onAgreement = summary.openAgreementQuestions ?? 0
   const onContract = summary.openContractQuestions ?? 0
   const onSelections = summary.openSelectionQuestions ?? 0
   const onDrawings = summary.openDrawingQuestions ?? 0
   const onMeetings = summary.openMeetingQuestions ?? 0
+  const onSettlement = summary.openSettlementQuestions ?? 0
   const asked: [string, number, CaseTabTarget, string?][] = [
     ['業主對報價單的提問', onQuote, 'quotes'],
     ['業主對設計委託單的提問', onAgreement, 'design-agreement'],
@@ -113,11 +115,13 @@ function clientRequestAlerts(summary: CaseSummary): CaseAlert[] {
     ['業主對圖面的提問', onDrawings, 'documents'],
     ['業主對會議紀錄的提問', onMeetings, 'meetings'],
     ['業主對選材的提問', onSelections, 'selections'],
-    ['業主提問或調整', Math.max(0, (summary.openClientRequests ?? 0) - onQuote - onAgreement - onContract - onSelections - onDrawings - onMeetings), 'changes'],
+    ['業主提問或調整', Math.max(0, (summary.openClientRequests ?? 0) - onQuote - onAgreement - onContract - onSelections - onDrawings - onMeetings - onSettlement), 'changes'],
   ]
-  return asked
+  const settlement = onlyWhen(onSettlement, () => ({ key: 'clientRequests-settlement', title: `業主對結算單的提問 ${onSettlement} 項`, opens: { to: questionPath(id, 'settlement') }, like: 'clientReplies', timing: '等你回覆' }))
+  const others = asked
     .filter(([, count]) => count > 0)
-    .map(([label, count, tab, key = tab]) => ({ key: `clientRequests-${key}`, title: `${label} ${count} 項`, opens: { tab }, like: 'clientReplies', timing: '等你回覆' }))
+    .map(([label, count, tab, key = tab]) => ({ key: `clientRequests-${key}`, title: `${label} ${count} 項`, opens: { tab }, like: 'clientReplies' as const, timing: '等你回覆' }))
+  return [...settlement, ...others]
 }
 
 function transferReportsAlert({ id, summary }: Case): CaseAlert[] {
@@ -132,7 +136,7 @@ function transferReportsAlert({ id, summary }: Case): CaseAlert[] {
 
 function clientReplyAlerts({ id, summary }: Case): CaseAlert[] {
   return [
-    ...clientRequestAlerts(summary),
+    ...clientRequestAlerts({ id, summary }),
     ...onlyWhen(summary.appointmentRequests, () => ({
       key: 'appointmentRequests',
       title: `業主想改到場時間 ${summary.appointmentRequests} 個`,

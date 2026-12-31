@@ -111,9 +111,15 @@ const askedDrawingToken = `SELECT l.token FROM case_documents asked JOIN case_do
 
 const sameDrawingUpTo = `SELECT earlier.id FROM case_documents shown JOIN case_documents earlier ON earlier.group_id = shown.group_id AND earlier.version < shown.version WHERE shown.id = ?`
 
+const askedSettlementToken = `SELECT l.token FROM settlements later JOIN share_links l ON l.kind = '` + string(ShareSettlement) + `' AND l.target_id = later.id AND l.revoked_at IS NULL
+	WHERE later.case_id = client_requests.case_id ORDER BY later.version DESC, l.created_at DESC LIMIT 1`
+
+const settlementsUpTo = `SELECT earlier.id FROM settlements shown JOIN settlements earlier ON earlier.case_id = shown.case_id AND earlier.version < shown.version WHERE shown.id = ?`
+
 const clientRequestColumns = `id, case_id, location, description, requester, status, reply, change_order_id, created_at, resolved_at, source_kind, source_id,
 	COALESCE(CASE WHEN source_kind = '` + string(ShareQuote) + `' THEN (` + answeredQuoteToken + `)
 		WHEN source_kind = '` + string(ShareDrawingApproval) + `' THEN (` + askedDrawingToken + `)
+		WHEN source_kind = '` + string(ShareSettlement) + `' THEN (` + askedSettlementToken + `)
 		ELSE (SELECT token FROM share_links l WHERE l.kind = source_kind AND l.target_id = CASE WHEN source_kind = '` + string(ShareSelections) + `' THEN client_requests.case_id ELSE source_id END AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1) END, '')`
 
 func scanClientRequest(row interface{ Scan(...any) error }) (ClientRequest, error) {
@@ -167,8 +173,9 @@ func (s *Store) ListDocumentQuestions(ctx context.Context, caseID int64, source 
 	err := eachRow(ctx, s.db, "document questions",
 		`SELECT `+clientRequestColumns+` FROM client_requests WHERE case_id = ? AND source_kind = ?
 		   AND (source_id = ? OR (source_kind = '`+string(ShareQuote)+`' AND source_id IN (SELECT earlier.id FROM quotes q CROSS JOIN LATERAL (`+quotesReplacedBefore("q.version")+`) earlier WHERE q.id = ?))
-		     OR (source_kind = '`+string(ShareDrawingApproval)+`' AND source_id IN (`+sameDrawingUpTo+`))) ORDER BY id DESC`,
-		[]any{caseID, source.SourceKind, source.SourceID, source.SourceID, source.SourceID},
+		     OR (source_kind = '`+string(ShareDrawingApproval)+`' AND source_id IN (`+sameDrawingUpTo+`))
+		     OR (source_kind = '`+string(ShareSettlement)+`' AND source_id IN (`+settlementsUpTo+`))) ORDER BY id DESC`,
+		[]any{caseID, source.SourceKind, source.SourceID, source.SourceID, source.SourceID, source.SourceID},
 		func(row rowScanner) error {
 			question, err := scanClientRequest(row)
 			question.PhotoIDs = []int64{}

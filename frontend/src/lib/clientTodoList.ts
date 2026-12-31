@@ -107,7 +107,14 @@ export function clientTodoTitle(todo: Pick<ClientTodo, 'kind' | 'asked' | 'revis
   if (todo.toBuy) {
     return '您自己要買的'
   }
+  if (todo.asked && todo.kind === 'settlement') {
+    return '結算金額的疑問'
+  }
   return todo.asked ? `已請設計師修改${todo.kind === 'proposal' ? '設計提案' : listNames[todo.kind as ListKind]}` : clientTodoActions[todo.kind]
+}
+
+export function askedText(kind: ClientTodo['kind']): string {
+  return kind === 'settlement' ? '回覆後再請您簽名' : '改好會再請您確認'
 }
 
 export function clientTodoSubject(todo: ClientTodo): string {
