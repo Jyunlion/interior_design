@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -34,7 +35,7 @@ type ClientItemInput struct {
 	SpecNote string           `json:"specNote"`
 	NeededBy string           `json:"neededBy"`
 	Trade    string           `json:"trade"`
-	Status   ClientItemStatus `json:"status"`
+	Status   ClientItemStatus `json:"status,omitempty"`
 
 	NeedsSize bool `json:"needsSize"`
 
@@ -87,16 +88,13 @@ func (input ClientItemInput) normalized() (ClientItemInput, error) {
 	input.SpecNote = strings.TrimSpace(input.SpecNote)
 	input.NeededBy = strings.TrimSpace(input.NeededBy)
 	input.Trade = strings.TrimSpace(input.Trade)
-	if input.Status == "" {
-		input.Status = ClientItemPending
-	}
 	if input.Name == "" {
 		return input, fmt.Errorf("%w: client item name is required", ErrInvalid)
 	}
 	if input.Quantity < 1 || input.Quantity > maxClientItemQuantity {
 		return input, fmt.Errorf("%w: client item quantity must be 1 to %d", ErrInvalid, maxClientItemQuantity)
 	}
-	if !input.Status.valid() {
+	if input.Status != "" && !input.Status.valid() {
 		return input, fmt.Errorf("%w: unknown client item status", ErrInvalid)
 	}
 	if input.NeededBy != "" {
@@ -207,6 +205,7 @@ func (s *Store) CreateClientItem(ctx context.Context, caseID int64, input Client
 	if err != nil {
 		return ClientItem{}, err
 	}
+	input.Status = cmp.Or(input.Status, ClientItemPending)
 	var id int64
 	err = s.inTx(ctx, func(tx *Tx) error {
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
@@ -256,7 +255,7 @@ func (s *Store) UpdateClientItem(ctx context.Context, id int64, input ClientItem
 			input.Name, input.Quantity, input.SpecNote, input.NeededBy, input.Trade, now, input.NeedsSize, now, input.NeedsSize, input.Budget, id); err != nil {
 			return fmt.Errorf("update client item: %w", err)
 		}
-		if input.Status != current.Status {
+		if input.Status != "" && input.Status != current.Status {
 			statusBy, statusAt := statusStamp(input.Status, now)
 			if _, err := tx.ExecContext(ctx, `UPDATE client_supplied_items SET status = ?, status_by = ?, status_at = ? WHERE id = ?`,
 				input.Status, statusBy, statusAt, id); err != nil {

@@ -3144,9 +3144,9 @@ export type CrewLaborReportInput = { name: string; workOn: string; workers: numb
 
 export type CrewLaborDayInput = { workers: number; note: string }
 export type ClientItemStatus = 'pending' | 'bought' | 'delivered'
-export type ClientItemInput = { name: string; quantity: number; specNote: string; neededBy: string; trade: string; status: ClientItemStatus; needsSize: boolean; budget?: number }
+export type ClientItemInput = { name: string; quantity: number; specNote: string; neededBy: string; trade: string; status?: ClientItemStatus; needsSize: boolean; budget?: number }
 export type ClientItemStatusInput = { status: ClientItemStatus }
-export type ClientItem = ClientItemInput & { id: number; caseId: number; statusBy: '' | 'client' | 'designer'; statusAt: string | null; createdAt: string; size: ClientItemSize; selectionId?: number; chosenSpec?: string }
+export type ClientItem = ClientItemInput & { id: number; caseId: number; status: ClientItemStatus; statusBy: '' | 'client' | 'designer'; statusAt: string | null; createdAt: string; size: ClientItemSize; selectionId?: number; chosenSpec?: string }
 export type CaseClientItems = { items: ClientItem[]; progressToken: string; trades: { trade: string; startsOn: string }[] }
 export type ShareClientItem = Omit<ClientItemInput, 'status' | 'needsSize' | 'budget'> & { id: number; status: ClientItemStatus; dueSoon: boolean; overdue: boolean; sizeOnly?: boolean; size?: ShareClientItemSize }
 export type ClientItemPlan = '' | 'keep' | 'buy' | 'undecided'
