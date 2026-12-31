@@ -21,7 +21,7 @@
     min-width: 0;
   }
 
-  .page--wide .stack > .field {
+  .page--wide:not(.desk) .stack > .field {
     max-width: 640px;
   }
 

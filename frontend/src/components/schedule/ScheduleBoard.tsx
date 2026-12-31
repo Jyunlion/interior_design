@@ -62,7 +62,7 @@ function ScheduleBoard({ rows, dates, today, clashes, away, shownDay, onOpen, de
           {desk &&
             monthSpans(dates).map(({ label, start, span }) => (
               <span key={start} className={`board__month${start > 0 ? ' board__month--next' : ''}`} style={{ gridColumn: `${start + 2} / span ${span}` }}>
-                <span>{label}</span>
+                {span > 1 && <span>{label}</span>}
               </span>
             ))}
           {dates.map((day) => (

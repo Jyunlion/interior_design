@@ -326,10 +326,6 @@
 }
 
 @media screen and (min-width: 1024px) {
-  .page--wide > .library-switch {
-    width: min(640px, 100%);
-  }
-
   .portfolio-list--sent {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 300px;

@@ -96,10 +96,6 @@
     white-space: nowrap;
   }
 
-  .report-table .close-check__period {
-    margin-block: -10px;
-  }
-
   .report-table--below > :is(tbody, tfoot) > tr > :first-child {
     grid-area: 1 / 1;
   }

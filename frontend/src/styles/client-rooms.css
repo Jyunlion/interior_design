@@ -123,6 +123,25 @@
   line-height: 1.7;
 }
 
+.client-row__text:has(> .client-row__marks) + .client-row__cue {
+  margin-top: 1.75rem;
+}
+
+@media (max-width: 599px) {
+  .client-row__body:has(.pictured-line) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .client-row__text:has(> .pictured-line) {
+    flex-basis: 100%;
+  }
+
+  .client-row__text:has(> .pictured-line) + .client-row__cue {
+    margin: 0 0 0 auto;
+  }
+}
+
 .client-row__marks {
   display: flex;
   flex-wrap: wrap;

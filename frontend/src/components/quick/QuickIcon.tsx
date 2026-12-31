@@ -1,3 +1,5 @@
+import '../../styles/quick-icon.css'
+
 const shapes = {
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   log: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3',

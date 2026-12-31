@@ -11,6 +11,7 @@ import { deletePendingPhoto, loadPendingPhotos, savePendingPhoto } from '../lib/
 import { photosApi } from '../api/photos.ts'
 import { photoUrl, thumbUrl } from '../api/fileUrls.ts'
 import { errorMessage, isRetryableError } from '../api/request.ts'
+import '../styles/photo-sources.css'
 
 export type PhotoIdsChange = (current: number[]) => number[]
 export type PickPlace = (current: number[]) => number
