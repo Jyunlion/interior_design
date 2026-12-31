@@ -39,6 +39,8 @@ type pendingFollowUps struct {
 	QuestionedDrawings []int64 `json:"questionedDrawings"`
 	QuestionedMeetings []int64 `json:"questionedMeetings"`
 
+	QuestionedSettlements []int64 `json:"questionedSettlements"`
+
 	WorkAddedAfterDone *constructionWork `json:"workAddedAfterDone"`
 
 	OutdatedCreditQuotes []int64 `json:"outdatedCreditQuotes"`
@@ -95,6 +97,7 @@ var pendingFollowUpsColumn = `
 		'crewPayUnset', ` + crewPayUnsetColumn + `,
 		'questionedDrawings', ` + openQuestionSources(ShareDrawingApproval) + `,
 		'questionedMeetings', ` + openQuestionSources(ShareMeeting) + `,
+		'questionedSettlements', ` + openQuestionSources(ShareSettlement) + `,
 		'workAddedAfterDone', ` + workAddedAfterDoneColumn + `,
 		'waitingSince', ` + waitingSinceColumn + `,
 		'crewReschedules', ` + crewReschedulesColumn + `,
@@ -125,6 +128,7 @@ func (summary *CaseSummary) addPendingFollowUps(raw sql.NullString, today string
 	summary.WorkOrdersQuestioned = pending.WorkOrdersQuestioned
 	summary.QuestionedDrawings, summary.OpenDrawingQuestions = pending.QuestionedDrawings, len(pending.QuestionedDrawings)
 	summary.QuestionedMeetings, summary.OpenMeetingQuestions = pending.QuestionedMeetings, len(pending.QuestionedMeetings)
+	summary.OpenSettlementQuestions = len(pending.QuestionedSettlements)
 	if pending.WorkAddedAfterDone != nil {
 		summary.AddedAfterDone = domain.AddedAfterDone(pending.WorkAddedAfterDone.toSchedule())
 	}

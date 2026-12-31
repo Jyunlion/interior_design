@@ -399,7 +399,7 @@ function SharedView({ token, view, setView }: { token: string; view: AnyShare; s
           {view.kind === 'peer' && view.peer && <PeerView token={token} peer={view.peer} />}
           {view.kind === 'selections' && <SelectionsView token={token} selections={view.selections ?? []} taxRate={view.selectionTaxRate} signed={view.quoteSigned} family={view.family} questions={view.questions} onUpdated={setView} />}
           {view.kind === 'settlement' && view.settlement && (
-            <SettlementView token={token} record={view.settlement} studio={view.studio} transfer={view.settlementTransfer} onUpdated={setView} />
+            <SettlementView token={token} record={view.settlement} studio={view.studio} transfer={view.settlementTransfer} questions={view.questions} onUpdated={setView} />
           )}
           {view.studio && <StudioFooter studio={view.studio} />}
           <PrintButton onPrint={printWithFoldsOpen}>列印／存成 PDF</PrintButton>

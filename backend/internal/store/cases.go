@@ -91,6 +91,8 @@ type CaseSummary struct {
 	OpenDrawingQuestions   int `json:"openDrawingQuestions,omitempty"`
 	OpenMeetingQuestions   int `json:"openMeetingQuestions,omitempty"`
 
+	OpenSettlementQuestions int `json:"openSettlementQuestions,omitempty"`
+
 	QuestionedDrawings []int64 `json:"-"`
 	QuestionedMeetings []int64 `json:"-"`
 

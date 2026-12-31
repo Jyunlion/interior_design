@@ -20,6 +20,13 @@ export const aboutMeeting: QuestionWords = {
   example: '例如：我記得櫃子是說做到頂？',
 }
 
+export const aboutSettlement: QuestionWords = {
+  ...beforeSigning,
+  ask: '金額有疑問，先問設計師',
+  example: '例如：拆除費不是講好五萬嗎？',
+  onlyWayToDisagree: true,
+}
+
 export function renewalQuestion(name: string): string {
   return `這份${name}過期了，請幫我更新。`
 }

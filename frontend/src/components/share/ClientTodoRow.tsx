@@ -1,5 +1,5 @@
 import type { ClientTodo, ClientTodoKind } from '../../api/types.ts'
-import { clientTodoDeadline, clientTodoSubject, clientTodoTitle, stillDue, stopsWorkText, todoPlaces } from '../../lib/clientTodoList.ts'
+import { askedText, clientTodoDeadline, clientTodoSubject, clientTodoTitle, stillDue, stopsWorkText, todoPlaces } from '../../lib/clientTodoList.ts'
 import { wholeAmounts, changeAmountText } from '../../lib/format.ts'
 import Money from '../Money.tsx'
 import { NextDecision } from './DecideBy.tsx'
@@ -19,7 +19,7 @@ function TodoBody({ todo }: { todo: ClientTodo }) {
     <>
       <span className="group__main">
         <span className="group__title">{clientTodoTitle(todo)}</span>
-        {decision && !todo.asked ? <NextDecision decision={decision} count={todo.count ?? 1} /> : <span>{todo.asked ? '改好會再請您確認' : clientTodoSubject(todo)}</span>}
+        {decision && !todo.asked ? <NextDecision decision={decision} count={todo.count ?? 1} /> : <span>{todo.asked ? askedText(todo.kind) : clientTodoSubject(todo)}</span>}
         {todo.stopsWork && <strong className="text-warning">{stopsWorkText}</strong>}
         {todo.transferReported && <span className="muted">{wholeAmounts(transferPendingText(todo.reportedAmount))}</span>}
         {todo.dismissedReport && <span className="text-warning">{wholeAmounts(dismissedReportBrief(todo.dismissedReport))}{todo.token && '，可打開重新回報'}</span>}

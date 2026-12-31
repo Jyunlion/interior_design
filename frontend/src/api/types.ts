@@ -123,6 +123,7 @@ export type CaseSummary = {
   openSelectionQuestions?: number
   openDrawingQuestions?: number
   openMeetingQuestions?: number
+  openSettlementQuestions?: number
   depositsOutstanding?: number
   overdueDeposits?: number
   depositsMissingRefundDate?: number
@@ -2122,7 +2123,7 @@ export type ClientRequest = {
   createdAt: string
   resolvedAt: string | null
   photoIds: number[]
-  sourceKind?: 'quote' | 'design_agreement' | 'construction_contract' | 'selections' | 'drawing_approval' | 'meeting' | 'needs' | 'outlets' | 'lights' | 'cabinets' | 'doors' | 'aircons'
+  sourceKind?: 'quote' | 'settlement' | 'design_agreement' | 'construction_contract' | 'selections' | 'drawing_approval' | 'meeting' | 'needs' | 'outlets' | 'lights' | 'cabinets' | 'doors' | 'aircons'
   sourceId?: number
   sourceToken?: string
 }

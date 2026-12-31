@@ -110,7 +110,7 @@ const flagSamples: Record<keyof CaseSummary, Sample | typeof notAReminder> = {
   confirmedQuoteTotal: notAReminder, approvedChangeTotal: notAReminder, contractTotal: notAReminder, contractTax: notAReminder, taxRate: notAReminder, changeOrderPercent: notAReminder,
   paidTotal: notAReminder, signedDocumentsCount: notAReminder, expenseTotal: notAReminder, designFeeTotal: notAReminder, designPaidTotal: notAReminder, depositsOutstanding: notAReminder,
   refundedTotal: notAReminder, overdueClientTodos: notAReminder, clientRemindsExpired: notAReminder,
-  openQuoteQuestions: notAReminder, openAgreementQuestions: notAReminder, openContractQuestions: notAReminder, openSelectionQuestions: notAReminder, openDrawingQuestions: notAReminder, openMeetingQuestions: notAReminder, paymentOverdueCount: notAReminder, drawingRemindsDue: notAReminder, drawingRemindsBlocking: notAReminder, drawingsWaiting: notAReminder, unsentEdits: notAReminder, unsentSharesBlocking: notAReminder,
+  openQuoteQuestions: notAReminder, openAgreementQuestions: notAReminder, openContractQuestions: notAReminder, openSelectionQuestions: notAReminder, openDrawingQuestions: notAReminder, openMeetingQuestions: notAReminder, openSettlementQuestions: notAReminder, paymentOverdueCount: notAReminder, drawingRemindsDue: notAReminder, drawingRemindsBlocking: notAReminder, drawingsWaiting: notAReminder, unsentEdits: notAReminder, unsentSharesBlocking: notAReminder,
   selectionRemindsDue: notAReminder, outletRemindsDue: notAReminder, cabinetRemindsDue: notAReminder, lightRemindsDue: notAReminder, doorRemindsDue: notAReminder, airconRemindsDue: notAReminder, selectionDecisions: notAReminder, unpaidLaborAmount: notAReminder, unpaidLaborScheduleId: notAReminder, crewInsuranceContactIds: notAReminder, materialOrdersBlocking: notAReminder,
   payablesDueAmount: notAReminder, payablesDueOn: notAReminder, crewPricesOpenIn: notAReminder, nextCrewRequest: notAReminder, deliveriesToday: notAReminder, waitingSince: notAReminder, firstReportedMilestoneId: notAReminder, stillDesigning: notAReminder,
   pendingChangeTotal: { pendingChangeTotal: 3000, clientTodos: 1 },
@@ -259,6 +259,17 @@ describe('the case page lists everything home counts', () => {
   it('says nothing about a quiet case, and leaves out rows whose section an archived case does not show', () => {
     expect(caseSummaryAlerts(caseWith({}), today)).toEqual([])
     expect(caseSummaryAlerts(caseWith({ clientTodos: 2, openCrewRequests: 1, pendingCrewClaims: 1, todosDue: 1 }, { archivedAt: '2026-01-01' }), today)).toEqual([])
+  })
+})
+
+describe('questions about the settlement', () => {
+  it('opens the settlement and is not counted again as a change', () => {
+    const c = caseWith({ openClientRequests: 2, openSettlementQuestions: 1 })
+    const asked = caseSummaryAlerts(c, today).filter(({ key }) => key.startsWith('clientRequests-'))
+    expect(asked.map(({ title, opens }) => ({ title, opens }))).toEqual([
+      { title: '業主對結算單的提問 1 項', opens: { to: `/cases/${c.id}/settlement` } },
+      { title: '業主提問或調整 1 項', opens: { tab: 'changes' } },
+    ])
   })
 })
 

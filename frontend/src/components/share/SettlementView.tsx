@@ -1,8 +1,10 @@
-import type { SettlementRecord, SettlementTransfer as Transfer, Studio } from '../../api/types.ts'
+import type { SettlementRecord, ShareQuestions, SettlementTransfer as Transfer, Studio } from '../../api/types.ts'
 import { formatDate, formatDateTime } from '../../lib/format.ts'
 import { amountDue, settlementConfirmHint } from '../../lib/settlement.ts'
 import { paidStanding, settlementAsPaid, signedDueNote, stillOwed } from '../../lib/settlementPaid.ts'
+import { aboutSettlement } from '../../lib/questionWords.ts'
 import { usePrinting } from '../../lib/usePrinting.ts'
+import AskOrTell from './AskOrTell.tsx'
 import BankAccount from './BankAccount.tsx'
 import SettlementStatement from '../SettlementStatement.tsx'
 import SettlementSummary from '../SettlementSummary.tsx'
@@ -16,7 +18,7 @@ import ShareFold from './ShareFold.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { shareSignatureUrl } from '../../api/shareUrls.ts'
 
-type Props = UpdateProps & { record: SettlementRecord; studio?: Studio; transfer?: Transfer }
+type Props = UpdateProps & { record: SettlementRecord; studio?: Studio; transfer?: Transfer; questions?: ShareQuestions }
 
 const reportHint = '匯款後請按下方「我已匯款」，填好金額就會通知設計師。'
 const billFirstHint = '設計師傳請款給您後，匯款完成就能在這裡按「我已匯款」。'
@@ -65,7 +67,7 @@ function Standing({ record }: { record: SettlementRecord }) {
   )
 }
 
-function SettlementView({ token, record, studio, transfer, onUpdated }: Props) {
+function SettlementView({ token, record, studio, transfer, questions, onUpdated }: Props) {
   const confirm = useShareConfirm(token)
   const printing = usePrinting()
   const { settlement, paid } = record
@@ -98,6 +100,7 @@ function SettlementView({ token, record, studio, transfer, onUpdated }: Props) {
           onUpdated={onUpdated}
         />
       )}
+      <AskOrTell token={token} questions={questions} words={aboutSettlement} open={!record.confirmedAt && !record.changed && !record.superseded} about={`結算單第 ${record.version} 版`} onUpdated={onUpdated} />
       {showsAccount(record, transfer) && <BankAccount studio={studio} hint={bankHint(transfer)} />}
       {waitsForBill(record, transfer) && <p className="hint no-print">{billFirstHint}</p>}
       {transfer && <SettlementTransfer token={token} transfer={transfer} onUpdated={onUpdated} />}

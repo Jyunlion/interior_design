@@ -73,6 +73,7 @@ describe('caseCardPath', () => {
     ['an unanswered question about a quote', { openClientRequests: 1, openQuoteQuestions: 1 }, 'quotes'],
     ['an unanswered question about a design agreement', { openClientRequests: 1, openAgreementQuestions: 1 }, 'design-agreement'],
     ['an unanswered question about a drawing', { openClientRequests: 1, openDrawingQuestions: 1 }, 'documents'],
+    ['an unanswered question about the settlement', { openClientRequests: 1, openSettlementQuestions: 1 }, 'payments'],
     ['an unanswered question about a meeting note', { openClientRequests: 1, openMeetingQuestions: 1 }, 'meetings'],
     ['needs the client added', { needsToReview: 1 }, 'design'],
     ['a proposal the client asked to change', { proposalsAsked: [6] }, 'proposals'],

@@ -5,6 +5,7 @@ import type { Case, SettlementOverview } from '../api/types.ts'
 import ActionBar from '../components/ActionBar.tsx'
 import ClientRefunds from '../components/ClientRefunds.tsx'
 import ClientWaitReminder from '../components/ClientWaitReminder.tsx'
+import DocumentQuestions from '../components/case/DocumentQuestions.tsx'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
@@ -74,6 +75,7 @@ function SettlementPage() {
   const [overview, setOverview] = useState<SettlementOverview | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [questioned, setQuestioned] = useState<number[]>([])
 
   const showFailure = (failure: unknown) => setError(errorMessage(failure))
   useFreshLoad(caseId, () => casePageApi.getCase(caseId), setCaseData, showFailure)
@@ -120,7 +122,7 @@ function SettlementPage() {
   const canShare = latest?.shareToken && settled
   const standing = state === 'confirmed' && latest?.paid ? paidStanding({ ...latest, paid: latest.paid }) : null
   const due = standing ? { label: standing.settled ? `業主${standing.title}，一共付了` : standing.title, amount: standing.amount } : overview ? amountDue(overview.current, overview.refunds ?? []) : { label: '', amount: 0 }
-  const waitingDays = latest && latest.shareToken && state === 'waiting' ? daysWaitingSince(latest.issuedAt, todayInTaipei()) : null
+  const waitingDays = latest && latest.shareToken && state === 'waiting' && !questioned.includes(latest.id) ? daysWaitingSince(latest.issuedAt, todayInTaipei()) : null
   return (
     <main className="page page--with-bar">
       <PageHeader title="結算單" backTo={`/cases/${caseId}?tab=payments`} />
@@ -134,6 +136,7 @@ function SettlementPage() {
       {overview && !overview.ready && <p className="hint">業主確認報價後才能產生結算單。</p>}
       {overview?.ready && (
         <>
+          <DocumentQuestions caseId={caseId} clientName={caseData?.clientName} kind="settlement" onWaiting={(_, askedOn) => setQuestioned(askedOn)} />
           <ReportedTransfers caseId={caseId} transfers={reported} onRecorded={reloadMoney} />
           <SettlementSummary settlement={overview.current} refunds={overview.refunds} result={due} settled={standing?.settled} />
           <SettlementStatus caseId={caseId} overview={overview} />
