@@ -59,3 +59,39 @@ func TestDepositDeductionBecomesOneLinkedExpense(t *testing.T) {
 		t.Fatalf("relinked = %+v", linked)
 	}
 }
+
+func TestDepositDeductionStaysInStepWithItsExpense(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	deposit := tc.addDeposit(caseID, map[string]any{"payee": "管委會", "amount": 10000, "paidOn": "2026-11-20"})
+	path := fmt.Sprintf("/api/deposits/%d", deposit.ID)
+	refund := func(amount int64, wantStatus int) {
+		t.Helper()
+		tc.do(http.MethodPost, path+"/refund", store.DepositRefundInput{RefundedOn: "2026-12-01", RefundedAmount: amount}, wantStatus, nil)
+	}
+	refund(8000, http.StatusOK)
+	var linked store.Deposit
+	tc.do(http.MethodPost, path+"/expense", store.ExpenseInput{SpentOn: "2026-12-01", Payee: "管委會", Amount: 2000, Paid: true, PaidOn: "2026-12-01"}, http.StatusCreated, &linked)
+
+	var refused struct {
+		Message string `json:"message"`
+	}
+	tc.do(http.MethodDelete, path+"/refund", nil, http.StatusConflict, &refused)
+	if refused.Message != "被扣的錢已記成支出，請先刪掉那筆支出再改" {
+		t.Fatalf("message = %q", refused.Message)
+	}
+	refund(5000, http.StatusConflict)
+	refund(8000, http.StatusOK)
+	tc.do(http.MethodPut, path, store.DepositInput{Payee: "管委會", Amount: 12000, PaidOn: "2026-11-20"}, http.StatusConflict, nil)
+	tc.do(http.MethodPut, path, store.DepositInput{Payee: "社區管委會", Amount: 10000, PaidOn: "2026-11-20"}, http.StatusOK, nil)
+
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/expenses/%d", *linked.ExpenseID), nil, http.StatusNoContent, nil)
+	tc.do(http.MethodDelete, path+"/refund", nil, http.StatusOK, nil)
+	refund(5000, http.StatusOK)
+	tc.do(http.MethodPost, path+"/expense", store.ExpenseInput{SpentOn: "2026-12-01", Payee: "管委會", Amount: 5000, Paid: true, PaidOn: "2026-12-01"}, http.StatusCreated, nil)
+	if report := tc.monthlyReport("2026-12"); report.Spent != 5000 {
+		t.Fatalf("spent = %d", report.Spent)
+	}
+}
