@@ -7,8 +7,7 @@ import { lazyExtra } from '../lib/lazyExtra.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
 import { useFreshLoad } from '../lib/useFreshLoad.ts'
 import { useLatestRequest } from '../lib/useLatestRequest.ts'
-import CrewPriceAsk from './CrewPriceAsk.tsx'
-import CrewPriceRequestCard from './CrewPriceRequestCard.tsx'
+import CrewPriceNotLoaded from './CrewPriceNotLoaded.tsx'
 import PasteBox from './crewPaste/PasteBox.tsx'
 import PasteNotLoaded from './crewPaste/PasteNotLoaded.tsx'
 import ErrorText from './ErrorText.tsx'
@@ -18,6 +17,8 @@ import { crewPricesApi } from '../api/crewPrices.ts'
 import { errorMessage } from '../api/request.ts'
 import { crewPricesAnchor } from '../lib/casePlaces.ts'
 
+const CrewPriceAsk = lazyExtra(() => import('./CrewPriceAsk.tsx'), CrewPriceNotLoaded)
+const CrewPriceRequestCard = lazyExtra(() => import('./CrewPriceRequestCard.tsx'), () => <CrewPriceNotLoaded />)
 const PasteIntoQuote = lazyExtra(() => import('./crewPaste/PasteIntoQuote.tsx'), PasteNotLoaded)
 
 type Props = {
@@ -147,19 +148,21 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
   const form = asking && (
     <section className="card stack" aria-label="向師傅詢價">
       <h2 className="section-title">向師傅詢價</h2>
-      <CrewPriceAsk
-        drafts={drafts}
-        contacts={contacts}
-        location={prices.location}
-        materials={prices.materials}
-        onContactAdded={contactAdded}
-        onClose={() => onAskingChange(false)}
-        onAsk={async (input) => {
-          showChanged(await crewPricesApi.ask(caseId, input))
-          onAskingChange(false)
-          setOpen(true)
-        }}
-      />
+      <Suspense fallback={<p className="hint">載入中…</p>}>
+        <CrewPriceAsk
+          drafts={drafts}
+          contacts={contacts}
+          location={prices.location}
+          materials={prices.materials}
+          onContactAdded={contactAdded}
+          onClose={() => onAskingChange(false)}
+          onAsk={async (input) => {
+            showChanged(await crewPricesApi.ask(caseId, input))
+            onAskingChange(false)
+            setOpen(true)
+          }}
+        />
+      </Suspense>
     </section>
   )
 
@@ -197,9 +200,11 @@ function CrewPricePanel({ caseId, drafts, editable, compact = false, asking, onA
       </summary>
       <ErrorText message={error} />
       {!editable && <p className="hint">這份報價已經送出，成本要開新版草稿才能改。</p>}
-      {prices.requests.map((request) => (
-        <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} materials={prices.materials} drafts={drafts} editable={editable} contacts={contacts} onContactAdded={contactAdded} onLoaded={showChanged} onReload={reload} onChange={onChange} used={used?.requestId === request.id ? used : null} onUsed={setUsed} onMarkUp={onMarkUp} />
-      ))}
+      <Suspense fallback={<p className="hint">載入中…</p>}>
+        {prices.requests.map((request) => (
+          <CrewPriceRequestCard caseId={caseId} key={request.id} request={request} materials={prices.materials} drafts={drafts} editable={editable} contacts={contacts} onContactAdded={contactAdded} onLoaded={showChanged} onReload={reload} onChange={onChange} used={used?.requestId === request.id ? used : null} onUsed={setUsed} onMarkUp={onMarkUp} />
+        ))}
+      </Suspense>
       {pasteForm || form || (
         <div className="crew-prices__more">
           {askButton}

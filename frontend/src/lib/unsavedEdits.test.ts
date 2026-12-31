@@ -19,7 +19,7 @@ const nothingHereIsSent: readonly string[] = [
 ]
 
 const formTakesThePlaceOfTheSendButton: readonly string[] = [
-  'components/case/CaseCrewIssues.tsx', 'components/case/ClientAppointments.tsx', 'components/case/DesignScheduleTab.tsx', 'components/case/DesignStepForm.tsx',
+  'components/case/CrewIssueItem.tsx', 'components/case/ClientAppointments.tsx', 'components/case/DesignScheduleTab.tsx', 'components/case/DesignStepForm.tsx',
   'components/CaseAreaAsk.tsx', 'components/CrewPayOffer.tsx', 'components/case/MeetingsTab.tsx', 'components/drawings/TradesEditor.tsx', 'components/drawings/UploadForm.tsx', 'components/labor/LaborReceiptForm.tsx', 'components/money/RecordPayment.tsx', 'components/schedule/AssignmentForm.tsx', 'pages/StopNoticesPage.tsx', 'pages/DaysAwayPage.tsx',
 ]
 
