@@ -48,17 +48,29 @@ func gcsClient() *http.Client {
 }
 
 func (g *GCS) Put(ctx context.Context, name, contentType string, data []byte) error {
+	return g.upload(ctx, name, contentType, bytes.NewReader(data), func(req *http.Request, watched func(io.Reader) io.ReadCloser) {
+		req.ContentLength = int64(len(data))
+		req.GetBody = func() (io.ReadCloser, error) { return watched(bytes.NewReader(data)), nil }
+	})
+}
+
+func (g *GCS) PutStream(ctx context.Context, name, contentType string, source io.Reader) error {
+	return g.upload(ctx, name, contentType, source, func(*http.Request, func(io.Reader) io.ReadCloser) {})
+}
+
+func (g *GCS) upload(ctx context.Context, name, contentType string, source io.Reader, prepare func(*http.Request, func(io.Reader) io.ReadCloser)) error {
 	endpoint := fmt.Sprintf("%s/upload/storage/v1/b/%s/o?uploadType=media&ifGenerationMatch=0&name=%s",
 		g.baseURL, url.PathEscape(g.bucket), url.QueryEscape(name))
 	watch, ctx := newStallWatch(ctx, g.limit)
 	defer watch.end()
-	upload := func() io.ReadCloser { return io.NopCloser(&watchedUpload{source: bytes.NewReader(data), watch: watch}) }
-	req, err := g.request(ctx, http.MethodPost, endpoint, upload())
+	watched := func(source io.Reader) io.ReadCloser {
+		return io.NopCloser(&watchedUpload{source: source, watch: watch})
+	}
+	req, err := g.request(ctx, http.MethodPost, endpoint, watched(source))
 	if err != nil {
 		return err
 	}
-	req.ContentLength = int64(len(data))
-	req.GetBody = func() (io.ReadCloser, error) { return upload(), nil }
+	prepare(req, watched)
 	req.Header.Set("Content-Type", contentType)
 	resp, err := g.client.Do(req)
 	if err != nil {

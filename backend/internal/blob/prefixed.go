@@ -21,6 +21,10 @@ func (p *Prefixed) Put(ctx context.Context, name, contentType string, data []byt
 	return p.store.Put(ctx, p.prefix+name, contentType, data)
 }
 
+func (p *Prefixed) PutStream(ctx context.Context, name, contentType string, source io.Reader) error {
+	return p.store.PutStream(ctx, p.prefix+name, contentType, source)
+}
+
 func (p *Prefixed) Open(ctx context.Context, name string) (io.ReadCloser, int64, error) {
 	return p.store.Open(ctx, p.prefix+name)
 }

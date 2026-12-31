@@ -99,7 +99,7 @@ func TestDailyBackupStoresGzipAndKeepsThirtyDays(t *testing.T) {
 	env.do(http.MethodPost, "/api/cases", map[string]any{"name": "王宅"}, http.StatusCreated, &c)
 
 	first := env.runBackupJob(testJobToken, http.StatusOK)
-	if first.FileName != "interior-design-backup-20261201.json.gz" || first.SizeBytes == 0 || first.Pruned != 0 {
+	if first.FileName != "interior-design-backup-20261201-170000.json.gz" || first.SizeBytes == 0 || first.Pruned != 0 {
 		t.Fatalf("first backup: %+v", first)
 	}
 	var status store.BackupStatus
@@ -115,7 +115,7 @@ func TestDailyBackupStoresGzipAndKeepsThirtyDays(t *testing.T) {
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "application/gzip" ||
-		response.Header.Get("Content-Disposition") != `attachment; filename="interior-design-backup-20261201.json.gz"` {
+		response.Header.Get("Content-Disposition") != `attachment; filename="interior-design-backup-20261201-170000.json.gz"` {
 		t.Fatalf("download: %d %v", response.StatusCode, response.Header)
 	}
 	unzipped, err := gzip.NewReader(response.Body)
@@ -134,8 +134,11 @@ func TestDailyBackupStoresGzipAndKeepsThirtyDays(t *testing.T) {
 	}
 
 	*env.clock = env.clock.Add(2 * time.Hour)
-	if again := env.runBackupJob(testJobToken, http.StatusOK); again.FileName != first.FileName {
-		t.Fatalf("same Taipei day should replace the file: %+v", again)
+	if again := env.runBackupJob(testJobToken, http.StatusOK); again.FileName != "interior-design-backup-20261201-190000.json.gz" {
+		t.Fatalf("second backup of the day: %+v", again)
+	}
+	if files := env.backupFiles(); len(files) != 1 {
+		t.Fatalf("same Taipei day should replace the file: %v", files)
 	}
 	*env.clock = env.clock.Add(24 * time.Hour)
 	env.runBackupJob(testJobToken, http.StatusOK)
@@ -146,11 +149,11 @@ func TestDailyBackupStoresGzipAndKeepsThirtyDays(t *testing.T) {
 	*env.clock = env.clock.Add(30*24*time.Hour - time.Hour)
 	env.login()
 	last := env.runBackupJob(testJobToken, http.StatusOK)
-	if last.Pruned != 1 || last.FileName != "interior-design-backup-20270101.json.gz" {
+	if last.Pruned != 1 || last.FileName != "interior-design-backup-20270101-180000.json.gz" {
 		t.Fatalf("only backups older than 30 days are pruned: %+v", last)
 	}
 	files := env.backupFiles()
-	if len(files) != 2 || files[0] != "interior-design-backup-20261202.json.gz" {
+	if len(files) != 2 || files[0] != "interior-design-backup-20261202-190000.json.gz" {
 		t.Fatalf("files after pruning: %v", files)
 	}
 	_, body := env.fetch("/api/backups/latest")
@@ -169,7 +172,7 @@ func TestDailyDigestJobAlsoBacksUp(t *testing.T) {
 	request.Header.Set(jobTokenHeader, testJobToken)
 	var response dailyDigestResponse
 	env.send(request, http.StatusOK, &response)
-	if response.Backup == nil || response.Backup.FileName != "interior-design-backup-20261201.json.gz" || len(response.Errors) != 0 {
+	if response.Backup == nil || response.Backup.FileName != "interior-design-backup-20261201-170000.json.gz" || len(response.Errors) != 0 {
 		t.Fatalf("digest job backup: %+v", response)
 	}
 }

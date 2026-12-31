@@ -99,3 +99,21 @@ func TestGCSGivesUpOnAStalledDelete(t *testing.T) {
 		t.Fatalf("stalled delete: %v", err)
 	}
 }
+
+func TestGCSStreamsAnUploadAtThePaceOfItsSource(t *testing.T) {
+	fake := &fakeGCS{objects: map[string][]byte{}}
+	server := httptest.NewServer(fake)
+	t.Cleanup(server.Close)
+	gcs := NewGCSWith("bucket", server.URL, server.Client(), func(context.Context) (string, error) { return "test-token", nil })
+	gcs.limit = shortLimit
+	reader, writer := io.Pipe()
+	go func() {
+		_, _ = writer.Write([]byte("first,"))
+		time.Sleep(2 * shortLimit)
+		_, _ = writer.Write([]byte("second"))
+		_ = writer.Close()
+	}()
+	if err := gcs.PutStream(t.Context(), "backup.gz", "application/gzip", reader); err != nil || string(fake.objects["backup.gz"]) != "first,second" {
+		t.Fatalf("streamed upload: %v %q", err, fake.objects["backup.gz"])
+	}
+}

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,14 +12,18 @@ import (
 	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/blob"
+	"github.com/Jyunlion/interior_design/backend/internal/domain"
 )
 
 const (
 	AutoBackupPrefix   = "backups/"
+	BackupFileStem     = "interior-design-backup-"
 	AutoBackupKeepDays = 30
 )
 
 const autoBackupErrorLimit = 300
+
+var errWriteInterrupted = errors.New("writing the file was interrupted")
 
 var credentialInURL = regexp.MustCompile(`://[^/@\s]+@`)
 
@@ -46,27 +51,59 @@ func (s *Store) openServableBlob(ctx context.Context, name string) (io.ReadClose
 	return s.photos.Open(ctx, name)
 }
 
-func (s *Store) SaveAutoBackup(ctx context.Context, fileName string, data []byte) (AutoBackup, error) {
-	if fileName == "" || strings.Contains(fileName, "/") {
-		return AutoBackup{}, fmt.Errorf("%w: backup file name", ErrInvalid)
-	}
-	name := AutoBackupPrefix + fileName
-	if err := s.photos.Delete(ctx, name); err != nil {
-		return AutoBackup{}, fmt.Errorf("replace auto backup: %w", err)
-	}
-	if err := s.photos.Put(ctx, name, "application/gzip", data); err != nil {
+func (s *Store) SaveAutoBackup(ctx context.Context, takenAt time.Time, write func(io.Writer) error) (AutoBackup, error) {
+	taken := takenAt.In(domain.Taipei)
+	sameDay := AutoBackupPrefix + BackupFileStem + taken.Format("20060102")
+	name := sameDay + taken.Format("-150405") + ".json.gz"
+	size, err := s.streamBlob(ctx, name, "application/gzip", write)
+	if err != nil {
 		return AutoBackup{}, fmt.Errorf("store auto backup: %w", err)
 	}
-	backup := AutoBackup{FileName: fileName, SizeBytes: int64(len(data)), CreatedAt: s.Now(), blobName: name}
-	err := s.db.QueryRowContext(ctx,
-		`INSERT INTO auto_backups (blob_name, size_bytes, created_at) VALUES (?, ?, ?)
-		 ON CONFLICT (blob_name) DO UPDATE SET size_bytes = EXCLUDED.size_bytes, created_at = EXCLUDED.created_at
-		 RETURNING id`,
-		name, backup.SizeBytes, formatTime(backup.CreatedAt)).Scan(&backup.ID)
+	backup := AutoBackup{FileName: strings.TrimPrefix(name, AutoBackupPrefix), SizeBytes: size, CreatedAt: s.Now(), blobName: name}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		replaced, err := deletedFileNames(ctx, tx, `DELETE FROM auto_backups WHERE starts_with(blob_name, ?) RETURNING blob_name`, sameDay)
+		if err != nil {
+			return fmt.Errorf("replace auto backup: %w", err)
+		}
+		tx.discardFiles(replaced)
+		return tx.QueryRowContext(ctx, `INSERT INTO auto_backups (blob_name, size_bytes, created_at) VALUES (?, ?, ?) RETURNING id`,
+			name, backup.SizeBytes, formatTime(backup.CreatedAt)).Scan(&backup.ID)
+	})
 	if err != nil {
+		s.deleteBlobs(ctx, []string{name})
 		return AutoBackup{}, fmt.Errorf("record auto backup: %w", err)
 	}
 	return backup, nil
+}
+
+type countingWriter struct {
+	io.Writer
+	written int64
+}
+
+func (c *countingWriter) Write(p []byte) (int, error) {
+	n, err := c.Writer.Write(p)
+	c.written += int64(n)
+	return n, err
+}
+
+func (s *Store) streamBlob(ctx context.Context, name, contentType string, write func(io.Writer) error) (int64, error) {
+	reader, writer := io.Pipe()
+	uploaded := make(chan error, 1)
+	go func() {
+		err := s.photos.PutStream(ctx, name, contentType, reader)
+		_ = reader.CloseWithError(err)
+		uploaded <- err
+	}()
+	defer func() { _ = writer.CloseWithError(errWriteInterrupted) }()
+	counted := &countingWriter{Writer: writer}
+	writeErr := write(counted)
+	_ = writer.CloseWithError(writeErr)
+	uploadErr := <-uploaded
+	if err := cmp.Or(writeErr, uploadErr); err != nil {
+		return 0, err
+	}
+	return counted.written, nil
 }
 
 func (s *Store) PruneAutoBackups(ctx context.Context) (int, error) {
