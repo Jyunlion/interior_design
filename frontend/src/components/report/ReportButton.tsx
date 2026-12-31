@@ -23,7 +23,7 @@ function ReportButton({ title }: { title: string }) {
   const button = useRef<HTMLButtonElement>(null)
   return (
     <>
-      <button ref={button} type="button" className="report-button" aria-label="卡住了，回報這一頁" aria-haspopup="dialog" onClick={show}>
+      <button ref={button} type="button" className="report-button no-print" aria-label="卡住了，回報這一頁" aria-haspopup="dialog" onClick={show}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.4 9.4a2.7 2.7 0 1 1 3.9 2.4c-.9.5-1.3 1-1.3 1.9M12 16.8h.1" />
         </svg>

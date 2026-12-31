@@ -27,8 +27,8 @@ function CaseBar({ caseData, backTo, urgent, onOpen }: Props) {
         </button>
       </div>
       <div className="page-header__actions">
-        <CallLink phone={clientPhone} />
-        <MapLink address={address} />
+        <CallLink phone={clientPhone} asIcon />
+        <MapLink address={address} asIcon />
       </div>
       <ReportButton title={name} />
     </header>

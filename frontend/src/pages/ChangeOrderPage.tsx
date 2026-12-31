@@ -553,12 +553,11 @@ function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
           {order.decidedBy && (
             <span className="muted">
               {' '}
-              {order.decidedBy} 於 {formatDateTime(order.decidedAt)}
-              {order.status === 'approved' ? '同意' : '退回'}
+              {order.decidedBy} 於 {formatDateTime(order.decidedAt)} {order.status === 'approved' ? '同意' : '退回'}
             </span>
           )}
           {order.signed && (
-            <Suspense>
+            <Suspense fallback={<span className="signature-space" />}>
               <SignatureThumb src={signatureUrl('change_order', order.id)} name={order.decidedBy} />
             </Suspense>
           )}

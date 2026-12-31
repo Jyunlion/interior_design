@@ -68,6 +68,30 @@
   background: rgb(14 94 87 / 8%);
 }
 
-.case-bar .chip-link {
-  padding-inline: 10px;
+.case-bar .page-header__actions {
+  gap: 0;
+}
+
+.icon-link {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
+  color: var(--primary);
+}
+
+@media (width <= 374px) {
+  .case-bar__case {
+    grid-template-columns: 1fr;
+  }
+
+  .case-bar__case .case-cover {
+    display: none;
+  }
+
+  .case-bar__open {
+    padding-left: 0;
+  }
 }

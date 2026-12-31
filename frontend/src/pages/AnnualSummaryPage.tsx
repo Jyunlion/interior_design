@@ -5,6 +5,7 @@ import ErrorText from '../components/ErrorText.tsx'
 import MoneyTrend, { TrendBars } from '../components/money/MoneyTrend.tsx'
 import ReportResult, { type ReportFlow } from '../components/money/ReportResult.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PrintReportButton from '../components/report/PrintReportButton.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
 import ReportYearSelect from '../components/ReportYearSelect.tsx'
@@ -323,9 +324,7 @@ function AnnualSummaryPage() {
         title="年度收支總表"
         backTo="/money"
         actions={
-          <button type="button" className="button button--secondary button--small" onClick={() => window.print()} disabled={!shown}>
-            列印／存 PDF
-          </button>
+          <PrintReportButton disabled={!shown} />
         }
       />
       <ReportYearSelect year={year} today={today} />

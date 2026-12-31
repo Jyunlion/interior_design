@@ -656,7 +656,7 @@ function QuoteScreen({ quoteId }: { quoteId: number }) {
                       : '等業主在 LINE 點連結確認'}
               </span>
               {quote.signed && (
-                <Suspense>
+                <Suspense fallback={<span className="signature-space" />}>
                   <SignatureThumb src={signatureUrl('quote', quote.id)} name={quote.confirmedBy} />
                 </Suspense>
               )}

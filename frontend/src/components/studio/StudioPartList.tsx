@@ -53,6 +53,9 @@ function StudioPartList({ studio, logo, backup, opened, query }: Props) {
   }
   const unused = overview ? groupsWith((row) => !isKnownUsed(row)) : []
 
+  const knownFrom = groups.findIndex(({ rows }) => rows.some(overviewRowOf))
+  const listed = overview ? groupsWith(isKnownUsed) : groups.slice(0, knownFrom)
+
   function noteOf(row: Row): RowNote | null {
     if (typeof row !== 'string') {
       return { text: overview?.[row.note].text ?? '' }
@@ -82,6 +85,7 @@ function StudioPartList({ studio, logo, backup, opened, query }: Props) {
                 <StudioIcon shape={shape} />
                 <span className="group__main">
                   <span className="group__title">{name}</span>
+                  {!note && <span className="muted">&nbsp;</span>}
                   {note?.text && <span className={note.missing ? 'studio-parts__missing' : 'muted'}>{note.text}</span>}
                 </span>
                 <span aria-hidden="true">›</span>
@@ -96,7 +100,7 @@ function StudioPartList({ studio, logo, backup, opened, query }: Props) {
 
   return (
     <>
-      {groupsWith(isKnownUsed).map((group) => (
+      {listed.map((group) => (
         <section key={group.title} className="stack" aria-label={group.title}>
           <h2 className="section-title">{group.title}</h2>
           {rowList(group)}
@@ -114,10 +118,14 @@ function StudioPartList({ studio, logo, backup, opened, query }: Props) {
           </div>
         </UnusedFold>
       )}
-      <section className="stack" aria-label="範例案件">
-        <h2 className="section-title">範例案件</h2>
-        <SampleCaseButton />
-      </section>
+      {overview ? (
+        <section className="stack" aria-label="範例案件">
+          <h2 className="section-title">範例案件</h2>
+          <SampleCaseButton />
+        </section>
+      ) : (
+        <p className="muted">載入中…</p>
+      )}
     </>
   )
 }

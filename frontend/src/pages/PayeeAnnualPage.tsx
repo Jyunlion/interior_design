@@ -4,6 +4,7 @@ import type { PayeeAnnual, PayeeAnnualRow } from '../api/types.ts'
 import ErrorText from '../components/ErrorText.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PrintReportButton from '../components/report/PrintReportButton.tsx'
 import PayeeReceipts from '../components/labor/PayeeReceipts.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
@@ -207,9 +208,7 @@ function PayeeAnnualPage() {
         title="付款對象年度彙總"
         backTo="/money"
         actions={
-          <button type="button" className="button button--secondary button--small" onClick={() => window.print()} disabled={!shown}>
-            列印／存 PDF
-          </button>
+          <PrintReportButton disabled={!shown} />
         }
       />
       <ReportYearSelect year={year} today={today} />
