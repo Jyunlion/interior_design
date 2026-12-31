@@ -62,7 +62,7 @@ function People({ title, people, sentAt, onTold }: { title: string; people: Away
   )
 }
 
-function Plan({ plan, onSent }: { plan: AwayPlan; onSent: (plan: AwayPlan) => void }) {
+function Plan({ plan, onSent }: { plan: AwayPlan; onSent: (told: (plan: AwayPlan) => AwayPlan) => void }) {
   const [error, setError] = useState('')
   const clients = awayClients(plan)
   const crews = awayCrews(plan)
@@ -74,7 +74,7 @@ function Plan({ plan, onSent }: { plan: AwayPlan; onSent: (plan: AwayPlan) => vo
   async function told(person: string) {
     try {
       const sent = await awayApi.recordSent(plan.id, person)
-      onSent({ ...plan, appointments: plan.appointments.map((visit) => (visitedBy(visit) === person ? { ...visit, moving: true } : visit)), sent: [...plan.sent.filter((other) => other.person !== person), sent] })
+      onSent((latest) => ({ ...latest, appointments: latest.appointments.map((visit) => (visitedBy(visit) === person ? { ...visit, moving: true } : visit)), sent: [...latest.sent.filter((other) => other.person !== person), sent] }))
       setError('')
     } catch (failure) {
       setError(errorMessage(failure))
@@ -126,7 +126,7 @@ function Plan({ plan, onSent }: { plan: AwayPlan; onSent: (plan: AwayPlan) => vo
 function LoadedPlan({ period }: { period: AwayPeriod }) {
   const plan = useLoaded(`${period.id} ${period.startsOn} ${period.endsOn}`, () => awayApi.plan(period.id))
   if (plan.value) {
-    return <Plan plan={plan.value} onSent={plan.set} />
+    return <Plan plan={plan.value} onSent={plan.change} />
   }
   return plan.phase === 'failed' ? (
     <>
@@ -302,7 +302,7 @@ function DaysAwayPage() {
           setStatus('')
         }}
         onDeleted={() => {
-          periods.set(listed.filter(({ id }) => id !== period.id))
+          periods.change((latest) => latest.filter(({ id }) => id !== period.id))
           setStatus('已刪除')
         }}
       />
@@ -317,7 +317,7 @@ function DaysAwayPage() {
           editing={editing}
           onCancel={() => setEditing(null)}
           onSaved={(period) => {
-            periods.set([period, ...listed.filter(({ id }) => id !== period.id)])
+            periods.change((latest) => [period, ...latest.filter(({ id }) => id !== period.id)])
             setEditing(null)
             setStatus('已儲存')
           }}

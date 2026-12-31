@@ -84,8 +84,8 @@ function ProblemReportsPage() {
       <ReportCard
         key={report.id}
         report={report}
-        onChanged={(changed) => reports.set(all.map((other) => (other.id === changed.id ? changed : other)))}
-        onRemoved={() => reports.set(all.filter(({ id }) => id !== report.id))}
+        onChanged={(changed) => reports.change((latest) => latest.map((other) => (other.id === changed.id ? changed : other)))}
+        onRemoved={() => reports.change((latest) => latest.filter(({ id }) => id !== report.id))}
       />
     ))
 
