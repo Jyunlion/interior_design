@@ -92,7 +92,7 @@ function PreBreakRow({ notice, today }: { notice: StopNotice; today: string }) {
 
 const unaskedShown = 3
 
-type Props = { groups: OwedGroup[]; rows: UnaskedRow[]; notices: StopNotice[]; onChanged: () => void } & Omit<OwedRowProps, 'receivable' | 'dueTogether' | 'sendsFirst'>
+type Props = { groups: OwedGroup[]; rows: UnaskedRow[]; notices: StopNotice[]; onChanged: () => void } & Omit<OwedRowProps, 'receivable' | 'remindTogether' | 'dueTogether' | 'sendsFirst'>
 
 function MoneyToCollect({ groups, rows, notices, onChanged, ...owed }: Props) {
   const [allShown, setAllShown] = useState(false)

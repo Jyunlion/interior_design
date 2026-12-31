@@ -149,7 +149,7 @@ export function combinedReminderMessage(caseData: Pick<Case, 'name' | 'clientNam
   const lines = owed.map((m) => {
     const due = m.dueOn ? (m.dueOn < today ? `（付款期限 ${formatDay(m.dueOn)}）` : `，請於 ${formatDay(m.dueOn)}前付款`) : ''
     const late = lateCount > 0 && lateCount < owed.length && m.late ? '，還沒收到，想跟您確認' : ''
-    return `・${installmentLabel(m)} ${formatMoney(m.amount)}${due}${late}，明細：\n${shareUrl(m.shareToken)}`
+    return `・${installmentLabel(m)} ${formatMoney(m.amount)}${due}${late}${m.shareToken && `，明細：\n${shareUrl(m.shareToken)}`}`
   })
   const tail = `${lateCount === 0 ? '' : '方便的話再麻煩安排，'}可以一次匯總額，在其中一期的連結按「我已匯款」回報一次就好，謝謝您！`
   return toCaseClient(caseData, [head, ...lines, ...(together ? [`${together}。`] : []), tail].join('\n'), 'paymentReminder')

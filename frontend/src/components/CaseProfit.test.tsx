@@ -53,6 +53,12 @@ describe('CaseProfit', () => {
     expect(fold().open).toBe(false)
   })
 
+  it('does not write 100% while part of the expected cost is still to come', () => {
+    show(makeProfit({ revenue: 100000, cost: 60200, profit: 39800, trades: [makeTrade('水電', { estimatedCost: 60200, cost: 60200 })] }))
+    expect(screen.getByText(/99%／/)).toBeInTheDocument()
+    expect(screen.queryByText(/100%／/)).toBeNull()
+  })
+
   it('names the trades over budget once every cost is known, then the change since signing', () => {
     const settled = { ...overspent, trades: overspent.trades.map((trade) => ({ ...trade, openOrders: 0, materialsMissing: false })) }
     const { unmount } = show(settled)

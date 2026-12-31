@@ -13,11 +13,12 @@ import { installmentPath } from '../../lib/casePlaces.ts'
 
 export type OwedRowProps = {
   receivable: Receivable
+  remindTogether: Receivable[]
   dueTogether: number
   today: string
   sendsFirst: boolean
   studio: Loaded<Studio>
-  onReminded: (id: number) => void
+  onReminded: (ids: number[]) => void
   onPaid: (receivable: Receivable, paid: PaymentMilestone) => void
 }
 
@@ -47,7 +48,7 @@ export function OwedListRow({ receivable, today, onPaid, ...actions }: OwedRowPr
         <RecordPayment receivable={receivable} onPaid={paid} onCancel={() => setPaying(false)} />
       ) : (
         <div className="owed__actions">
-          <OwedActions receivable={receivable} onPay={() => setPaying(true)} {...actions} />
+          <OwedActions receivable={receivable} today={today} onPay={() => setPaying(true)} {...actions} />
         </div>
       )}
     </li>
@@ -84,7 +85,7 @@ export function OwedTableRow({ receivable, today, onPaid, ...actions }: OwedRowP
         </td>
         <td>
           <span className="owed__actions">
-            <OwedActions short receivable={receivable} onPay={() => setPaying(true)} {...actions} />
+            <OwedActions short receivable={receivable} today={today} onPay={() => setPaying(true)} {...actions} />
           </span>
         </td>
       </tr>
