@@ -9,7 +9,7 @@ import { lineShareUrl } from '../../lib/share.ts'
 import { useKeyboardInset } from '../../lib/useKeyboardInset.ts'
 import { useModalFocus } from '../../lib/useModalFocus.ts'
 import ErrorText from '../ErrorText.tsx'
-import FilePicture from '../FilePicture.tsx'
+import ChosenPicture from './ChosenPicture.tsx'
 import '../../styles/report-sheet.css'
 
 export type ReportSheetProps = { title: string; opener: RefObject<HTMLElement | null>; onClose: () => void }
@@ -93,7 +93,7 @@ function ReportSheet({ title, opener, onClose }: ReportSheetProps) {
             </label>
             {photo ? (
               <div className="report-sheet__photo">
-                <FilePicture file={photo} alt="要附的圖" />
+                <ChosenPicture file={photo} />
                 <button type="button" className="button button--quiet button--small" onClick={() => attach(null)}>
                   移除
                 </button>

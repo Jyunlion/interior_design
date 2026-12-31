@@ -10,7 +10,7 @@
   gap: 12px;
 }
 
-.report-sheet__photo > img {
+.report-sheet__photo > canvas {
   max-width: 60%;
   max-height: 160px;
   border: 1px solid var(--rule);
