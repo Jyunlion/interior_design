@@ -138,6 +138,7 @@ var tableLabels = map[string]string{
 	"studio_care_guides":         "保養須知",
 	"site_log_phrases":           "日誌常用片語",
 	"problem_reports":            "回報的問題",
+	"pending_file_deletions":     "等著刪的檔案",
 	"calendar_feed":              "行事曆訂閱",
 	"backup_log":                 "備份紀錄",
 }

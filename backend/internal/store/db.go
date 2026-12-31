@@ -57,6 +57,7 @@ type Tx struct {
 	unprepared bool
 	waiting    []statement
 	failure    error
+	discarded  []string
 }
 
 func (t *Tx) later(query string, args ...any) {

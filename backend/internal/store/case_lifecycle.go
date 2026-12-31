@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"fmt"
-	"log/slog"
 )
 
 func (s *Store) ArchiveCase(ctx context.Context, id int64) (Case, error) {
@@ -114,8 +113,7 @@ func caseDeleteSteps(id int64) []statement {
 }
 
 func (s *Store) DeleteCase(ctx context.Context, id int64) error {
-	var fileNames []string
-	err := s.inTx(ctx, func(tx *Tx) error {
+	return s.inTx(ctx, func(tx *Tx) error {
 		var archived bool
 		err := tx.QueryRowContext(ctx, `SELECT archived_at IS NOT NULL FROM cases WHERE id = ? FOR UPDATE`, id).Scan(&archived)
 		if err != nil {
@@ -124,32 +122,20 @@ func (s *Store) DeleteCase(ctx context.Context, id int64) error {
 		if !archived {
 			return fmt.Errorf("%w: archive the case before deleting it", ErrWrongState)
 		}
-		fileNames, err = deleteCaseRows(ctx, tx, id)
-		return err
+		return deleteCaseRows(ctx, tx, id)
 	})
+}
+
+func deleteCaseRows(ctx context.Context, tx *Tx, id int64) error {
+	fileNames, err := casePhotoFiles(ctx, tx, id)
 	if err != nil {
 		return err
 	}
-	s.deleteCaseFiles(ctx, id, fileNames)
-	return nil
-}
-
-func deleteCaseRows(ctx context.Context, tx *Tx, id int64) (fileNames []string, err error) {
-	if fileNames, err = casePhotoFiles(ctx, tx, id); err != nil {
-		return nil, err
-	}
 	if err := tx.execTogether(ctx, caseDeleteSteps(id)); err != nil {
-		return nil, fmt.Errorf("delete case data: %w", err)
+		return fmt.Errorf("delete case data: %w", err)
 	}
-	return fileNames, nil
-}
-
-func (s *Store) deleteCaseFiles(ctx context.Context, id int64, fileNames []string) {
-	for _, file := range withThumbs(fileNames) {
-		if err := s.photos.Delete(ctx, file); err != nil {
-			slog.Warn("delete photo file", "case", id, "file", file, "error", err)
-		}
-	}
+	tx.discardFiles(withThumbs(fileNames))
+	return nil
 }
 
 func casePhotoFiles(ctx context.Context, tx *Tx, caseID int64) ([]string, error) {

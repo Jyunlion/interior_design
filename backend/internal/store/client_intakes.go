@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"regexp"
 	"slices"
 	"strings"
@@ -421,8 +420,7 @@ func (s *Store) SubmitClientIntake(ctx context.Context, token string, input Clie
 	if err != nil {
 		return fmt.Errorf("encode intake lifestyle: %w", err)
 	}
-	var dropped []string
-	err = s.inTx(ctx, func(tx *Tx) error {
+	return s.inTx(ctx, func(tx *Tx) error {
 		id, locked, err := s.activeIntakeID(ctx, tx, token, true)
 		if err != nil {
 			return err
@@ -433,10 +431,11 @@ func (s *Store) SubmitClientIntake(ctx context.Context, token string, input Clie
 		if err := keepIntakePhotos(ctx, tx, id, input.IntakePhotoGroups); err != nil {
 			return err
 		}
-		dropped, err = dropUnkeptIntakePhotos(ctx, tx, id)
+		dropped, err := dropUnkeptIntakePhotos(ctx, tx, id)
 		if err != nil {
 			return err
 		}
+		tx.discardFiles(withThumbs(dropped))
 		now := s.timestamp()
 		_, err = tx.ExecContext(ctx,
 			`UPDATE client_intakes SET contact_name = ?, phone = ?, address = ?, area_ping = ?, budget = ?, house_type = ?, spaces = ?, finish_by = ?, lifestyle = ?, budget_text = ?, area_text = ?,
@@ -447,11 +446,6 @@ func (s *Store) SubmitClientIntake(ctx context.Context, token string, input Clie
 		}
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-	s.deleteBlobs(ctx, withThumbs(dropped))
-	return nil
 }
 
 func keepIntakePhotos(ctx context.Context, tx *Tx, intakeID int64, photos IntakePhotoGroups) error {
@@ -492,14 +486,6 @@ func dropUnkeptIntakePhotos(ctx context.Context, tx *Tx, intakeID int64) ([]stri
 		names = append(names, name)
 	}
 	return names, rows.Err()
-}
-
-func (s *Store) deleteBlobs(ctx context.Context, names []string) {
-	for _, name := range names {
-		if err := s.photos.Delete(ctx, name); err != nil {
-			slog.Warn("delete photo file", "file", name, "error", err)
-		}
-	}
 }
 
 func (s *Store) CheckIntakeUpload(ctx context.Context, token string) error {
@@ -554,7 +540,7 @@ func (s *Store) SaveClientIntakePhoto(ctx context.Context, token, contentType st
 		`INSERT INTO client_intake_photos (intake_id, file_name, content_type, created_at) VALUES (?, ?, ?, ?) RETURNING id`,
 		id, fileName, contentType, s.timestamp()).Scan(&photoID)
 	if err != nil {
-		_ = s.photos.Delete(ctx, fileName)
+		s.deleteBlobs(ctx, []string{fileName})
 		return 0, fmt.Errorf("insert intake photo: %w", err)
 	}
 	return photoID, nil

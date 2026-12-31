@@ -450,9 +450,12 @@ func seedEveryBackupTable(tc *testClient) {
 
 func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	t.Parallel()
-	source := newLineTestClient(t, &fakeSummarizer{})
+	blobsDir := t.TempDir()
+	blobs := newStubbornBlobs(t, blobsDir)
+	source := newLineTestClientWithStore(t, storetest.OpenWithPhotos(t, blobs), &fakeSummarizer{})
 	source.login()
 	seedEveryBackupTable(source)
+	leaveFileDeletionsWaiting(source, blobs)
 	first := source.rawExport()
 
 	tables := backupTablesOf(t, first)
@@ -739,7 +742,7 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 		}
 	}
 
-	targetStore := storetest.Open(t)
+	targetStore := storetest.OpenWithPhotos(t, blobs)
 	counts, err := targetStore.RestoreTables(context.Background(), tables, false)
 	if err != nil || len(counts) != len(tables) {
 		t.Fatalf("dry run: %v %+v", err, counts)
@@ -753,6 +756,17 @@ func TestBackupRestoresIntoEmptyDatabaseAndExportsIdentically(t *testing.T) {
 	second := target.rawExport()
 	if differing := differingSections(withoutExportTimes(first), withoutExportTimes(second)); len(differing) > 0 {
 		t.Fatalf("export after restore differs in %v", differing)
+	}
+
+	live, dead := fileNamesIn(t, tables["photos"]), fileNamesIn(t, tables["pending_file_deletions"])
+	if deletions, err := targetStore.RetryFileDeletions(t.Context()); err != nil || deletions != (store.FileDeletions{Deleted: len(dead)}) {
+		t.Fatalf("file deletions carried over: %+v %v", deletions, err)
+	}
+	if missing := missingFiles(blobsDir, live); len(missing) > 0 {
+		t.Fatalf("files of live cases deleted after a restore: %v", missing)
+	}
+	if missing := missingFiles(blobsDir, dead); len(missing) != len(dead) {
+		t.Fatalf("files of deleted data left after a restore: %d of %d", len(dead)-len(missing), len(dead))
 	}
 
 	var created store.CaseWithSummary

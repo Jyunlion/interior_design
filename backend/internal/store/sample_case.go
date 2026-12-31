@@ -91,7 +91,7 @@ func (s *Store) CreateSampleCase(ctx context.Context, input CaseInput, openedAt 
 		return s.SampleCaseID(ctx)
 	}
 	if err != nil {
-		uploads.discard(context.WithoutCancel(ctx))
+		s.deleteBlobs(ctx, uploads.finished())
 		return 0, fmt.Errorf("create sample case: %w", err)
 	}
 	return id, nil
@@ -112,9 +112,8 @@ func insertSampleCase(ctx context.Context, tx *Tx, input CaseInput, now string) 
 }
 
 func (s *Store) DeleteSampleCase(ctx context.Context) error {
-	var id int64
-	var fileNames []string
-	err := s.inTx(ctx, func(tx *Tx) error {
+	return s.inTx(ctx, func(tx *Tx) error {
+		var id int64
 		err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE is_sample FOR UPDATE`).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
@@ -122,14 +121,8 @@ func (s *Store) DeleteSampleCase(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("lock sample case: %w", err)
 		}
-		fileNames, err = deleteCaseRows(ctx, tx, id)
-		return err
+		return deleteCaseRows(ctx, tx, id)
 	})
-	if err != nil {
-		return err
-	}
-	s.deleteCaseFiles(ctx, id, fileNames)
-	return nil
 }
 
 func isSampleCase(ctx context.Context, tx *Tx, caseID int64) (bool, error) {
@@ -191,9 +184,7 @@ func (u *uploadingBlobs) Put(ctx context.Context, name, contentType string, data
 	return nil
 }
 
-func (u *uploadingBlobs) discard(ctx context.Context) {
+func (u *uploadingBlobs) finished() []string {
 	_ = u.group.Wait()
-	for _, name := range u.uploaded {
-		_ = u.Delete(ctx, name)
-	}
+	return u.uploaded
 }

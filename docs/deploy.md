@@ -108,6 +108,7 @@ rm key.json
 
 - 內容和「下載全部資料備份」相同，gzip 壓縮後存到照片的儲存空間（`PHOTO_BUCKET`，沒設時 `DATA_DIR/uploads`）的 `backups/interior-design-backup-YYYYMMDD.json.gz`（台灣日期；冪等，同一天重跑會覆蓋），每次執行後刪除 30 天以前的檔案。照片、文件、分享連結的網址都讀不到 `backups/` 底下的檔案；只有登入後在「工作室資料 › 備份」按「下載最近的自動備份」能下載。
 - 備份成功後接著清理分享連結上傳、7 天以上還沒附到任何紀錄的照片（業主、師傅、轉帳截圖、需求單照片；設計師自己上傳的不動），檔案和資料列一起刪；檔案刪不掉時保留資料列，隔天再試。每次最多各 500 張，結果寫在回應的 `shareUploads` 與結構化 log `share_upload_cleanup`（失敗為 `share_upload_cleanup_failed`）。
+- 最後重試還沒刪掉的檔案（`pending_file_deletions`，例如刪案時儲存空間沒回應），每次最多 3000 個；結果在回應的 `fileDeletions`（`deleted`、`waiting`）與 log `file_deletion`，還有沒刪掉的為 `WARNING`。這張表也在備份裡：還原後會接著刪，裡面只有已刪資料的檔案。
 - 觸發：`POST /api/jobs/daily-digest`（LINE 每日整理的排程）會先做備份；沒有設定那個排程的話，另建一個只呼叫 `POST /api/jobs/daily-backup` 的排程（同樣帶 `X-Job-Token`）。設定方式：照「LINE 對話每日整理」第 2～4 步設定 `JOB_TOKEN` 與排程（不用申請 AI 金鑰）；只要備份的話，第 4 步的工作名稱改 `daily-backup`、`--uri` 改 `$URL/api/jobs/daily-backup`、`--attempt-deadline` 改 `300s`。
 - 用量：50 個案件一份約 0.2～2 MB，30 份約 6～60 MB，遠低於 Cloud Storage 免費額度。
 - 失敗警示：每次失敗都記下時間與錯誤摘要（`auto_backup_failures`，只留最近一次，網址中的帳密會遮掉），並寫一行 `severity=ERROR`、`event=auto_backup_failed` 的結構化 log，可在 Cloud Logging 用 `jsonPayload.event="auto_backup_failed"` 篩選或建立通知。自動備份成功過之後，若台灣日期已 2 天沒有成功（例如排程被停掉）或最近一次執行失敗，首頁會顯示「自動備份已經 N 天沒有成功」警示並連到「工作室資料」，該頁顯示最近一次失敗的原因；從沒設定排程的安裝不會被提醒。

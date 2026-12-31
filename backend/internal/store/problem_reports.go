@@ -88,7 +88,7 @@ func (s *Store) ReportProblem(ctx context.Context, input ProblemReportInput, con
 		input.Page, input.Title, input.Note, input.Screen, input.Device, fileName, contentType, s.timestamp()))
 	if err != nil {
 		if fileName != "" {
-			_ = s.photos.Delete(ctx, fileName)
+			s.deleteBlobs(ctx, []string{fileName})
 		}
 		return ProblemReport{}, fmt.Errorf("insert problem report: %w", err)
 	}
@@ -130,14 +130,16 @@ func (s *Store) ResolveProblemReport(ctx context.Context, id int64, input Proble
 }
 
 func (s *Store) DeleteProblemReport(ctx context.Context, id int64) error {
-	var fileName string
-	if err := s.db.QueryRowContext(ctx, `DELETE FROM problem_reports WHERE id = ? RETURNING file_name`, id).Scan(&fileName); err != nil {
-		return notFoundIfNoRows(err)
-	}
-	if fileName != "" {
-		s.deleteBlobs(ctx, []string{fileName})
-	}
-	return nil
+	return s.inTx(ctx, func(tx *Tx) error {
+		var fileName string
+		if err := tx.QueryRowContext(ctx, `DELETE FROM problem_reports WHERE id = ? RETURNING file_name`, id).Scan(&fileName); err != nil {
+			return notFoundIfNoRows(err)
+		}
+		if fileName != "" {
+			tx.discardFiles(withThumbs([]string{fileName}))
+		}
+		return nil
+	})
 }
 
 func (s *Store) ProblemReportPhoto(ctx context.Context, id int64) (Photo, error) {
