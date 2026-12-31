@@ -35,7 +35,7 @@ func (s *Store) startOverForReplacedCrew(ctx context.Context, tx *Tx, id int64, 
 	if err := tx.execTogether(ctx, []statement{
 		{`UPDATE crew_assignments SET known_starts_on = '', known_ends_on = '', known_confirmed = FALSE, dates_changed_at = NULL, dates_seen_at = NULL,
 		   confirmed_at = NULL, confirmed_by = '', pay_acked_at = NULL, pay_acked_by = '', pay_acked_amount = NULL, pay_acked_per_day = FALSE,
-		   reschedule_requested_at = NULL, reschedule_by = '', reschedule_starts_on = '', reschedule_ends_on = '', reschedule_reason = '', reschedule_after_move = FALSE, designer_memo = '', work_order_skipped = '[]' WHERE id = ?`, []any{id}},
+		   reschedule_requested_at = NULL, reschedule_by = '', reschedule_starts_on = '', reschedule_ends_on = '', reschedule_reason = '', reschedule_after_move = FALSE, designer_memo = '', work_order_skipped = '[]', arrived_at = NULL WHERE id = ?`, []any{id}},
 		{`DELETE FROM crew_work_orders WHERE crew_assignment_id = ?`, []any{id}},
 		{`DELETE FROM crew_content_views WHERE crew_assignment_id = ?`, []any{id}},
 		{`DELETE FROM crew_date_sends WHERE crew_assignment_id = ?`, []any{id}},

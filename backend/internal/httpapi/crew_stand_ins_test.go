@@ -320,3 +320,86 @@ func TestVisitQuestionRefusesATradeNamingTheClient(t *testing.T) {
 	f.act("asks", store.VisitAsksInput{CrewContactIDs: []int64{f.first.ID}}, http.StatusBadRequest)
 	f.act("asks", store.VisitAsksInput{}, http.StatusBadRequest)
 }
+
+func TestStandInStartsWithoutTheFirstCrewsArrivalAndUndoBringsItBack(t *testing.T) {
+	t.Parallel()
+	for name, snapshotFromBefore := range map[string]bool{"remembered now": false, "remembered by an earlier version": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			env := newBackupTestEnv(t)
+			tc := env.testClient
+			tc.login()
+			site := tc.siteToTakeOver()
+			tc.anonymous().do(http.MethodPost, "/api/share/"+site.token+"/confirm", map[string]string{"name": "阿彩"}, http.StatusOK, nil)
+			tc.takeOver(site.token, site.fine(), http.StatusOK)
+			tc.leaves(site.token, store.LeaveInput{Name: "阿彩", Seen: tc.shareView(site.token).Crew.Leave.Seen}, http.StatusOK)
+			before := tc.scheduled(site.caseID, site.after)
+			if before.ArrivedAt == nil || before.TakeOver == nil || len(before.Leaves) != 1 {
+				t.Fatalf("the first crew's own records = %+v", before)
+			}
+			second := tc.newContact(store.CrewContactInput{Name: "阿漆", Phone: "0922333444", Trades: []string{"油漆"}})
+			path := fmt.Sprintf("/api/schedule/%d/stand-in/", site.after)
+
+			*tc.clock = tc.clock.Add(time.Hour)
+			tc.do(http.MethodPost, path+"choose", store.StandInChoiceInput{ContactID: second.ID}, http.StatusOK, nil)
+
+			if came := tc.scheduled(site.caseID, site.after); came.CrewName != "阿漆" || came.ArrivedAt != nil || came.TakeOver != nil || len(came.Leaves) != 0 {
+				t.Fatalf("the stand-in inherits arrival %v, take-over %+v, leaves %+v", came.ArrivedAt, came.TakeOver, came.Leaves)
+			}
+			if snapshotFromBefore {
+				if _, err := env.db.Exec(`UPDATE crew_stand_ins SET before_visit = CAST(CAST(before_visit AS jsonb) - 'takeOvers' - 'leaveChecks' - 'fixesSent' AS TEXT)`); err != nil {
+					t.Fatal(err)
+				}
+				before.TakeOver, before.Leaves = nil, nil
+			}
+
+			tc.do(http.MethodPost, path+"undo", nil, http.StatusOK, nil)
+
+			want, _ := json.Marshal(before)
+			if got, _ := json.Marshal(tc.scheduled(site.caseID, site.after)); string(got) != string(want) {
+				t.Fatalf("undo left the visit at\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+}
+
+func TestStandInWhoArrivedCannotBeUndone(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	site := tc.siteToTakeOver()
+	second := tc.newContact(store.CrewContactInput{Name: "阿漆", Phone: "0922333444", Trades: []string{"油漆"}})
+	path := fmt.Sprintf("/api/schedule/%d/stand-in/", site.after)
+	tc.do(http.MethodPost, path+"choose", store.StandInChoiceInput{ContactID: second.ID}, http.StatusOK, nil)
+	*tc.clock = tc.clock.Add(time.Hour)
+
+	var view shareView
+	tc.anonymous().do(http.MethodPost, "/api/share/"+tc.assignmentLink(site.after)+"/arrived", nil, http.StatusOK, &view)
+
+	if view.Crew.ArrivedAt == nil || !view.Crew.ArrivedAt.Equal(*tc.clock) {
+		t.Fatalf("the stand-in arrived at %v, want %v", view.Crew.ArrivedAt, *tc.clock)
+	}
+	tc.do(http.MethodPost, path+"undo", nil, http.StatusConflict, nil)
+}
+
+func TestUndoingAStandInKeepsThatTheFixWasSent(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	site := tc.siteToTakeOver()
+	site.reportProblem(tc, "轉角撞凹")
+	sentAt := site.askForFix(tc, site.before).Fix.SentAt
+	second := tc.newContact(store.CrewContactInput{Name: "阿木", Phone: "0922333444", Trades: []string{"木作"}})
+	path := fmt.Sprintf("/api/schedule/%d/stand-in/", site.before)
+
+	*tc.clock = tc.clock.Add(time.Hour)
+	tc.do(http.MethodPost, path+"choose", store.StandInChoiceInput{ContactID: second.ID}, http.StatusOK, nil)
+	if fix := site.issues(tc)[0].Fix; fix.SentAt != nil {
+		t.Fatalf("the stand-in has not heard about the fix: %+v", fix)
+	}
+	tc.do(http.MethodPost, path+"undo", nil, http.StatusOK, nil)
+
+	if fix := site.issues(tc)[0].Fix; sentAt == nil || fix.SentAt == nil || !fix.SentAt.Equal(*sentAt) {
+		t.Fatalf("after undo the fix was sent at %v, want %v", fix.SentAt, sentAt)
+	}
+}
