@@ -1472,7 +1472,8 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
   const typedPayment = [amount, paidOn, receiptNo.value, method, accountLast5]
   const [payError, setPayError] = useState('')
   const [payingFrom, setPayingFrom] = useState(typedPayment)
-  const { form: paymentForm } = useKeepTyping<HTMLDivElement>({ value: paying ? typedPayment : payingFrom, saved: payingFrom, what: `${installmentLabel(milestone)}的收款`, save: handlePaid })
+  const [savingPayment, setSavingPayment] = useState(false)
+  const { form: paymentForm, submit: submitPayment } = useKeepTyping<HTMLDivElement>({ value: paying ? typedPayment : payingFrom, saved: payingFrom, what: `${installmentLabel(milestone)}的收款`, save: handlePaid })
 
   function startPaying(filled: { amount?: string; paidOn?: string; accountLast5?: string } = {}) {
     const next = { amount, paidOn, accountLast5, ...filled }
@@ -1492,11 +1493,14 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
     }
     const { input } = read
     let paid: PaymentMilestone
+    setSavingPayment(true)
     try {
       paid = fromReport ? await paymentsApi.recordTransferReport(fromReport.id, input) : await paymentsApi.markPaid(milestone.id, input)
     } catch (failure) {
       setPayError(errorMessage(failure))
       return false
+    } finally {
+      setSavingPayment(false)
     }
     setPayError('')
     setPaying(false)
@@ -1767,10 +1771,10 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
           {receiptNo.hint && <p className="hint">{receiptNo.hint}</p>}
           <ErrorText message={payError} />
           <div className="button-row button-row--split">
-            <button type="button" className="button button--secondary" onClick={cancelPaying}>
+            <button type="button" className="button button--secondary" disabled={savingPayment} onClick={cancelPaying}>
               取消
             </button>
-            <button type="button" className="button button--primary" onClick={handlePaid}>
+            <button type="button" className="button button--primary" disabled={savingPayment} onClick={submitPayment}>
               確認收款
             </button>
           </div>
