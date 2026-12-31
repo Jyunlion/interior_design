@@ -33,14 +33,20 @@ describe('replies that just came in', () => {
     expect(fresh(asked, { atTop: [topRow('clientReplies', 4)] })).toEqual(['今天問的'])
   })
 
-  it('puts a question before a newer claim or report', () => {
-    expect(fresh([reply('crew_claim', '請款'), reply('client_request', '今天問的', '2026-12-19T20:00:00Z')])).toEqual(['今天問的', '請款'])
+  it('puts the newest first, whatever it is', () => {
+    const day = [reply('client_request', '提問', '2026-12-20T01:00:00Z'), reply('crew_claim', '請款', '2026-12-20T03:00:00Z'), reply('quote_confirmed', '報價', '2026-12-20T02:00:00Z'), reply('change_order_rejected', '不同意', '2026-12-20T04:00:00Z')]
+    expect(fresh(day)).toEqual(['不同意', '請款', '報價', '提問'])
   })
 
-  it('puts a signature before everything else', () => {
-    const signed = reply('quote_confirmed', '第 2 版報價', '2026-12-20T00:30:00Z')
-    const asked = reply('client_request', '想調整')
-    expect(freshReplies({ waiting: [asked, signed], since: '2026-12-19T02:00:00Z', cases: [], atTop: [], snoozed: [] })).toEqual([signed, asked])
+  it('says a client declined or a crew wants another day even when the first rows hold that case', () => {
+    expect(fresh([reply('change_order_rejected', '#2 陽台')], { atTop: [topRow('crewResults', 3)] })).toEqual(['#2 陽台'])
+    expect(fresh([reply('selections_rejected', '客廳 地磚')], { atTop: [topRow('selectionsToRedo', 3)] })).toEqual(['客廳 地磚'])
+    expect(fresh([reply('crew_reschedule', '泥作改到 12/28')], { atTop: [topRow('crewReschedules', 3)] })).toEqual(['泥作改到 12/28'])
+  })
+
+  it('never leads with an older reply because the first rows already say the newest', () => {
+    const day = [reply('client_request', '剛問的', '2026-12-20T03:00:00Z'), reply('client_request', '早上問的', '2026-12-20T02:00:00Z'), reply('crew_claim', '請款', '2026-12-20T01:00:00Z')]
+    expect(fresh(day, { atTop: [topRow('clientReplies', 3)] })).toEqual(['剛問的', '請款'])
   })
 
   it('leads with the newest signature, acceptance and handover included', () => {
@@ -48,13 +54,6 @@ describe('replies that just came in', () => {
     const cases = [{ id: 3, summary: {} as CaseSummary }]
     const { waiting } = splitListed({ activities: day, since }, cases, [])
     expect(freshReplies({ waiting, since, cases, atTop: [], snoozed: [] }).map(({ title }) => title)).toEqual(['結算單 第 1 版', '點交', '驗收', '第 1 版報價'])
-  })
-
-  it('puts what the client chose right after the questions, above any number of claims and transfers', () => {
-    const claims = Array.from({ length: 30 }, (_, index) => reply('crew_claim', `請款 ${index}`, `2026-12-20T02:${String(index).padStart(2, '0')}:00Z`, index))
-    const transfers = Array.from({ length: 10 }, (_, index) => reply('transfer_reported', `匯款 ${index}`, '2026-12-20T03:00:00Z', index))
-    const answers = [reply('selections_confirmed', '選材 3 項'), reply('selections_kept', '維持原本的', '2026-12-20T00:30:00Z'), reply('selections_rejected', '都不喜歡', '2026-12-20T00:00:00Z'), reply('client_request', '今天問的', '2026-12-19T20:00:00Z')]
-    expect(fresh([...claims, ...transfers, ...answers]).slice(0, 4)).toEqual(['都不喜歡', '今天問的', '選材 3 項', '維持原本的'])
   })
 
   it('leaves out what was put off for that case or for the whole row', () => {
