@@ -54,8 +54,8 @@ function ReworkDoneForm({ token, crew, onUpdated, onCancel }: Props & { onCancel
           upload={(file) => crewShareApi.uploadCrewPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
-          onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, photoRoom))}
-          full={photoIds.length >= photoRoom}
+          onChange={setPhotoIds}
+          max={photoRoom}
           addLabel={`拍補好的照片（還能加 ${photoRoom} 張）`}
           alt="補做完成照片"
         />

@@ -93,8 +93,8 @@ function DefectReportForm({ token, rooms, onUpdated, onClose }: Props) {
         onPendingChange={setPhotosPending}
         upload={(file) => shareApi.uploadSharePhoto(token, file)}
         photoIds={photoIds}
-        onChange={(change) => setDraft((current) => ({ ...current, photoIds: change(current.photoIds).slice(0, maxDefectPhotos) }))}
-        full={photoIds.length >= maxDefectPhotos}
+        onChange={(change) => setDraft((current) => ({ ...current, photoIds: change(current.photoIds) }))}
+        max={maxDefectPhotos}
         addLabel={photoIds.length > 0 ? '再加照片' : '拍照或選照片'}
         persistKey={defectPhotosKey(token)}
         waitingAction="送出"

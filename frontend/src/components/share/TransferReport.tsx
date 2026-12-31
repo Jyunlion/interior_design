@@ -96,8 +96,8 @@ export function TransferForm({ token, limit: shortfall, suggested, bills = [], t
           upload={(file) => shareApi.uploadTransferPhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
-          onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
-          full={photoIds.length >= maxPhotos}
+          onChange={setPhotoIds}
+          max={maxPhotos}
           addLabel="拍照或選截圖"
           alt="轉帳截圖"
         />

@@ -146,8 +146,8 @@ function PunchFixForm({ token, item, crewName, onCancel, onUpdated }: FormProps)
         upload={(file) => crewShareApi.uploadPunchFixPhoto(token, item.id, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
-        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
-        full={photoIds.length >= maxPhotos}
+        onChange={setPhotoIds}
+        max={maxPhotos}
         addLabel={`拍改善後的照片（選填，最多 ${maxPhotos} 張）`}
         alt="改善後照片"
       />
