@@ -4,19 +4,20 @@ import { problemReportsApi } from '../../api/problemReports.ts'
 import { errorMessage } from '../../api/request.ts'
 import type { ProblemReport } from '../../api/types.ts'
 import { shrinkPhoto } from '../../lib/photoResize.ts'
-import { clearKept, keepNote, keepShot, noteKeptFor, pageNow, reportMessage, screenNow, shotKeptFor } from '../../lib/problemReport.ts'
+import { clearKeptReport, keepReport, keptReport, pageNow, reportMessage, screenNow } from '../../lib/problemReport.ts'
 import { lineShareUrl } from '../../lib/share.ts'
 import { useKeyboardInset } from '../../lib/useKeyboardInset.ts'
 import { useModalFocus } from '../../lib/useModalFocus.ts'
 import ErrorText from '../ErrorText.tsx'
+import FilePicture from '../FilePicture.tsx'
 import '../../styles/report-sheet.css'
 
 export type ReportSheetProps = { title: string; opener: RefObject<HTMLElement | null>; onClose: () => void }
 
 function ReportSheet({ title, opener, onClose }: ReportSheetProps) {
   const [page] = useState(pageNow)
-  const [note, setNote] = useState(() => noteKeptFor(page))
-  const [shot, setShot] = useState(() => shotKeptFor(page))
+  const [note, setNote] = useState(() => keptReport(page).note)
+  const [photo, setPhoto] = useState(() => keptReport(page).photo)
   const [sent, setSent] = useState<ProblemReport | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -26,12 +27,13 @@ function ReportSheet({ title, opener, onClose }: ReportSheetProps) {
 
   function write(text: string) {
     setNote(text)
-    keepNote(page, text)
+    keepReport(page, { note: text })
     setError('')
   }
 
   function attach(file: File | null) {
-    setShot(keepShot(page, file))
+    setPhoto(file)
+    keepReport(page, { photo: file })
     setError('')
   }
 
@@ -45,14 +47,14 @@ function ReportSheet({ title, opener, onClose }: ReportSheetProps) {
 
   async function send(event: FormEvent) {
     event.preventDefault()
-    if (!note.trim() && !shot) {
+    if (!note.trim() && !photo) {
       setError('請寫一句或加一張圖')
       return
     }
     setBusy(true)
     try {
-      setSent(await problemReportsApi.send({ page, title, note: note.trim(), screen: screenNow(), photo: shot && (await shrinkPhoto(shot.file)) }))
-      clearKept()
+      setSent(await problemReportsApi.send({ page, title, note: note.trim(), screen: screenNow(), photo: photo && (await shrinkPhoto(photo)) }))
+      clearKeptReport()
     } catch (failure) {
       setError(errorMessage(failure))
     }
@@ -89,9 +91,9 @@ function ReportSheet({ title, opener, onClose }: ReportSheetProps) {
               <span>想做什麼、卡在哪裡</span>
               <textarea className="input" rows={3} maxLength={1000} value={note} placeholder="例：想改單價，找不到在哪裡改" onChange={(event) => write(event.target.value)} />
             </label>
-            {shot ? (
+            {photo ? (
               <div className="report-sheet__photo">
-                <img src={shot.preview} alt="要附的圖" />
+                <FilePicture file={photo} alt="要附的圖" />
                 <button type="button" className="button button--quiet button--small" onClick={() => attach(null)}>
                   移除
                 </button>
