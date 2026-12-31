@@ -201,7 +201,7 @@ func (s *Store) allCrewPays(ctx context.Context) (map[int64][]CrewLastPay, error
 var standInRowQuery = `SELECT i.ask_id, i.before_name, i.before_starts_on, i.before_ends_on, i.before_told, i.before_told_at,
 	EXISTS (SELECT 1 FROM crew_date_sends d WHERE d.crew_assignment_id = a.id AND d.sent_at >= i.chosen_at AND d.by_phone IS NOT TRUE)
 	  OR EXISTS (SELECT 1 FROM share_links l WHERE l.kind = 'crew' AND l.target_id = a.id AND l.revoked_at IS NULL AND l.sent_at >= i.chosen_at),
-	a.confirmed_at IS NULL AND a.called_off_at IS NULL AND a.reschedule_requested_at IS NULL AND COALESCE(a.dates_changed_at, '') <= i.chosen_at
+	a.confirmed_at IS NULL AND a.called_off_at IS NULL AND a.reschedule_requested_at IS NULL AND COALESCE(a.dates_changed_at, '') <= i.chosen_at AND COALESCE(a.arrived_at, '') <= i.chosen_at
 	  AND NOT EXISTS (SELECT 1 FROM crew_work_orders w WHERE w.crew_assignment_id = a.id AND i.before_name <> '')
 	  AND (i.handed_before = '' OR a.covers_days OR v.id IS NOT NULL AND v.done_at IS NULL AND v.dates_seen_at IS NULL AND v.called_off_told_at IS NULL AND COALESCE(v.dates_changed_at, '') <= i.chosen_at), ` + crewReportedWork + `,
 	i.chosen_at, i.handed_before <> '', i.handed_before <> '' AND a.covers_days, COALESCE(v.id, 0), v.id IS NOT NULL AND v.called_off_at IS NULL, CAST(` + crewEntryDayOf("v") + ` AS TEXT), COALESCE(v.ends_on, ''),
@@ -396,6 +396,9 @@ func rememberBeforeStandIn(ctx context.Context, tx *Tx, visit CrewAssignment, co
 		     'contentViews', COALESCE((SELECT jsonb_agg(to_jsonb(v)) FROM crew_content_views v WHERE v.crew_assignment_id = a.id), '[]'),
 		     'dateSends', COALESCE((SELECT jsonb_agg(to_jsonb(d)) FROM crew_date_sends d WHERE d.crew_assignment_id = a.id), '[]'),
 		     'drawingViews', COALESCE((SELECT jsonb_agg(g.id) FROM crew_drawing_views g WHERE g.crew_assignment_id = a.id), '[]'),
+		     'takeOvers', COALESCE((SELECT jsonb_agg(to_jsonb(k)) FROM crew_take_overs k WHERE k.crew_assignment_id = a.id), '[]'),
+		     'leaveChecks', COALESCE((SELECT jsonb_agg(to_jsonb(v)) FROM site_leave_checks v WHERE v.crew_assignment_id = a.id), '[]'),
+		     'fixesSent', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', i.id, 'fix_sent_at', i.fix_sent_at)) FROM crew_issues i WHERE i.fix_assignment_id = a.id AND i.fix_done_at IS NULL AND i.fix_sent_at IS NOT NULL), '[]'),
 		     'links', COALESCE((SELECT jsonb_agg(l.token) FROM share_links l WHERE l.kind = ? AND l.target_id = a.id AND l.revoked_at IS NULL), '[]')) AS TEXT) AS before, CAST(? AS TEXT) AS chosen_at
 		 FROM crew_assignments a `+crewLastHeard+` WHERE a.id = ?) b
 		 ON CONFLICT (crew_assignment_id) DO UPDATE SET ask_id = excluded.ask_id, before_name = excluded.before_name, before_starts_on = excluded.before_starts_on, before_ends_on = excluded.before_ends_on,
@@ -448,12 +451,18 @@ func putBackBeforeStandIn(visitID int64) []statement {
 		   confirmed_at = b.confirmed_at, confirmed_by = b.confirmed_by, known_starts_on = b.known_starts_on, known_ends_on = b.known_ends_on, known_confirmed = b.known_confirmed,
 		   dates_changed_at = b.dates_changed_at, dates_seen_at = b.dates_seen_at, pay_acked_at = b.pay_acked_at, pay_acked_by = b.pay_acked_by, pay_acked_amount = b.pay_acked_amount, pay_acked_per_day = b.pay_acked_per_day,
 		   reschedule_requested_at = b.reschedule_requested_at, reschedule_by = b.reschedule_by, reschedule_starts_on = b.reschedule_starts_on, reschedule_ends_on = b.reschedule_ends_on,
-		   reschedule_reason = b.reschedule_reason, reschedule_after_move = b.reschedule_after_move, designer_memo = b.designer_memo, work_order_skipped = b.work_order_skipped
+		   reschedule_reason = b.reschedule_reason, reschedule_after_move = b.reschedule_after_move, designer_memo = b.designer_memo, work_order_skipped = b.work_order_skipped, arrived_at = b.arrived_at
 		 FROM jsonb_populate_record(CAST(NULL AS crew_assignments), ` + before + ` -> 'visit') b WHERE a.id = ?`, []any{visitID, visitID}},
 		{`DELETE FROM crew_content_views WHERE crew_assignment_id = ?`, []any{visitID}},
+		{`DELETE FROM crew_take_overs WHERE crew_assignment_id = ?`, []any{visitID}},
+		{`DELETE FROM site_leave_checks WHERE crew_assignment_id = ?`, []any{visitID}},
+		returned("crew_take_overs", "takeOvers"),
+		returned("site_leave_checks", "leaveChecks"),
 		returned("crew_work_orders", "workOrders"),
 		returned("crew_content_views", "contentViews"),
 		returned("crew_date_sends", "dateSends"),
+		{`UPDATE crew_issues i SET fix_sent_at = b.fix_sent_at FROM jsonb_populate_recordset(CAST(NULL AS crew_issues), ` + before + ` -> 'fixesSent') b
+		  WHERE i.id = b.id AND i.fix_assignment_id = ? AND i.fix_done_at IS NULL`, []any{visitID, visitID}},
 		{`UPDATE crew_drawing_views SET crew_assignment_id = ? WHERE id IN (SELECT CAST(jsonb_array_elements_text(` + before + ` -> 'drawingViews') AS BIGINT))`, []any{visitID, visitID}},
 		{`UPDATE share_links SET revoked_at = NULL WHERE token IN (SELECT jsonb_array_elements_text(` + before + ` -> 'links'))`, []any{visitID}},
 		{`DELETE FROM crew_stand_ins WHERE crew_assignment_id = ?`, []any{visitID}},
