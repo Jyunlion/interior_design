@@ -1095,10 +1095,10 @@ func (a *api) uploadPhoto(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, store.MaxPhotoBytes+(1<<20))
+	body := limitBody(w, r, store.MaxPhotoBytes+(1<<20))
 	file, header, err := r.FormFile("photo")
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid", "請選擇照片（15 MB 以內）")
+		body.refuse(w, "請選擇照片（15 MB 以內）")
 		return
 	}
 	defer func() { _ = file.Close() }()

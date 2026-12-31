@@ -28,9 +28,9 @@ func (a *api) listProblemReports(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) reportProblem(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, store.MaxPhotoBytes+(1<<20))
+	body := limitBody(w, r, store.MaxPhotoBytes+(1<<20))
 	if err := r.ParseMultipartForm(1 << 20); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid", "照片太大，請選 15 MB 以內的")
+		body.refuse(w, "照片太大，請選 15 MB 以內的")
 		return
 	}
 	defer func() { _ = r.MultipartForm.RemoveAll() }()

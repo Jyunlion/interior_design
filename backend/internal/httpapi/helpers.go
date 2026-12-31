@@ -908,9 +908,8 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 }
 
 func decodeJSONLimit(w http.ResponseWriter, r *http.Request, target any, limit int64) bool {
-	body := pacedBodyOf(w, r)
+	body := limitBody(w, r, limit)
 	body.setPace(body.paces.json, expectedBytes(r.ContentLength, limit))
-	r.Body = http.MaxBytesReader(w, body, limit)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {

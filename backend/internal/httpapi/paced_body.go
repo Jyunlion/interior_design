@@ -46,6 +46,20 @@ func pacedBodyOf(w http.ResponseWriter, r *http.Request) *pacedBody {
 	return &pacedBody{ReadCloser: r.Body, connection: http.NewResponseController(w), paces: defaultBodyPaces}
 }
 
+func limitBody(w http.ResponseWriter, r *http.Request, limit int64) *pacedBody {
+	body := pacedBodyOf(w, r)
+	r.Body = http.MaxBytesReader(w, body, limit)
+	return body
+}
+
+func (b *pacedBody) refuse(w http.ResponseWriter, prompt string) {
+	if b.tooSlow {
+		writeError(w, http.StatusRequestTimeout, "upload_too_slow", "網路太慢，沒有傳完，請到訊號好一點的地方再傳一次")
+		return
+	}
+	writeError(w, http.StatusBadRequest, "invalid", prompt)
+}
+
 func (b *pacedBody) setPace(pace bodyPace, expected int64) {
 	b.silence = pace.silence
 	b.finishBy = time.Now().Add(pace.longest(expected))
