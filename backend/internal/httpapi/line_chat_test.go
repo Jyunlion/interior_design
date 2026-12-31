@@ -48,7 +48,11 @@ func (f *fakeSummarizer) Summarize(_ context.Context, request linechat.DayReques
 
 func newLineTestClient(t *testing.T, summarizer linechat.Summarizer) *testClient {
 	t.Helper()
-	dataStore := storetest.Open(t)
+	return newLineTestClientWithStore(t, storetest.Open(t), summarizer)
+}
+
+func newLineTestClientWithStore(t *testing.T, dataStore *store.Store, summarizer linechat.Summarizer) *testClient {
+	t.Helper()
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	tc := &testClient{t: t, store: dataStore, clock: &now}
 	dataStore.SetClock(func() time.Time { return *tc.clock })

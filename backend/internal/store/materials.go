@@ -245,7 +245,6 @@ func (s *Store) UpdateMaterial(ctx context.Context, id int64, input MaterialInpu
 	if err != nil {
 		return Material{}, err
 	}
-	var dropped []string
 	err = s.inTx(ctx, func(tx *Tx) error {
 		if err := lockMaterials(ctx, tx); err != nil {
 			return err
@@ -262,28 +261,29 @@ func (s *Store) UpdateMaterial(ctx context.Context, id int64, input MaterialInpu
 		if affected, _ := result.RowsAffected(); affected == 0 {
 			return ErrNotFound
 		}
-		if dropped, err = dropMaterialPhotos(ctx, tx, id, input.PhotoIDs); err != nil {
+		dropped, err := dropMaterialPhotos(ctx, tx, id, input.PhotoIDs)
+		if err != nil {
 			return err
 		}
+		tx.discardFiles(withThumbs(dropped))
 		return attachMaterialPhotos(ctx, tx, id, input.PhotoIDs)
 	})
 	if err != nil {
 		return Material{}, err
 	}
-	s.deleteBlobs(ctx, withThumbs(dropped))
 	return s.GetMaterial(ctx, id)
 }
 
 func (s *Store) DeleteMaterial(ctx context.Context, id int64) error {
-	var dropped []string
-	err := s.inTx(ctx, func(tx *Tx) error {
-		err := lockMaterials(ctx, tx)
+	return s.inTx(ctx, func(tx *Tx) error {
+		if err := lockMaterials(ctx, tx); err != nil {
+			return err
+		}
+		dropped, err := dropMaterialPhotos(ctx, tx, id, nil)
 		if err != nil {
 			return err
 		}
-		if dropped, err = dropMaterialPhotos(ctx, tx, id, nil); err != nil {
-			return err
-		}
+		tx.discardFiles(withThumbs(dropped))
 		result, err := tx.ExecContext(ctx, `DELETE FROM materials WHERE id = ?`, id)
 		if err != nil {
 			return fmt.Errorf("delete material: %w", err)
@@ -293,11 +293,6 @@ func (s *Store) DeleteMaterial(ctx context.Context, id int64) error {
 		}
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-	s.deleteBlobs(ctx, withThumbs(dropped))
-	return nil
 }
 
 func (s *Store) SaveMaterialPhoto(ctx context.Context, contentType string, data io.Reader) (int64, error) {
@@ -307,7 +302,7 @@ func (s *Store) SaveMaterialPhoto(ctx context.Context, contentType string, data 
 	}
 	id, err := insertMaterialPhoto(ctx, s.db, sql.NullInt64{}, photoCopy{fileName: fileName, contentType: contentType}, s.timestamp())
 	if err != nil {
-		_ = s.photos.Delete(ctx, fileName)
+		s.deleteBlobs(ctx, []string{fileName})
 		return 0, err
 	}
 	return id, nil

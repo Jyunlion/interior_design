@@ -374,7 +374,6 @@ func (s *Store) savePortfolioWork(ctx context.Context, caseID int64, input Portf
 		return PortfolioWork{}, err
 	}
 	var workID int64
-	var dropped []string
 	err = s.inTx(ctx, func(tx *Tx) error {
 		if err := lockPortfolio(ctx, tx); err != nil {
 			return err
@@ -388,16 +387,17 @@ func (s *Store) savePortfolioWork(ctx context.Context, caseID int64, input Portf
 				return err
 			}
 		}
-		if dropped, err = dropPortfolioPhotos(ctx, tx, workID, input.refs()); err != nil {
+		dropped, err := dropPortfolioPhotos(ctx, tx, workID, input.refs())
+		if err != nil {
 			return err
 		}
+		tx.discardFiles(withThumbs(dropped))
 		return placePortfolioItems(ctx, tx, workID, input.Items, files, now)
 	})
 	if err != nil {
 		s.deleteBlobs(ctx, files.names())
 		return PortfolioWork{}, err
 	}
-	s.deleteBlobs(ctx, withThumbs(dropped))
 	return s.GetPortfolioWork(ctx, workID)
 }
 
@@ -440,20 +440,15 @@ func deletedFileNames(ctx context.Context, tx *Tx, query string, args ...any) ([
 }
 
 func (s *Store) DeletePortfolioWork(ctx context.Context, id int64) error {
-	var names []string
-	err := s.inTx(ctx, func(tx *Tx) error {
-		var err error
-		if names, err = deletedFileNames(ctx, tx, `DELETE FROM portfolio_photos WHERE work_id = ? RETURNING file_name`, id); err != nil {
+	return s.inTx(ctx, func(tx *Tx) error {
+		names, err := deletedFileNames(ctx, tx, `DELETE FROM portfolio_photos WHERE work_id = ? RETURNING file_name`, id)
+		if err != nil {
 			return err
 		}
+		tx.discardFiles(withThumbs(names))
 		var deleted int64
 		return notFoundIfNoRows(tx.QueryRowContext(ctx, `DELETE FROM portfolio_works WHERE id = ? RETURNING id`, id).Scan(&deleted))
 	})
-	if err != nil {
-		return err
-	}
-	s.deleteBlobs(ctx, withThumbs(names))
-	return nil
 }
 
 func (s *Store) OrderPortfolio(ctx context.Context, input PortfolioOrderInput) ([]PortfolioWork, error) {

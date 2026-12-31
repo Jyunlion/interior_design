@@ -291,7 +291,7 @@ func (s *Store) SaveDocument(ctx context.Context, caseID int64, input DocumentIn
 		return touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
-		_ = s.photos.Delete(ctx, fileName)
+		s.deleteBlobs(ctx, []string{fileName})
 		return CaseDocument{}, err
 	}
 	return answer(s, CaseDocument{ID: id, GroupID: groupID}, func() (CaseDocument, error) { return s.GetDocument(ctx, id) })
@@ -309,9 +309,9 @@ func (s *Store) OpenDocument(ctx context.Context, document CaseDocument) (io.Rea
 }
 
 func (s *Store) DeleteDocument(ctx context.Context, id int64) error {
-	var fileName, planFile string
-	err := s.inTx(ctx, func(tx *Tx) error {
+	return s.inTx(ctx, func(tx *Tx) error {
 		var groupID int64
+		var fileName, planFile string
 		var confirmed, viewed bool
 		err := tx.QueryRowContext(ctx,
 			`SELECT EXISTS (SELECT 1 FROM document_approvals WHERE document_id = case_documents.id AND confirmed_at IS NOT NULL),
@@ -336,19 +336,10 @@ func (s *Store) DeleteDocument(ctx context.Context, id int64) error {
 		if err := tx.QueryRowContext(ctx, `DELETE FROM case_documents WHERE id = ? RETURNING file_name, plan_file, group_id`, id).Scan(&fileName, &planFile, &groupID); err != nil {
 			return fmt.Errorf("delete document: %w", err)
 		}
+		tx.discardFiles(withThumbs([]string{fileName}))
+		if planFile != "" {
+			tx.discardFiles([]string{planFile})
+		}
 		return deletePinsOfRemovedDrawing(ctx, tx, groupID)
 	})
-	if err != nil {
-		return err
-	}
-	files := withThumbs([]string{fileName})
-	if planFile != "" {
-		files = append(files, planFile)
-	}
-	for _, file := range files {
-		if err := s.photos.Delete(ctx, file); err != nil {
-			return fmt.Errorf("delete document file: %w", err)
-		}
-	}
-	return nil
 }

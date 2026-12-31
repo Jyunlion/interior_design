@@ -305,7 +305,6 @@ func (s *Store) UpdateBorrowedSample(ctx context.Context, id int64, input Borrow
 	if err != nil {
 		return BorrowedSample{}, err
 	}
-	var dropped []string
 	err = s.inTx(ctx, func(tx *Tx) error {
 		if err := checkBorrowedPlace(ctx, tx, place); err != nil {
 			return err
@@ -322,15 +321,16 @@ func (s *Store) UpdateBorrowedSample(ctx context.Context, id int64, input Borrow
 		if affected, _ := result.RowsAffected(); affected == 0 {
 			return ErrNotFound
 		}
-		if dropped, err = dropBorrowedPhoto(ctx, tx, id, piece.PhotoID); err != nil {
+		dropped, err := dropBorrowedPhoto(ctx, tx, id, piece.PhotoID)
+		if err != nil {
 			return err
 		}
+		tx.discardFiles(withThumbs(dropped))
 		return attachBorrowedPhoto(ctx, tx, id, piece.PhotoID)
 	})
 	if err != nil {
 		return BorrowedSample{}, err
 	}
-	s.deleteBlobs(ctx, withThumbs(dropped))
 	samples, err := s.queryBorrowedSamples(ctx, s.db, `b.id = ?`, id)
 	if err != nil {
 		return BorrowedSample{}, err
@@ -342,11 +342,12 @@ func (s *Store) UpdateBorrowedSample(ctx context.Context, id int64, input Borrow
 }
 
 func (s *Store) DeleteBorrowedSample(ctx context.Context, id int64) error {
-	var dropped []string
-	err := s.inTx(ctx, func(tx *Tx) (err error) {
-		if dropped, err = dropBorrowedPhoto(ctx, tx, id, 0); err != nil {
+	return s.inTx(ctx, func(tx *Tx) error {
+		dropped, err := dropBorrowedPhoto(ctx, tx, id, 0)
+		if err != nil {
 			return err
 		}
+		tx.discardFiles(withThumbs(dropped))
 		result, err := tx.ExecContext(ctx, `DELETE FROM borrowed_samples WHERE id = ?`, id)
 		if err != nil {
 			return fmt.Errorf("delete borrowed sample: %w", err)
@@ -356,11 +357,6 @@ func (s *Store) DeleteBorrowedSample(ctx context.Context, id int64) error {
 		}
 		return nil
 	})
-	if err != nil {
-		return err
-	}
-	s.deleteBlobs(ctx, withThumbs(dropped))
-	return nil
 }
 
 func (s *Store) ReturnBorrowedSamples(ctx context.Context, input BorrowedReturnInput) ([]BorrowedSample, error) {
@@ -399,7 +395,7 @@ func (s *Store) SaveBorrowedPhoto(ctx context.Context, contentType string, data 
 	var id int64
 	err = s.db.QueryRowContext(ctx, `INSERT INTO borrowed_sample_photos (file_name, content_type, created_at) VALUES (?, ?, ?) RETURNING id`, fileName, contentType, s.timestamp()).Scan(&id)
 	if err != nil {
-		_ = s.photos.Delete(ctx, fileName)
+		s.deleteBlobs(ctx, []string{fileName})
 		return 0, fmt.Errorf("insert borrowed sample photo: %w", err)
 	}
 	return id, nil

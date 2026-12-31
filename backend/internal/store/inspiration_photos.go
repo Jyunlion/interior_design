@@ -73,7 +73,7 @@ func (s *Store) SaveInspirationPhoto(ctx context.Context, contentType string, da
 	}
 	id, err := insertInspiration(ctx, s.db, photo, "", sql.NullInt64{}, sql.NullString{}, s.timestamp())
 	if err != nil {
-		_ = s.photos.Delete(ctx, photo.fileName)
+		s.deleteBlobs(ctx, []string{photo.fileName})
 	}
 	return id, err
 }
@@ -169,7 +169,6 @@ func (s *Store) CreateInspirations(ctx context.Context, input InspirationBatchIn
 		return InspirationBatchResult{}, fmt.Errorf("encode inspiration styles: %w", err)
 	}
 	var batch inspirationBatch
-	var dropped []string
 	err = s.inTx(ctx, func(tx *Tx) error {
 		if err := lockInspirations(ctx, tx); err != nil {
 			return err
@@ -188,13 +187,13 @@ func (s *Store) CreateInspirations(ctx context.Context, input InspirationBatchIn
 		if _, err := addInspirationTags(ctx, tx, batch.existing, tags.Room, tags.Styles, true, now); err != nil {
 			return err
 		}
-		dropped, err = dropRepeatedInspirations(ctx, tx, batch.repeated)
+		dropped, err := dropRepeatedInspirations(ctx, tx, batch.repeated)
+		tx.discardFiles(withThumbs(dropped))
 		return err
 	})
 	if err != nil {
 		return InspirationBatchResult{}, err
 	}
-	s.deleteBlobs(ctx, withThumbs(dropped))
 	return InspirationBatchResult{Added: len(batch.added), Duplicate: len(batch.repeated)}, nil
 }
 
