@@ -172,3 +172,26 @@ func TestWhatTheClientBuysWaitsInTheTodosOnlyWhenThereIsSomethingToBuy(t *testin
 		t.Fatalf("todos with deadlines = %+v", todos)
 	}
 }
+
+func TestEditingAnItemKeepsWhatTheClientReportedMeanwhile(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("王宅")
+	var item store.ClientItem
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/client-items", caseID), store.ClientItemInput{Name: "冰箱", Quantity: 1}, http.StatusCreated, &item)
+	if item.Status != store.ClientItemPending || item.StatusBy != "" {
+		t.Fatalf("created = %+v", item)
+	}
+	var link shareLinkResponse
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &link)
+	tc.anonymous().do(http.MethodPost, fmt.Sprintf("/api/share/%s/client-items/%d/status", link.Token, item.ID), store.ClientItemStatusInput{Status: store.ClientItemBought}, http.StatusOK, nil)
+	reportedAt := *tc.clock
+	*tc.clock = tc.clock.Add(time.Hour)
+
+	tc.do(http.MethodPut, fmt.Sprintf("/api/client-items/%d", item.ID), store.ClientItemInput{Name: "冰箱", Quantity: 1, SpecNote: "深度 70 cm 內"}, http.StatusOK, &item)
+
+	if item.SpecNote != "深度 70 cm 內" || item.Status != store.ClientItemBought || item.StatusBy != store.ClientItemByClient || item.StatusAt == nil || !item.StatusAt.Equal(reportedAt) {
+		t.Fatalf("after saving only the note = %+v", item)
+	}
+}
