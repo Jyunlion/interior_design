@@ -4,7 +4,7 @@ import type { Case, ClientRefund, ClientRefundMethod, SettlementOverview } from 
 import ErrorText from './ErrorText.tsx'
 import MoneyReading from './MoneyReading.tsx'
 import ShareActions from './ShareActions.tsx'
-import { formatDate, formatMoney, moneyExample, parseMoney, todayInTaipei } from '../lib/format.ts'
+import { formatDate, formatMoney, moneyExample, onlyDigits, parseMoney, todayInTaipei } from '../lib/format.ts'
 import { refundMessage } from '../lib/settlement.ts'
 import { glideTo } from '../lib/reveal.ts'
 import { useSendOnce } from '../lib/sendOnce.ts'
@@ -103,7 +103,7 @@ function RefundForm({ caseId, refundable, onRecorded, onAlreadySent, onCancel }:
             maxLength={accountLast5Length}
             value={accountLast5}
             aria-invalid={accountProblem !== ''}
-            onChange={(e) => setAccountLast5(e.target.value.replace(/\D/g, '').slice(0, accountLast5Length))}
+            onChange={(e) => setAccountLast5(onlyDigits(e.target.value).slice(0, accountLast5Length))}
             placeholder="例：12345"
           />
           <span className={accountProblem ? 'error-text' : 'hint'}>{accountProblem || '業主會看到「轉帳退還至末五碼」方便對帳'}</span>

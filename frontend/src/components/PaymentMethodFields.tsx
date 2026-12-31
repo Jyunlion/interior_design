@@ -1,4 +1,5 @@
 import type { PaymentMethod } from '../api/types.ts'
+import { onlyDigits } from '../lib/format.ts'
 import { paymentMethods } from '../lib/paymentText.ts'
 
 type Props = {
@@ -36,7 +37,7 @@ function PaymentMethodFields({ method, accountLast5, onMethod, onAccountLast5 }:
             autoComplete="off"
             placeholder="業主匯款帳號後 5 碼"
             value={accountLast5}
-            onChange={(e) => onAccountLast5(e.target.value.replace(/\D/g, '').slice(0, 5))}
+            onChange={(e) => onAccountLast5(onlyDigits(e.target.value).slice(0, 5))}
           />
         </label>
       )}

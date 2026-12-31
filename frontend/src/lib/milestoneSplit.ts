@@ -1,4 +1,5 @@
 import type { MilestoneInput } from '../api/types.ts'
+import { halfWidth } from './format.ts'
 import { siteStage } from './items.ts'
 import { tradeKey } from './tradeKey.ts'
 
@@ -164,7 +165,7 @@ export function percentText(amount: number, total: number): string {
 }
 
 export function parsePercent(text: string): number | null {
-  const cleaned = text.replace(/[%％\s]/g, '')
+  const cleaned = halfWidth(text).replace(/[%\s]/g, '')
   if (!/^\d+(\.\d+)?$/.test(cleaned)) {
     return null
   }

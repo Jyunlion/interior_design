@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { TransferBatchDismissal, TransferBatchReceipt } from '../../api/types.ts'
-import { formatMoney, parseMoney } from '../../lib/format.ts'
+import { formatMoney, onlyDigits, parseMoney } from '../../lib/format.ts'
 import { transferReportSummary, type TransferBatch } from '../../lib/payments.ts'
 import { transferBatchAnchor } from '../../lib/sharedTransfer.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
@@ -117,7 +117,7 @@ function TransferBatchCard({ batch, onRecorded, onDismissed, onError }: Props) {
                 inputMode="numeric"
                 autoComplete="off"
                 value={values.accountLast5}
-                onChange={(event) => setValues({ ...values, accountLast5: event.target.value.replace(/\D/g, '').slice(0, 5) })}
+                onChange={(event) => setValues({ ...values, accountLast5: onlyDigits(event.target.value).slice(0, 5) })}
               />
             </label>
           </div>

@@ -1,4 +1,5 @@
 import type { Case, Warranty, WarrantyItemInput } from '../api/types.ts'
+import { parseWholeNumber } from './format.ts'
 import { slashDate } from './dateText.ts'
 import { toCaseClient } from './myWords.ts'
 
@@ -42,8 +43,8 @@ export function parseWarrantyItems(drafts: WarrantyItemDraft[]): { items: Warran
     if (!trade) {
       return { error: '分項保固請填工種' }
     }
-    const months = Number(draft.months)
-    if (!Number.isInteger(months) || months < 1 || months > 120) {
+    const months = parseWholeNumber(draft.months)
+    if (months === null || months < 1 || months > 120) {
       return { error: `「${trade}」的保固月數請填 1 到 120 的整數` }
     }
     if (seen.has(trade)) {

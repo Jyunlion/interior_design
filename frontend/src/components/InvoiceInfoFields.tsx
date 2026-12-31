@@ -1,4 +1,5 @@
 import type { InvoiceBuyerType, InvoiceInfoInput } from '../api/types.ts'
+import { onlyDigits } from '../lib/format.ts'
 import { buyerTypeLabels } from '../lib/invoiceInfo.ts'
 
 type Props = { value: InvoiceInfoInput; onChange: (value: InvoiceInfoInput) => void; types: InvoiceBuyerType[]; personPlaceholder?: string }
@@ -28,7 +29,7 @@ function InvoiceInfoFields({ value, onChange, types, personPlaceholder }: Props)
           </label>
           <label className="field">
             <span>統一編號</span>
-            <input className="input" inputMode="numeric" maxLength={8} value={value.taxId} placeholder="8 位數字" onChange={(e) => set({ taxId: e.target.value.replace(/\D/g, '') })} />
+            <input className="input" inputMode="numeric" maxLength={8} value={value.taxId} placeholder="8 位數字" onChange={(e) => set({ taxId: onlyDigits(e.target.value) })} />
           </label>
         </>
       )}

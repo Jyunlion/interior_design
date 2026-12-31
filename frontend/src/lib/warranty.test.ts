@@ -29,7 +29,7 @@ describe('parseWarrantyItems', () => {
   it('trims rows, skips blank ones and converts months', () => {
     expect(
       parseWarrantyItems([
-        { trade: ' 防水 ', months: '60', note: ' 浴室 ' },
+        { trade: ' 防水 ', months: '６０', note: ' 浴室 ' },
         { trade: '', months: '', note: '' },
       ]),
     ).toEqual({ items: [{ trade: '防水', months: 60, note: '浴室' }] })
