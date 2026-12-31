@@ -545,6 +545,7 @@ var messages = map[string]string{
 	"summary is required":                                     "請填寫今日施工內容",
 	"concealed work needs at least one photo":                 "隱蔽工程請至少上傳一張照片",
 	"milestones cannot be replaced after billing has started": "已開始請款，不能整批修改付款節點",
+	"deleted payments need an installment to stay on":         "這裡有刪除過的收款要留著，請至少保留一期",
 	"payment due date must be YYYY-MM-DD":                     "請選擇付款期限",
 	"payment due date is in the past":                         "付款期限不能早於今天",
 	"payment due date is too far away":                        "付款期限最多一年",
