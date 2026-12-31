@@ -20,6 +20,8 @@ const (
 	jobTokenHeader     = "X-Job-Token"
 	jobLookbackDays    = 7
 	jobMaxDigests      = 40
+
+	digestFailureTimeout = 5 * time.Second
 )
 
 var taipei = time.FixedZone("Asia/Taipei", 8*60*60)
@@ -146,9 +148,18 @@ func (a *api) summarizeDay(ctx context.Context, caseID int64, date string) (stor
 	}
 	content, err := a.summarizer.Summarize(ctx, request)
 	if err != nil {
+		a.recordDigestFailure(ctx, caseID, date)
 		return store.LineDigest{}, summaryError{err: err}
 	}
 	return a.store.SaveLineDigest(ctx, caseID, date, a.summarizer.Source(), len(request.Messages), content)
+}
+
+func (a *api) recordDigestFailure(ctx context.Context, caseID int64, date string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), digestFailureTimeout)
+	defer cancel()
+	if err := a.store.RecordLineDigestFailure(ctx, caseID, date); err != nil {
+		slog.Error("record digest failure", "case", caseID, "date", date, "error", err)
+	}
 }
 
 func (a *api) dailyDigest(w http.ResponseWriter, r *http.Request) {

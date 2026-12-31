@@ -360,6 +360,9 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d/measurements", caseID), map[string]any{"items": []map[string]any{{"name": "主臥", "lengthCm": 420, "widthCm": 360, "heightCm": 280, "note": "含衣櫃", "openings": []map[string]any{{"kind": "door", "widthCm": 90, "heightCm": 210, "count": 1}}}}}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-imports", caseID), map[string]string{"text": crewExport}, http.StatusOK, nil)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/line-days/2026-11-30/digest", caseID), nil, http.StatusOK, nil)
+	if err := tc.store.RecordLineDigestFailure(tc.t.Context(), caseID, "2026-11-29"); err != nil {
+		tc.t.Fatal(err)
+	}
 
 	var progress shareLinkResponse
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", caseID), nil, http.StatusOK, &progress)

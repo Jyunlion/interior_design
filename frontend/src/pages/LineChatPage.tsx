@@ -224,6 +224,7 @@ function DayCard({ caseId, day, onChanged }: { caseId: number; day: LineDay; onC
           {digest.source === 'plain' && <p className="hint">尚未設定 AI，這是依時間列出的原始訊息。</p>}
         </>
       )}
+      {day.digestFailed && !busy && !error && <p className="error-text">整理失敗，請再試一次</p>}
       <ErrorText message={error} />
       {editable && digest && (
         <button type="button" className="button button--primary button--block" onClick={saveAsSiteLog}>

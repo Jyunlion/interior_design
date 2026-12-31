@@ -1416,6 +1416,7 @@ export type LineDay = {
   date: string
   messageCount: number
   hasNewMessages: boolean
+  digestFailed?: boolean
   digest: LineDigest | null
 }
 

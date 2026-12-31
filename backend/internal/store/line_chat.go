@@ -47,6 +47,7 @@ type LineDay struct {
 	Date           string      `json:"date"`
 	MessageCount   int         `json:"messageCount"`
 	HasNewMessages bool        `json:"hasNewMessages"`
+	DigestFailed   bool        `json:"digestFailed,omitempty"`
 	Digest         *LineDigest `json:"digest"`
 }
 
@@ -174,13 +175,47 @@ func (s *Store) ListLineDays(ctx context.Context, caseID int64) ([]LineDay, erro
 	if err != nil {
 		return nil, err
 	}
+	failed, err := s.failedDigestDates(ctx, caseID)
+	if err != nil {
+		return nil, err
+	}
 	for i := range days {
+		days[i].DigestFailed = failed[days[i].Date]
 		if digest, ok := digests[days[i].Date]; ok {
 			days[i].Digest = &digest
 			days[i].HasNewMessages = digest.Status == DigestDraft && days[i].MessageCount > digest.MessageCount
+			days[i].DigestFailed = days[i].DigestFailed && digest.Status == DigestDraft
 		}
 	}
 	return days, nil
+}
+
+func (s *Store) failedDigestDates(ctx context.Context, caseID int64) (map[string]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT digest_date FROM line_digest_failures WHERE case_id = ?`, caseID)
+	if err != nil {
+		return nil, fmt.Errorf("list failed digests: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	failed := map[string]bool{}
+	for rows.Next() {
+		var date string
+		if err := rows.Scan(&date); err != nil {
+			return nil, fmt.Errorf("scan failed digest: %w", err)
+		}
+		failed[date] = true
+	}
+	return failed, rows.Err()
+}
+
+func (s *Store) RecordLineDigestFailure(ctx context.Context, caseID int64, date string) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO line_digest_failures (case_id, digest_date, failed_at) VALUES (?, ?, ?)
+		 ON CONFLICT (case_id, digest_date) DO UPDATE SET failed_at = EXCLUDED.failed_at`,
+		caseID, date, s.timestamp())
+	if err != nil {
+		return fmt.Errorf("record failed digest: %w", err)
+	}
+	return nil
 }
 
 const lineDigestColumns = `id, case_id, digest_date, status, source, message_count, content, site_log_id, created_at, updated_at`
@@ -284,19 +319,28 @@ func (s *Store) SaveLineDigest(ctx context.Context, caseID int64, date, source s
 	}
 	now := s.timestamp()
 	var id int64
-	err = s.db.QueryRowContext(ctx,
-		`INSERT INTO line_digests (case_id, digest_date, status, source, message_count, content, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		 ON CONFLICT (case_id, digest_date) DO UPDATE
-		 SET source = EXCLUDED.source, message_count = EXCLUDED.message_count, content = EXCLUDED.content, updated_at = EXCLUDED.updated_at
-		 WHERE line_digests.status = ?
-		 RETURNING id`,
-		caseID, date, DigestDraft, source, messageCount, string(encoded), now, now, DigestDraft).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return LineDigest{}, fmt.Errorf("%w: digest is already saved as a site log", ErrWrongState)
-	}
+	err = s.inTx(ctx, func(tx *Tx) error {
+		err := tx.QueryRowContext(ctx,
+			`INSERT INTO line_digests (case_id, digest_date, status, source, message_count, content, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			 ON CONFLICT (case_id, digest_date) DO UPDATE
+			 SET source = EXCLUDED.source, message_count = EXCLUDED.message_count, content = EXCLUDED.content, updated_at = EXCLUDED.updated_at
+			 WHERE line_digests.status = ?
+			 RETURNING id`,
+			caseID, date, DigestDraft, source, messageCount, string(encoded), now, now, DigestDraft).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("%w: digest is already saved as a site log", ErrWrongState)
+		}
+		if err != nil {
+			return fmt.Errorf("save line digest: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM line_digest_failures WHERE case_id = ? AND digest_date = ?`, caseID, date); err != nil {
+			return fmt.Errorf("clear failed digest: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return LineDigest{}, fmt.Errorf("save line digest: %w", err)
+		return LineDigest{}, err
 	}
 	return s.GetLineDigest(ctx, id)
 }

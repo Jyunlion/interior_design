@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LineDay } from '../api/types.ts'
@@ -103,6 +103,25 @@ describe('LineChatPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '加到待辦：王師傅明天試水壓' }))
     expect(await screen.findByText('已加到待辦')).toBeInTheDocument()
+  })
+
+  it('says which day the nightly job could not tidy up until trying again works', async () => {
+    let failed = true
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST' && String(input).endsWith('/line-days/2026-12-08/digest')) {
+        failed = false
+        return Promise.resolve(jsonResponse({ ...days[0].digest, id: 8, digestDate: '2026-12-08' }))
+      }
+      return Promise.resolve(jsonResponse([days[0], { ...days[1], digestFailed: failed }]))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+
+    const message = await screen.findByText('整理失敗，請再試一次')
+    const day = within(message.closest('li')!)
+    expect(day.getByText('2026-12-08')).toBeInTheDocument()
+    fireEvent.click(day.getByRole('button', { name: '整理' }))
+    await waitFor(() => expect(screen.queryByText('整理失敗，請再試一次')).toBeNull())
   })
 
   it('imports pasted chat text', async () => {

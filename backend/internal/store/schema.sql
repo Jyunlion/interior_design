@@ -2558,3 +2558,9 @@ CREATE TABLE IF NOT EXISTS pending_file_deletions (
     created_at TEXT NOT NULL,
     attempted_at TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS line_digest_failures (
+    case_id BIGINT NOT NULL REFERENCES cases(id),
+    digest_date TEXT NOT NULL,
+    failed_at TEXT NOT NULL,
+    PRIMARY KEY (case_id, digest_date)
+);
