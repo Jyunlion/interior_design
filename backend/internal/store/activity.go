@@ -336,7 +336,7 @@ func (s *Store) ListRecentActivity(ctx context.Context) ([]Activity, error) {
 		   GROUP BY c.id, c.name, f.proposal_id, CAST(CAST(f.created_at AS TIMESTAMPTZ) AT TIME ZONE 'Asia/Taipei' AS DATE)
 		 ) activity LEFT JOIN cases owner ON owner.id = activity.case_id
 		 WHERE `+notOfSample("case_id")+` AND (owner.archived_at IS NULL OR (happened_at >= owner.archived_at AND kind = ANY(?)))
-		 ORDER BY ROW_NUMBER() OVER (PARTITION BY kind ORDER BY happened_at DESC), happened_at DESC
+		 ORDER BY ROW_NUMBER() OVER (PARTITION BY kind ORDER BY happened_at DESC, source_id DESC), happened_at DESC, source_id DESC, kind
 		 LIMIT ?`,
 		ActivityClientRequest, ClientRequestReceived,
 		ActivityQuoteConfirmed, since,

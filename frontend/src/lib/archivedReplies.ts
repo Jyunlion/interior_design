@@ -1,7 +1,7 @@
 import type { ArchivedReply } from '../api/types.ts'
 import { caseLabel } from './caseLabel.ts'
 import { installmentPath } from './casePlaces.ts'
-import { questionTabs, type DocumentKind } from './clientRequestNames.ts'
+import { questionPath, type DocumentKind } from './clientRequestNames.ts'
 import type { TodayTask } from './todayTasks.ts'
 
 function whatCameIn({ transfers = 0, repairs = 0, defects = 0, requests = 0 }: ArchivedReply): string {
@@ -18,7 +18,7 @@ function placeOf({ caseId, transfers, milestoneId, requests, requestKind }: Arch
   if (transfers && milestoneId) {
     return installmentPath(caseId, milestoneId)
   }
-  return `/cases/${caseId}?tab=${requests ? (questionTabs[requestKind as DocumentKind] ?? 'changes') : 'punch'}`
+  return requests ? questionPath(caseId, requestKind as DocumentKind | undefined) : `/cases/${caseId}?tab=punch`
 }
 
 export function replyCount({ transfers = 0, repairs = 0, defects = 0, requests = 0 }: ArchivedReply): number {
