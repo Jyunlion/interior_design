@@ -36,6 +36,7 @@ Single source of truth for all AI coding agents; `CLAUDE.md` and `.gemini/settin
 - Every query across cases must leave out the sample case (`cases.is_sample`), and its GET must be listed in `TestSampleCaseStaysOutOfTheRestOfTheStudio`.
 - CI (`ci.yml`) runs every job on every PR into `develop` or `main` except docs-only ones. `develop` has no required checks: merge only when backend, frontend and `e2e` are all green.
 - The owner wants no further paid runs of the drawing review prompt: never add a test or workflow that calls the real Claude API for it. Drawing reviews use Claude only; never route client drawings to Gemini.
+- Subagents never wait over 4 minutes in one reply (their prompt cache expires after 5): run anything longer through `.agents/skills/repo-operations/scripts/long-run.sh`.
 - Finished plans are condensed, and a replaced rule is edited in the old plan itself (`docs/plans/README.md`); this overrides 「Never rewrite history」 in `wf-docs`.
 - Releases: the owner's 「上線」 or 「發布」 (or a stop message that asks to go live, such as 「先上線結束」) approves that one release, including its merge. Once the release PR's CI is green, merge it into `main` yourself with a merge commit (never squash), confirm the deploy, then sync `main` back. Without such a message, never merge into `main`. If the PR lists something the owner must do before the release, wait for that first.
 <!-- ai-workflow:project:end -->
