@@ -14,14 +14,15 @@ type HeldRetention struct {
 }
 
 func (s *Store) HeldRetention(ctx context.Context, caseID int64) (*HeldRetention, error) {
-	var settlement domain.Settlement
+	var current computedSettlement
 	var c Case
 	err := s.Together(ctx,
 		func(ctx context.Context) (err error) {
-			settlement, _, err = computeSettlement(ctx, s.db, caseID)
+			current, err = computeSettlement(ctx, s.db, caseID)
 			return err
 		},
 		readOf(&c, caseID, s.GetCase))
+	settlement := current.afterRefunds()
 	if err != nil || settlement.RetentionHeld == 0 {
 		return nil, err
 	}

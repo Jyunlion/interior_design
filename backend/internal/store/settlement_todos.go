@@ -62,13 +62,13 @@ func (s *Store) PendingSettlements(ctx context.Context, caseIDs []int64) (map[in
 	}
 	pending := make(map[int64]PendingSettlement, len(latest))
 	for _, entry := range latest {
-		now := current[entry.caseID].settlement
-		same, err := sameSettlement(entry.snapshot, now)
+		now := current[entry.caseID]
+		same, err := sameSettlement(entry.snapshot, now.settlement)
 		if err != nil {
 			return nil, err
 		}
 		if same {
-			entry.pending.DueNow = now.DueNow
+			entry.pending.DueNow = now.afterRefunds().DueNow
 			pending[entry.caseID] = entry.pending
 		}
 	}
@@ -125,7 +125,7 @@ func (s *Store) markSettlementChanges(ctx context.Context, scope caseScope, reco
 		return err
 	}
 	for i := range records {
-		stands, err := stillStands(snapshots[i], records[i].ConfirmedAt != nil, current[records[i].CaseID].settlement)
+		stands, err := stillStands(snapshots[i], records[i].ConfirmedAt != nil, current[records[i].CaseID])
 		if err != nil {
 			return err
 		}

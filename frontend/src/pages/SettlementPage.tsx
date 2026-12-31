@@ -19,7 +19,7 @@ import SignatureImage from '../components/SignatureImage.tsx'
 import { daysWaitingSince, settlementReminderMessage, waitedTooLong } from '../lib/clientReminders.ts'
 import { formatDateTime, todayInTaipei, unbrokenMoney } from '../lib/format.ts'
 import { openedLabel } from '../lib/linkOpens.ts'
-import { amountDue, issueLabel, settlementMessage, settlementPaidMessage, settlementState } from '../lib/settlement.ts'
+import { afterRefunds, amountDue, issueLabel, settlementMessage, settlementPaidMessage, settlementState } from '../lib/settlement.ts'
 import { reportedTransfers } from '../lib/reportedTransfers.ts'
 import { paidStanding } from '../lib/settlementPaid.ts'
 import { shareUrl } from '../lib/share.ts'
@@ -142,12 +142,12 @@ function SettlementPage() {
           <ReportedTransfers caseId={caseId} transfers={reported} onRecorded={reloadMoney} />
           <SettlementSummary settlement={overview.current} refunds={overview.refunds} result={due} settled={standing?.settled} />
           <SettlementStatus caseId={caseId} overview={overview} />
-          {caseData && state === 'confirmed' && <SettlementBilling caseData={caseData} due={overview.current.dueNow} rest={overview.uncovered ?? 0} milestones={payments.value?.milestones} onAdded={reloadMoney} />}
+          {caseData && state === 'confirmed' && <SettlementBilling caseData={caseData} due={afterRefunds(overview.current, overview.refundedTotal ?? 0).dueNow} rest={overview.uncovered ?? 0} milestones={payments.value?.milestones} onAdded={reloadMoney} />}
           {canShare && caseData && latest && (
             <ShareActions
               token={latest.shareToken}
               title={state === 'confirmed' ? '業主已確認，可再傳一次留存' : '傳給業主確認結算金額'}
-              message={latest.paid ? settlementPaidMessage(caseData, latest.paid) : settlementMessage(caseData, latest.settlement, reportedAmount)}
+              message={latest.paid ? settlementPaidMessage(caseData, latest.paid) : settlementMessage(caseData, latest.settlement, reportedAmount, latest.refunds)}
               lineTone={state === 'confirmed' ? 'secondary' : 'primary'}
             />
           )}
@@ -155,7 +155,7 @@ function SettlementPage() {
             <ClientWaitReminder
               label="結算單簽名提醒"
               waiting={`結算單傳出 ${waitingDays} 天，業主還沒簽名確認`}
-              message={settlementReminderMessage(caseData, latest.settlement.dueNow, shareUrl(latest.shareToken))}
+              message={settlementReminderMessage(caseData, afterRefunds(latest.settlement, latest.refundedTotal ?? 0).dueNow, shareUrl(latest.shareToken))}
               lastRemindedAt={latest.lastRemindedAt}
               remindCount={latest.remindCount}
               onRemind={() => void recordReminder(latest.id)}

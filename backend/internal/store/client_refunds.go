@@ -214,18 +214,14 @@ func (s *Store) UpdateClientRefundInvoice(ctx context.Context, id int64, input C
 }
 
 func caseRefundable(ctx context.Context, q queryer, caseID int64) (int64, error) {
-	current, ready, err := computeSettlement(ctx, q, caseID)
+	current, err := computeSettlement(ctx, q, caseID)
 	if err != nil {
 		return 0, err
 	}
-	if !ready {
+	if !current.ready {
 		return 0, fmt.Errorf("%w: refunds need a confirmed quote", ErrWrongState)
 	}
-	totals, err := refundTotals(ctx, q, []int64{caseID})
-	if err != nil {
-		return 0, err
-	}
-	return domain.RefundableAmount(current.Balance, totals[caseID]), nil
+	return domain.RefundableAmount(current.settlement.Balance, current.refunded), nil
 }
 
 func (s *Store) DeleteClientRefund(ctx context.Context, id int64, input ClientRefundDeleteInput) error {
@@ -287,21 +283,6 @@ func (s *Store) deletedClientRefunds(ctx context.Context, caseID int64) ([]Delet
 			return nil
 		})
 	return deleted, err
-}
-
-func refundTotals(ctx context.Context, q queryer, caseIDs []int64) (map[int64]int64, error) {
-	totals := map[int64]int64{}
-	err := eachRow(ctx, q, "client refund totals",
-		`SELECT case_id, SUM(amount) FROM client_refunds WHERE case_id = ANY(?) GROUP BY case_id`, []any{caseIDs},
-		func(row rowScanner) error {
-			var caseID, total int64
-			if err := row.Scan(&caseID, &total); err != nil {
-				return err
-			}
-			totals[caseID] = total
-			return nil
-		})
-	return totals, err
 }
 
 func sumRefunds(refunds []ClientRefund) int64 {
