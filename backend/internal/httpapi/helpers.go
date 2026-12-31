@@ -77,6 +77,7 @@ var messages = map[string]string{
 	"the placement day is not known yet":                         "還不知道哪天擺場，先訂日期",
 
 	"the deposit deduction is recorded as an expense":         "被扣的錢已記成支出，請先刪掉那筆支出再改",
+	"the catalog prices changed since the preview":            "項目庫的價錢剛改過，請看過新的數字再調",
 	"the item library costs changed":                          "項目庫的成本剛改過，這次沒有存。重新整理後再看一次",
 	"choose the quotes to update":                             "請選要更新哪幾份報價",
 	"choose the costs to update":                              "請選要更新哪幾項",
