@@ -186,7 +186,7 @@ func (s *trickle) Read(into []byte) (int, error) {
 	return count, nil
 }
 
-func slowUploadServer(t *testing.T, pace uploadPace, saving time.Duration) (*httptest.Server, *api) {
+func slowUploadServer(t *testing.T, pace bodyPace, saving time.Duration) (*httptest.Server, *api) {
 	t.Helper()
 	a := &api{uploadRoom: newUploadRoom()}
 	a.uploadRoom.pace = pace
@@ -222,11 +222,11 @@ func sendSlowly(t *testing.T, url string, size, chunk int, every time.Duration) 
 func TestAnUploadThatStopsOrDragsOnGivesTheRoomBack(t *testing.T) {
 	t.Parallel()
 	paces := map[string]struct {
-		pace  uploadPace
+		pace  bodyPace
 		every time.Duration
 	}{
-		"silent":   {uploadPace{anySize: time.Minute, silence: 100 * time.Millisecond}, time.Second},
-		"drags on": {uploadPace{anySize: 300 * time.Millisecond, silence: time.Minute}, 20 * time.Millisecond},
+		"silent":   {bodyPace{anySize: time.Minute, silence: 100 * time.Millisecond, bytesPerSec: uploadBytesPerSec}, time.Second},
+		"drags on": {bodyPace{anySize: 300 * time.Millisecond, silence: time.Minute, bytesPerSec: uploadBytesPerSec}, 20 * time.Millisecond},
 	}
 	for name, slow := range paces {
 		server, a := slowUploadServer(t, slow.pace, 0)
@@ -247,7 +247,7 @@ func TestAnUploadThatStopsOrDragsOnGivesTheRoomBack(t *testing.T) {
 func TestASlowButSteadyUploadIsSaved(t *testing.T) {
 	t.Parallel()
 	const silence = 400 * time.Millisecond
-	server, _ := slowUploadServer(t, uploadPace{anySize: time.Minute, silence: silence}, 2*silence)
+	server, _ := slowUploadServer(t, bodyPace{anySize: time.Minute, silence: silence, bytesPerSec: uploadBytesPerSec}, 2*silence)
 	for range 2 {
 		if status, body := sendSlowly(t, server.URL, 32<<10, 1<<10, 20*time.Millisecond); status != http.StatusCreated || !strings.Contains(body, "32768") {
 			t.Errorf("steady upload: %d %s", status, body)

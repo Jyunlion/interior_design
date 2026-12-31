@@ -23,6 +23,8 @@ type Config struct {
 	SiteLabel     string
 	OfflineOff    bool
 
+	bodyPaces *bodyPaces
+
 	DrawingReviewer drawingreview.Reviewer
 }
 
@@ -88,7 +90,11 @@ func NewRouter(cfg Config) http.Handler {
 	if a.dataVersion != nil {
 		handler = withDataVersion(mux, a.dataVersion)
 	}
-	return withRequestLog(withSecurityHeaders(withCompressedAPI(handler)), time.Now)
+	paces := defaultBodyPaces
+	if cfg.bodyPaces != nil {
+		paces = *cfg.bodyPaces
+	}
+	return withPacedBodies(withRequestLog(withSecurityHeaders(withCompressedAPI(handler)), time.Now), paces)
 }
 
 func healthHandler(siteLabel string) http.HandlerFunc {
