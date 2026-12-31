@@ -7,6 +7,7 @@ import PaymentsTab from './PaymentsTab.tsx'
 
 const caseData = { id: 4, name: '王宅', clientName: '王小姐', summary: { contractTotal: 100000, paidTotal: 0 } } as Case
 const unpaid = { id: 21, caseId: 4, position: 0, name: '簽約', kind: 'construction', amount: 100000, requestedAt: '2026-12-01T00:00:00Z', paidAt: null, paidAmount: 0, receiptNo: '', status: 'requested', shareToken: 'tok', adjustments: [], payments: [] } as unknown as PaymentMilestone
+const partial = { ...unpaid, status: 'partial', paidAmount: 30000, payments: [{ id: 5, paidOn: '2026-12-03', amount: 30000, receiptNo: '', method: 'transfer' }] } as unknown as PaymentMilestone
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -63,6 +64,37 @@ describe('PaymentsTab recording a payment', () => {
     await act(async () => answers[0](jsonResponse({ error: 'internal', message: '系統發生錯誤' }, 500)))
     expect(confirmIn(form)).toBeEnabled()
     expect(within(form).getByRole('button', { name: '取消' })).toBeEnabled()
+  })
+
+  it('fills in what is still owed after a recorded payment is deleted', async () => {
+    let current = partial
+    stubApi(
+      () => [current],
+      async () => {
+        current = unpaid
+        return jsonResponse(unpaid)
+      },
+    )
+    await screen.findAllByText(/簽約/)
+    const folded = screen.queryByRole('button', { name: /^簽約/, expanded: false })
+    if (folded) {
+      fireEvent.click(folded)
+    }
+    fireEvent.click(screen.getByRole('button', { name: /^修改 .* 這筆收款$/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /刪除這筆/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '確認刪除' }))
+    await screen.findByRole('button', { name: '記錄收款' })
+
+    expect(amountIn(await openRecording())).toHaveValue('100000')
+  })
+
+  it('fills in the day the form is opened, not the day the page was opened', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-10T15:50:00Z') })
+    stubApi(() => [unpaid], async () => jsonResponse(unpaid))
+    await screen.findAllByText(/簽約/)
+    vi.setSystemTime(new Date('2026-12-10T16:10:00Z'))
+
+    expect(within(await openRecording()).getByLabelText('收款日')).toHaveValue('2026-12-11')
   })
 })
 

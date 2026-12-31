@@ -1457,7 +1457,15 @@ function TriggerSetting({ trigger, trades, editing, setEditing, onTrigger, onCha
 
 function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, requesting = false, onRequest, due = false, unpaidBefore = '', onDelete, onRetention, onTrigger, triggerTrades = [], onChanged, onError, details, share, breakdown, shareOf, rowRef, owedBefore, offsetHint = '', plannedDue }: RowProps) {
   const [paying, setPaying] = useState(false)
-  const [amount, setAmount] = useState(String(paymentShortfall(milestone) || milestone.amount))
+  const owedAmount = String(paymentShortfall(milestone) || milestone.amount)
+  const [amount, setAmount] = useState(owedAmount)
+  const [filledFor, setFilledFor] = useState(owedAmount)
+  if (filledFor !== owedAmount) {
+    setFilledFor(owedAmount)
+    if (!paying) {
+      setAmount(owedAmount)
+    }
+  }
   const [paidOn, setPaidOn] = useState(todayInTaipei())
   const receiptNo = useReceiptNoInput(milestone.receiptNo)
   const { issuesInvoices } = useInvoiceSetting()
@@ -1487,7 +1495,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
   const { form: paymentForm, submit: submitPayment } = useKeepTyping<HTMLDivElement>({ value: paying ? typedPayment : payingFrom, saved: payingFrom, what: `${installmentLabel(milestone)}的收款`, save: handlePaid })
 
   function startPaying(filled: { amount?: string; paidOn?: string; accountLast5?: string } = {}) {
-    const next = { amount, paidOn, accountLast5, ...filled }
+    const next = { amount, paidOn: todayInTaipei(), accountLast5, ...filled }
     setAmount(next.amount)
     setPaidOn(next.paidOn)
     setMethod('transfer')
@@ -1533,8 +1541,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
     setPaying(false)
     setPayError('')
     setFromReport(null)
-    setAmount(String(paymentShortfall(milestone) || milestone.amount))
-    setPaidOn(todayInTaipei())
+    setAmount(owedAmount)
     setMethod('transfer')
     setAccountLast5('')
   }
