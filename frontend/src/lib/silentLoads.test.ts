@@ -31,7 +31,6 @@ const nothingDependsOnThese: readonly string[] = [
   'useLinkOpens.ts: listLinkStates',
   'pages/CaseFormPage.tsx: holidayCoverage',
   'pages/CaseFormPage.tsx: listMeasurements',
-  'pages/CaseListPage.tsx: listCases',
   'components/StudioLookPreview.tsx: get',
   'pages/ChangeOrderPage.tsx: listMeasurements',
   'pages/ChangeOrderPage.tsx: listSelectionTakeBacks',
