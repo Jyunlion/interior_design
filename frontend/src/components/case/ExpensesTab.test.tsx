@@ -516,6 +516,7 @@ describe('ExpensesTab', () => {
     const { unmount } = tab({ acceptedAt: null, archivedAt: null })
     expect(await screen.findByText('NT$ 150,000（50%）')).toBeInTheDocument()
     expect(screen.queryByText(/實際毛利/)).toBeNull()
+    expect(screen.queryByText('還沒記的支出')).toBeNull()
     unmount()
 
     vi.stubGlobal('fetch', stub(true))
@@ -524,6 +525,8 @@ describe('ExpensesTab', () => {
     const margin = (await within(figures).findByText('毛利（支出還沒記齊）')).parentElement
     expect(margin).toHaveClass('figure-list__total')
     expect(margin).toHaveTextContent('約 NT$ 160,000')
+    expect(within(figures).getByText('還沒記的支出').parentElement).toHaveTextContent('NT$ 80,000')
+    expect(within(figures).getByText('還沒記的支出').parentElement?.nextElementSibling).toBe(margin)
     expect(within(figures).queryByText(/實際毛利/)).toBeNull()
     expect(screen.getByText('泥作還沒記支出，先照報價成本算。')).toBeInTheDocument()
     expect(await within(figures).findByText('報價毛利最多（50%）')).toBeInTheDocument()
