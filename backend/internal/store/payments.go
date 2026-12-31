@@ -329,19 +329,13 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
 			return err
 		}
-		var started int
-		if err := tx.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM payment_milestones WHERE case_id = ? AND kind = ? AND requested_at IS NOT NULL`, caseID, MilestoneConstruction).Scan(&started); err != nil {
-			return fmt.Errorf("count requested milestones: %w", err)
-		}
-		if started > 0 {
-			return fmt.Errorf("%w: milestones cannot be replaced after billing has started", ErrWrongState)
+		if err := lockUnbilledInstallments(ctx, tx, caseID); err != nil {
+			return err
 		}
 		carried, err := carriedSettingsByName(ctx, tx, caseID)
 		if err != nil {
 			return err
 		}
-		tx.later(`DELETE FROM payment_milestones WHERE case_id = ? AND kind = ?`, caseID, MilestoneConstruction)
 		rows := make([][]any, len(inputs))
 		for position, input := range inputs {
 			settings := carried[input.Name]
@@ -354,12 +348,35 @@ func (s *Store) ReplacePayments(ctx context.Context, caseID int64, inputs []Mile
 		for position, id := range ids {
 			replaced[position] = PaymentMilestone{ID: id, CaseID: caseID, Name: inputs[position].Name, Amount: inputs[position].Amount}
 		}
+		if err := keepDeletedPayments(ctx, tx, caseID, ids); err != nil {
+			return err
+		}
+		tx.later(`DELETE FROM payment_milestones WHERE case_id = ? AND kind = ? AND id <> ALL(?)`, caseID, MilestoneConstruction, nonNilIDs(ids))
 		return touchCase(ctx, tx, caseID, s.timestamp())
 	})
 	if err != nil {
 		return nil, err
 	}
 	return answer(s, replaced, func() ([]PaymentMilestone, error) { return s.ListPayments(ctx, caseID) })
+}
+
+func lockUnbilledInstallments(ctx context.Context, tx *Tx, caseID int64) error {
+	billed := false
+	err := eachRow(ctx, tx, "installments to replace",
+		`SELECT requested_at IS NOT NULL FROM payment_milestones WHERE case_id = ? AND kind = ? ORDER BY id FOR UPDATE`, []any{caseID, MilestoneConstruction},
+		func(row rowScanner) error {
+			var requested bool
+			err := row.Scan(&requested)
+			billed = billed || requested
+			return err
+		})
+	if err != nil {
+		return err
+	}
+	if billed {
+		return fmt.Errorf("%w: milestones cannot be replaced after billing has started", ErrWrongState)
+	}
+	return nil
 }
 
 func chosenShares(inputs []MilestoneInput) []int64 {

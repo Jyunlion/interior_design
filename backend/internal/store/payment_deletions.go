@@ -137,6 +137,26 @@ func recomputeMilestonePaid(ctx context.Context, tx *Tx, milestoneID, amount, pa
 	return nil
 }
 
+func keepDeletedPayments(ctx context.Context, tx *Tx, caseID int64, newIDs []int64) error {
+	if len(newIDs) == 0 {
+		var kept bool
+		if err := tx.QueryRowContext(ctx,
+			`SELECT EXISTS (SELECT 1 FROM deleted_milestone_payments d JOIN payment_milestones m ON m.id = d.milestone_id WHERE m.case_id = ? AND m.kind = ?)`,
+			caseID, MilestoneConstruction).Scan(&kept); err != nil {
+			return fmt.Errorf("find deleted payments: %w", err)
+		}
+		if kept {
+			return fmt.Errorf("%w: deleted payments need an installment to stay on", ErrWrongState)
+		}
+		return nil
+	}
+	tx.later(`UPDATE deleted_milestone_payments d SET milestone_id = COALESCE(same.id, ?),
+		   reason = CASE WHEN same.id IS NULL THEN '（原「' || m.name || '」）' || d.reason ELSE d.reason END
+		 FROM payment_milestones m LEFT JOIN LATERAL (SELECT n.id FROM payment_milestones n WHERE n.id = ANY(?) AND n.name = m.name ORDER BY n.position LIMIT 1) same ON TRUE
+		 WHERE d.milestone_id = m.id AND m.case_id = ? AND m.kind = ? AND m.id <> ALL(?)`, newIDs[len(newIDs)-1], newIDs, caseID, MilestoneConstruction, newIDs)
+	return nil
+}
+
 func (s *Store) DeletedPayments(ctx context.Context, caseID int64) (map[int64][]DeletedPayment, error) {
 	result := map[int64][]DeletedPayment{}
 	err := eachRow(ctx, s.db, "deleted payments",
