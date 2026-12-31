@@ -25,6 +25,8 @@ test('one tap opens a sample case that shows what clients and crews see, and rem
   const stuck = `看不懂還差什麼 ${uniqueSuffix()}`
   await page.getByRole('button', { name: '卡住了，回報這一頁' }).click()
   await page.getByLabel('想做什麼、卡在哪裡').fill(stuck)
+  await page.getByLabel('＋ 加截圖或照片').setInputFiles({ name: 'stuck.png', mimeType: 'image/png', buffer: await page.screenshot() })
+  await expect.poll(() => page.getByRole('img', { name: '要附的圖' }).evaluate((canvas: HTMLCanvasElement) => canvas.getContext('2d')?.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3])).toBe(255)
   await page.getByRole('button', { name: '送出' }).click()
   await expect(page.getByRole('status').filter({ hasText: '開發者看得到' })).toBeVisible()
   await page.getByRole('button', { name: '關閉', exact: true }).click()

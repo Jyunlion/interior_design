@@ -27,11 +27,13 @@ const saved = { id: 12, page: '/quotes/4?case=1', title: '報價單', note: '找
 describe('reporting where the designer got stuck', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/quotes/4?case=1')
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:shot', revokeObjectURL: () => undefined }))
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 1440, height: 720, close: () => undefined })))
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     window.history.replaceState(null, '', '/')
   })
 
@@ -45,7 +47,7 @@ describe('reporting where the designer got stuck', () => {
     fireEvent.change(screen.getByLabelText('想做什麼、卡在哪裡'), { target: { value: ' 找不到怎麼改單價 ' } })
     const shot = new File(['x'], 'shot.png', { type: 'image/png' })
     fireEvent.change(screen.getByLabelText('＋ 加截圖或照片'), { target: { files: [shot] } })
-    expect(screen.getByRole('img', { name: '要附的圖' })).toHaveAttribute('src', 'blob:shot')
+    await waitFor(() => expect(screen.getByRole('img', { name: '要附的圖' })).toHaveAttribute('width', '720'))
     fireEvent.click(screen.getByRole('button', { name: '送出' }))
     expect(await screen.findByRole('status')).toHaveTextContent('已記下「報價單」這一頁')
     expect(Object.fromEntries([...sent[0].entries()].filter(([name]) => name !== 'photo'))).toEqual({ page: '/quotes/4?case=1', title: '報價單', note: '找不到怎麼改單價', screen: `${window.innerWidth}x${window.innerHeight}` })
@@ -53,6 +55,15 @@ describe('reporting where the designer got stuck', () => {
     const text = new URL(screen.getByRole('link', { name: '也用 LINE 告訴開發者' }).getAttribute('href') ?? '').searchParams.get('text')
     expect(text).toContain('回報 #12：報價單\n找不到怎麼改單價\n')
     expect(text).toContain('/quotes/4?case=1')
+  })
+
+  it('says so when this phone cannot show the picture, and still offers to take it out', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => Promise.reject(new Error('unsupported'))))
+    await open()
+    fireEvent.change(screen.getByLabelText('＋ 加截圖或照片'), { target: { files: [new File(['x'], 'shot.heic', { type: 'image/heic' })] } })
+    expect(await screen.findByText('已附上圖片，這支手機無法預覽')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '移除' }))
+    expect(screen.getByLabelText('＋ 加截圖或照片')).toBeInTheDocument()
   })
 
   it('keeps what was written when sending fails or the sheet is closed', async () => {

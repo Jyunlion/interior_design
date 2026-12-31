@@ -5,7 +5,6 @@ import { useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import type { HeldShot } from '../../lib/useHeldShot.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import ErrorText from '../ErrorText.tsx'
-import FilePicture from '../FilePicture.tsx'
 import CameraButton from './CameraButton.tsx'
 import TagFields from './TagFields.tsx'
 
@@ -24,6 +23,16 @@ type Props = {
 }
 
 const unreadable = '看不懂這個價格，只填數字就好，例如 320'
+
+function TagPhoto({ file, index }: { file: File; index: number }) {
+  const image = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    const url = URL.createObjectURL(file)
+    image.current?.setAttribute('src', url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+  return <img ref={image} alt={`標籤 ${index + 1}`} />
+}
 
 function ShotForm({ title, value, shot, tags, stops, busy, error, onChange, onTag, onSave, onDrop }: Props) {
   const [tagError, setTagError] = useState('')
@@ -52,7 +61,7 @@ function ShotForm({ title, value, shot, tags, stops, busy, error, onChange, onTa
       <div className="showroom-shot__photos">
         <img src={shot.url} alt={`剛拍的${title}`} />
         {tags.map((file, index) => (
-          <FilePicture key={index} file={file} alt={`標籤 ${index + 1}`} />
+          <TagPhoto key={index} file={file} index={index} />
         ))}
         <CameraButton label="拍標籤" name={title} className="button--secondary" onPhoto={(photo) => void addTag(photo)} />
       </div>
