@@ -99,3 +99,39 @@ func TestPlainSummarizerGroupsByChat(t *testing.T) {
 		t.Error("lists must be empty, not nil, so the JSON has arrays")
 	}
 }
+
+func TestADateLineEndsAQuoteThatNeverCloses(t *testing.T) {
+	const next = "2026/12/30（三）\n08:10\t設計師\t那改灰色\n08:12\t阿明\t\"好\"\n"
+	for name, first := range map[string]string{
+		"a quoted word":        "\"白色\"那款沒貨了",
+		"a lone quote":         "\"白色那款沒貨了",
+		"an unclosed new line": "\"白色那款沒貨了\n改天再說",
+	} {
+		chat, err := Parse("[LINE] 與阿明的聊天記錄\n\n2026/12/29（二）\n17:50\t阿明\t" + first + "\n" + next)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(chat.Messages) != 3 || chat.Messages[0].Date != "2026-12-29" || chat.Messages[0].Body != first {
+			t.Errorf("%s: %+v", name, chat.Messages)
+			continue
+		}
+		for _, message := range chat.Messages[1:] {
+			if message.Date != "2026-12-30" {
+				t.Errorf("%s: %q is filed under %s", name, message.Body, message.Date)
+			}
+		}
+	}
+}
+
+func TestAClosedMessageKeepsADateLineInsideIt(t *testing.T) {
+	chat, err := Parse("2026/12/29（二）\n17:50\t阿明\t\"進場日期\n2026/12/30（三）\n\n2027/1/4（一）\n\"\"白色\"\"的先做\"\n17:52\t設計師\t好\n2026/12/30（三）\n08:10\t設計師\t早\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(chat.Messages) != 3 || chat.Messages[0].Body != "進場日期\n2026/12/30（三）\n\n2027/1/4（一）\n\"白色\"的先做" {
+		t.Fatalf("%+v", chat.Messages)
+	}
+	if chat.Messages[1].Date != "2026-12-29" || chat.Messages[2].Date != "2026-12-30" {
+		t.Fatalf("%+v", chat.Messages)
+	}
+}

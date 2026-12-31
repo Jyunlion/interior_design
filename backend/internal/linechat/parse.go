@@ -39,8 +39,12 @@ type parser struct {
 func Parse(text string) (Chat, error) {
 	p := &parser{}
 	text = strings.TrimPrefix(text, "\uFEFF")
-	for _, rawLine := range strings.Split(text, "\n") {
-		p.consume(strings.TrimRight(rawLine, "\r"))
+	lines := strings.Split(text, "\n")
+	for i := range lines {
+		lines[i] = strings.TrimRight(lines[i], "\r")
+	}
+	for i, line := range lines {
+		p.consume(line, lines[i+1:])
 	}
 	p.closeLast()
 	if len(p.chat.Messages) == 0 {
@@ -49,7 +53,7 @@ func Parse(text string) (Chat, error) {
 	return p.chat, nil
 }
 
-func (p *parser) consume(line string) {
+func (p *parser) consume(line string, following []string) {
 	trimmed := strings.TrimSpace(line)
 	if p.chat.Name == "" && len(p.chat.Messages) == 0 {
 		if name := headerName(trimmed); name != "" {
@@ -66,13 +70,13 @@ func (p *parser) consume(line string) {
 	}
 	if match := messagePattern.FindStringSubmatch(line); match != nil && p.currentDate != "" {
 		p.closeLast()
-		p.addMessage(match)
+		p.addMessage(match, following)
 		return
 	}
 	p.appendContinuation(line)
 }
 
-func (p *parser) addMessage(match []string) {
+func (p *parser) addMessage(match, following []string) {
 	clock, ok := clockTime(match[1]+match[4], match[2], match[3])
 	if !ok {
 		return
@@ -82,7 +86,7 @@ func (p *parser) addMessage(match []string) {
 		return
 	}
 	p.chat.Messages = append(p.chat.Messages, Message{Date: p.currentDate, Time: clock, Sender: strings.TrimSpace(sender), Body: body})
-	p.openQuote = strings.HasPrefix(body, `"`) && !closesQuote(body[1:])
+	p.openQuote = strings.HasPrefix(body, `"`) && !closesQuote(body[1:]) && quoteClosesIn(following)
 }
 
 func (p *parser) appendContinuation(line string) {
@@ -115,6 +119,18 @@ func (p *parser) closeLast() {
 func closesQuote(text string) bool {
 	trailing := len(text) - len(strings.TrimRight(text, `"`))
 	return trailing%2 == 1
+}
+
+func quoteClosesIn(lines []string) bool {
+	for _, line := range lines {
+		if messagePattern.MatchString(line) {
+			return false
+		}
+		if closesQuote(line) {
+			return true
+		}
+	}
+	return false
 }
 
 func headerName(line string) string {
