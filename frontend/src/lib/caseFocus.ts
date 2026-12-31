@@ -278,7 +278,7 @@ export const focusLabels: Record<TodayFocus, string> = {
   crewIssues: '師傅回報現場問題',
   drawingUpdates: '圖面或施工內容改了，師傅還沒看過',
   crewChangeDrafts: '草稿還沒傳給業主，師傅停工中',
-  crewResults: '業主已回覆，還沒告訴師傅',
+  crewResults: '變更單的結果還沒告訴師傅',
   crewReschedules: '師傅要改期',
   standInAnswers: '師傅回覆能不能來',
   crewDatesUntold: '改了日期，還沒告訴師傅',

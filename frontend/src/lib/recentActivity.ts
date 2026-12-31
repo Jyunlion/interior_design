@@ -43,20 +43,21 @@ const listedAbove: ListedKinds[] = [
   { kinds: ['selections_rejected'], waiting: (s) => (s.selectionsToRedo ?? 0) + optionsToRedo(s) },
   { kinds: ['needs_change_asked', 'outlets_change_asked', 'cabinets_change_asked', 'lights_change_asked', 'doors_change_asked', 'aircons_change_asked'], waiting: (s) => s.listsAsked?.length },
   { kinds: ['proposal_change_asked'], waiting: (s) => s.proposalsAsked?.length },
-  { kinds: ['change_order_approved', 'change_order_rejected'], waiting: (s) => (s.crewResultsToTell?.length ?? 0) + (s.changeOrdersToShift?.length ?? 0) },
 ]
 
-const answeredSelections: readonly ActivityKind[] = ['selections_confirmed', 'selections_kept']
-
-export function answersSelections({ kind }: Activity): boolean {
-  return answeredSelections.includes(kind)
-}
-
-const signatures: readonly ActivityKind[] = ['quote_confirmed', 'design_agreement_signed', 'construction_contract_signed', 'case_accepted', 'handover_signed', 'settlement_signed']
-
-export function isSignature({ kind }: Activity): boolean {
-  return signatures.includes(kind)
-}
+const decisionsForADay: readonly ActivityKind[] = [
+  'quote_confirmed',
+  'design_agreement_signed',
+  'construction_contract_signed',
+  'case_accepted',
+  'handover_signed',
+  'settlement_signed',
+  'change_order_approved',
+  'change_order_rejected',
+  'selections_confirmed',
+  'selections_kept',
+  'selection_taken_back',
+]
 
 const listedOnceArchived: readonly ActivityKind[] = ['transfer_reported', 'repair_reported', 'defect_reported', 'client_request']
 
@@ -72,7 +73,7 @@ export function splitListed({ activities, since }: { activities: Activity[]; sin
     if (activity.archived && listedOnceArchived.includes(activity.kind)) {
       return false
     }
-    if (activity.archived || answersSelections(activity) || isSignature(activity)) {
+    if (activity.archived || decisionsForADay.includes(activity.kind)) {
       return activity.at >= since
     }
     const summary = summaries.get(activity.caseId)

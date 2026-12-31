@@ -125,7 +125,7 @@ test('a hidden leak reported on site becomes a change order the client signs bef
   await test.step('designer is asked to tell the crew until the message is sent', async () => {
     const card = page.locator('.case-card').filter({ hasText: caseName })
     await openHome(page)
-    await expect(homeTask(page, caseName, '業主已回覆，還沒告訴師傅 1 件')).toBeVisible()
+    await expect(homeTask(page, caseName, '變更單的結果還沒告訴師傅 1 件')).toBeVisible()
     await page.goto(`/cases/${caseId}?tab=schedule#crew-issues`)
     await expect(reports.getByRole('button', { name: 'LINE 告訴師傅' })).toBeVisible()
     await reports.getByRole('link', { name: '看變更單' }).click()
@@ -140,7 +140,7 @@ test('a hidden leak reported on site becomes a change order the client signs bef
     await expect(shift).toHaveCount(0)
     await openHome(page)
     await expect(card).toBeVisible()
-    await expect(homeTask(page, caseName, '業主已回覆，還沒告訴師傅')).toHaveCount(0)
+    await expect(homeTask(page, caseName, '變更單的結果還沒告訴師傅')).toHaveCount(0)
   })
 
   await crew.close()

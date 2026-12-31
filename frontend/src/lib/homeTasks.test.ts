@@ -35,7 +35,7 @@ type Expected = [group: TaskGroup, place: HomePlace, title: string, c: Case]
 const oneCase: Expected[] = [
   ['crewIssuesWaiting', 'now', '師傅停下來等你回覆 1 件', lin({ openCrewIssues: 1, waitingCrewIssues: 1 })],
   ['crewChangeDrafts', 'now', '草稿還沒傳給業主，師傅停工中 1 張', lin({ crewChangeDrafts: [4] })],
-  ['crewResults', 'now', '業主已回覆，還沒告訴師傅 1 件', lin({ crewResultsToTell: [4] })],
+  ['crewResults', 'now', '變更單的結果還沒告訴師傅 1 件', lin({ crewResultsToTell: [4] })],
   ['crewReschedules', 'now', '水電 阿明 要改期：12/26（六）想改到 1/4（一）', lin({ crewReschedules: [asked('2026-12-26', '2027-01-04')] })],
   ['standInAnswers', 'now', '水電 12/26（六）：阿土可以，要改到 1/4（一）', lin({ standInAnswers: [{ assignmentId: 3, trade: '水電', crewName: '阿土', startsOn: '2026-12-26', endsOn: '2026-12-26', answer: 'other_dates', answerStartsOn: '2027-01-04' }] })],
   ['crewFixes', 'now', '水電師傅說改好了，等你看過', lin({ crewFixes: [{ issueId: 5, assignmentId: 9, trade: '水電', forTrade: '木作', state: 'reported' }] })],
