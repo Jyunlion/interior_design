@@ -151,6 +151,7 @@ func TestDailyJobDeletesShareUploadsLeftUnattachedForSevenDays(t *testing.T) {
 			t.Errorf("%s should stay", upload.label)
 		}
 	}
+	*env.clock = env.clock.Add(time.Minute)
 	if again := env.runBackupJob(testJobToken, http.StatusOK); *again.ShareUploads != (store.ShareUploadCleanup{}) {
 		t.Fatalf("second run should find nothing: %+v", again.ShareUploads)
 	}
@@ -181,6 +182,7 @@ func TestShareUploadCleanupKeepsRowWhenFileDeleteFails(t *testing.T) {
 	}
 
 	blobs.refuseDelete = false
+	*env.clock = env.clock.Add(time.Minute)
 	result = env.runBackupJob(testJobToken, http.StatusOK)
 	if *result.ShareUploads != (store.ShareUploadCleanup{Photos: 1}) {
 		t.Fatalf("retry summary: %+v", result.ShareUploads)

@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"bytes"
 	"compress/gzip"
 	"context"
 	"fmt"
@@ -88,12 +87,7 @@ func (a *api) reportAutoBackupFailure(ctx context.Context, cause error) {
 
 func (a *api) saveAutoBackup(ctx context.Context) (autoBackupResult, error) {
 	exportedAt := a.store.Now()
-	data, err := a.gzipFullExport(ctx, exportedAt)
-	if err != nil {
-		return autoBackupResult{}, err
-	}
-	fileName := "interior-design-backup-" + exportedAt.In(taipei).Format("20060102") + ".json.gz"
-	saved, err := a.store.SaveAutoBackup(ctx, fileName, data)
+	saved, err := a.store.SaveAutoBackup(ctx, exportedAt, func(w io.Writer) error { return a.gzipFullExport(ctx, w, exportedAt) })
 	if err != nil {
 		return autoBackupResult{}, err
 	}
@@ -105,16 +99,15 @@ func (a *api) saveAutoBackup(ctx context.Context) (autoBackupResult, error) {
 	return autoBackupResult{FileName: saved.FileName, SizeBytes: saved.SizeBytes, Pruned: pruned}, nil
 }
 
-func (a *api) gzipFullExport(ctx context.Context, exportedAt time.Time) ([]byte, error) {
-	var buffer bytes.Buffer
-	writer := gzip.NewWriter(&buffer)
+func (a *api) gzipFullExport(ctx context.Context, w io.Writer, exportedAt time.Time) error {
+	writer := gzip.NewWriter(w)
 	if err := a.writeFullExport(ctx, writer, exportedAt); err != nil {
-		return nil, err
+		return err
 	}
 	if err := writer.Close(); err != nil {
-		return nil, fmt.Errorf("compress backup: %w", err)
+		return fmt.Errorf("compress backup: %w", err)
 	}
-	return buffer.Bytes(), nil
+	return nil
 }
 
 func (a *api) downloadLatestAutoBackup(w http.ResponseWriter, r *http.Request) {

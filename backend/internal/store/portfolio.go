@@ -430,7 +430,7 @@ func dropPortfolioPhotos(ctx context.Context, tx *Tx, workID int64, kept []Portf
 
 func deletedFileNames(ctx context.Context, tx *Tx, query string, args ...any) ([]string, error) {
 	names := []string{}
-	err := eachRow(ctx, tx, "deleted portfolio photos", query, args, func(row rowScanner) error {
+	err := eachRow(ctx, tx, "deleted files", query, args, func(row rowScanner) error {
 		var name string
 		err := row.Scan(&name)
 		names = append(names, name)

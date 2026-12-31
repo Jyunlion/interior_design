@@ -1,6 +1,7 @@
 package blob
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -21,7 +22,11 @@ func NewDir(path string) (*Dir, error) {
 	return &Dir{path: path}, nil
 }
 
-func (d *Dir) Put(_ context.Context, name, _ string, data []byte) error {
+func (d *Dir) Put(ctx context.Context, name, contentType string, data []byte) error {
+	return d.PutStream(ctx, name, contentType, bytes.NewReader(data))
+}
+
+func (d *Dir) PutStream(_ context.Context, name, _ string, source io.Reader) error {
 	root, err := os.OpenRoot(d.path)
 	if err != nil {
 		return fmt.Errorf("open blob dir: %w", err)
@@ -36,7 +41,7 @@ func (d *Dir) Put(_ context.Context, name, _ string, data []byte) error {
 	if err != nil {
 		return fmt.Errorf("create blob: %w", err)
 	}
-	_, writeErr := file.Write(data)
+	_, writeErr := io.Copy(file, source)
 	closeErr := file.Close()
 	if writeErr != nil || closeErr != nil {
 		_ = root.Remove(name)
