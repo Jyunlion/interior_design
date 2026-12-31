@@ -137,6 +137,7 @@ var tableLabels = map[string]string{
 	"crew_photo_items":           "隱蔽工程要拍的項目",
 	"studio_care_guides":         "保養須知",
 	"site_log_phrases":           "日誌常用片語",
+	"problem_reports":            "回報的問題",
 	"calendar_feed":              "行事曆訂閱",
 	"backup_log":                 "備份紀錄",
 }

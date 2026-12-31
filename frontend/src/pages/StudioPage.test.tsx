@@ -200,7 +200,7 @@ describe('StudioPage', () => {
     stubApi([])
     openStudio('/studio')
     await row(/^接手前要看的地方/)
-    const templates = within(screen.getByRole('region', { name: '範本' })).getAllByRole('link')
+    const templates = within(screen.getByRole('group', { name: '範本' })).getAllByRole('link')
     expect(templates.map((link) => [link.querySelector('.studio-steps__when')?.textContent, link.querySelector('.group__title')?.textContent, link.getAttribute('href')])).toEqual([
       ['進場前', '接手前要看的地方', '/studio/take-over-checks'],
       ['施工中', '各工種的施工要求', '/studio/work-standards'],
@@ -210,9 +210,28 @@ describe('StudioPage', () => {
       ['隨時', '待辦範本', '/studio/todo-templates'],
     ])
     const drawings = [...document.querySelectorAll('.studio-parts__link')].map((link) => link.querySelector('svg')?.innerHTML)
-    expect(drawings).toHaveLength(17)
-    expect(new Set(drawings).size).toBe(17)
+    expect(drawings).toHaveLength(18)
+    expect(new Set(drawings).size).toBe(18)
     expect(drawings).not.toContain(undefined)
+  })
+
+  it('sets aside what was never touched and keeps own content, and what could not be read, in place', async () => {
+    stubApi([])
+    const answer = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      const url = String(input)
+      if (url.endsWith('/stop-notices')) {
+        return Promise.reject(new Error('offline'))
+      }
+      return url.endsWith('/work-standards') ? json([{ trade: '木作', lines: ['先彈線'], example: false }]) : answer(input, init)
+    })
+    openStudio('/studio')
+    const placesIn = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('link').map((link) => link.getAttribute('href'))
+    const fold = (await screen.findByText('還沒用到的 9 項')).closest('details')!
+    expect(placesIn('範本')).toEqual(['/studio/work-standards'])
+    expect(placesIn('行程')).toEqual(['/studio/stop-notices'])
+    expect(fold).not.toHaveAttribute('open')
+    expect(within(fold).getByRole('link', { name: /^待辦範本/ })).toHaveAttribute('href', '/studio/todo-templates')
   })
 
   it('marks missing contact and bank details in the list', async () => {

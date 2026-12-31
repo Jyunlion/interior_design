@@ -130,6 +130,15 @@
   color: inherit;
 }
 
+.design-later__more {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--primary);
+  font-size: 1.25rem;
+}
+
 .design-later__state {
   font-size: 0.75rem;
 }

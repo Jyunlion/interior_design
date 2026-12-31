@@ -1,5 +1,6 @@
 import { moveInAnchor } from './casePlaces.ts'
 import { daysAwayPath } from './awayDays.ts'
+import { problemReportsPath } from './problemReportsPath.ts'
 import { wrapUpPath } from './wrapUpPath.ts'
 
 export type AppFeature = { name: string; to: string; words: string }
@@ -44,6 +45,7 @@ export const appFeatures: AppFeature[] = [
   { name: '報價預設', to: '/studio/quote', words: '備註 條款 不含項目 有效天數 期限 目標毛利 毛利率 營業稅 含稅 發票' },
   { name: '訊息口氣', to: '/studio/wording', words: 'LINE 訊息 口氣 語氣 稱呼 您好 師傅 大哥 開頭 結尾 署名 簽名檔 範本' },
   { name: '備份', to: '/studio/backup', words: '下載資料 匯出 自動備份' },
+  { name: '回報的問題', to: problemReportsPath, words: '回報 卡住 問題 開發者 壞掉 建議' },
   { name: '訂閱行事曆', to: '/studio/calendar', words: '行事曆 Google iPhone 日曆 同步' },
   { name: '登出所有裝置', to: '/studio/devices', words: '登出 裝置 手機不見 密碼' },
   { name: '保養與使用須知', to: '/studio/care-guides', words: '保養 保固 清潔 點交' },

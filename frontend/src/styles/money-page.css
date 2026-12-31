@@ -52,6 +52,18 @@
   border-top: 1px solid var(--rule);
 }
 
+.money-tools__unused {
+  padding: 0 16px;
+}
+.money-tools__group + .money-tools__unused {
+  border-top: 1px solid var(--rule);
+}
+.money-tools__links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 24px;
+  padding-bottom: 6px;
+}
 .money-tools__title {
   grid-column: 1 / -1;
   margin: 0;

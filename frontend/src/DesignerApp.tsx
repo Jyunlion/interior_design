@@ -65,6 +65,7 @@ const SearchPage = lazyPage(() => import('./pages/SearchPage.tsx'))
 const ClientIntakesPage = lazyPage(() => import('./pages/ClientIntakesPage.tsx'))
 const FeedbackPage = lazyPage(() => import('./pages/FeedbackPage.tsx'))
 const DaysAwayPage = lazyPage(() => import('./pages/DaysAwayPage.tsx'))
+const ProblemReportsPage = lazyPage(() => import('./pages/ProblemReportsPage.tsx'))
 const StopNoticesPage = lazyPage(() => import('./pages/StopNoticesPage.tsx'))
 const BankReconcilePage = lazyPage(() => import('./pages/BankReconcilePage.tsx'))
 const MaterialsPage = lazyPage(() => import('./pages/MaterialsPage.tsx'))
@@ -88,7 +89,7 @@ const WrapUpPage = lazyPage(() => import('./pages/WrapUpPage.tsx'))
 const ShowroomPage = lazyPage(() => import('./pages/ShowroomPage.tsx'))
 const SiteMaterialsPage = lazyPage(() => import('./pages/SiteMaterialsPage.tsx'))
 
-const designerPages = [CaseFormPage, CatalogPage, PriceCheckPage, SchedulePage, CrewWeekPage, HalfYearPage, DesignBoardPage, StandInPage, CrewsPage, ReceivablesPage, PayCrewsPage, LaborReceiptPage, VendorCheckPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioCostsPage, YearGoalPage, StudioPage, CareGuidesPage, PhotoListsPage, WorkStandardsPage, TakeOverChecksPage, LeaveChecksPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, QuoteTrialPage, ProposalPage, ProposalPresentPage, DesignAgreementPage, ConstructionContractPage, EstimatePage, NeedsPage, OutletsPage, LightsPage, DoorsPage, AirconsPage, CabinetsPage, StoragePage, SurfacesPage, FurnishingsPage, SpacesPage, FinalDesignPage, HandbookPage, MeetingAgendaPage, FirstMeetingPage, DrawingPinsPage, DrawingSheetPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, DaysAwayPage, BankReconcilePage, SiteMaterialsPage, MaterialsPage, MaterialBoardPage, BorrowedSamplesPage, MaterialPage, InspirationsPage, InspirationAddPage, PortfolioPages, PhotoSpotPages, WeeklyReportPage, PunchWalkPages, CaseHistoryPage, CaseLookbackPage, SiteWallPage, NeighborNoticePage, SiteVisitPage, WrapUpPage, ShowroomPage]
+const designerPages = [CaseFormPage, CatalogPage, PriceCheckPage, SchedulePage, CrewWeekPage, HalfYearPage, DesignBoardPage, StandInPage, CrewsPage, ReceivablesPage, PayCrewsPage, LaborReceiptPage, VendorCheckPage, MonthlyReportPage, TaxPeriodPage, AnnualSummaryPage, PayeeAnnualPage, YearEndCheckPage, CashFlowPage, StudioCostsPage, YearGoalPage, StudioPage, CareGuidesPage, PhotoListsPage, WorkStandardsPage, TakeOverChecksPage, LeaveChecksPage, TodoTemplatesPage, ChangeOrderPage, LineChatPage, SettlementPage, MeasurementsPage, QuotePage, QuoteTrialPage, ProposalPage, ProposalPresentPage, DesignAgreementPage, ConstructionContractPage, EstimatePage, NeedsPage, OutletsPage, LightsPage, DoorsPage, AirconsPage, CabinetsPage, StoragePage, SurfacesPage, FurnishingsPage, SpacesPage, FinalDesignPage, HandbookPage, MeetingAgendaPage, FirstMeetingPage, DrawingPinsPage, DrawingSheetPage, SiteLogFormPage, SearchPage, ClientIntakesPage, FeedbackPage, StopNoticesPage, ProblemReportsPage, DaysAwayPage, BankReconcilePage, SiteMaterialsPage, MaterialsPage, MaterialBoardPage, BorrowedSamplesPage, MaterialPage, InspirationsPage, InspirationAddPage, PortfolioPages, PhotoSpotPages, WeeklyReportPage, PunchWalkPages, CaseHistoryPage, CaseLookbackPage, SiteWallPage, NeighborNoticePage, SiteVisitPage, WrapUpPage, ShowroomPage]
 
 export async function preloadDesignerPages() {
   void setUpOffline()
@@ -179,6 +180,7 @@ export const designerRoutes = (
           <Route path="/studio/photo-lists" element={<PhotoListsPage />} />
           <Route path="/studio/todo-templates" element={<TodoTemplatesPage />} />
           <Route path="/studio/stop-notices" element={<StopNoticesPage />} />
+          <Route path="/studio/problem-reports" element={<ProblemReportsPage />} />
           <Route path="/studio/days-away" element={<DaysAwayPage />} />
           <Route path="/studio/:part?" element={<StudioPage />} />
           <Route path="/search" element={<SearchPage />} />

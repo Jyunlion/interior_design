@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import ReportButton from './report/ReportButton.tsx'
 
 type Props = {
   title: string
@@ -20,6 +21,7 @@ function PageHeader({ title, icon, backTo, backState, actions }: Props) {
       {icon}
       <h1>{title}</h1>
       {actions && <div className="page-header__actions">{actions}</div>}
+      <ReportButton title={title} />
     </header>
   )
 }

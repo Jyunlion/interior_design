@@ -5050,6 +5050,16 @@ export type CashMove = {
   studioCost?: StudioCostPayment
 }
 
+export type FeaturesInUse = {
+  vendors: boolean
+  cashFlow: boolean
+  yearGoal: boolean
+  yearSummary: boolean
+  studioCosts: boolean
+  payees: boolean
+  todoTemplates: boolean
+}
+
 export type CashBalance = {
   amount: number
   enteredOn: string
@@ -5412,6 +5422,20 @@ export type BorrowedPlaceInput = { vendor: string; returnOn: string; caseId: num
 export type BorrowedPieceInput = { name: string; photoId: number }
 export type BorrowedSamplesInput = BorrowedPlaceInput & { samples: BorrowedPieceInput[] }
 export type BorrowedSampleInput = BorrowedPlaceInput & BorrowedPieceInput
+export type ProblemReport = {
+  id: number
+  page: string
+  title: string
+  note: string
+  screen: string
+  device: string
+  hasPhoto: boolean
+  createdAt: string
+  resolvedAt: string | null
+}
+
+export type ProblemResolvedInput = { resolved: boolean }
+
 export type BorrowedReturnInput = { ids: number[]; returned: boolean }
 export type BorrowedExtendInput = { ids: number[]; returnOn: string }
 export type BorrowedSample = BorrowedSampleInput & { id: number; borrowedOn: string; caseName: string; selectionName: string; materialName: string; returnedAt: string | null }

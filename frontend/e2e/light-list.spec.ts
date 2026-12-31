@@ -17,6 +17,7 @@ test('the light list goes from presets to the client, to the electrician only on
 
   await test.step('presets sized by the measured room, a strip measured on site, brightness and wiring', async () => {
     await page.goto(`/cases/${caseId}?tab=design`)
+    await page.getByRole('button', { name: /^還有 \d+ 項/ }).click()
     await page.getByRole('link', { name: /^燈具表/ }).click()
     const composer = page.getByRole('region', { name: '加燈具' })
     await composer.getByRole('button', { name: '客廳', exact: true }).click()

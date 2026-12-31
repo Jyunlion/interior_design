@@ -135,6 +135,7 @@ func seedEveryBackupTable(tc *testClient) {
 	tc.replyPrice(price.ShareToken, unitPrices(true, 450), http.StatusOK)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/crew-price-quotes/%d/use", price.ID), store.CrewPriceUseInput{Revision: 1, Used: true}, http.StatusOK, nil)
 	tc.borrow(store.BorrowedSamplesInput{BorrowedPlaceInput: store.BorrowedPlaceInput{Vendor: "冠軍建材", ReturnOn: "2026-12-15", CaseID: caseID}, Samples: []store.BorrowedPieceInput{{Name: "灰色霧面磚", PhotoID: uploadedPhotoID(tc, "/api/borrowed-sample-photos")}}})
+	tc.reportProblem(map[string]string{"page": "/money", "note": "看不懂毛利"}, http.StatusCreated)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", caseID), map[string]any{"name": "林宅", "finishOn": "2027-01-31"}, http.StatusOK, nil)
 	tc.do(http.MethodPut, fmt.Sprintf("/api/cases/%d", caseID), map[string]any{"name": "林宅", "finishOn": "2027-02-15", "finishChangeReason": "追加工程"}, http.StatusOK, nil)
 	crewToken := tc.crewLink(caseID, "水電")
