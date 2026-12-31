@@ -29,7 +29,7 @@
 | 網站與 API | Google Cloud Run（`us-central1`） | 每月 200 萬次請求、18 萬 vCPU 秒，閒置時不計費 |
 | 資料庫 | [Neon](https://neon.com) PostgreSQL（AWS US East 2） | 每個專案 1GB、每月 100 CU 小時，免綁卡 |
 | 照片 | Google Cloud Storage（`us-central1`） | 5GB |
-| 映像檔 | Artifact Registry（`us-central1`） | 0.5GB，只保留最新 3 版 |
+| 映像檔 | Artifact Registry（`us-central1`） | 0.5GB，只保留最新 3 版；標籤是部署的那個 commit 前 12 碼 |
 
 全部放在美國機房是為了吃免費額度，從台灣連線每次操作大約多 0.2 秒。Google Cloud 一定要綁卡才能開通，正常用量不會產生費用，建議設定預算提醒。Cloud Run 閒置時會關機，隔一段時間第一次打開會慢 1～2 秒。
 
