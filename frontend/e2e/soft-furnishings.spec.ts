@@ -15,6 +15,7 @@ test('furniture listed by room is chosen on the selection link, bought by the cl
 
   await test.step('the designer lists what to buy, sets the day and hands the sofa to the client', async () => {
     await page.goto(`/cases/${caseId}?tab=design`)
+    await page.getByRole('button', { name: /^還有 \d+ 項/ }).click()
     await page.getByRole('link', { name: /軟裝採購/ }).click()
     await page.getByRole('button', { name: '＋ 列要買的' }).click()
     await page.getByRole('button', { name: '沙發', exact: true }).click()

@@ -3,12 +3,16 @@ import { useNavigate } from 'react-router'
 
 let closeOpenLayer: (() => void) | null = null
 
-function isLayer(state: unknown): boolean {
-  return (state as { layer?: boolean } | null)?.layer === true
+function layerOf(state: unknown): string | undefined {
+  return (state as { layer?: string } | null)?.layer
 }
 
-function onLayerNow(): boolean {
-  return isLayer((window.history.state as { usr?: unknown } | null)?.usr)
+function isLayer(state: unknown): boolean {
+  return layerOf(state) !== undefined
+}
+
+function onLayerNow(name: string): boolean {
+  return layerOf((window.history.state as { usr?: unknown } | null)?.usr) === name
 }
 
 export function movesOnlyLayer(from: unknown, to: unknown): boolean {
@@ -18,8 +22,8 @@ export function movesOnlyLayer(from: unknown, to: unknown): boolean {
   return isLayer(from) || isLayer(to)
 }
 
-export function useBackLayer() {
-  const [open, setOpen] = useState(onLayerNow)
+export function useBackLayer(name = 'sheet') {
+  const [open, setOpen] = useState(() => onLayerNow(name))
   const navigate = useNavigate()
   const hide = () => setOpen(false)
 
@@ -32,13 +36,13 @@ export function useBackLayer() {
 
   function show() {
     const { pathname, search, hash } = window.location
-    void navigate({ pathname, search, hash }, { state: { layer: true } })
+    void navigate({ pathname, search, hash }, { state: { layer: name } })
     setOpen(true)
   }
 
   function close() {
     hide()
-    if (onLayerNow()) {
+    if (onLayerNow(name)) {
       void navigate(-1)
     }
   }

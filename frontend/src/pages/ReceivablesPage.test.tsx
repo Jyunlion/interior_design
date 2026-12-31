@@ -114,6 +114,25 @@ describe('ReceivablesPage', () => {
     localStorage.clear()
   })
 
+  it('folds the tools that have no data yet, and lists every tool when that cannot be told', async () => {
+    const tools = async (used: { status?: number; body: unknown }) => {
+      heldServer({ 'GET /receivables': { body: overview }, 'GET /studio': { body: completeStudio }, 'GET /features-in-use': used, 'GET /': { body: [] } })
+      const { unmount } = render(
+        <MemoryRouter>
+          <ReceivablesPage />
+        </MemoryRouter>,
+      )
+      const nav = within(await screen.findByRole('navigation', { name: '帳務工具' }))
+      await nav.findByRole('link', { name: '月報' })
+      const folded = nav.queryByText(/^還沒用到的/)?.textContent
+      const inPlace = nav.getByRole('link', { name: '現金流' }).closest('details') === null
+      unmount()
+      return { folded, inPlace }
+    }
+    expect(await tools({ body: { vendors: true, cashFlow: true, yearGoal: false, yearSummary: false, studioCosts: false, payees: false, todoTemplates: false } })).toEqual({ folded: '還沒用到的 4 項', inPlace: true })
+    expect(await tools({ status: 500, body: { error: 'server_error', message: '系統忙碌中' } })).toEqual({ folded: undefined, inPlace: true })
+  })
+
   it('leads from the crew side to paying everyone in one go, or back to the round left half way', async () => {
     const open = async (body: ReceivablesOverview) => {
       vi.stubGlobal('fetch', vi.fn(() => respond(body)))
@@ -480,7 +499,7 @@ describe('ReceivablesPage', () => {
     fireEvent.change(screen.getByLabelText('月份'), { target: { value: '2026-11' } })
     expect(download).toHaveAttribute('href', '/api/ledger.csv?month=2026-11')
     expect(screen.getByRole('link', { name: '看月報（可列印／存 PDF）' })).toHaveAttribute('href', '/money/report?month=2026-11')
-    expect(screen.getByRole('link', { name: '現金流' })).toHaveAttribute('href', '/money/cash-flow')
+    expect(await screen.findByRole('link', { name: '現金流' })).toHaveAttribute('href', '/money/cash-flow')
     expect(screen.getByRole('link', { name: '對帳' })).toHaveAttribute('href', '/money/reconcile')
   })
 
@@ -770,7 +789,7 @@ describe('ReceivablesPage', () => {
       </MemoryRouter>,
     )
     expect(await screen.findByRole('link', { name: '水電阿明（阿明）：看通訊錄' })).toHaveAttribute('href', '/crews/7')
-    expect(screen.getByRole('link', { name: '師傅通訊錄' })).toHaveAttribute('href', '/crews')
+    expect(await screen.findByRole('link', { name: '師傅通訊錄' })).toHaveAttribute('href', '/crews')
     fireEvent.click(screen.getByRole('button', { name: '加入通訊錄' }))
     expect(await screen.findByTestId('location')).toHaveTextContent('/crews/8')
     expect(posted).toEqual([{ name: '小林', trades: ['木作'], phone: '', lineId: '', note: '', aliases: [] }])

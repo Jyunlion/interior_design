@@ -255,6 +255,7 @@ var frontendInputTypes = map[string]any{
 	"BorrowedPieceInput":          store.BorrowedPieceInput{},
 	"BorrowedSamplesInput":        store.BorrowedSamplesInput{},
 	"BorrowedSampleInput":         store.BorrowedSampleInput{},
+	"ProblemResolvedInput":        store.ProblemResolvedInput{},
 	"BorrowedReturnInput":         store.BorrowedReturnInput{},
 	"BorrowedExtendInput":         store.BorrowedExtendInput{},
 	"InspirationInput":            store.InspirationInput{},

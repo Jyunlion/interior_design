@@ -17,6 +17,7 @@ test('the door schedule takes its sizes from the measurements, goes to the clien
 
   await test.step('the measured doorways fill in themselves', async () => {
     await page.goto(`/cases/${caseId}?tab=design`)
+    await page.getByRole('button', { name: /^還有 \d+ 項/ }).click()
     await page.getByRole('link', { name: /^室內門表/ }).click()
     const composer = page.getByRole('region', { name: '加室內門' })
     await composer.getByRole('button', { name: '主臥', exact: true }).click()

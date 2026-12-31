@@ -791,6 +791,9 @@ var messages = map[string]string{
 	"carrier must be a mobile barcode like /ABC1234": "手機條碼載具是「/」加 7 碼英數字，例：/ABC1234",
 	"unknown invoice buyer type":                     "請選擇個人或公司",
 
+	"a problem report needs a note or a photo":                    "請寫一句或加一張圖",
+	"problem report is too long":                                  "最多 1000 字",
+	"problem report page is not in the app":                       "找不到這一頁，請重新整理後再回報",
 	"a borrowed sample needs a vendor":                            "請選或填跟哪個廠商借的",
 	"a borrowed sample needs a return day":                        "請選哪天要還",
 	"a borrowed sample needs a photo or a name":                   "請拍一張照片，或寫是什麼樣品",

@@ -58,6 +58,7 @@ test('the next trade looks at what the previous one left, and the designer can t
 
   await test.step('the designer finds the list in the studio settings', async () => {
     await page.goto('/studio')
+    await page.getByText(/^還沒用到的 \d+ 項/).click()
     await page.getByRole('link', { name: /^接手前要看的地方/ }).click()
     await page.getByRole('button', { name: /^油漆 .*5 項/ }).click()
     await expect(page.getByRole('textbox', { name: '第 2 項' })).toHaveValue('釘頭沒有凸出來')

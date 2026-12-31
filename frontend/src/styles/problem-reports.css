@@ -1,0 +1,24 @@
+.problem-report__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 700;
+}
+
+.problem-report__note {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.problem-report__photo {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+}
+
+.problem-report__facts {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}

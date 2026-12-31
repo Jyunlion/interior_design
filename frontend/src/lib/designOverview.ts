@@ -21,9 +21,11 @@ export type RowState = { text: string; mark: RowMark; telling?: boolean }
 
 export type NextStep = { text: string; opens: DesignStepTarget }
 
-export type DesignRow = RowState & { key: DesignShape; title: string; opens: { to: string } | { tab: CaseTabTarget }; next?: NextStep }
+export type DesignRow = RowState & { key: DesignShape; title: string; opens: { to: string } | { tab: CaseTabTarget }; next?: NextStep; occasional?: boolean }
 
 export type DesignRowGroup = { title: string; rows: DesignRow[] }
+
+export type SplitRows = { now: DesignRow[]; later: DesignRow[]; folded: DesignRow[] }
 
 const notStarted: RowState = { text: '還沒開始', mark: 'none' }
 
@@ -241,6 +243,15 @@ export function finalState({ final }: DesignOverview): RowState {
   return final.settled.length > 0 ? done(text) : { text: '還沒有內容', mark: 'none' }
 }
 
+const fewestToFold = 2
+
+export function splitRows(rows: DesignRow[], loaded: boolean): SplitRows {
+  const untouched = ({ mark, next }: DesignRow) => mark === 'none' && !next
+  const foldable = rows.filter((row) => loaded && untouched(row) && row.occasional && !row.telling)
+  const folded = foldable.length < fewestToFold ? [] : foldable
+  return { now: rows.filter((row) => !untouched(row)), later: rows.filter((row) => untouched(row) && !folded.includes(row)), folded }
+}
+
 const notLoaded: RowState = { text: '', mark: 'none' }
 
 function rowOfStep({ key, on, unsent }: DesignStageStep): DesignShape | null {
@@ -272,7 +283,7 @@ function nextStepIn(caseData: Case): { row: DesignShape; next: NextStep } | null
 export function designRows(caseData: Case, overview: DesignOverview | null, today: string, unsavedMeasurements: boolean): DesignRowGroup[] {
   const { id, summary } = caseData
   const read = (state: (loaded: DesignOverview) => RowState) => (overview ? state(overview) : notLoaded)
-  const list = (kind: ListKind, title: string): DesignRow => ({ key: kind, title, opens: { to: listPath(kind, id) }, ...read((loaded) => listState(loaded, kind, summary)) })
+  const list = (kind: ListKind, title: string): DesignRow => ({ key: kind, title, opens: { to: listPath(kind, id) }, occasional: kind !== 'needs', ...read((loaded) => listState(loaded, kind, summary)) })
   const askFirst: DesignRow[] =
     beforeSigning(caseData) && !caseData.archivedAt ? [{ key: 'first-meeting', title: '第一次見面要問的', opens: { to: firstMeetingPath(id) }, ...read(firstMeetingState) }] : []
   const step = nextStepIn(caseData)
@@ -299,17 +310,17 @@ export function designRows(caseData: Case, overview: DesignOverview | null, toda
     {
       title: '圖面與定案',
       rows: [
-        { key: 'spaces', title: '空間總覽', opens: { to: spacesPath(id) }, ...read(spacesState) },
+        { key: 'spaces', title: '空間總覽', opens: { to: spacesPath(id) }, occasional: true, ...read(spacesState) },
         { key: 'drawings', title: '圖面', opens: { tab: 'documents' }, ...read((loaded) => unlessAsked(summary.openDrawingQuestions, drawingsState(loaded))) },
         { key: 'selections', title: '選材', opens: { tab: 'selections' }, ...read((loaded) => selectionsState(loaded, summary)) },
-        { key: 'surfaces', title: '面材表', opens: { to: surfacesPath(id) }, ...read(surfacesState) },
-        { key: 'furnishings', title: '軟裝採購', opens: { to: furnishingsPath(id) }, ...read(furnishingsState) },
+        { key: 'surfaces', title: '面材表', opens: { to: surfacesPath(id) }, occasional: true, ...read(surfacesState) },
+        { key: 'furnishings', title: '軟裝採購', opens: { to: furnishingsPath(id) }, occasional: true, ...read(furnishingsState) },
         list('outlets', '開關插座表'),
         list('lights', '燈具表'),
         list('doors', '室內門表'),
         list('aircons', '冷氣配置表'),
         list('cabinets', '櫃體表'),
-        { key: 'final', title: '定案總覽', opens: { to: finalPath(id) }, ...read(finalState) },
+        { key: 'final', title: '定案總覽', opens: { to: finalPath(id) }, occasional: true, ...read(finalState) },
       ],
     },
   ]

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case } from '../../api/types.ts'
@@ -41,6 +41,7 @@ describe('DesignOverview', () => {
     const { onShowTab } = show(() => [{ error: 'server_error', message: '系統忙碌中，請稍後再試' }, 500])
     expect(await screen.findByRole('alert')).toHaveTextContent('系統忙碌中')
     fireEvent.click(screen.getByRole('button', { name: /^圖面/ }))
+    expect(screen.getByRole('link', { name: /^燈具表/ })).toBeInTheDocument()
     expect(onShowTab).toHaveBeenCalledWith('documents')
     expect(screen.getByRole('link', { name: /^丈量尺寸/ })).toHaveAttribute('href', '/cases/7/measurements')
   })
@@ -48,8 +49,23 @@ describe('DesignOverview', () => {
   it('puts the next step on its row with a button, and keeps what has not started one tap away', async () => {
     show(() => [{ ...overview, surfaceSpacesUnchosen: 7 }, 200])
     expect(await screen.findByRole('link', { name: '丈量現場' })).toHaveAttribute('href', '/cases/7/measurements')
-    expect(screen.getByRole('link', { name: '燈具表 還沒開始' })).toHaveAttribute('href', '/cases/7/lights')
     expect(screen.getByRole('link', { name: /^面材表/ })).toHaveTextContent('7 間還沒選')
+    expect(screen.queryByRole('link', { name: /^燈具表/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '還有 8 項' }))
+    expect(screen.getByRole('link', { name: '燈具表 還沒開始' })).toHaveAttribute('href', '/cases/7/lights')
+  })
+
+  it('shows a list that has content without opening the rest, and stays open once opened', async () => {
+    const lights = { kind: 'lights', records: [{ id: 1, title: '燈具表' }] }
+    show(() => [{ ...overview, spaces: 3, final: { ...overview.final, settled: [lights] } }, 200])
+    expect(await screen.findByRole('link', { name: /^燈具表 ?業主已確認/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^空間總覽/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^還有 \d 項/ }))
+    cleanup()
+    show(() => [overview, 200])
+    expect(await screen.findByRole('link', { name: /^室內門表/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '收起' }))
+    expect(screen.queryByRole('link', { name: /^室內門表/ })).toBeNull()
   })
 
   it('leaves the next step to the button above when there is one', async () => {

@@ -24,6 +24,7 @@ test('the air conditioning plan estimates sizes, agrees with the outlet list, go
 
   await test.step('sizes are estimated from the measured area', async () => {
     await page.goto(`/cases/${caseId}?tab=design`)
+    await page.getByRole('button', { name: /^還有 \d+ 項/ }).click()
     await page.getByRole('link', { name: /^冷氣配置表/ }).click()
     const composer = page.getByRole('region', { name: '加冷氣' })
     await composer.getByRole('group', { name: '空間' }).getByRole('button', { name: '主臥', exact: true }).click()

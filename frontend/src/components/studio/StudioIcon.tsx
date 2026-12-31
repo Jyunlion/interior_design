@@ -18,6 +18,7 @@ const shapes = {
   calendar: { body: 'M3.8 5.5h16.4v14.7H3.8z', line: 'M8 3v2.5M16 3v2.5', detail: 'M3.8 10h16.4M8.8 15l2.3 2.2 4.2-4.2' },
   backup: { body: 'M3.5 14.5h4.4l1.4 2.4h5.4l1.4-2.4h4.4v5.8h-17z', line: 'M12 3.5v8.4M8.6 8.8 12 12l3.4-3.2' },
   devices: { body: 'M6.8 2.8h10.4v18.4H6.8z', detail: 'M10.6 18h2.8' },
+  problemReports: { body: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', detail: 'M9.4 9.4a2.7 2.7 0 1 1 3.9 2.4c-.9.5-1.3 1-1.3 1.9M12 16.8h.1' },
 } satisfies Record<string, Shape>
 
 export type StudioShape = keyof typeof shapes

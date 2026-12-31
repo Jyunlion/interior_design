@@ -2,10 +2,11 @@ import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { Case, DesignOverview as Overview, DesignStage, DesignStageStep, Measurement } from '../../api/types.ts'
 import type { CaseTabTarget } from '../../lib/caseTabs.ts'
-import { designRows, type DesignRow, type DesignRowGroup, type NextStep } from '../../lib/designOverview.ts'
+import { designRows, splitRows, type DesignRow, type DesignRowGroup, type NextStep } from '../../lib/designOverview.ts'
 import { designStageStepNames, openQuoteId, visibleDesignStage } from '../../lib/designStage.ts'
 import { todayInTaipei } from '../../lib/format.ts'
 import { loadLocalMeasurements } from '../../lib/localDrafts.ts'
+import { useKeptOpen } from '../../lib/keptOpen.ts'
 import { matchesSaved } from '../../lib/measurements.ts'
 import { quotePath } from '../../lib/quoteLinks.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
@@ -67,10 +68,11 @@ function LaterRow({ row, onShowTab }: { row: DesignRow; onShowTab: Props['onShow
   )
 }
 
-function RowGroup({ group: { title, rows }, nextAbove, onShowTab }: { group: DesignRowGroup; nextAbove: boolean; onShowTab: Props['onShowTab'] }) {
-  const isLater = ({ mark, next }: DesignRow) => mark === 'none' && !next
-  const later = rows.filter(isLater)
-  const now = rows.filter((row) => !isLater(row))
+type GroupProps = { group: DesignRowGroup; loaded: boolean; nextAbove: boolean; onShowTab: Props['onShowTab'] }
+
+function RowGroup({ group: { title, rows }, loaded, nextAbove, onShowTab }: GroupProps) {
+  const [open, setOpen] = useKeptOpen('design-lists')
+  const { now, later, folded } = splitRows(rows, loaded)
   return (
     <section aria-label={title}>
       <h2 className="design-overview__title">{title}</h2>
@@ -81,11 +83,22 @@ function RowGroup({ group: { title, rows }, nextAbove, onShowTab }: { group: Des
           ))}
         </ul>
       )}
-      {later.length > 0 && (
+      {later.length + folded.length > 0 && (
         <ul className="design-later">
           {later.map((row) => (
             <LaterRow key={row.key} row={row} onShowTab={onShowTab} />
           ))}
+          {open && folded.map((row) => <LaterRow key={row.key} row={row} onShowTab={onShowTab} />)}
+          {folded.length > 0 && (
+            <li>
+              <button type="button" className="design-later__item" aria-expanded={open} onClick={() => setOpen(!open)}>
+                <span className="design-later__more" aria-hidden="true">
+                  {open ? '▴' : '▾'}
+                </span>
+                <span>{open ? '收起' : `還有 ${folded.length} 項`}</span>
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </section>
@@ -193,7 +206,7 @@ function DesignOverview({ caseData, onShowTab, onChanged, nextAbove = false }: P
     <div className="design-overview">
       <ErrorText message={error} />
       {!overview && !error && <p className="muted">載入中…</p>}
-      {(overview || error) && designRows(caseData, overview, todayInTaipei(), unsaved).map((group) => <RowGroup key={group.title} group={group} nextAbove={nextAbove} onShowTab={onShowTab} />)}
+      {(overview || error) && designRows(caseData, overview, todayInTaipei(), unsaved).map((group) => <RowGroup key={group.title} group={group} loaded={overview !== null} nextAbove={nextAbove} onShowTab={onShowTab} />)}
       {skippable.length > 0 && <UnneededSteps caseId={caseData.id} steps={skippable} onChanged={onChanged} />}
       {stage && !stage.dismissed && <QuoteBar caseId={caseData.id} stage={stage} />}
     </div>
