@@ -7,7 +7,6 @@ import PaymentsTab from './PaymentsTab.tsx'
 
 const caseData = { id: 4, name: '王宅', clientName: '王小姐', summary: { contractTotal: 100000, paidTotal: 0 } } as Case
 const unpaid = { id: 21, caseId: 4, position: 0, name: '簽約', kind: 'construction', amount: 100000, requestedAt: '2026-12-01T00:00:00Z', paidAt: null, paidAmount: 0, receiptNo: '', status: 'requested', shareToken: 'tok', adjustments: [], payments: [] } as unknown as PaymentMilestone
-const partial = { ...unpaid, status: 'partial', paidAmount: 30000, payments: [{ id: 5, paidOn: '2026-12-03', amount: 30000, receiptNo: '', method: 'transfer' }] } as unknown as PaymentMilestone
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -64,5 +63,25 @@ describe('PaymentsTab recording a payment', () => {
     await act(async () => answers[0](jsonResponse({ error: 'internal', message: '系統發生錯誤' }, 500)))
     expect(confirmIn(form)).toBeEnabled()
     expect(within(form).getByRole('button', { name: '取消' })).toBeEnabled()
+  })
+})
+
+describe('PaymentsTab saving installments', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('keeps what is typed while the installments are being saved', async () => {
+    const planned = { ...unpaid, requestedAt: null, status: 'pending', shareToken: '' } as PaymentMilestone
+    let finish: (response: Response) => void = () => undefined
+    stubApi(() => [], () => new Promise((resolve) => (finish = resolve)), [{ name: '簽約', amount: 100000 }])
+    fireEvent.change(await screen.findByLabelText('第 1 期名稱'), { target: { value: '訂金' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存節點' }))
+    await screen.findByRole('button', { name: '處理中…' })
+    fireEvent.change(screen.getByLabelText('第 1 期名稱'), { target: { value: '簽約訂金' } })
+
+    await act(async () => finish(jsonResponse({ milestones: [{ ...planned, name: '訂金' }], suggested: [], designFees: [], advances: [], unbilledAdvances: [] })))
+
+    expect(screen.getByLabelText('第 1 期名稱')).toHaveValue('簽約訂金')
+    expect(screen.queryByText('✓ 已儲存付款分期')).toBeNull()
+    expect(screen.getByText('儲存的同時內容又改了，剛改的還沒存，請再按一次')).toBeInTheDocument()
   })
 })
