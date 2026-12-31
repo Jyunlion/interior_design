@@ -22,6 +22,7 @@ import (
 const (
 	defaultAddr    = ":8080"
 	defaultDataDir = "./data"
+	idleTimeout    = 620 * time.Second
 )
 
 func main() {
@@ -66,6 +67,7 @@ func run() error {
 			DrawingReviewer: drawingReviewer(),
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       idleTimeout,
 	}
 
 	serveErr := make(chan error, 1)

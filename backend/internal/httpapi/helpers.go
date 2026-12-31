@@ -14,6 +14,7 @@ import (
 
 const (
 	maxJSONBytes            = 1 << 20
+	maxAnyBody              = store.MaxDocumentBytes + (1 << 20)
 	maxRequesterHeaderBytes = 500
 )
 
@@ -907,10 +908,16 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 }
 
 func decodeJSONLimit(w http.ResponseWriter, r *http.Request, target any, limit int64) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	body := pacedBodyOf(w, r)
+	body.setPace(body.paces.json, expectedBytes(r.ContentLength, limit))
+	r.Body = http.MaxBytesReader(w, body, limit)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
+		if body.tooSlow {
+			writeError(w, http.StatusRequestTimeout, "body_too_slow", "網路太慢，資料沒有傳完，請再試一次")
+			return false
+		}
 		writeError(w, http.StatusBadRequest, "invalid_json", "資料格式錯誤")
 		return false
 	}
