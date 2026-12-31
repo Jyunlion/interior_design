@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { formatDateTime, formatMoney, formatNearDate, formatNearDateTime, formatShortDateTime, formatQuantity, lineAmount, parseMoney, parseQuantity, parseWholeNumber, readMoney, runningTotals, unbrokenMoney, wholeAmounts } from './format.ts'
+import { formatDateTime, formatMoney, formatNearDate, formatNearDateTime, formatShortDateTime, formatQuantity, lineAmount, parseMoney, parseQuantity, parseWholeNumber, readMoney, runningTotals, spentPercent, unbrokenMoney, wholeAmounts } from './format.ts'
 
 describe('format', () => {
   it('formats money as NT$ with thousands separators', () => {
     expect(formatMoney(1234567)).toBe('NT$ 1,234,567')
     expect(formatMoney(-30000)).toBe('-NT$ 30,000')
+  })
+
+  it('never rounds the spent share up to all of it, and shows how far it went over', () => {
+    expect([[996, 1000], [1, 3], [1000, 1000], [1204, 1000]].map(([spent, whole]) => spentPercent(spent, whole))).toEqual([99, 33, 100, 120])
   })
 
   it('round-trips quantities in thousandths', () => {

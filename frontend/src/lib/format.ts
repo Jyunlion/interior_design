@@ -137,6 +137,10 @@ export function tapeRatio(value: number, total: number): number {
   return Math.min(Math.max(value / total, 0), 1)
 }
 
+export function spentPercent(spent: number, whole: number): number {
+  return spent < whole ? filledPercent(spent, whole) : Math.round((spent / whole) * 100)
+}
+
 export function filledPercent(value: number, total: number): number {
   const ratio = tapeRatio(value, total)
   return ratio < 1 ? Math.min(99, Math.round(ratio * 100)) : 100

@@ -232,9 +232,9 @@ function ReceivablesPage() {
     void load()
   }
 
-  async function recordReminder(id: number) {
+  async function recordReminder(ids: number[]) {
     try {
-      await paymentsApi.recordPaymentReminder(id)
+      await Promise.all(ids.map((id) => paymentsApi.recordPaymentReminder(id)))
       setError('')
       load()
     } catch (failure) {

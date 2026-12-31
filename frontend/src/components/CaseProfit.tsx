@@ -3,7 +3,7 @@ import { useLocation } from 'react-router'
 import type { CaseProfit as Profit, TradeProfit } from '../api/types.ts'
 import { committedCost, committedText, marginFigure, missingCostsText, missingMaterialsText, overBudgetText, profitLevelText, profitTrades, quotedCostText, signingText, sinceSigning, tradeMaterialsText, type SinceSigning } from '../lib/caseProfit.ts'
 import { expectedMargin, quotedMarginName } from '../lib/expenses.ts'
-import { tapeRatio, unbrokenMoney } from '../lib/format.ts'
+import { spentPercent, tapeRatio, unbrokenMoney } from '../lib/format.ts'
 import { revealWhenSettled } from '../lib/reveal.ts'
 import '../styles/money-fold.css'
 import '../styles/case-money.css'
@@ -66,7 +66,7 @@ function Spent({ profit: { cost, atMost }, spending: { spent, unpaidCost } }: { 
           <Money className="payment-story__received" amount={spent} />
         </span>
         <span className="muted">
-          {cost > 0 && `${Math.round((spent / cost) * 100)}%／`}預估成本{atMost && '至少'} <Money amount={cost} />
+          {cost > 0 && `${spentPercent(spent, cost)}%／`}預估成本{atMost && '至少'} <Money amount={cost} />
         </span>
       </span>
       <span className="installment-tape spent-tape" aria-hidden="true">
