@@ -21,7 +21,7 @@ func TestMaterialOrderExpenseLinksAndClearsOnExpenseDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close() }()
-	created, err := s.CreateCase(ctx, store.CaseInput{Name: "王宅"})
+	created, err := s.CreateCase(ctx, store.NewCaseInput{CaseInput: store.CaseInput{Name: "王宅"}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -369,3 +369,28 @@ func TestIntakeSubmittedBeforeLifestyleQuestionsStaysReadable(t *testing.T) {
 		t.Errorf("intake = %+v", got)
 	}
 }
+
+func TestRepeatingACaseCreationUpdatesTheFirstCase(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	intake := tc.newIntake("王小姐", "")
+	tc.anonymous().do(http.MethodPut, "/api/share/"+intake.Token+"/intake", intakeAnswers(), http.StatusOK, nil)
+	intakeCase := fmt.Sprintf("/api/client-intakes/%d/case", intake.ID)
+	for name, path := range map[string]string{"typed": "/api/cases", "from an intake": intakeCase} {
+		var first, again store.Case
+		key := "case-form-" + name
+		tc.do(http.MethodPost, path, store.NewCaseInput{CaseInput: store.CaseInput{Name: "林宅", FinishOn: "2027-03-01"}, Key: key}, http.StatusCreated, &first)
+		tc.do(http.MethodPost, path, store.NewCaseInput{CaseInput: store.CaseInput{Name: "林宅二樓", FinishOn: "2027-04-01"}, Key: key}, http.StatusCreated, &again)
+		if again.ID != first.ID || again.Name != "林宅二樓" || again.FinishOn != "2027-04-01" {
+			t.Errorf("%s: case %d became %+v", name, first.ID, again)
+		}
+	}
+	tc.do(http.MethodPost, intakeCase, store.NewCaseInput{CaseInput: store.CaseInput{Name: "林宅"}, Key: "another-form"}, http.StatusConflict, nil)
+	tc.do(http.MethodPost, "/api/cases", store.NewCaseInput{CaseInput: store.CaseInput{Name: "林宅"}, Key: strings.Repeat("k", 65)}, http.StatusBadRequest, nil)
+	var cases []store.CaseWithSummary
+	tc.do(http.MethodGet, "/api/cases", nil, http.StatusOK, &cases)
+	if len(cases) != 2 {
+		t.Fatalf("%d cases, want one from each form", len(cases))
+	}
+}

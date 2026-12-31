@@ -54,7 +54,7 @@ func storeCountingOriginals(t *testing.T) (*store.Store, *countedOriginals, int6
 	}
 	photos := &countedOriginals{Store: dir}
 	s := storetest.OpenWithPhotos(t, photos)
-	created, err := s.CreateCase(t.Context(), store.CaseInput{Name: "照片"})
+	created, err := s.CreateCase(t.Context(), store.NewCaseInput{CaseInput: store.CaseInput{Name: "照片"}})
 	if err != nil {
 		t.Fatal(err)
 	}

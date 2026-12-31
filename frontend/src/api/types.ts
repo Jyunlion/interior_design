@@ -54,6 +54,8 @@ export type CaseInput = {
   budget?: number
 }
 
+export type NewCaseInput = CaseInput & { key: string }
+
 export type OffDay = { date: string; reason: string }
 
 export type WorkCalendar = { offWeekdays: number[]; offDates: OffDay[] }

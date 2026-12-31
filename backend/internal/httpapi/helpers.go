@@ -518,6 +518,7 @@ var messages = map[string]string{
 	"defect report description is required":                   "請拍照或寫一句哪裡要修",
 	"defect report description is too long":                   "說明請在 500 字以內",
 	"defect report room is too long":                          "空間請在 40 字以內",
+	"new case key is too long":                                "資料格式錯誤，請重新整理再試一次",
 	"defect report key is too long":                           "資料格式錯誤，請重新整理再試一次",
 	"too many open defect reports":                            "已經有 20 處等設計師看，請等設計師回覆後再加",
 	"defects are reported before the acceptance":              "已經簽過驗收，要修的地方請從進度頁報修",

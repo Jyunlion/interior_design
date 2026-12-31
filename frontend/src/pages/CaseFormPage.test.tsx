@@ -1,7 +1,7 @@
 import { act, waitFor, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { forgetIssuesInvoices } from '../lib/receiptNo.ts'
+import { forgetIssuesInvoices, rememberIssuesInvoices } from '../lib/receiptNo.ts'
 import { emptyLifestyle } from '../lib/intakeLifestyle.ts'
 import CaseFormPage from './CaseFormPage.tsx'
 
@@ -38,6 +38,51 @@ describe('CaseFormPage', () => {
 
     expect(await screen.findByText('案件頁')).toBeInTheDocument()
     expect(bodies[0]).toMatchObject({ name: '林宅', siteRules: '管理室 02-2700-1234\n大門密碼 1234#' })
+  })
+
+  it.each([
+    ['typed by hand', '/cases/new', '/api/cases'],
+    ['from an intake', '/cases/new?intake=5', '/api/client-intakes/5/case'],
+  ])('keeps one case %s when the invoice info fails to save, and says the case is there', async (_, page, createPath) => {
+    rememberIssuesInvoices(true)
+    const creations: { name: string; key: string }[] = []
+    let invoiceSaves = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (init?.method === 'POST' && url === createPath) {
+          creations.push(JSON.parse(String(init.body)))
+        }
+        if (init?.method === 'PUT' && url === '/api/cases/7/invoice-info' && ++invoiceSaves === 1) {
+          return Promise.reject(new TypeError('Failed to fetch'))
+        }
+        const intake = { id: 5, contactName: '林小姐', phone: '', address: '', areaPing: 0, budget: 0, houseType: '', spaces: '', finishBy: '', lifestyle: emptyLifestyle, photoIds: [], referencePhotoIds: [] }
+        return Promise.resolve(new Response(JSON.stringify(url === '/api/client-intakes/5' ? intake : { id: 7 }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={[page]}>
+        <Routes>
+          <Route path="/cases/new" element={<CaseFormPage />} />
+          <Route path="/cases/:caseId" element={<p>案件頁</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.change(await screen.findByLabelText('案件名稱'), { target: { value: '林宅' } })
+    fireEvent.click(await screen.findByRole('button', { name: '個人', hidden: true }))
+    fireEvent.click(screen.getByRole('button', { name: '建立案件' }))
+
+    expect(await screen.findByText('案件已經建立，發票資訊還沒存。')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '返回' })).toHaveAttribute('href', '/cases/7')
+    fireEvent.change(screen.getByLabelText('案件名稱'), { target: { value: '林宅二樓' } })
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+
+    expect(await screen.findByText('案件頁')).toBeInTheDocument()
+    expect(creations.map(({ name }) => name)).toEqual(['林宅', '林宅二樓'])
+    expect(creations[0].key).toMatch(/^[0-9a-f]{32}:/)
+    expect(creations[1].key).toBe(creations[0].key)
+    expect(invoiceSaves).toBe(2)
   })
 
   it('starts a new case for the client of an earlier one', async () => {

@@ -323,7 +323,7 @@ func (a *api) listCases(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) createCase(w http.ResponseWriter, r *http.Request) {
-	var input store.CaseInput
+	var input store.NewCaseInput
 	if !decodeJSON(w, r, &input) {
 		return
 	}

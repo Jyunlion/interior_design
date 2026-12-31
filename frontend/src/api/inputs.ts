@@ -1,4 +1,4 @@
-import type { CrewDates, CancelAcceptanceInput, CaseInput, ClientErrorInput, ConstructionContractInput, ContractClause, CrewAssignmentInput, CrewDatesTold, CrewDatesToldInput, CrewDatesUntoldInput, CrewInsuranceInput, CrewRequestHandleInput, CrewShiftInput, CrewShiftUndoInput, CrewWeekLinksInput, DefectAcceptInput, DefectAcceptancesInput, DefectAnswersToldInput, DefectDeclineInput, InspirationFromPhotoInput, InvoiceInfoInput, LaterItemInput, LaterItemsInput, PhotoSpotInput, PhotoSpotNameInput, PhotoSpotPhotoInput, PlanPinChangeInput, PlanPinInput, ShiftNoticeInput, TaskSnoozeClearInput, TaskSnoozeInput, TodoAckInput, TodoBulkInput, TodoInput, ValidUntilInput, VisitsCalledOffInput } from './types.ts'
+import type { CrewDates, NewCaseInput, CancelAcceptanceInput, CaseInput, ClientErrorInput, ConstructionContractInput, ContractClause, CrewAssignmentInput, CrewDatesTold, CrewDatesToldInput, CrewDatesUntoldInput, CrewInsuranceInput, CrewRequestHandleInput, CrewShiftInput, CrewShiftUndoInput, CrewWeekLinksInput, DefectAcceptInput, DefectAcceptancesInput, DefectAnswersToldInput, DefectDeclineInput, InspirationFromPhotoInput, InvoiceInfoInput, LaterItemInput, LaterItemsInput, PhotoSpotInput, PhotoSpotNameInput, PhotoSpotPhotoInput, PlanPinChangeInput, PlanPinInput, ShiftNoticeInput, TaskSnoozeClearInput, TaskSnoozeInput, TodoAckInput, TodoBulkInput, TodoInput, ValidUntilInput, VisitsCalledOffInput } from './types.ts'
 
 type Fields<T> = Record<keyof T, true>
 
@@ -18,6 +18,7 @@ export const todoInput = only<TodoInput>({ title: true, dueOn: true, forClient: 
 export const clientErrorInput = only<ClientErrorInput>({ kind: true, message: true, stack: true, url: true })
 export const crewRequestHandleInput = only<CrewRequestHandleInput>({ reply: true })
 export const caseInput = only<CaseInput>({ name: true, clientName: true, clientPhone: true, address: true, areaPing: true, needsPermit: true, permitStage: true, notes: true, warrantyStart: true, warrantyMonths: true, startOn: true, finishOn: true, siteRules: true, offWeekdays: true, workOnHolidays: true, extraOffDates: true, workHours: true, budget: true })
+export const newCaseInput = only<NewCaseInput>({ name: true, clientName: true, clientPhone: true, address: true, areaPing: true, needsPermit: true, permitStage: true, notes: true, warrantyStart: true, warrantyMonths: true, startOn: true, finishOn: true, siteRules: true, offWeekdays: true, workOnHolidays: true, extraOffDates: true, workHours: true, budget: true, key: true })
 export const validUntilInput = only<ValidUntilInput>({ validUntil: true })
 export const todoAckInput = only<TodoAckInput>({ note: true })
 export const invoiceInfoInput = only<InvoiceInfoInput>({ buyerType: true, buyerName: true, taxId: true, carrier: true })

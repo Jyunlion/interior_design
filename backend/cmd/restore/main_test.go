@@ -32,7 +32,7 @@ func backupWithOneCase(t *testing.T) string {
 	t.Helper()
 	source := storetest.Open(t)
 	ctx := context.Background()
-	if _, err := source.CreateCase(ctx, store.CaseInput{Name: "林宅"}); err != nil {
+	if _, err := source.CreateCase(ctx, store.NewCaseInput{CaseInput: store.CaseInput{Name: "林宅"}}); err != nil {
 		t.Fatal(err)
 	}
 	tables, err := source.DumpTables(ctx)
