@@ -225,7 +225,7 @@ function PaymentsTab({ caseData, onChanged }: Props) {
   const finalPayment = payments?.splitBase?.finalPayment ?? 0
   const finalChosen = payments !== null && isFinalPayment(drafts, { finalPayment, suggested: payments.suggested })
   const baseLabel = beforeConfirm ? '報價' : '合約'
-  const unbilled = contractTotal - milestoneTotal
+  const unbilled = contractTotal + (caseData.summary.refundedTotal ?? 0) - milestoneTotal
   const agreedLines = milestones.map((m) => ({ amount: m.amount, changes: (m.adjustments ?? []).map((a) => a.amount) }))
   const breakdowns = agreedBreakdowns(agreedLines)
   const shares = agreedShares(agreedLines)

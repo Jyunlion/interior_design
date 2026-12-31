@@ -43,7 +43,7 @@ function CaseLifecycle({ caseData, onChanged, onDeleted }: Props) {
     })
   const checkThenArchive = () =>
     run(async () => {
-      const left = unpaidMoney(await casePageApi.listPayments(caseData.id), caseData.summary.contractTotal)
+      const left = unpaidMoney(await casePageApi.listPayments(caseData.id), caseData.summary.contractTotal + (caseData.summary.refundedTotal ?? 0))
       if (left.asked + left.notAsked > 0) {
         setUnpaid(left)
       } else {

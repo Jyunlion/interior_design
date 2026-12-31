@@ -88,6 +88,15 @@ describe('CaseLifecycle', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith(archivedCase))
   })
 
+  it('counts what a refund reopened as money still to ask for', async () => {
+    serve({ milestones: [{ id: 1, amount: 100000, paidAmount: 100000, status: 'paid' }] })
+    render(<CaseLifecycle caseData={{ ...baseCase, summary: { ...baseCase.summary, contractTotal: 100000, refundedTotal: 10000 } }} onChanged={vi.fn()} onDeleted={vi.fn()} />, { wrapper: MemoryRouter })
+
+    fireEvent.click(screen.getByRole('button', { name: '封存案件' }))
+
+    expect(await screen.findByRole('group', { name: '還沒收的錢' })).toHaveTextContent('還沒請款 NT$ 10,000：')
+  })
+
   it('shows why an archived lead was not going ahead', () => {
     render(<CaseLifecycle caseData={{ ...archivedCase, archiveReason: '預算不夠' }} onChanged={vi.fn()} onDeleted={vi.fn()} />)
 

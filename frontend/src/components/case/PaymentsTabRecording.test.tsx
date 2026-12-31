@@ -13,7 +13,7 @@ function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-function stubApi(current: () => PaymentMilestone[], write: (url: string, init: RequestInit) => Promise<Response>, suggested: unknown[] = []) {
+function stubApi(current: () => PaymentMilestone[], write: (url: string, init: RequestInit) => Promise<Response>, suggested: unknown[] = [], shown: Case = caseData) {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -24,7 +24,7 @@ function stubApi(current: () => PaymentMilestone[], write: (url: string, init: R
       return Promise.resolve(jsonResponse(url.endsWith('/payments') ? { milestones: current(), suggested, designFees: [], advances: [], unbilledAdvances: [] } : []))
     }),
   )
-  render(<PaymentsTab caseData={caseData} onChanged={() => undefined} />, { wrapper: MemoryRouter })
+  render(<PaymentsTab caseData={shown} onChanged={() => undefined} />, { wrapper: MemoryRouter })
 }
 
 async function openRecording() {
@@ -97,6 +97,14 @@ describe('PaymentsTab recording a payment', () => {
     expect(keys[1]).toBe(keys[0])
     expect(keys[2]).not.toBe(keys[0])
     await act(async () => undefined)
+  })
+
+  it('does not call a refunded reduction a gap between the installments and the contract', async () => {
+    const reduced = { ...caseData, summary: { ...caseData.summary, contractTotal: 90000 } } as Case
+    stubApi(() => [unpaid], () => Promise.resolve(jsonResponse({})), [], { ...reduced, summary: { ...reduced.summary, refundedTotal: 10000 } })
+    await screen.findAllByText(/簽約/)
+
+    expect(screen.queryByText(/與合約金額差/)).not.toBeInTheDocument()
   })
 
   it('fills in what is still owed after a recorded payment is deleted', async () => {
