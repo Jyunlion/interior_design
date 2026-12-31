@@ -23,7 +23,7 @@ func shortPace(silence, anySize time.Duration) bodyPace {
 	return bodyPace{anySize: anySize, silence: silence, bytesPerSec: 1 << 20}
 }
 
-func (tc *testClient) stall(head, sent string) (*http.Response, string, time.Duration) {
+func (tc *testClient) stall(head, sent string) (int, string, time.Duration) {
 	tc.t.Helper()
 	connection, err := net.Dial("tcp", strings.TrimPrefix(tc.server.URL, "http://"))
 	if err != nil {
@@ -39,7 +39,7 @@ func (tc *testClient) stall(head, sent string) (*http.Response, string, time.Dur
 	}
 	defer func() { _ = response.Body.Close() }()
 	body, _ := io.ReadAll(response.Body)
-	return response, string(body), time.Since(started)
+	return response.StatusCode, string(body), time.Since(started)
 }
 
 func TestARequestWhoseBodyNeverArrivesIsLetGo(t *testing.T) {
@@ -60,9 +60,9 @@ func TestARequestWhoseBodyNeverArrivesIsLetGo(t *testing.T) {
 		"POST /api/share/guessed/transfer-photos":   http.StatusNotFound,
 		"POST /api/share/guessed/punch-items/1/fix": http.StatusNotFound,
 	} {
-		response, body, took := tc.stall(head, "{")
-		if response.StatusCode != want || took > 10*time.Second {
-			t.Errorf("%s: %d after %s, want %d: %s", head, response.StatusCode, took, want, body)
+		status, body, took := tc.stall(head, "{")
+		if status != want || took > 10*time.Second {
+			t.Errorf("%s: %d after %s, want %d: %s", head, status, took, want, body)
 		}
 		if want == http.StatusRequestTimeout && !strings.Contains(body, "網路太慢，資料沒有傳完，請再試一次") {
 			t.Errorf("%s: %s", head, body)
@@ -96,6 +96,35 @@ func TestASlowButSteadyJSONBodyIsSavedAndTheConnectionStaysUsable(t *testing.T) 
 			t.Errorf("request %d closed its connection", i)
 		}
 		time.Sleep(2 * silence)
+	}
+}
+
+func TestADesignerUploadThatStallsIsToldToSendItAgain(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.usePaces(bodyPaces{any: shortPace(300*time.Millisecond, time.Minute), json: shortPace(time.Minute, time.Minute)})
+	tc.login()
+	caseID := tc.newCase("林宅")
+	for _, path := range []string{
+		fmt.Sprintf("/api/cases/%d/photos", caseID), fmt.Sprintf("/api/cases/%d/documents", caseID), "/api/studio/logo", "/api/problem-reports",
+		"/api/inspiration-photos", "/api/portfolio/photos", "/api/material-photos", "/api/borrowed-sample-photos",
+	} {
+		form, contentType := photoForm(t, 4<<10)
+		method := http.MethodPost
+		if path == "/api/studio/logo" {
+			method = http.MethodPut
+		}
+		request, err := http.NewRequest(method, tc.server.URL+path, io.MultiReader(bytes.NewReader(form[:1<<10]), &trickle{left: form[1<<10:], chunk: 1, every: 2 * time.Second}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.ContentLength = int64(len(form))
+		request.Header.Set("Content-Type", contentType)
+		var failure errorResponse
+		tc.send(request, http.StatusRequestTimeout, &failure)
+		if failure.Error != "upload_too_slow" {
+			t.Errorf("%s: %+v", path, failure)
+		}
 	}
 }
 

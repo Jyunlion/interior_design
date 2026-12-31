@@ -51,9 +51,8 @@ func (a *api) receiveSharedPhoto(w http.ResponseWriter, r *http.Request, prompt 
 		return
 	}
 	defer leave()
-	body := pacedBodyOf(w, r)
+	body := limitBody(w, r, maxUploadBody)
 	body.setPace(a.uploadRoom.pace, expectedBytes(r.ContentLength, maxUploadBody))
-	r.Body = http.MaxBytesReader(w, body, maxUploadBody)
 	file, header, err := r.FormFile("photo")
 	if body.tooSlow {
 		writeError(w, http.StatusRequestTimeout, "upload_too_slow", "網路太慢，照片沒有傳完，請到訊號好一點的地方再傳一次")

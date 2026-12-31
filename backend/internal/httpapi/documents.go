@@ -46,10 +46,10 @@ func (a *api) uploadDocument(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, store.MaxDocumentBytes+(1<<20))
+	body := limitBody(w, r, store.MaxDocumentBytes+(1<<20))
 	file, header, err := r.FormFile("file")
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid", "請選擇檔案（PDF 或圖片，20 MB 以內）")
+		body.refuse(w, "請選擇檔案（PDF 或圖片，20 MB 以內）")
 		return
 	}
 	defer func() { _ = file.Close() }()
