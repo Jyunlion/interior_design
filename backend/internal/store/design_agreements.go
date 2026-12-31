@@ -419,7 +419,7 @@ func (s *Store) StartDesignAgreement(ctx context.Context, caseID int64) (DesignA
 
 func firstDesignAgreement(ctx context.Context, tx *Tx, areaPing float64) (DesignAgreementInput, error) {
 	input := defaultDesignAgreement()
-	previous, err := queryDesignAgreements(ctx, tx, `a.sent_at IS NOT NULL ORDER BY a.sent_at DESC, a.id DESC LIMIT 1`)
+	previous, err := queryDesignAgreements(ctx, tx, `a.sent_at IS NOT NULL AND `+notOfSample("a.case_id")+` ORDER BY a.sent_at DESC, a.id DESC LIMIT 1`)
 	if err != nil {
 		return input, err
 	}

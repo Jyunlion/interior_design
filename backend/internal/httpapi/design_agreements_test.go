@@ -334,3 +334,18 @@ func TestTheNextCaseReusesTheLastAgreementButNotItsPrice(t *testing.T) {
 		t.Fatalf("next case draft = %+v", draft)
 	}
 }
+
+func TestFirstAgreementOfACaseIgnoresTheSampleCase(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	practice := agreementInput()
+	practice.UnitPrice, practice.Terms = 9999, "練習用條款"
+	tc.sentAgreement(tc.createSample(), practice)
+
+	got := tc.startAgreement(tc.newCase("真的案子"))
+
+	if got.UnitPrice == practice.UnitPrice || got.Terms == practice.Terms {
+		t.Fatalf("the real case starts from the sample: unit price %d, terms %q", got.UnitPrice, got.Terms)
+	}
+}

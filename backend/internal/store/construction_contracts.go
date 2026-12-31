@@ -247,7 +247,7 @@ func (s *Store) StartConstructionContract(ctx context.Context, caseID int64) (Co
 		case len(versions) > 0:
 			version, input = versions[0].Version+1, versions[0].ConstructionContractInput
 		default:
-			previous, err := queryConstructionContracts(ctx, tx, `a.sent_at IS NOT NULL ORDER BY a.sent_at DESC, a.id DESC LIMIT 1`)
+			previous, err := queryConstructionContracts(ctx, tx, `a.sent_at IS NOT NULL AND `+notOfSample("a.case_id")+` ORDER BY a.sent_at DESC, a.id DESC LIMIT 1`)
 			if err != nil {
 				return err
 			}
