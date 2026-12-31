@@ -15,11 +15,14 @@ type allowedChange struct {
 
 const (
 	round16    = "149b66e0"
+	peerHidden = "同業連結不再給進場準備與業主帳號末五碼（docs/plans/2026-12-28-public-write-hardening-r13.md）"
 	sameMoment = "同一時間的回覆改成固定順序，封存案件的業主回覆也列進來（docs/plans/2026-12-31-archived-case-money.md）"
 )
 
 var expectedChanges = []allowedChange{
 	{production: round16, route: "/api/activity", field: "[].*", kind: valueChanged, reason: sameMoment},
+	{production: round16, route: "/api/share/{peer}", field: "peer.case.summary.crewReadiness", kind: fieldGone, reason: peerHidden},
+	{production: round16, route: "/api/share/{peer}", field: "peer.payments[].payments[].accountLast5", kind: fieldGone, reason: peerHidden},
 }
 
 func allowedFor(production string) []allowedChange {
