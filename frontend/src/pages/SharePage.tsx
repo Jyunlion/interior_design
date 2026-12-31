@@ -171,21 +171,26 @@ function SharedDocument({ token }: { token: string }) {
   const fingerprint = view && 'fingerprint' in view ? view.fingerprint : undefined
   const measured = view && 'photoDimensions' in view ? view.photoDimensions : undefined
   const dimensions = useMemo(() => dimensionsOf(measured), [measured])
-  const page = useMemo(
-    () => ({
+  const page = useMemo(() => {
+    const refresh = async () => {
+      const isLatest = startRequest()
+      const found = await shareApi.getShare(token)
+      if (isLatest()) {
+        setView(found)
+      }
+      return isLatest()
+    }
+    return {
       fingerprint,
       changed,
+      refresh,
       reload: async () => {
-        const isLatest = startRequest()
-        const found = await shareApi.getShare(token)
-        if (isLatest()) {
-          setView(found)
+        if (await refresh()) {
           setChanged((times) => times + 1)
         }
       },
-    }),
-    [token, fingerprint, changed, startRequest],
-  )
+    }
+  }, [token, fingerprint, changed, startRequest])
 
   if (!view && closedBy) {
     return <ClosedLink message={error} studio={closedBy} />

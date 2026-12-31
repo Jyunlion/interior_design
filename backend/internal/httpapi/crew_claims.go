@@ -124,7 +124,7 @@ func (a *api) submitCrewClaim(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if _, err := a.store.CreateCrewClaim(r.Context(), assignment, input); err != nil {
+	if _, err := a.store.CreateCrewClaim(r.Context(), assignment, input, sentKey(r)); err != nil {
 		writeStoreError(w, err)
 		return
 	}

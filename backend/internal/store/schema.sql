@@ -2543,3 +2543,13 @@ CREATE TABLE IF NOT EXISTS problem_reports (
     created_at TEXT NOT NULL,
     resolved_at TEXT
 );
+CREATE TABLE IF NOT EXISTS sent_forms (
+    case_id BIGINT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+    form TEXT NOT NULL,
+    target_id BIGINT NOT NULL,
+    key TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    record_id BIGINT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (case_id, form, target_id, key)
+);

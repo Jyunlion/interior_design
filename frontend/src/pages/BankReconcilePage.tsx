@@ -7,18 +7,19 @@ import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
 import { candidateKey, candidateSource, candidateTitle, confidenceLabels, decodeStatementFile, depositBatch, depositPayment, lineChoices, partialNote } from '../lib/bankStatement.ts'
 import { formatDate, formatMoney } from '../lib/format.ts'
+import { useSendOnce } from '../lib/sendOnce.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { reportsApi } from '../api/reports.ts'
 import { paymentsApi } from '../api/payments.ts'
 import { errorMessage } from '../api/request.ts'
 
-async function recordDeposit(line: BankMatchLine, candidate: BankMatchCandidate): Promise<void> {
+async function recordDeposit(line: BankMatchLine, candidate: BankMatchCandidate, key: string): Promise<void> {
   switch (candidate.kind) {
     case 'milestone':
-      await paymentsApi.markPaid(candidate.id, depositPayment(line, candidate))
+      await paymentsApi.markPaid(candidate.id, depositPayment(line, candidate), key)
       return
     case 'report':
-      await paymentsApi.recordTransferReport(candidate.id, depositPayment(line, candidate))
+      await paymentsApi.recordTransferReport(candidate.id, depositPayment(line, candidate), key)
       return
     case 'batch':
       await paymentsApi.recordTransferBatch(candidate.id, depositBatch(line, candidate))
@@ -37,7 +38,7 @@ const badgeClass: Record<BankMatchLine['confidence'], string> = {
 type LineProps = {
   line: BankMatchLine
   confirmed: string | undefined
-  onConfirm: (line: BankMatchLine, candidate: BankMatchCandidate) => Promise<void>
+  onConfirm: (line: BankMatchLine, candidate: BankMatchCandidate, key: string) => Promise<void>
   onSkip: (line: BankMatchLine) => void
 }
 
@@ -59,6 +60,7 @@ function DepositLine({ line, confirmed, onConfirm, onSkip }: LineProps) {
   const choices = lineChoices(line)
   const ambiguous = line.confidence === 'ambiguous'
   const [chosenKey, setChosenKey] = useState('')
+  const { sendOnce } = useSendOnce()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const chosen = choices.find((c) => candidateKey(c) === chosenKey) ?? (ambiguous ? undefined : choices[0])
@@ -71,7 +73,7 @@ function DepositLine({ line, confirmed, onConfirm, onSkip }: LineProps) {
     setBusy(true)
     setError('')
     try {
-      await onConfirm(line, chosen)
+      await sendOnce((key) => onConfirm(line, chosen, key))
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -223,8 +225,8 @@ function DepositReconcile() {
     await runMatch(decoded)
   }
 
-  async function confirm(line: BankMatchLine, candidate: BankMatchCandidate) {
-    await recordDeposit(line, candidate)
+  async function confirm(line: BankMatchLine, candidate: BankMatchCandidate, key: string) {
+    await recordDeposit(line, candidate, key)
     setConfirmed((current) => ({ ...current, [line.line]: candidateTitle(candidate) }))
     try {
       setMatch(await reportsApi.matchBankStatement(text))

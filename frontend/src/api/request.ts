@@ -109,15 +109,24 @@ export function request<T>(method: string, path: string, body?: unknown, started
   if (method === 'GET') {
     return sharedGet<T>(path, started)
   }
+  return write<T>(method, path, body)
+}
+
+export function postOnce<T>(key: string, path: string, body: unknown): Promise<T> {
+  return write<T>('POST', path, body, key)
+}
+
+function write<T>(method: string, path: string, body?: unknown, key?: string): Promise<T> {
   sharedGets.clear()
-  const sent = kept.since && !addsOnly.test(path) ? kept.check().then(() => send<T>(method, path, body)) : send<T>(method, path, body)
+  const start = () => send<T>(method, path, body, undefined, key)
+  const sent = kept.since && !addsOnly.test(path) ? kept.check().then(start) : start()
   return sent.finally(() => {
     sharedGets.clear()
     savedWatchers.forEach((watcher) => watcher())
   })
 }
 
-async function send<T>(method: string, path: string, body?: unknown, started?: Promise<Response>): Promise<T> {
+async function send<T>(method: string, path: string, body?: unknown, started?: Promise<Response>, key?: string): Promise<T> {
   const init: RequestInit = { method, credentials: 'same-origin', keepalive: /\/(sent|pins-finished)$/.test(path) }
   if (method === 'GET') {
     init.headers = { [mayBeKeptHeader]: '1' }
@@ -126,6 +135,9 @@ async function send<T>(method: string, path: string, body?: unknown, started?: P
   } else if (body !== undefined) {
     init.headers = { 'Content-Type': 'application/json' }
     init.body = JSON.stringify(body)
+  }
+  if (key) {
+    init.headers = { ...init.headers, 'Idempotency-Key': key }
   }
   const response = await fetchApi(path, init, started)
   if (response.status === 204) {

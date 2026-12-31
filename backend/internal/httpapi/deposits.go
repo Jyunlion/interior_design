@@ -39,7 +39,7 @@ func (a *api) createDeposit(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	deposit, err := a.store.CreateDeposit(r.Context(), id, input)
+	deposit, err := a.store.CreateDeposit(r.Context(), id, input, sentKey(r))
 	respond(w, http.StatusCreated, deposit, err)
 }
 

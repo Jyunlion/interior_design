@@ -183,20 +183,21 @@ func (s *Store) SaveCrewRequestPhoto(ctx context.Context, assignment CrewAssignm
 	return photo, nil
 }
 
-func (s *Store) CreateCrewRequest(ctx context.Context, assignment CrewAssignment, input CrewRequestInput) (CrewRequest, error) {
+func (s *Store) CreateCrewRequest(ctx context.Context, assignment CrewAssignment, input CrewRequestInput, key string) (CrewRequest, error) {
+	form := sentForm{kind: formCrewRequest, caseID: assignment.CaseID, targetID: assignment.ID, key: key, content: input}
 	input, err := s.normalizedCrewRequest(input)
 	if err != nil {
 		return CrewRequest{}, err
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
+	id, err := s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		var id int64
 		var open int
 		if err := tx.QueryRowContext(ctx,
 			`SELECT COUNT(*) FROM crew_requests WHERE crew_assignment_id = ? AND status = ?`, assignment.ID, CrewRequestOpen).Scan(&open); err != nil {
-			return fmt.Errorf("count open crew requests: %w", err)
+			return 0, fmt.Errorf("count open crew requests: %w", err)
 		}
 		if open >= maxOpenCrewRequests {
-			return fmt.Errorf("%w: too many open crew requests", ErrWrongState)
+			return 0, fmt.Errorf("%w: too many open crew requests", ErrWrongState)
 		}
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
@@ -204,12 +205,12 @@ func (s *Store) CreateCrewRequest(ctx context.Context, assignment CrewAssignment
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 			assignment.CaseID, assignment.ID, input.Item, input.Quantity, input.NeededOn, input.Name, CrewRequestOpen, now).Scan(&id)
 		if err != nil {
-			return fmt.Errorf("insert crew request: %w", err)
+			return 0, fmt.Errorf("insert crew request: %w", err)
 		}
 		if err := claimCrewRequestPhotos(ctx, tx, assignment.ID, input.PhotoIDs, id); err != nil {
-			return err
+			return 0, err
 		}
-		return touchCase(ctx, tx, assignment.CaseID, now)
+		return id, touchCase(ctx, tx, assignment.CaseID, now)
 	})
 	if err != nil {
 		return CrewRequest{}, err

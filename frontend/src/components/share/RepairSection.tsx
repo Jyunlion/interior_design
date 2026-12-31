@@ -14,6 +14,7 @@ import { formatDate } from '../../lib/format.ts'
 import SignerNameField from './SignerNameField.tsx'
 import { shareApi } from '../../api/share.ts'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { useSharedSendOnce } from '../../lib/sharedPage.ts'
 import { errorMessage } from '../../api/request.ts'
 
 type RepairSectionProps = {
@@ -47,6 +48,7 @@ function RepairForm({ token, rooms, onUpdated, onCancel }: { token: string; room
   const [busy, setBusy] = useState(false)
   const [photosPending, setPhotosPending] = useState(0)
   const needed = useFieldError<'description' | 'name'>()
+  const sendOnce = useSharedSendOnce()
   const shown = photoIds.length > 0 && location.trim() !== ''
   const sendable = shown || description.trim() !== ''
 
@@ -64,12 +66,7 @@ function RepairForm({ token, rooms, onUpdated, onCancel }: { token: string; room
     try {
       signer.remember(name)
       onUpdated(
-        await shareApi.reportRepair(token, {
-          location: location.trim(),
-          description: description.trim(),
-          name: name.trim(),
-          photoIds,
-        }),
+        await sendOnce((key) => shareApi.reportRepair(token, { location: location.trim(), description: description.trim(), name: name.trim(), photoIds }, key)),
       )
     } catch (failure) {
       setError(errorMessage(failure))

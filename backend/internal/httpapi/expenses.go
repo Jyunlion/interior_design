@@ -58,7 +58,7 @@ func (a *api) createExpense(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	expense, err := a.store.CreateExpense(r.Context(), id, input)
+	expense, err := a.store.CreateExpense(r.Context(), id, input, sentKey(r))
 	respond(w, http.StatusCreated, expense, err)
 }
 

@@ -145,24 +145,22 @@ func (s *Store) GetDeposit(ctx context.Context, id int64) (Deposit, error) {
 	return deposit, nil
 }
 
-func (s *Store) CreateDeposit(ctx context.Context, caseID int64, input DepositInput) (Deposit, error) {
+func (s *Store) CreateDeposit(ctx context.Context, caseID int64, input DepositInput, key string) (Deposit, error) {
+	form := sentForm{kind: formDeposit, caseID: caseID, targetID: caseID, key: key, content: input}
 	input, err := input.normalized()
 	if err != nil {
 		return Deposit{}, err
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
-		if err := ensureCaseExists(ctx, tx, caseID); err != nil {
-			return err
-		}
+	id, err := s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		var id int64
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
 			`INSERT INTO case_deposits (case_id, payee, amount, paid_on, expected_refund_on, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 			caseID, input.Payee, input.Amount, input.PaidOn, input.ExpectedRefundOn, input.Note, now).Scan(&id)
 		if err != nil {
-			return fmt.Errorf("insert deposit: %w", err)
+			return 0, fmt.Errorf("insert deposit: %w", err)
 		}
-		return touchCase(ctx, tx, caseID, now)
+		return id, touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
 		return Deposit{}, err

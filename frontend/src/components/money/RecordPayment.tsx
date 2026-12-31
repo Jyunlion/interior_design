@@ -4,6 +4,7 @@ import { todayInTaipei } from '../../lib/format.ts'
 import { readPayment } from '../../lib/payments.ts'
 import { useReceiptNoInput } from '../../lib/receiptNo.ts'
 import { revealField } from '../../lib/reveal.ts'
+import { useSendOnce } from '../../lib/sendOnce.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import ErrorText from '../ErrorText.tsx'
 import MoneyField from '../MoneyField.tsx'
@@ -12,9 +13,9 @@ import PaymentMethodFields from '../PaymentMethodFields.tsx'
 import { paymentsApi } from '../../api/payments.ts'
 import { errorMessage } from '../../api/request.ts'
 
-type Props = { receivable: Receivable; onPaid: (paid: PaymentMilestone) => void; onCancel: () => void }
+type Props = { receivable: Receivable; onPaid: (paid: PaymentMilestone) => void; onAlreadySent: () => unknown; onCancel: () => void }
 
-function RecordPayment({ receivable, onPaid, onCancel }: Props) {
+function RecordPayment({ receivable, onPaid, onAlreadySent, onCancel }: Props) {
   const [amount, setAmount] = useState(String(receivable.amount))
   const [paidOn, setPaidOn] = useState(todayInTaipei)
   const [method, setMethod] = useState<PaymentMethod>('transfer')
@@ -22,6 +23,7 @@ function RecordPayment({ receivable, onPaid, onCancel }: Props) {
   const receiptNo = useReceiptNoInput('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const { sendOnce } = useSendOnce(onAlreadySent)
   const { form, submit } = useKeepTyping({
     value: [amount, paidOn, receiptNo.value, method, accountLast5],
     what: `${receivable.caseName} ${receivable.name}的收款`,
@@ -38,7 +40,7 @@ function RecordPayment({ receivable, onPaid, onCancel }: Props) {
     }
     setBusy(true)
     try {
-      onPaid(await paymentsApi.markPaid(receivable.milestoneId, read.input))
+      onPaid(await sendOnce((key) => paymentsApi.markPaid(receivable.milestoneId, read.input, key)))
       return true
     } catch (failure) {
       setError(errorMessage(failure))

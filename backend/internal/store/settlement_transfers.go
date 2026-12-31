@@ -79,37 +79,39 @@ func (s *Store) SettlementTransfer(ctx context.Context, caseID int64) (Settlemen
 	return result, nil
 }
 
-func (s *Store) ReportSettlementTransfer(ctx context.Context, caseID int64, input TransferReportInput) error {
+func (s *Store) ReportSettlementTransfer(ctx context.Context, caseID int64, input TransferReportInput, key string) error {
 	if len(input.Bills) > 0 {
 		return fmt.Errorf("%w: transfer split does not add up", ErrInvalid)
 	}
+	form := sentForm{kind: formSettlementTransfer, caseID: caseID, targetID: caseID, key: key, content: input}
 	input, err := s.normalizeTransferReport(input)
 	if err != nil {
 		return err
 	}
-	return s.inTx(ctx, func(tx *Tx) error {
+	_, err = s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
 		var clientName string
 		if err := tx.QueryRowContext(ctx, `SELECT client_name FROM cases WHERE id = ?`, caseID).Scan(&clientName); err != nil {
-			return notFoundIfNoRows(err)
+			return 0, notFoundIfNoRows(err)
 		}
 		targets, err := lockedTransferTargets(ctx, tx, caseID)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		allocations, err := allocateSettlementTransfer(targets, input.Amount)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		photoMilestone, photoID, err := settlementPhoto(ctx, tx, input.PhotoIDs, allocations)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		now := s.timestamp()
 		if err := insertTransferBatch(ctx, tx, allocations, input, transferReporter(clientName), now, photoMilestone, photoID); err != nil {
-			return err
+			return 0, err
 		}
-		return touchCase(ctx, tx, caseID, now)
+		return 0, touchCase(ctx, tx, caseID, now)
 	})
+	return err
 }
 
 type settlementAllocation struct {

@@ -7,6 +7,7 @@ import ShareActions from './ShareActions.tsx'
 import { formatDate, formatMoney, moneyExample, parseMoney, todayInTaipei } from '../lib/format.ts'
 import { refundMessage } from '../lib/settlement.ts'
 import { glideTo } from '../lib/reveal.ts'
+import { useSendOnce } from '../lib/sendOnce.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { useRowEditors } from '../lib/useRowEditors.ts'
 import RowEditor from './RowEditor.tsx'
@@ -28,7 +29,7 @@ const maxRefundReasonLength = 100
 const accountLast5Length = 5
 const maxInvoiceNoLength = 30
 
-function RefundForm({ caseId, refundable, onRecorded, onCancel }: { caseId: number; refundable: number; onRecorded: (refund: ClientRefund) => void; onCancel: () => void }) {
+function RefundForm({ caseId, refundable, onRecorded, onAlreadySent, onCancel }: { caseId: number; refundable: number; onRecorded: (refund: ClientRefund) => void; onAlreadySent: () => unknown; onCancel: () => void }) {
   const [amount, setAmount] = useState(String(refundable))
   const [refundedOn, setRefundedOn] = useState(todayInTaipei())
   const [method, setMethod] = useState<ClientRefundMethod>('transfer')
@@ -36,6 +37,7 @@ function RefundForm({ caseId, refundable, onRecorded, onCancel }: { caseId: numb
   const [accountLast5, setAccountLast5] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const { sendOnce } = useSendOnce(onAlreadySent)
   const parsed = parseMoney(amount)
   const value = parsed ?? 0
   const unreadable = amount.trim() !== '' && (parsed === null || parsed < 0)
@@ -50,7 +52,7 @@ function RefundForm({ caseId, refundable, onRecorded, onCancel }: { caseId: numb
     }
     setSaving(true)
     try {
-      const refund = await paymentsApi.createClientRefund(caseId, { refundedOn, amount: value, method, note: note.trim(), accountLast5: account })
+      const refund = await sendOnce((key) => paymentsApi.createClientRefund(caseId, { refundedOn, amount: value, method, note: note.trim(), accountLast5: account }, key))
       setError('')
       onRecorded(refund)
       return true
@@ -288,7 +290,7 @@ function ClientRefunds({ caseData, overview, shareToken, onChanged }: Props) {
           ＋ 記錄退款
         </button>
       )}
-      {adding && <RefundForm caseId={caseData.id} refundable={refundable} onRecorded={(refund) => void recorded(refund)} onCancel={() => setAdding(false)} />}
+      {adding && <RefundForm caseId={caseData.id} refundable={refundable} onRecorded={(refund) => void recorded(refund)} onAlreadySent={onChanged} onCancel={() => setAdding(false)} />}
       {notifying && (
         <ShareActions
           reveal

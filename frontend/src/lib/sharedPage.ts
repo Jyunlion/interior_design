@@ -2,11 +2,13 @@ import { createContext, useContext } from 'react'
 import type { ShareView } from '../api/types.ts'
 import { shareApi } from '../api/share.ts'
 import { ApiError } from '../api/request.ts'
+import { type SendOnce, useSendOnce } from './sendOnce.ts'
 
 type SharedPage = {
   fingerprint?: string
   changed: number
   reload?: () => Promise<void>
+  refresh?: () => Promise<unknown>
 }
 
 export const SharedPageContext = createContext<SharedPage>({ changed: 0 })
@@ -27,6 +29,11 @@ export function useSeenContent(): string[] {
 export function useShareConfirm(token: string): (name: string, signature?: string) => Promise<ShareView> {
   const seen = useSeenContent()
   return (name, signature) => shareApi.confirmShare(token, name, { signature, seen })
+}
+
+export function useSharedSendOnce(): SendOnce {
+  const { refresh } = useContext(SharedPageContext)
+  return useSendOnce(() => refresh?.().catch(() => undefined)).sendOnce
 }
 
 export function useReloadWhenChanged(): (failure: unknown) => Promise<boolean> {

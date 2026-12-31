@@ -218,7 +218,8 @@ func (s *Store) GetClientRequest(ctx context.Context, id int64) (ClientRequest, 
 	return request, nil
 }
 
-func (s *Store) CreateClientRequest(ctx context.Context, caseID int64, input ClientRequestInput, source ClientRequestSource, by Requester) (ClientRequest, error) {
+func (s *Store) CreateClientRequest(ctx context.Context, caseID int64, input ClientRequestInput, source ClientRequestSource, by Requester, key string) (ClientRequest, error) {
+	form := sentForm{kind: formClientRequest, caseID: caseID, targetID: caseID, key: key, content: input}
 	input, err := input.normalized()
 	if err != nil {
 		return ClientRequest{}, err
@@ -229,15 +230,15 @@ func (s *Store) CreateClientRequest(ctx context.Context, caseID int64, input Cli
 	if source.place != "" {
 		input.Location = source.place
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
+	id, err := s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		var id int64
 		var open int
 		if err := tx.QueryRowContext(ctx,
 			`SELECT COUNT(*) FROM client_requests WHERE case_id = ? AND status = ?`, caseID, ClientRequestReceived).Scan(&open); err != nil {
-			return fmt.Errorf("count open client requests: %w", err)
+			return 0, fmt.Errorf("count open client requests: %w", err)
 		}
 		if open >= maxOpenClientRequests {
-			return fmt.Errorf("%w: too many open client requests", ErrWrongState)
+			return 0, fmt.Errorf("%w: too many open client requests", ErrWrongState)
 		}
 		now := s.timestamp()
 		err := tx.QueryRowContext(ctx,
@@ -245,12 +246,12 @@ func (s *Store) CreateClientRequest(ctx context.Context, caseID int64, input Cli
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 			caseID, input.Location, input.Description, input.Name, ClientRequestReceived, now, by.IP, by.UserAgent, source.SourceKind, source.SourceID).Scan(&id)
 		if err != nil {
-			return fmt.Errorf("insert client request: %w", err)
+			return 0, fmt.Errorf("insert client request: %w", err)
 		}
 		if err := attachUnclaimedClientPhotos(ctx, tx, caseID, input.PhotoIDs, photoOwnerClientRequest, id); err != nil {
-			return err
+			return 0, err
 		}
-		return touchCase(ctx, tx, caseID, now)
+		return id, touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
 		return ClientRequest{}, err

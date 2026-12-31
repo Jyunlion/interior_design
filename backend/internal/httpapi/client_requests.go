@@ -65,7 +65,7 @@ func (a *api) submitClientRequest(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, err := a.store.CreateClientRequest(r.Context(), link.CaseID, input, source, requester(r, input.Name)); err != nil {
+	if _, err := a.store.CreateClientRequest(r.Context(), link.CaseID, input, source, requester(r, input.Name), sentKey(r)); err != nil {
 		writeStoreError(w, err)
 		return
 	}

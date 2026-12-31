@@ -20,9 +20,10 @@ export type OwedRowProps = {
   studio: Loaded<Studio>
   onReminded: (ids: number[]) => void
   onPaid: (receivable: Receivable, paid: PaymentMilestone) => void
+  onAlreadySent: () => unknown
 }
 
-export function OwedListRow({ receivable, today, onPaid, ...actions }: OwedRowProps) {
+export function OwedListRow({ receivable, today, onPaid, onAlreadySent, ...actions }: OwedRowProps) {
   const [paying, setPaying] = useState(false)
   const paid = (milestone: PaymentMilestone) => {
     setPaying(false)
@@ -45,7 +46,7 @@ export function OwedListRow({ receivable, today, onPaid, ...actions }: OwedRowPr
       </Link>
       <p className="muted owed__facts">{[partPaidText(receivable), deadlineLabel(receivable.dueOn), ...lastContactLines(receivable)].filter(Boolean).join('・')}</p>
       {paying ? (
-        <RecordPayment receivable={receivable} onPaid={paid} onCancel={() => setPaying(false)} />
+        <RecordPayment receivable={receivable} onPaid={paid} onAlreadySent={onAlreadySent} onCancel={() => setPaying(false)} />
       ) : (
         <div className="owed__actions">
           <OwedActions receivable={receivable} today={today} onPay={() => setPaying(true)} {...actions} />
@@ -55,7 +56,7 @@ export function OwedListRow({ receivable, today, onPaid, ...actions }: OwedRowPr
   )
 }
 
-export function OwedTableRow({ receivable, today, onPaid, ...actions }: OwedRowProps) {
+export function OwedTableRow({ receivable, today, onPaid, onAlreadySent, ...actions }: OwedRowProps) {
   const [paying, setPaying] = useState(false)
   const paid = (milestone: PaymentMilestone) => {
     setPaying(false)
@@ -92,7 +93,7 @@ export function OwedTableRow({ receivable, today, onPaid, ...actions }: OwedRowP
       {paying && (
         <tr>
           <td colSpan={6}>
-            <RecordPayment receivable={receivable} onPaid={paid} onCancel={() => setPaying(false)} />
+            <RecordPayment receivable={receivable} onPaid={paid} onAlreadySent={onAlreadySent} onCancel={() => setPaying(false)} />
           </td>
         </tr>
       )}
