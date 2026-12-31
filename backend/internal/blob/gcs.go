@@ -15,6 +15,7 @@ import (
 const (
 	gcsAPI           = "https://storage.googleapis.com"
 	metadataTokenURL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token" //nolint:gosec
+	gcsLimit         = 60 * time.Second
 )
 
 type TokenSource func(ctx context.Context) (string, error)
@@ -24,24 +25,40 @@ type GCS struct {
 	baseURL string
 	client  *http.Client
 	token   TokenSource
+	limit   time.Duration
 }
 
 func NewGCS(bucket string) *GCS {
-	client := &http.Client{Timeout: 60 * time.Second}
-	return &GCS{bucket: bucket, baseURL: gcsAPI, client: client, token: MetadataToken(client)}
+	client := gcsClient()
+	return &GCS{bucket: bucket, baseURL: gcsAPI, client: client, token: MetadataToken(client), limit: gcsLimit}
 }
 
 func NewGCSWith(bucket, baseURL string, client *http.Client, token TokenSource) *GCS {
-	return &GCS{bucket: bucket, baseURL: baseURL, client: client, token: token}
+	return &GCS{bucket: bucket, baseURL: baseURL, client: client, token: token, limit: gcsLimit}
+}
+
+func gcsClient() *http.Client {
+	transport, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return &http.Client{}
+	}
+	transport = transport.Clone()
+	transport.ResponseHeaderTimeout = gcsLimit
+	return &http.Client{Transport: transport}
 }
 
 func (g *GCS) Put(ctx context.Context, name, contentType string, data []byte) error {
 	endpoint := fmt.Sprintf("%s/upload/storage/v1/b/%s/o?uploadType=media&ifGenerationMatch=0&name=%s",
 		g.baseURL, url.PathEscape(g.bucket), url.QueryEscape(name))
-	req, err := g.request(ctx, http.MethodPost, endpoint, bytes.NewReader(data))
+	watch, ctx := newStallWatch(ctx, g.limit)
+	defer watch.end()
+	upload := func() io.ReadCloser { return io.NopCloser(&watchedUpload{source: bytes.NewReader(data), watch: watch}) }
+	req, err := g.request(ctx, http.MethodPost, endpoint, upload())
 	if err != nil {
 		return err
 	}
+	req.ContentLength = int64(len(data))
+	req.GetBody = func() (io.ReadCloser, error) { return upload(), nil }
 	req.Header.Set("Content-Type", contentType)
 	resp, err := g.client.Do(req)
 	if err != nil {
@@ -55,14 +72,18 @@ func (g *GCS) Put(ctx context.Context, name, contentType string, data []byte) er
 }
 
 func (g *GCS) Open(ctx context.Context, name string) (io.ReadCloser, int64, error) {
+	watch, ctx := newStallWatch(ctx, g.limit)
 	req, err := g.request(ctx, http.MethodGet, g.objectURL(name)+"?alt=media", nil)
 	if err != nil {
+		watch.end()
 		return nil, 0, err
 	}
 	resp, err := g.client.Do(req)
 	if err != nil {
+		watch.end()
 		return nil, 0, fmt.Errorf("download blob: %w", err)
 	}
+	resp.Body = &watchedDownload{body: resp.Body, watch: watch}
 	switch resp.StatusCode {
 	case http.StatusOK:
 		return resp.Body, resp.ContentLength, nil
@@ -76,6 +97,8 @@ func (g *GCS) Open(ctx context.Context, name string) (io.ReadCloser, int64, erro
 }
 
 func (g *GCS) Delete(ctx context.Context, name string) error {
+	ctx, cancel := context.WithTimeout(ctx, g.limit)
+	defer cancel()
 	req, err := g.request(ctx, http.MethodDelete, g.objectURL(name), nil)
 	if err != nil {
 		return err
@@ -96,7 +119,7 @@ func (g *GCS) objectURL(name string) string {
 }
 
 func (g *GCS) request(ctx context.Context, method, endpoint string, body io.Reader) (*http.Request, error) {
-	token, err := g.token(ctx)
+	token, err := g.accessToken(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -106,6 +129,12 @@ func (g *GCS) request(ctx context.Context, method, endpoint string, body io.Read
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	return req, nil
+}
+
+func (g *GCS) accessToken(ctx context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, g.limit)
+	defer cancel()
+	return g.token(ctx)
 }
 
 func drain(resp *http.Response) {
