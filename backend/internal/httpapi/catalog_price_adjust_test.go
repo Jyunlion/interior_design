@@ -103,3 +103,39 @@ func TestCatalogPriceAdjustLeavesQuotesAndChangeOrdersAlone(t *testing.T) {
 		t.Fatalf("signed change order changed: %+v", reloaded.Items)
 	}
 }
+
+func TestResentCatalogPriceAdjustIsAppliedOnce(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	var item store.CatalogItem
+	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "木作", Name: "平釘天花板", Unit: "坪", UnitPrice: 1000, UnitCost: 500}, http.StatusCreated, &item)
+	input := store.CatalogPriceAdjustInput{Mode: "percent", Value: 10, ItemIDs: []int64{item.ID}, Seen: []store.PriceCheckItem{{ID: item.ID, Price: 1000, Cost: 500}}}
+	tc.do(http.MethodPost, "/api/catalog/price-adjust", input, http.StatusOK, nil)
+	var refused struct {
+		Error   string `json:"error"`
+		Message string `json:"message"`
+	}
+	tc.do(http.MethodPost, "/api/catalog/price-adjust", input, http.StatusConflict, &refused)
+	if refused.Error != "content_changed" || refused.Message != "項目庫的價錢剛改過，請看過新的數字再調" {
+		t.Fatalf("refused = %+v", refused)
+	}
+	if got := tc.catalogPrices()["平釘天花板"].UnitPrice; got != 1100 {
+		t.Fatalf("price = %d, want one rise", got)
+	}
+
+	tc.do(http.MethodDelete, fmt.Sprintf("/api/catalog/%d", item.ID), nil, http.StatusNoContent, nil)
+	input.Seen[0].Price = 1100
+	tc.do(http.MethodPost, "/api/catalog/price-adjust", input, http.StatusConflict, nil)
+}
+
+func TestCatalogPriceAdjustFromAnOldPageStillWorks(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	tc.do(http.MethodPost, "/api/catalog", store.CatalogInput{Trade: "木作", Name: "平釘天花板", Unit: "坪", UnitPrice: 1000}, http.StatusCreated, nil)
+	tc.do(http.MethodPost, "/api/catalog/price-adjust", map[string]any{"trades": []string{}, "mode": "percent", "value": 10}, http.StatusOK, nil)
+	if got := tc.catalogPrices()["平釘天花板"].UnitPrice; got != 1100 {
+		t.Fatalf("price = %d", got)
+	}
+}

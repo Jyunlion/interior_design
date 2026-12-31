@@ -3366,6 +3366,7 @@ export type CatalogPriceAdjustInput = {
   keepPrice: boolean
   keepMargin: boolean
   itemIds: number[] | null
+  seen: PriceCheckItem[] | null
 }
 
 export type CatalogPriceChange = {

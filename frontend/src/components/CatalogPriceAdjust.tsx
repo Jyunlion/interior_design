@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { catalogApi } from '../api/catalog.ts'
-import { errorMessage } from '../api/request.ts'
+import { ApiError, errorMessage } from '../api/request.ts'
 import type { CatalogAdjustment, CatalogPriceAdjustResult, CatalogPriceChange } from '../api/types.ts'
 import { adjustEffect, adjustInput, adjustmentText, purposes, undoneText, type AdjustPurpose } from '../lib/catalogAdjust.ts'
 import { formatDateTime } from '../lib/format.ts'
@@ -88,6 +88,14 @@ function CatalogPriceAdjust({ onAdjusted }: Props) {
     setSettings(next)
   }
 
+  async function previewAgain() {
+    const isLatest = startRequest()
+    const result = await catalogApi.previewCatalogPriceAdjust(JSON.parse(requestKey)).catch(() => null)
+    if (result && isLatest()) {
+      setPreview({ key: requestKey, result })
+    }
+  }
+
   async function run(act: () => Promise<CatalogPriceChange[]>) {
     if (busy) {
       return
@@ -100,6 +108,9 @@ function CatalogPriceAdjust({ onAdjusted }: Props) {
       setLast(latest)
       onAdjusted(changes)
     } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'content_changed') {
+        await previewAgain()
+      }
       setError(errorMessage(failure))
     } finally {
       setBusy(false)
@@ -111,7 +122,7 @@ function CatalogPriceAdjust({ onAdjusted }: Props) {
   const picked = changes.filter(({ id }) => !left.has(id))
   const effect = purpose && adjustEffect(purpose, picked)
 
-  const confirm = () => run(async () => (purpose ? (await catalogApi.adjustCatalogPrices(adjustInput(purpose, settings.trades, rule, settings.mode, keepMargin, picked.map(({ id }) => id)))).changes : []))
+  const confirm = () => run(async () => (purpose ? (await catalogApi.adjustCatalogPrices(adjustInput(purpose, settings.trades, rule, settings.mode, keepMargin, picked))).changes : []))
 
   const undo = ({ id }: CatalogAdjustment) =>
     run(async () => {

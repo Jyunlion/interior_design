@@ -10,13 +10,14 @@ import (
 )
 
 type CatalogPriceAdjustInput struct {
-	Trades      []string `json:"trades"`
-	Mode        string   `json:"mode"`
-	Value       int64    `json:"value"`
-	IncludeCost bool     `json:"includeCost"`
-	KeepPrice   bool     `json:"keepPrice"`
-	KeepMargin  bool     `json:"keepMargin"`
-	ItemIDs     []int64  `json:"itemIds"`
+	Trades      []string         `json:"trades"`
+	Mode        string           `json:"mode"`
+	Value       int64            `json:"value"`
+	IncludeCost bool             `json:"includeCost"`
+	KeepPrice   bool             `json:"keepPrice"`
+	KeepMargin  bool             `json:"keepMargin"`
+	ItemIDs     []int64          `json:"itemIds"`
+	Seen        []PriceCheckItem `json:"seen"`
 }
 
 type CatalogPriceChange struct {
@@ -82,6 +83,9 @@ func (s *Store) AdjustCatalogPrices(ctx context.Context, input CatalogPriceAdjus
 		if err != nil {
 			return err
 		}
+		if !pricesAsSeen(rows, input.Seen) {
+			return fmt.Errorf("%w: the catalog prices changed since the preview", ErrContentChanged)
+		}
 		if input.ItemIDs != nil {
 			rows = slices.DeleteFunc(rows, func(row CatalogPriceChange) bool { return !slices.Contains(input.ItemIDs, row.ID) })
 		}
@@ -102,6 +106,14 @@ func (s *Store) AdjustCatalogPrices(ctx context.Context, input CatalogPriceAdjus
 		return CatalogPriceAdjustResult{}, err
 	}
 	return result, nil
+}
+
+func pricesAsSeen(rows []CatalogPriceChange, seen []PriceCheckItem) bool {
+	current := make(map[PriceCheckItem]bool, len(rows))
+	for _, row := range rows {
+		current[PriceCheckItem{ID: row.ID, Price: row.OldPrice, Cost: row.OldCost}] = true
+	}
+	return !slices.ContainsFunc(seen, func(item PriceCheckItem) bool { return !current[item] })
 }
 
 func loadCatalogPrices(ctx context.Context, q queryer, lock string) ([]CatalogPriceChange, error) {

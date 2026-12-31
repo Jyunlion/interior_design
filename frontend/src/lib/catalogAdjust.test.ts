@@ -31,7 +31,7 @@ describe('what a library adjustment does to the margin', () => {
 describe('what is sent and said', () => {
   it('never moves the price when only the cost was chosen, and the other way round', () => {
     const rule = { mode: 'percent' as const, value: 8 }
-    expect(adjustInput('cost', [], rule, 'percent', false, [1])).toEqual({ trades: [], mode: 'percent', value: 8, includeCost: true, keepPrice: true, keepMargin: false, itemIds: [1] })
+    expect(adjustInput('cost', [], rule, 'percent', false, [{ ...change(4000, 4000, 3000, 3240), id: 1 }])).toEqual({ trades: [], mode: 'percent', value: 8, includeCost: true, keepPrice: true, keepMargin: false, itemIds: [1], seen: [{ id: 1, price: 4000, cost: 3000 }] })
     expect(adjustInput('cost', [], rule, 'percent', true)).toMatchObject({ includeCost: true, keepPrice: false, keepMargin: true, itemIds: null })
     expect(adjustInput('price', [], rule, 'percent', true)).toMatchObject({ includeCost: false, keepPrice: false, keepMargin: false })
   })

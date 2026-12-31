@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CatalogAdjustment, CatalogItem, CatalogPriceAdjustInput, CatalogPriceAdjustResult, CatalogPriceChange, PriceCheckInput } from '../api/types.ts'
+import type { CatalogAdjustment, CatalogItem, CatalogPriceAdjustInput, CatalogPriceAdjustResult, CatalogPriceChange, PriceCheckInput, PriceCheckItem } from '../api/types.ts'
 import { pendingPrices } from '../lib/pendingPrices.ts'
 import CatalogPage from '../pages/CatalogPage.tsx'
 
@@ -11,9 +11,10 @@ const items: CatalogItem[] = [
   { id: 3, trade: '油漆', name: '乳膠漆', unit: '坪', unitPrice: 1200, brandModel: '', unitCost: 0, useCount: 1 },
 ]
 
-function result(input: CatalogPriceAdjustInput): CatalogPriceAdjustResult {
+function result(input: CatalogPriceAdjustInput, ceilingPrice = 4000): CatalogPriceAdjustResult {
   const raised = (amount: number, moves: boolean) => (moves && amount > 0 ? amount + input.value : amount)
   const changes = items
+    .map((item) => (item.id === 1 ? { ...item, unitPrice: ceilingPrice } : item))
     .filter((item) => (input.trades.length === 0 || input.trades.includes(item.trade)) && (!input.itemIds || input.itemIds.includes(item.id)))
     .map(({ id, trade, name, unit, brandModel, unitPrice, unitCost }): CatalogPriceChange => ({
       id, trade, name, unit, brandModel, clamped: false,
@@ -32,19 +33,21 @@ describe('CatalogPriceAdjust', () => {
   const checked: PriceCheckInput[] = []
   let last: CatalogAdjustment | null = null
   let kept: string[] = []
+  let ceilingPrice = 4000
 
   beforeEach(() => {
     applied.length = 0
     checked.length = 0
     last = null
     kept = []
+    ceilingPrice = 4000
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         const body = init?.body ? JSON.parse(String(init.body)) : null
         if (url.endsWith('/catalog/price-adjust/preview')) {
-          return json(result(body))
+          return json(result(body, ceilingPrice))
         }
         if (url.endsWith('/catalog/price-check')) {
           checked.push(body)
@@ -58,6 +61,9 @@ describe('CatalogPriceAdjust', () => {
         if (url.endsWith('/catalog/price-adjust')) {
           if (!body) {
             return json({ last })
+          }
+          if (body.seen.some(({ id, price }: PriceCheckItem) => id === 1 && price !== ceilingPrice)) {
+            return Promise.resolve(new Response(JSON.stringify({ error: 'content_changed', message: '項目庫的價錢剛改過' }), { status: 409, headers: { 'Content-Type': 'application/json' } }))
           }
           applied.push(body)
           const done = result(body)
@@ -95,7 +101,7 @@ describe('CatalogPriceAdjust', () => {
     fireEvent.click(panel.getByRole('button', { name: '一起調，毛利不變' }))
     expect(await panel.findByText(/成本和售價一起調/)).toBeInTheDocument()
     fireEvent.click(panel.getByRole('button', { name: '確定調整 2 項' }))
-    await waitFor(() => expect(applied).toEqual([{ trades: ['木作'], mode: 'amount', value: 200, includeCost: true, keepPrice: false, keepMargin: true, itemIds: [1, 2] }]))
+    await waitFor(() => expect(applied).toEqual([{ trades: ['木作'], mode: 'amount', value: 200, includeCost: true, keepPrice: false, keepMargin: true, itemIds: [1, 2], seen: [{ id: 1, price: 4000, cost: 3000 }, { id: 2, price: 1000, cost: 500 }] }]))
   })
 
   it('adjusts only the ticked items and says the cost did not move', async () => {
@@ -115,10 +121,26 @@ describe('CatalogPriceAdjust', () => {
 
     fireEvent.click(panel.getByRole('button', { name: '確定調整 1 項' }))
     expect(await screen.findByText(/調了 1 項售價，成本沒有動/)).toBeInTheDocument()
-    expect(applied).toEqual([{ trades: [], mode: 'amount', value: 190, includeCost: false, keepPrice: false, keepMargin: false, itemIds: [1] }])
+    expect(applied).toEqual([{ trades: [], mode: 'amount', value: 190, includeCost: false, keepPrice: false, keepMargin: false, itemIds: [1], seen: [{ id: 1, price: 4000, cost: 3000 }] }])
     expect(screen.queryByRole('region', { name: '批次調價' })).toBeNull()
     expect(await screen.findByText('已簽的 1 案會少賺')).toBeInTheDocument()
     expect(checked).toEqual([{ items: [{ id: 1, price: 4000, cost: 3000 }] }])
+  })
+
+  it('shows the new prices instead of raising them twice when the library changed since the preview', async () => {
+    const panel = await openPanel()
+    fireEvent.click(panel.getByRole('button', { name: '我要調售價' }))
+    fireEvent.click(panel.getByRole('button', { name: '固定金額' }))
+    fireEvent.change(panel.getByLabelText(/每項加減/), { target: { value: '190' } })
+    const confirm = await panel.findByRole('button', { name: '確定調整 3 項' })
+    ceilingPrice = 4190
+    fireEvent.click(confirm)
+    expect(await panel.findByText('項目庫的價錢剛改過')).toBeInTheDocument()
+    expect(panel.getByRole('checkbox', { name: /平釘天花板/ }).closest('label')).toHaveTextContent('4,380')
+    expect(applied).toHaveLength(0)
+    fireEvent.click(panel.getByRole('button', { name: '確定調整 3 項' }))
+    await waitFor(() => expect(applied).toHaveLength(1))
+    expect(applied[0].seen?.[0]).toEqual({ id: 1, price: 4190, cost: 3000 })
   })
 
   it('undoes the last adjustment, naming what was edited since', async () => {
