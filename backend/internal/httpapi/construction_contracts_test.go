@@ -332,3 +332,17 @@ func TestSignedContractIsOnTheProgressLinkAndInRecentActivity(t *testing.T) {
 		}
 	}
 }
+
+func TestFirstContractOfACaseIgnoresTheSampleCase(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	tc.saveContactStudio()
+	sample := tc.sentContract(tc.createSample(), 23)
+
+	got := tc.startContract(tc.contractCase("真的業主"))
+
+	if got.ReviewDays == sample.ReviewDays {
+		t.Fatalf("the real contract starts from the sample: %d review days", got.ReviewDays)
+	}
+}
