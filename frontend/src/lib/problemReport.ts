@@ -1,48 +1,22 @@
 import type { ProblemReport } from '../api/types.ts'
 import { problemReportsPath } from './problemReportsPath.ts'
 
-export type ReportShot = { file: File; preview: string }
+type Kept = { page: string; note: string; photo: File | null }
 
-let keptPage = ''
-let keptNote = ''
-let keptShot: ReportShot | null = null
+const nothing: Kept = { page: '', note: '', photo: null }
 
-function turnTo(page: string): void {
-  if (page !== keptPage) {
-    clearKept()
-    keptPage = page
-  }
+let kept = nothing
+
+export function keptReport(page: string): Kept {
+  return kept.page === page ? kept : { ...nothing, page }
 }
 
-export function noteKeptFor(page: string): string {
-  return page === keptPage ? keptNote : ''
+export function keepReport(page: string, change: Partial<Omit<Kept, 'page'>>): void {
+  kept = { ...keptReport(page), ...change }
 }
 
-export function shotKeptFor(page: string): ReportShot | null {
-  return page === keptPage ? keptShot : null
-}
-
-export function keepNote(page: string, note: string): void {
-  turnTo(page)
-  keptNote = note
-}
-
-export function keepShot(page: string, file: File | null): ReportShot | null {
-  turnTo(page)
-  if (keptShot) {
-    URL.revokeObjectURL(keptShot.preview)
-  }
-  keptShot = file && { file, preview: URL.createObjectURL(file) }
-  return keptShot
-}
-
-export function clearKept(): void {
-  if (keptShot) {
-    URL.revokeObjectURL(keptShot.preview)
-  }
-  keptPage = ''
-  keptNote = ''
-  keptShot = null
+export function clearKeptReport(): void {
+  kept = nothing
 }
 
 export function pageNow(): string {
