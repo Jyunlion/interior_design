@@ -34,7 +34,7 @@ import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StudioGateNotice from '../StudioGateNotice.tsx'
-import { useGuardedClose, useKeepTyping, useNothingUnsaved, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
+import { differs, useGuardedClose, useKeepTyping, useNothingUnsaved, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import { movedEarlier } from '../../lib/movedEarlier.ts'
 import { useLatestCallback } from '../../lib/useLatestCallback.ts'
@@ -129,6 +129,11 @@ function isFinalPayment(drafts: DraftMilestone[], { finalPayment, suggested }: {
 }
 
 const requestCooldownMs = 800
+
+function sameDrafts(drafts: DraftMilestone[], others: DraftMilestone[]): boolean {
+  const typed = (list: DraftMilestone[]) => list.map(({ name, amount, percentMilli }) => ({ name, amount, percentMilli }))
+  return !differs(typed(drafts), typed(others))
+}
 
 function splitOf({ milestones, suggested }: Payments) {
   return milestones.length > 0 ? milestones : suggested
@@ -261,6 +266,8 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     onChanged()
   }
 
+  const draftsNow = useLatestCallback(() => drafts)
+
   async function saveMilestones(): Promise<boolean> {
     const inputs: MilestoneInput[] = []
     for (const [index, draft] of drafts.entries()) {
@@ -280,12 +287,16 @@ function PaymentsTab({ caseData, onChanged }: Props) {
     try {
       const result = await paymentsApi.replacePayments(caseData.id, inputs)
       setPayments(result)
+      changed()
+      onChanged()
+      if (!sameDrafts(draftsNow(), drafts)) {
+        setSplitError('儲存的同時內容又改了，剛改的還沒存，請再按一次')
+        return false
+      }
       const saved = toDrafts(result.milestones)
       setDrafts(saved)
       setSavedDrafts(saved)
-      changed()
       setSplitError('')
-      onChanged()
       return true
     } catch (failure) {
       setSplitError(errorMessage(failure))
