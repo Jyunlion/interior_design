@@ -1,6 +1,6 @@
 import type { TodayFocus } from './caseFocus.ts'
 
-export type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'crewWeek' | 'samplesDue' | 'todos' | 'lateFinish' | 'permit' | 'stopNotice' | 'resume' | TodayFocus
+export type TaskGroup = 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'crewWeek' | 'samplesDue' | 'archivedReplies' | 'todos' | 'lateFinish' | 'permit' | 'stopNotice' | 'resume' | TodayFocus
 
 export const todayTaskOrder: readonly TaskGroup[] = [
   'crewIssuesWaiting',
@@ -49,6 +49,7 @@ export const todayTaskOrder: readonly TaskGroup[] = [
   'clientReplies',
   'defectReports',
   'repairs',
+  'archivedReplies',
   'profitDrop',
   'stopNotice',
   'resume',

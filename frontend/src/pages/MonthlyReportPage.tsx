@@ -11,6 +11,7 @@ import PeriodStepper from '../components/PeriodStepper.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
 import ReportResult, { type ReportFlow } from '../components/money/ReportResult.tsx'
+import { caseLabel } from '../lib/caseLabel.ts'
 import { caseLookbackPath } from '../lib/caseLookbackPath.ts'
 import { monthDay } from '../lib/dateText.ts'
 import { acceptedCaseMargins, acceptedCaseTotals, costsToCome, type AcceptedCaseMargins, type Deduction, quotedMarginName, unfinishedCostsText } from '../lib/expenses.ts'
@@ -448,7 +449,7 @@ function ReportRows({ report }: { report: MonthlyReport }) {
             {report.receivables.map((r) => (
               <tr key={r.milestoneId}>
                 <td className="date">{formatDate(r.requestedAt)}</td>
-                <CaseCell caseName={r.caseName} detail={r.name}>
+                <CaseCell caseName={caseLabel(r)} detail={r.name}>
                   <span className={`report-table__sub${r.status === 'overdue' ? ' text-danger' : ''}`}>
                     {r.status === 'overdue' ? '逾期' : r.status === 'partial' ? '部分收款' : '已請款'}
                     {r.daysOutstanding >= 0 && `，${r.daysOutstanding} 天`}

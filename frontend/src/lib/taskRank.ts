@@ -15,7 +15,7 @@ const answerDayWithinDays = 7
 
 const standstillGroups: readonly TaskGroup[] = ['crewIssuesWaiting', 'crewChangeDrafts', 'crewResults']
 
-const answerGroups: readonly TaskGroup[] = ['crewReschedules', 'standInAnswers', 'transferReports', 'clientReplies', 'defectReports', 'workOrders', 'crewIssues', 'selectionsToRedo']
+const answerGroups: readonly TaskGroup[] = ['crewReschedules', 'standInAnswers', 'transferReports', 'clientReplies', 'defectReports', 'archivedReplies', 'workOrders', 'crewIssues', 'selectionsToRedo']
 
 const moneyGroups: readonly TaskGroup[] = ['payables', 'overduePayments', 'billing', 'overdueDeposits', 'crewClaims', 'crewPayUnset', 'unpaidLabor', 'overpayments']
 

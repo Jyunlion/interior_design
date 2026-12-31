@@ -1673,12 +1673,16 @@ export type Activity = {
   photoCount?: number
   clientName?: string
   handled?: boolean
+  archived?: boolean
 }
+
+export type ArchivedReply = { caseId: number; caseName: string; since: string; transfers?: number; milestoneId?: number; repairs?: number; defects?: number; requests?: number; requestKind?: string }
 
 export type Receivable = {
   milestoneId: number
   caseId: number
   caseName: string
+  caseArchived?: boolean
   name: string
   amount: number
   paidAmount?: number

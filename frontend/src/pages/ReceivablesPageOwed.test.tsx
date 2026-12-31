@@ -105,6 +105,12 @@ describe('ReceivablesPage, who owes me', () => {
     expect(screen.getByRole('complementary', { name: '剛記的收款' }).querySelector('[role=status]')?.children).toHaveLength(3)
   })
 
+  it('marks what an archived case still owes', async () => {
+    heldServer({ 'GET /receivables': { body: overviewOf([{ ...late, caseArchived: true }]) }, 'GET /studio': { body: completeStudio }, 'GET /': { body: [] } })
+    open()
+    expect(within(await screen.findByRole('group', { name: '逾期' })).getByText('王宅（已封存）')).toBeInTheDocument()
+  })
+
   it('reminds before the deadline too, and records it', async () => {
     const server = heldServer({ 'GET /receivables': { body: overviewOf([soon]) }, 'GET /studio': { body: completeStudio }, 'POST /payments/3/reminded': { body: {} }, 'GET /': { body: [] } })
     open()

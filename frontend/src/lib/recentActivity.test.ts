@@ -57,6 +57,14 @@ describe('replies still listed above', () => {
     expect(others.map(({ title }) => title)).toEqual(['昨天的'])
   })
 
+  it('puts what a client answered in an archived case among the fresh replies, except what home lists as a task', () => {
+    const archived = { caseId: 8, archived: true }
+    const answers = [reply('settlement_signed', '結算單 第 1 版', 9, archived), reply('change_order_approved', '#1 追加', 8, archived), reply('change_order_approved', '昨天的', 2, archived), reply('transfer_reported', '尾款', 9, archived), reply('repair_reported', '報修', 9, archived)]
+    const { waiting, others } = splitListed({ activities: answers, since }, [], [])
+    expect(waiting.map(({ title }) => title)).toEqual(['結算單 第 1 版', '#1 追加'])
+    expect(others.map(({ title }) => title)).toEqual(['尾款', '報修', '昨天的'])
+  })
+
   it('puts a signature among the fresh replies for a day', () => {
     const signed = [reply('quote_confirmed', '第 2 版報價', 9), reply('design_agreement_signed', '設計委託', 3)]
     const { waiting, others } = splitListed({ activities: signed, since }, caseWaiting({}), [])

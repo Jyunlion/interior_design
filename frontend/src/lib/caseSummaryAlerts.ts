@@ -404,6 +404,7 @@ export const homeTaskAlerts: Record<TaskGroup, AlertSource | NotOnCasePage> = {
   unpaidLabor: unpaidLaborAlert,
   clientReplies: clientReplyAlerts,
   samplesDue: { notOnCasePage: '樣品按廠商還，一家可能有好幾案的，到「借來的樣品」一次處理' },
+  archivedReplies: { notOnCasePage: '封存的案件不在首頁的案件清單裡，才另外列一項；案件頁照原本的匯款、提問與報修列' },
   stopNotice: { notOnCasePage: '停工公告一次通知所有案件，在公告頁處理；案件頁的停工日另有一列' },
   resume: { notOnCasePage: '復工確認在公告頁一次處理；進場前師傅沒確認會列在「進場前還缺東西」' },
   warrantyCheckin: warrantyAlerts,

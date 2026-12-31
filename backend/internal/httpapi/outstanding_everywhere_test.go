@@ -10,16 +10,23 @@ import (
 	"github.com/Jyunlion/interior_design/backend/internal/store"
 )
 
-func (tc *testClient) wantSameOutstanding(when string, cases []int64, want, wantOverdue int64) {
+func (tc *testClient) wantSameOutstanding(when string, cases []int64, archived, active, activeOverdue int64) {
 	tc.t.Helper()
+	want, wantOverdue := active+archived, activeOverdue
+	if activeOverdue > 0 {
+		wantOverdue += archived
+	}
 	overview := tc.receivables()
 	if overview.Outstanding != want || overview.Overdue != wantOverdue {
 		tc.t.Errorf("%s: money page = %d, overdue %d, want %d and %d", when, overview.Outstanding, overview.Overdue, want, wantOverdue)
 	}
-	var rows, lateRows, toConfirm int64
+	var rows, lateRows, archivedRows, toConfirm int64
 	lateToChase := map[int64]int{}
 	for _, r := range overview.Receivables {
 		rows += r.Amount
+		if r.CaseArchived {
+			archivedRows += r.Amount
+		}
 		if r.TransferReported {
 			toConfirm += r.Amount
 		}
@@ -30,8 +37,8 @@ func (tc *testClient) wantSameOutstanding(when string, cases []int64, want, want
 			}
 		}
 	}
-	if rows != want || lateRows != wantOverdue {
-		tc.t.Errorf("%s: rows add up to %d, late %d", when, rows, lateRows)
+	if rows != want || lateRows != wantOverdue || archivedRows != archived {
+		tc.t.Errorf("%s: rows add up to %d, late %d, archived %d", when, rows, lateRows, archivedRows)
 	}
 
 	var report store.MonthlyReport
@@ -54,8 +61,14 @@ func (tc *testClient) wantSameOutstanding(when string, cases []int64, want, want
 			}
 		}
 	}
-	if expected != want {
-		tc.t.Errorf("%s: cash flow = %d", when, expected)
+	var leftOut int64
+	for _, item := range cashFlow.NotIncluded {
+		if item.Reason == store.NotIncludedArchived {
+			leftOut += item.Amount
+		}
+	}
+	if expected != active || leftOut != archived {
+		tc.t.Errorf("%s: cash flow = %d, archived left out = %d", when, expected, leftOut)
 	}
 
 	summaries := tc.listedCases()
@@ -75,7 +88,7 @@ func (tc *testClient) wantSameOutstanding(when string, cases []int64, want, want
 			tc.t.Errorf("%s: home counts %d late in case %d, want %d", when, summaries[id].PaymentOverdueCount, id, lateToChase[id])
 		}
 	}
-	if onCasePages != want || waitingOnClient+toConfirm != want {
+	if onCasePages != active || waitingOnClient+toConfirm != active {
 		tc.t.Errorf("%s: case pages = %d, waiting on client = %d, transfers to confirm = %d", when, onCasePages, waitingOnClient, toConfirm)
 	}
 }
@@ -98,7 +111,7 @@ func TestAskedButUnpaidIsOneNumberEverywhere(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", archived), nil, http.StatusOK, nil)
 	tc.do(http.MethodPost, "/api/sample-case", nil, http.StatusOK, nil)
 	cases := []int64{first, refunded}
-	tc.wantSameOutstanding("just asked", cases, 600000, 0)
+	tc.wantSameOutstanding("just asked", cases, 500000, 600000, 0)
 
 	*tc.clock = time.Date(2026, 12, 12, 2, 0, 0, 0, time.UTC)
 	tc.login()
@@ -108,7 +121,7 @@ func TestAskedButUnpaidIsOneNumberEverywhere(t *testing.T) {
 	undated := tc.requestPayment(dated[1].ID)
 	cases = append(cases, soon)
 	tc.anonymous().do(http.MethodPost, "/api/share/"+reported.ShareToken+"/transfer", map[string]any{"amount": 150000, "transferredOn": "2026-12-12"}, http.StatusCreated, nil)
-	tc.wantSameOutstanding("one late, one reported", cases, 800000, 600000)
+	tc.wantSameOutstanding("one late, one reported", cases, 500000, 800000, 600000)
 
 	tc.anonymous().do(http.MethodGet, "/api/share/"+undated.ShareToken, nil, http.StatusOK, nil)
 	overview := tc.receivables()
@@ -125,7 +138,7 @@ func TestAskedButUnpaidIsOneNumberEverywhere(t *testing.T) {
 	}
 
 	paid := tc.recordPayment(late[0].ID, 200000, "2026-12-12", "")
-	tc.wantSameOutstanding("the late one is settled", cases, 600000, 400000)
+	tc.wantSameOutstanding("the late one is settled", cases, 500000, 600000, 400000)
 	tc.do(http.MethodPost, fmt.Sprintf("/api/payment-records/%d/delete", paid.Payments[len(paid.Payments)-1].ID), store.PaymentRecordDeleteInput{}, http.StatusOK, nil)
-	tc.wantSameOutstanding("the payment is undone", cases, 800000, 600000)
+	tc.wantSameOutstanding("the payment is undone", cases, 500000, 800000, 600000)
 }

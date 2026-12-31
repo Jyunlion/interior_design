@@ -23,7 +23,7 @@
 9. **舊連結**：`#payables`、`#uninvoiced`、`#overpayments` 照舊，並自動切到那一邊；首頁「可以請款 N 期」改連 `#billable`。從連結進來不改變記住的選擇。
 
 ## 已請款未收只有一個算法
-- 條件是 `store.awaitingClientPayment`（請了款、還沒收清），合計是 `receivableTotals`，收支、月報共用；首頁、年底檢查、現金流、對帳用同一份 `listReceivables`。
+- 條件是 `store.awaitingClientPayment`（請了款、還沒收清），合計是 `receivableTotals`，收支、月報共用；首頁、年底檢查、現金流、對帳用同一份查詢。封存的案件：收支、月報、年底檢查、對帳照算並標示，首頁與現金流不算（現金流另列在「封存案件還沒收的錢」），見 [封存後不漏錢](2026-12-31-archived-case-money.md)（#842）。
 - `TestAskedButUnpaidIsOneNumberEverywhere` 比對收支、月報、年底檢查、現金流、首頁逾期筆數、案件帳務與等業主處理，涵蓋部分收款、匯款回報、退款、變更單、封存與範例案件，以及記收款和復原之後。
 
 ## API

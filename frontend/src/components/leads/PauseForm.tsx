@@ -2,7 +2,11 @@ import { useState } from 'react'
 import type { Lead } from '../../api/types.ts'
 import { leadTitle } from '../../lib/leads.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
+import { unpaidMoney } from '../../lib/unpaidMoney.ts'
+import { useLoaded } from '../../lib/useLoaded.ts'
+import UnpaidMoneyNotice from '../case/UnpaidMoneyNotice.tsx'
 import ErrorText from '../ErrorText.tsx'
+import { casePageApi } from '../../api/casePage.ts'
 import { leadApi } from '../../api/leads.ts'
 import { errorMessage } from '../../api/request.ts'
 import SeenBy from '../SeenBy.tsx'
@@ -11,6 +15,8 @@ function PauseForm({ lead, onPaused, onCancel }: { lead: Lead; onPaused: () => v
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const payments = useLoaded(lead.kind === 'case' ? String(lead.id) : null, () => casePageApi.listPayments(lead.id))
+  const unpaid = payments.value && unpaidMoney(payments.value, 0)
 
   async function store(): Promise<boolean> {
     setBusy(true)
@@ -37,7 +43,8 @@ function PauseForm({ lead, onPaused, onCancel }: { lead: Lead; onPaused: () => v
         <input className="input" value={reason} maxLength={100} placeholder="例：預算不夠、先緩一緩" onChange={(e) => setReason(e.target.value)} />
       </label>
       {lead.kind === 'case' && <p className="hint">案件會移到「已封存案件」，隨時可以恢復。</p>}
-      <ErrorText message={error} />
+      {unpaid && unpaid.asked + unpaid.notAsked > 0 && <UnpaidMoneyNotice caseId={lead.id} unpaid={unpaid} />}
+      <ErrorText message={error || payments.error} />
       <div className="button-row">
         <button type="submit" className="button button--secondary button--small" disabled={busy}>
           確定暫不進行

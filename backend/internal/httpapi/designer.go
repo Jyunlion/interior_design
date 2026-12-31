@@ -68,6 +68,7 @@ func (a *api) registerDesigner(mux *http.ServeMux) {
 	routes := map[string]http.HandlerFunc{
 		"GET /api/cases":                                   a.listCases,
 		"GET /api/activity":                                a.listActivity,
+		"GET /api/archived-replies":                        a.listArchivedReplies,
 		"GET /api/receivables":                             a.receivablesOverview,
 		"GET /api/studio":                                  a.getStudio,
 		"GET /api/studio/next-quote":                       a.nextQuoteTerms,
@@ -1181,6 +1182,11 @@ func (a *api) listActivity(w http.ResponseWriter, r *http.Request) {
 	}
 	entries, err := a.withActivityNextTrades(r.Context(), activities)
 	respond(w, http.StatusOK, entries, err)
+}
+
+func (a *api) listArchivedReplies(w http.ResponseWriter, r *http.Request) {
+	replies, err := a.store.ListArchivedReplies(r.Context())
+	respond(w, http.StatusOK, replies, err)
 }
 
 type activityEntry struct {

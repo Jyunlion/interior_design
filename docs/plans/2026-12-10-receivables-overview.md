@@ -7,7 +7,7 @@
 
 ## API
 `GET /api/receivables`（需登入）回傳：
-- `outstanding`、`overdue`：未封存案件中已請款未收的分期金額；逾期依付款期限（預設 `domain.PaymentDueDays` 7 天，可改）
+- `outstanding`、`overdue`：已請款未收的分期金額，封存的案件也算並標「已封存」（#842）；逾期依付款期限（預設 `domain.PaymentDueDays` 7 天，可改）
 - `unbilled`：未封存案件的合約金額（確認報價＋已同意變更單）扣掉已請款或已收的分期（已收算實收金額），每案最低 0
 - `receivables`：待收分期，依請款時間由舊到新，含請款天數與狀態
 
