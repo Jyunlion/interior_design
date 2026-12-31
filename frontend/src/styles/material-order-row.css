@@ -5,6 +5,11 @@
   padding-right: 12px;
 }
 
+.order-row__head:has(> .order-row__toggle) {
+  position: relative;
+  padding-right: 40px;
+}
+
 .order-row__toggle {
   flex: 1;
   min-width: 0;
@@ -23,7 +28,12 @@
 
 .order-row__toggle::after {
   content: "▾";
-  flex: none;
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center end;
+  width: 40px;
+  padding-inline: 12px;
   color: var(--primary);
 }
 
@@ -113,6 +123,15 @@
   .order-row--first > .order-row__head {
     flex-wrap: wrap;
     padding: 0 12px 12px 0;
+  }
+
+  .order-row--first > .order-row__head > .order-row__toggle {
+    position: relative;
+    padding-right: 28px;
+  }
+
+  .order-row--first > .order-row__head > .order-row__toggle::after {
+    right: -12px;
   }
 
   .order-row--first > .order-row__head > .button {

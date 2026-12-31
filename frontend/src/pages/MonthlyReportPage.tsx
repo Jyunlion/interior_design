@@ -14,7 +14,7 @@ import ReportResult, { type ReportFlow } from '../components/money/ReportResult.
 import { caseLookbackPath } from '../lib/caseLookbackPath.ts'
 import { monthDay } from '../lib/dateText.ts'
 import { acceptedCaseMargins, acceptedCaseTotals, costsToCome, type AcceptedCaseMargins, type Deduction, quotedMarginName, unfinishedCostsText } from '../lib/expenses.ts'
-import { formatDate, formatMoney, todayInTaipei } from '../lib/format.ts'
+import { formatDate, formatMoney, unbrokenMoney, todayInTaipei } from '../lib/format.ts'
 import { paymentMethodLabel } from '../lib/payments.ts'
 import { monthChoices } from '../lib/reportPeriods.ts'
 import { monthTitle } from '../lib/siteDiary.ts'
@@ -380,7 +380,7 @@ function ReportRows({ report }: { report: MonthlyReport }) {
       </ReportSection>
 
       {(report.depositMoves ?? []).length > 0 && (
-        <ReportSection title="押金" note={`不算收支：付出 ${formatMoney(report.depositsPaid ?? 0)}、退回 ${formatMoney(report.depositsRefunded ?? 0)}`}>
+        <ReportSection title="押金" note={`不算收支：付出 ${unbrokenMoney(report.depositsPaid ?? 0)}、退回 ${unbrokenMoney(report.depositsRefunded ?? 0)}`}>
           <table className="report-table">
             <thead>
               <tr>

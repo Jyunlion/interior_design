@@ -375,6 +375,7 @@
 .space-section .section-title {
   margin: 8px 0 0;
   gap: 12px;
+  word-break: keep-all;
 }
 
 .space-section__aside {
@@ -382,6 +383,7 @@
   font-size: 0.8125rem;
   font-weight: 400;
   text-align: right;
+  word-break: normal;
 }
 
 .space-row {
@@ -442,6 +444,20 @@
 .space-row__amount {
   flex: none;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.space-row:has(> .space-row__amount) {
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.space-row:has(> .space-row__amount) > .space-row__main {
+  flex-basis: 7.5rem;
+}
+
+.space-row > .space-row__amount {
+  margin-left: auto;
 }
 
 .space-subtotal {
@@ -570,7 +586,8 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .space-names {
+  .space-names,
+  .space-index > .button--block {
     max-width: 640px;
   }
 

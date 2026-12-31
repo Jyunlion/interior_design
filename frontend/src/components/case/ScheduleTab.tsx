@@ -57,7 +57,7 @@ import UnfinishedWork from '../UnfinishedWork.tsx'
 import ClientAppointments from './ClientAppointments.tsx'
 import CaseCrewIssues from './CaseCrewIssues.tsx'
 import { reworksAsOf } from '../../lib/crewIssues.ts'
-import CalledOffVisits from './CalledOffVisits.tsx'
+import { CalledOffVisits } from './lazyCalledOffVisits.ts'
 import CrewHandoffReview from './CrewHandoffReview.tsx'
 import ConstructionScope from './ConstructionScope.tsx'
 import CrewDoneReview from './CrewDoneReview.tsx'
@@ -137,6 +137,10 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
   const findOpen = useLinkOpens(caseData.id)
   const leftovers = useLoaded(`leftover-visits:${caseData.id}`, () => leftoverVisitsApi.list(caseData.id))
   const calledOff = leftovers.value?.calledOff ?? []
+  const [showsCalledOff, setShowsCalledOff] = useState(false)
+  if (calledOff.length > 0 && !showsCalledOff) {
+    setShowsCalledOff(true)
+  }
   const [justCalledOff, setJustCalledOff] = useState(0)
   const movedDown = justCalledOff !== 0 && !assignments?.some(({ id }) => id === justCalledOff)
   useEffect(() => {
@@ -442,7 +446,11 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
         })}
       </ul>
       {leftovers.phase === 'failed' && <LoadRetryNotice text="不用再進場的師傅沒載入。" onRetry={leftovers.reload} />}
-      <CalledOffVisits caseId={caseData.id} visits={calledOff} onChanged={leftovers.set} onBroughtBack={datesShifted} />
+      {showsCalledOff && (
+        <Suspense fallback={null}>
+          <CalledOffVisits caseId={caseData.id} visits={calledOff} onChanged={leftovers.set} onBroughtBack={datesShifted} />
+        </Suspense>
+      )}
       {nothingMissing && <p className="hint">{nothingMissing}</p>}
       {assignments && (
         <Suspense fallback={null}>

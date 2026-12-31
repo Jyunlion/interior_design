@@ -4,6 +4,10 @@
   max-width: 608px;
 }
 
+.desk > .desk__main:has(> .empty-sketch) {
+  grid-column: 1 / -1;
+}
+
 .empty-sketch__title {
   margin: 0;
   font-weight: 600;

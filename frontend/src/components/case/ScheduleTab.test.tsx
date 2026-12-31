@@ -1510,4 +1510,20 @@ describe('ScheduleTab', () => {
     await openReminders()
     expect(await screen.findByText('陳宅順延，還有 1 位沒通知')).toBeInTheDocument()
   })
+
+  it('still says to send the date again after the last crew that was called off is brought back', async () => {
+    const visit = { id: 9, trade: '油漆', crewName: '阿德', caseName: '陳宅', crewPhone: '', startsOn: '2099-01-05', endsOn: '2099-01-05', calledOffAt: '2026-12-15T02:00:00Z', toldOffAt: '2026-12-15T03:00:00Z', seenOffAt: null, workerDays: 0 }
+    let calledOff = [visit]
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).includes('/leftover-visits')) {
+        return Promise.resolve(jsonResponse([]))
+      }
+      calledOff = init?.method === 'POST' ? [] : calledOff
+      return Promise.resolve(jsonResponse({ coming: [], calledOff }))
+    }))
+    render(<ScheduleTab caseData={caseData} />, { wrapper: MemoryRouter })
+    fireEvent.click(await screen.findByRole('button', { name: /^復原/ }))
+    expect(await screen.findByText(/記得再把日期傳給他/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^復原/ })).not.toBeInTheDocument()
+  })
 })

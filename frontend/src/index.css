@@ -177,6 +177,10 @@ a {
   gap: 8px;
 }
 
+.row > h2:has(+ :is(.button, .badge)) {
+  margin-block: 0;
+}
+
 .grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -293,6 +297,7 @@ textarea.input {
   font: inherit;
   font-weight: 700;
   text-decoration: none;
+  text-wrap: balance;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -324,6 +329,14 @@ textarea.input {
   border-color: transparent;
   background: transparent;
   color: var(--primary);
+}
+
+:is(.section-title, .row, .phrases__head, .todos__actions, .client-rooms__bar, .quote-items__head, .ask-card__head, .crew-prices-ask__buttons, .search-box, .appointments__head, .page-header__actions, .milestone-split__order, .crew-readiness__line, .sheet-facts__actions, .signer-name) > .button--quiet.button--small:last-child {
+  margin-right: -12px;
+}
+
+.button--quiet.take-back-sent {
+  margin-left: -12px;
 }
 
 .button--line {
@@ -574,6 +587,14 @@ textarea.input {
   margin: 8px 0 -4px;
   font-size: 0.9375rem;
   font-weight: 700;
+}
+
+.section-title:has(> .button) {
+  align-items: center;
+}
+
+.page > header + p {
+  margin-block: 0;
 }
 
 .list {
@@ -1893,6 +1914,14 @@ fieldset.field > legend {
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--rule);
+}
+
+.report-table :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.report-table :is(th, td):last-child {
+  padding-right: 0;
 }
 
 .report-table thead th {
@@ -3918,6 +3947,7 @@ html {
 
 .client-item > .button--quiet {
   align-self: flex-start;
+  margin-left: -12px;
 }
 
 .client-item .button-row > .button {

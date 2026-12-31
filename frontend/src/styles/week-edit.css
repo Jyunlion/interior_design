@@ -13,6 +13,10 @@
   gap: 20px;
 }
 
+.week-sent .week-story:not(.week-story--plain) {
+  align-items: start;
+}
+
 .week-edit .week-slide__frame,
 .week-add {
   height: min(100vw, 48svh, 30rem);
