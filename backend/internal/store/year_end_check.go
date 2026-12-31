@@ -164,7 +164,7 @@ func (s *Store) YearEndCheck(ctx context.Context, year string) (YearEndCheck, er
 		readInto(&crews, s.payeeCrewsByName),
 		func(ctx context.Context) error { return s.addYearEndPayments(ctx, &check, start, end) },
 		readInto(&expenses, func(ctx context.Context) ([]yearEndExpenseRow, error) { return s.yearEndExpenses(ctx, start, end) }),
-		readInto(&receivables, func(ctx context.Context) ([]Receivable, error) { return s.listReceivables(ctx, everyRealCase, now) }),
+		readInto(&receivables, func(ctx context.Context) ([]Receivable, error) { return s.listReceivablesWithArchived(ctx, now) }),
 		readInto(&refunds, func(ctx context.Context) ([]refundMove, error) {
 			return s.refundMoves(ctx, start.Format(time.DateOnly), end.Format(time.DateOnly))
 		}))

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { Case, CaseSummary, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
+import type { ArchivedReply, Case, CaseSummary, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
 import { caseCounts, homeTasks, keepItems, laterGroups, taskPlaces, totalTitle, urgentTasks, type HomePlace } from './homeTasks.ts'
 import { addDays } from './dateText.ts'
 import type { TaskGroup } from './taskOrder.ts'
@@ -149,8 +149,24 @@ describe('every kind of reminder has a place on home', () => {
     expect(later).toMatchObject({ place: 'other', task: { label: '該還 森木 的樣品 1 件' } })
   })
 
+  it('lists what clients did in archived cases until it is answered, and opens the place that answers it', () => {
+    const reply = (caseId: number, caseName: string, extra: Partial<ArchivedReply>): ArchivedReply => ({ caseId, caseName, since: `${addDays(today, -3)}T02:00:00Z`, ...extra })
+    const paid = reply(7, '王宅', { transfers: 1, milestoneId: 41, repairs: 1 })
+    const [one] = homeTasks({ cases: [], archivedReplies: [paid] }, today)
+    expect(one).toMatchObject({ place: 'now', task: { label: '業主回報匯款 1 筆、報修 1 項', detail: '王宅（已封存）', to: '/cases/7?tab=payments#payment-41' } })
+    expect(one.items[0]).toMatchObject({ name: '業主回報匯款 1 筆、報修 1 項（王宅）', waitingDays: 3, count: 2 })
+    const asked = reply(8, '林宅', { since: `${addDays(today, -9)}T02:00:00Z`, requests: 1, requestKind: 'quote' })
+    const leaking = reply(9, '陳宅', { repairs: 2 })
+    const sources = { cases: [], archivedReplies: [paid, asked, leaking] }
+    const [all] = homeTasks(sources, today)
+    expect(all.items.map(({ caseId, to }) => [caseId, to])).toEqual([[8, '/cases/8?tab=quotes'], [7, '/cases/7?tab=payments#payment-41'], [9, '/cases/9?tab=punch']])
+    expect(totalTitle(all)).toBe('封存的案件有業主的新動作')
+    const [left] = keepItems([all], (_, { caseId }) => caseId === 9, sources, today)
+    expect(left.task).toMatchObject({ label: '業主報修 2 項', detail: '陳宅（已封存）' })
+  })
+
   it('leaves no kind without a sample here', () => {
-    const covered = new Set<TaskGroup>([...oneCase.map(([group]) => group), 'payables', 'todos', 'lateFinish', 'overpayments', 'stopNotice', 'resume', 'leads', 'crewWeek', 'samplesDue'])
+    const covered = new Set<TaskGroup>([...oneCase.map(([group]) => group), 'payables', 'todos', 'lateFinish', 'overpayments', 'stopNotice', 'resume', 'leads', 'crewWeek', 'samplesDue', 'archivedReplies'])
     expect([...covered].sort()).toEqual([...todayTaskOrder].sort())
     expect(Object.keys(taskPlaces).sort()).toEqual([...todayTaskOrder].sort())
   })

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Case } from '../../api/types.ts'
 import CaseLifecycle from './CaseLifecycle.tsx'
@@ -50,19 +51,41 @@ const archivedCase: Case = { ...baseCase, archivedAt: '2026-12-10T00:00:00Z' }
 describe('CaseLifecycle', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('archives an active case', async () => {
-    const fetchMock = vi.fn(() =>
-      Promise.resolve(new Response(JSON.stringify(archivedCase), { status: 200, headers: { 'Content-Type': 'application/json' } })),
-    )
+  function serve(payments: object) {
+    const empty = { milestones: [], suggested: [], designFees: [], advances: [], unbilledAdvances: [] }
+    const answer = (body: object) => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    const fetchMock = vi.fn((url: string) => answer(url.endsWith('/payments') ? { ...empty, ...payments } : archivedCase))
     vi.stubGlobal('fetch', fetchMock)
+    return () => fetchMock.mock.calls.filter(([url]) => url === '/api/cases/7/archive').length
+  }
+
+  it('archives an active case that owes nothing at once', async () => {
+    const archives = serve({ milestones: [{ id: 1, amount: 100, paidAmount: 90, waivedAmount: 10, status: 'paid' }] })
     const onChanged = vi.fn()
-    render(<CaseLifecycle caseData={baseCase} onChanged={onChanged} onDeleted={vi.fn()} />)
+    render(<CaseLifecycle caseData={{ ...baseCase, summary: { ...baseCase.summary, contractTotal: 100 } }} onChanged={onChanged} onDeleted={vi.fn()} />)
 
     fireEvent.click(screen.getByRole('button', { name: '封存案件' }))
 
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith(archivedCase))
-    expect(fetchMock).toHaveBeenCalledWith('/api/cases/7/archive', expect.objectContaining({ method: 'POST' }))
+    expect(archives()).toBe(1)
     expect(screen.queryByRole('button', { name: '永久刪除' })).not.toBeInTheDocument()
+  })
+
+  it('warns how much is still unpaid and where to go before archiving, and still lets her', async () => {
+    const archives = serve({ milestones: [{ id: 1, amount: 300000, paidAmount: 100000, status: 'partial' }, { id: 2, amount: 100000, paidAmount: 0, status: 'pending' }], unbilledAdvances: [{ amount: 5000 }] })
+    const onChanged = vi.fn()
+    render(<CaseLifecycle caseData={{ ...baseCase, summary: { ...baseCase.summary, contractTotal: 450000 } }} onChanged={onChanged} onDeleted={vi.fn()} />, { wrapper: MemoryRouter })
+
+    fireEvent.click(screen.getByRole('button', { name: '封存案件' }))
+
+    const warning = await screen.findByRole('group', { name: '還沒收的錢' })
+    expect(warning).toHaveTextContent('這案還有 NT$ 355,000 沒收')
+    expect(warning).toHaveTextContent('已請款 NT$ 200,000：')
+    expect(warning).toHaveTextContent('還沒請款 NT$ 155,000：')
+    expect(screen.getByRole('link', { name: '先去帳務收款' })).toHaveAttribute('href', '/cases/7?tab=payments')
+    expect(archives()).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: '仍要封存' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith(archivedCase))
   })
 
   it('shows why an archived lead was not going ahead', () => {

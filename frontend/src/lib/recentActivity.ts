@@ -58,6 +58,8 @@ export function isSignature({ kind }: Activity): boolean {
   return signatures.includes(kind)
 }
 
+const listedOnceArchived: readonly ActivityKind[] = ['transfer_reported', 'repair_reported', 'defect_reported', 'client_request']
+
 export type SplitActivity = { waiting: Activity[]; others: Activity[] }
 
 export function splitListed({ activities, since }: { activities: Activity[]; since: string }, cases: Pick<Case, 'id' | 'summary'>[], waitingIntakes: number[]): SplitActivity {
@@ -67,7 +69,10 @@ export function splitListed({ activities, since }: { activities: Activity[]; sin
     if (activity.kind === 'intake_submitted') {
       return waitingIntakes.includes(activity.intakeId ?? 0)
     }
-    if (answersSelections(activity) || isSignature(activity)) {
+    if (activity.archived && listedOnceArchived.includes(activity.kind)) {
+      return false
+    }
+    if (activity.archived || answersSelections(activity) || isSignature(activity)) {
       return activity.at >= since
     }
     const summary = summaries.get(activity.caseId)

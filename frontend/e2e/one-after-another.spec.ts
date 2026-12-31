@@ -25,7 +25,7 @@ test('the designer goes from one task to the next without returning home', async
     const cases = (await response.json()) as { id: number }[]
     return route.fulfill({ response, json: cases.filter(({ id }) => ids.includes(id)) })
   })
-  for (const others of ['payables/due', 'stop-notices', 'overpayments', 'borrowed-samples/due', 'crew-week?*']) {
+  for (const others of ['payables/due', 'stop-notices', 'overpayments', 'borrowed-samples/due', 'archived-replies', 'crew-week?*']) {
     await page.route(`**/api/${others}`, (route) => route.fulfill({ json: others === 'overpayments' ? { items: [] } : others === 'crew-week?*' ? { people: [] } : [] }))
   }
   await page.route('**/api/leads', (route) => route.fulfill({ json: { leads: [] } }))

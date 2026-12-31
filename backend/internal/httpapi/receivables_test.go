@@ -47,8 +47,8 @@ func TestReceivablesOverview(t *testing.T) {
 	if overview.CollectedThisMonth != 150000 || overview.CollectedLastMonth != 300000 {
 		t.Errorf("collected this/last month = %d/%d, want 150000/300000", overview.CollectedThisMonth, overview.CollectedLastMonth)
 	}
-	if overview.Outstanding != 400000+50000 || overview.Overdue != 400000 {
-		t.Errorf("outstanding/overdue = %d/%d, want 450000/400000", overview.Outstanding, overview.Overdue)
+	if overview.Outstanding != 400000+50000+500000 || overview.Overdue != 400000+500000 {
+		t.Errorf("outstanding/overdue = %d/%d, want 950000/900000", overview.Outstanding, overview.Overdue)
 	}
 	if overview.Unbilled != 300000 {
 		t.Errorf("unbilled = %d, want 300000", overview.Unbilled)
@@ -73,10 +73,13 @@ func TestReceivablesOverview(t *testing.T) {
 	if len(overview.Margins) != 1 || overview.Margins[0].CaseID != caseID || overview.Margins[0].ExpenseTotal != 230000 || overview.Margins[0].ContractTotal != 1000000 {
 		t.Errorf("margins = %+v, want only the active case with expenses", overview.Margins)
 	}
-	if len(overview.Receivables) != 2 || overview.Receivables[0].MilestoneID != ms[1].ID || overview.Receivables[0].Status != domain.PaymentOverdue {
+	if len(overview.Receivables) != 3 || overview.Receivables[0].MilestoneID != ms[1].ID || overview.Receivables[0].Status != domain.PaymentOverdue {
 		t.Fatalf("receivables = %+v, want the overdue second milestone first", overview.Receivables)
 	}
-	if partial := overview.Receivables[1]; partial.MilestoneID != otherMs[0].ID || partial.Status != domain.PaymentPartial || partial.Amount != 50000 || partial.PaidAmount != 150000 {
+	if archivedRow := overview.Receivables[1]; archivedRow.MilestoneID != archivedMs[0].ID || !archivedRow.CaseArchived || overview.Receivables[0].CaseArchived {
+		t.Errorf("archived receivable = %+v, want it marked", archivedRow)
+	}
+	if partial := overview.Receivables[2]; partial.MilestoneID != otherMs[0].ID || partial.Status != domain.PaymentPartial || partial.Amount != 50000 || partial.PaidAmount != 150000 {
 		t.Fatalf("partial receivable = %+v, want the 50000 shortfall", partial)
 	}
 	if overview.Receivables[0].DaysOutstanding != 19 {

@@ -90,6 +90,7 @@ function waits(group: TaskGroup, c: Case, today: string): boolean {
     case 'leads':
     case 'crewWeek':
     case 'samplesDue':
+    case 'archivedReplies':
     case 'stopNotice':
     case 'resume':
       return false

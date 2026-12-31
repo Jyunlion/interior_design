@@ -28,7 +28,7 @@ const todo = (id: number, dueOn: string) => ({ id, caseId: 1, caseName: '', titl
 const request = (id: number, neededOn: string) => ({ id, caseId: 1, crewAssignmentId: 1, trade: '水電', crewName: '阿明', requester: '阿明', item: `料 ${id}`, quantity: '1', neededOn, status: 'open', reply: '', photoIds: [], createdAt: `${today}T02:00:00Z` })
 const waiting = (kind: string, targetId: number, extra: object = {}) => ({ kind, targetId, title: `文件 ${targetId}`, overdue: false, waitingDays: 4, ...extra })
 
-const everyKind: Record<Exclude<TaskGroup, 'leads' | 'crewWeek' | 'samplesDue' | 'stopNotice' | 'resume'>, Sample[]> = {
+const everyKind: Record<Exclude<TaskGroup, 'leads' | 'crewWeek' | 'samplesDue' | 'archivedReplies' | 'stopNotice' | 'resume'>, Sample[]> = {
   crewIssuesWaiting: [{ summary: { openCrewIssues: 1, waitingCrewIssues: 1 }, urgent: 1 }],
   crewIssues: [{ summary: { openCrewIssues: 3, waitingCrewIssues: 1 }, urgent: 2 }],
   crewChangeDrafts: [{ summary: { crewChangeDrafts: [4] }, urgent: 1 }],

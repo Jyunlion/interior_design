@@ -1,5 +1,6 @@
 import { selectionPricesLabel } from './selectionPrices.ts'
-import type { BorrowedDue, Case, CaseSummary, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
+import type { ArchivedReply, BorrowedDue, Case, CaseSummary, OpenOverpayment, Payable, StaleLead, StopNotice, Todo } from '../api/types.ts'
+import { archivedRepliesTask } from './archivedReplies.ts'
 import { formatMoney, todayInTaipei } from './format.ts'
 import { unsentDetail, unsentInSummaries, unsentTitle } from './unsentShares.ts'
 import { caseTodosAnchor, daysBetween, dueLabel } from './todos.ts'
@@ -22,7 +23,7 @@ import type { TodayFocus } from './caseFocus.ts'
 import { clientReplyCount, crewClaimCount, clientItemsDueCount, transferReportCount, laterDecisions, drawingRemindCount, materialChaseCount, unpaidLaborCount, warrantyCheckinDueCount, crewInsuranceDueCount, designStepsDueCount, selectionsToOrderCount, crewDoneToConfirmCount, singleCasePaths, focusCounts, focusLabels, focusUnits, warrantyLeftText, focusReason } from './caseFocus.ts'
 
 export type TodayTask = {
-  key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'crewWeek' | 'samplesDue' | 'todos' | 'lateFinish' | 'permit' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
+  key: 'billing' | 'payables' | 'overpayments' | 'invoiceReady' | 'leads' | 'crewWeek' | 'samplesDue' | 'archivedReplies' | 'todos' | 'lateFinish' | 'permit' | `stopNotice-${number}` | `resume-${number}` | TodayFocus
   label: string
   detail: string
   to?: string
@@ -205,6 +206,7 @@ export function todayTasks(
   todos: Todo[] = [],
   weekCrews: string[] = [],
   samples: BorrowedDue[] = [],
+  archivedReplies: ArchivedReply[] = [],
 ): TodayTask[] {
   const tasks: TodayTask[] = []
   const billing = countsBy(cases, (s) => (s.billingReady ?? 0) + (s.retentionDue ?? 0))
@@ -228,6 +230,9 @@ export function todayTasks(
   }
   if (samples.length > 0) {
     tasks.push(samplesTask(samples, today))
+  }
+  if (archivedReplies.length > 0) {
+    tasks.push(archivedRepliesTask(archivedReplies))
   }
   tasks.push(...reasonTask('crewReschedules', cases, '組', today))
   tasks.push(...reasonTask('standInAnswers', cases, '位', today))
