@@ -1,23 +1,48 @@
 import type { ProblemReport } from '../api/types.ts'
 import { problemReportsPath } from './problemReportsPath.ts'
 
-export type KeptReport = { page: string; note: string; photo: File | null; preview: string }
+export type ReportShot = { file: File; preview: string }
 
-let kept: KeptReport = { page: '', note: '', photo: null, preview: '' }
+let keptPage = ''
+let keptNote = ''
+let keptShot: ReportShot | null = null
 
-export function keptReport(page: string): KeptReport {
-  return kept.page === page ? kept : { page, note: '', photo: null, preview: '' }
-}
-
-export function withPhoto(report: KeptReport, photo: File | null): KeptReport {
-  if (report.preview) {
-    URL.revokeObjectURL(report.preview)
+function turnTo(page: string): void {
+  if (page !== keptPage) {
+    clearKept()
+    keptPage = page
   }
-  return { ...report, photo, preview: photo ? URL.createObjectURL(photo) : '' }
 }
 
-export function keepReport(report: KeptReport): void {
-  kept = report
+export function noteKeptFor(page: string): string {
+  return page === keptPage ? keptNote : ''
+}
+
+export function shotKeptFor(page: string): ReportShot | null {
+  return page === keptPage ? keptShot : null
+}
+
+export function keepNote(page: string, note: string): void {
+  turnTo(page)
+  keptNote = note
+}
+
+export function keepShot(page: string, file: File | null): ReportShot | null {
+  turnTo(page)
+  if (keptShot) {
+    URL.revokeObjectURL(keptShot.preview)
+  }
+  keptShot = file && { file, preview: URL.createObjectURL(file) }
+  return keptShot
+}
+
+export function clearKept(): void {
+  if (keptShot) {
+    URL.revokeObjectURL(keptShot.preview)
+  }
+  keptPage = ''
+  keptNote = ''
+  keptShot = null
 }
 
 export function pageNow(): string {
