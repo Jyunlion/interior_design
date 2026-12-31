@@ -85,6 +85,56 @@ describe('ChangeOrderPage new order draft', () => {
     expect(screen.getByLabelText('數量')).toHaveValue('2')
   })
 
+  it('restores what was typed on a draft made from a crew report after the page was closed, until it is saved or given up', async () => {
+    const asked = { ...saved, title: '水管爛掉', crewAsked: { trade: '水電', amount: 3500, unit: '工', quantityMilli: 2000 } }
+    let stored: object = asked
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body))
+        stored = { ...saved, ...body, items: body.items.map((item: object) => ({ ...item, amount: 12000 })), total: 12000 }
+      }
+      return respond(String(input).endsWith('/change-orders/9') ? stored : String(input).endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '' } : [])
+    }))
+    const open = () => render(
+      <MemoryRouter initialEntries={['/change-orders/9']}>
+        <Routes>
+          <Route path="/change-orders/:orderId" element={<ChangeOrderPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    const type = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: /水管爛掉/ }))
+      fireEvent.change(screen.getByLabelText('單價（元）'), { target: { value: '6000' } })
+    }
+    let page = open()
+    await screen.findByRole('button', { name: /水管爛掉/ })
+    expect(localStorage.getItem('changeOrderEdit:9')).toBeNull()
+    await type()
+    page.unmount()
+
+    page = open()
+    expect(await screen.findByText(/^已還原 .+ 還沒儲存的修改。$/)).toBeInTheDocument()
+    expect(screen.getByText('淨額')).toHaveTextContent('NT$ 12,000')
+    fireEvent.click(screen.getByRole('button', { name: '放棄修改' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定放棄修改' }))
+    expect(screen.getByText('淨額')).toHaveTextContent('NT$ 0')
+    await type()
+    page.unmount()
+
+    page = open()
+    expect(await screen.findByText(/^已還原/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('已儲存')).toBeInTheDocument()
+    expect(screen.queryByText(/^已還原/)).toBeNull()
+    await waitFor(() => expect(localStorage.getItem('changeOrderEdit:9')).toBeNull())
+    page.unmount()
+
+    localStorage.setItem('changeOrderEdit:9', JSON.stringify({ title: '舊的', reason: '', drafts: [], photoIds: [], basis: 'an older version', savedAt: '2026-12-09T08:00:00Z' }))
+    open()
+    expect(await screen.findByLabelText(/^為什麼要改/)).toHaveValue('水管爛掉')
+    expect(screen.queryByText(/^已還原/)).toBeNull()
+  })
+
   it('asks for the photo first, then one sentence of why, then the items, and saves without a photo', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => respond(init?.method === 'POST' || String(input).endsWith('/change-orders/9') ? saved : String(input).endsWith('/cases/7') ? { id: 7, name: '王宅', clientName: '' } : []))
     vi.stubGlobal('fetch', fetchMock)
