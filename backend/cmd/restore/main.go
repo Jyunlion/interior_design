@@ -78,6 +78,7 @@ var tableLabels = map[string]string{
 	"share_links":                "分享連結",
 	"line_messages":              "LINE 對話",
 	"line_digests":               "LINE 摘要",
+	"line_digest_failures":       "沒整理成功的 LINE 對話",
 	"case_expenses":              "支出",
 	"material_selections":        "選材",
 	"selection_take_backs":       "業主收回的選材回覆",
