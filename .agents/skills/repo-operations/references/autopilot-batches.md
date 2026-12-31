@@ -4,12 +4,10 @@ Project additions to `wf-autopilot`. The trial of one PR per item ended on 2026-
 
 1. **Slice** each item to one page or one flow, about 30 minutes including tests. Small fixes to the same page go together in one item.
 2. **Plan the wave**: agent calls block the coordinator until every agent ends, so start up to 4 agents in one message, each with a queue of 2-4 items and the pages and shared files it may change. No page belongs to two agents in a wave. A due user-testing round takes one of the 4 places.
-3. **Agents** work as in `wf-autopilot` steps 4-5: one branch per item, related checks, a report, no PR. Run e2e specs and whole Go packages under `flock /tmp/autopilot-heavy.lock <command>`: on 4 cores they make each other fail.
-   - **Never wait over 4 minutes in one reply.** An agent's prompt cache lasts 5 minutes; a longer wait rewrites its whole context (about 73% of agents' cache writes in rounds 13 and 16). Start e2e, Go packages, the rehearsal and any other wait that may take longer with `.agents/skills/repo-operations/scripts/long-run.sh <unique name> '<command, flock included>'`, as the only call in that reply. While it prints `RUNNING`, call it again with the name alone. Put this rule in every agent's brief.
+3. **Agents** work as in `wf-autopilot` steps 4-5: one branch per item, related checks, a report, no PR. Its two rules under 「Agents on one machine」 apply here with `flock /tmp/autopilot-heavy.lock` as the lock; whole Go packages and the upgrade rehearsal count as heavy too. Compare cache writes with the baseline in `docs/autopilot.md` 「加快開發」.
 4. **Close the wave** as in `wf-autopilot` step 7. Run the upgrade rehearsal on the integration branch (`docs/deploy.md`), which PRs into `develop` skip, and update `docs/plans/README.md` and the timing row in `docs/autopilot.md` in the same PR.
 5. **Merge** only through `.agents/skills/repo-operations/scripts/merge-green.sh <pr> <head sha> rebase`: it refuses unless backend, frontend and `e2e` succeeded on that commit and `develop` did not change the same files outside docs.
-6. A PR that conflicts with `develop` gets no CI jobs, only CodeQL: check `mergeable` before waiting. After a merge, search the tree for conflict markers; after a push, confirm it with `git ls-remote`.
-7. Stop only processes you started, by saved pid: a name pattern also matches those of the other agents.
+6. After a merge, search the tree for conflict markers; after a push, confirm it with `git ls-remote`.
 
 ## Checks a new feature must be registered in
 
