@@ -2157,9 +2157,10 @@ fieldset.field > legend {
 
 .statement__row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: 2px 12px;
   padding: 10px 14px;
   border-top: 1px solid var(--rule);
 }
@@ -2170,6 +2171,7 @@ fieldset.field > legend {
 
 .statement__row dt {
   display: flex;
+  flex: 1 1 7.5rem;
   flex-direction: column;
   min-width: 0;
 }
@@ -2180,7 +2182,7 @@ fieldset.field > legend {
 }
 
 .statement__row dd {
-  margin: 0;
+  margin: 0 0 0 auto;
 }
 
 .statement__row--total dt {

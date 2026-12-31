@@ -221,6 +221,19 @@ describe('one crew member', () => {
     expect(cases()).toEqual(['王宅', '林宅'])
   })
 
+  it('offers one private line per case, about the latest visit, and keeps the ones already written', () => {
+    const jobOf = (id: number, startsOn: string, memo = '') => ({ id, trade: '水電', startsOn, endsOn: startsOn, reported: true, dates: 'kept' as const, rework: false, agreedPay: null, dayRate: null, workerDays: 0, memo })
+    const caseOf = (caseId: number, caseName: string, ...jobs: ReturnType<typeof jobOf>[]) => ({ caseId, caseName, jobs, defects: 0, failedRechecks: 0, defectsShared: false })
+    const record = { ...noRecord, jobs: 7, cases: [caseOf(7, '王宅', jobOf(1, '2026-10-01'), jobOf(3, '2026-11-01'), jobOf(2, '2026-10-20')), caseOf(8, '林宅', jobOf(4, '2026-09-01', '收邊細'), jobOf(5, '2026-09-20')), caseOf(9, '陳宅', jobOf(6, '2026-08-20', '會準時'), jobOf(7, '2026-08-01'))] }
+    render(
+      <MemoryRouter>
+        <CrewRecordPanel name="阿明" record={record} today="2026-12-01" onChanged={() => undefined} />
+      </MemoryRouter>,
+    )
+    expect(screen.getAllByRole('button', { name: /記一句/ }).map((button) => button.getAttribute('aria-label'))).toEqual(['＋ 記一句：王宅 水電', '＋ 記一句：林宅 水電'])
+    expect(screen.getAllByRole('button', { name: /改這句/ }).map((button) => button.getAttribute('aria-label'))).toEqual(['改這句：林宅 水電', '改這句：陳宅 水電'])
+  })
+
   afterEach(() => vi.unstubAllGlobals())
 
   it('shows past work and money paid to the crew', async () => {
