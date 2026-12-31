@@ -15,6 +15,7 @@ import ShareFold from './ShareFold.tsx'
 import SignerNameField from './SignerNameField.tsx'
 import { shareApi } from '../../api/share.ts'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { useSharedSendOnce } from '../../lib/sharedPage.ts'
 import { errorMessage } from '../../api/request.ts'
 import { clientRequestTitle } from '../../lib/clientRequestNames.ts'
 
@@ -43,6 +44,7 @@ function RequestForm({ token, question, startWith, onUpdated, onCancel }: Reques
   const [location, setLocation] = useState('')
   const [description, setDescription] = useState(startWith)
   const signer = useSignerField()
+  const sendOnce = useSharedSendOnce()
   const { name } = signer
   const [photoIds, setPhotoIds] = useState<number[]>([])
   const [error, setError] = useState('')
@@ -62,7 +64,7 @@ function RequestForm({ token, question, startWith, onUpdated, onCancel }: Reques
     setBusy(true)
     try {
       signer.remember(name)
-      onUpdated(await shareApi.submitClientRequest(token, { location: location.trim(), description: description.trim(), name: name.trim(), photoIds }))
+      onUpdated(await sendOnce((key) => shareApi.submitClientRequest(token, { location: location.trim(), description: description.trim(), name: name.trim(), photoIds }, key)))
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {

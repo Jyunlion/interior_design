@@ -12,36 +12,35 @@ type TransferBillInput struct {
 	Amount      int64 `json:"amount"`
 }
 
-func (s *Store) reportTransferForBills(ctx context.Context, linkMilestoneID int64, input TransferReportInput) error {
+func (s *Store) reportTransferForBills(ctx context.Context, form sentForm, input TransferReportInput) error {
 	if err := checkBillSplit(input); err != nil {
 		return err
 	}
-	return s.inTx(ctx, func(tx *Tx) error {
-		var caseID int64
+	linkMilestoneID, caseID := form.targetID, form.caseID
+	_, err := s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
 		var clientName string
-		err := tx.QueryRowContext(ctx,
-			`SELECT c.id, c.client_name FROM payment_milestones m JOIN cases c ON c.id = m.case_id WHERE m.id = ?`, linkMilestoneID).Scan(&caseID, &clientName)
-		if err != nil {
-			return notFoundIfNoRows(err)
+		if err := tx.QueryRowContext(ctx, `SELECT client_name FROM cases WHERE id = ?`, caseID).Scan(&clientName); err != nil {
+			return 0, notFoundIfNoRows(err)
 		}
 		targets, err := lockedTransferTargets(ctx, tx, caseID)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		allocations, err := allocateToBills(targets, input.Bills)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		photoID, err := claimTransferPhoto(ctx, tx, linkMilestoneID, input.PhotoIDs)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		now := s.timestamp()
 		if err := insertTransferBatch(ctx, tx, allocations, input, transferReporter(clientName), now, linkMilestoneID, photoID); err != nil {
-			return err
+			return 0, err
 		}
-		return touchCase(ctx, tx, caseID, now)
+		return 0, touchCase(ctx, tx, caseID, now)
 	})
+	return err
 }
 
 func checkBillSplit(input TransferReportInput) error {

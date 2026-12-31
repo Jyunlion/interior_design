@@ -36,6 +36,8 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "wrong_state", stateMessage(err))
 	case errors.Is(err, store.ErrContentChanged):
 		writeError(w, http.StatusConflict, "content_changed", stateMessage(err))
+	case errors.Is(err, store.ErrAlreadySent):
+		writeError(w, http.StatusConflict, "already_sent", stateMessage(err))
 	case errors.Is(err, store.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid", invalidMessage(err))
 	case store.IsUnstorableText(err):
@@ -545,6 +547,8 @@ var messages = map[string]string{
 	"summary is required":                                     "請填寫今日施工內容",
 	"concealed work needs at least one photo":                 "隱蔽工程請至少上傳一張照片",
 	"milestones cannot be replaced after billing has started": "已開始請款，不能整批修改付款節點",
+	"the form was already sent with other content":            "剛才那次其實已經送出了，這次改的內容沒有存。請按「取消」，看已送出的內容",
+	"a form key has a wrong length":                           "這筆還沒存進去，請重新整理後再送一次",
 	"deleted payments need an installment to stay on":         "這裡有刪除過的收款要留著，請至少保留一期",
 	"payment due date must be YYYY-MM-DD":                     "請選擇付款期限",
 	"payment due date is in the past":                         "付款期限不能早於今天",
@@ -909,6 +913,10 @@ func decodeJSONLimit(w http.ResponseWriter, r *http.Request, target any, limit i
 		return false
 	}
 	return true
+}
+
+func sentKey(r *http.Request) string {
+	return r.Header.Get("Idempotency-Key")
 }
 
 func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {

@@ -23,6 +23,7 @@ import { useRowMenu } from '../useRowMenu.tsx'
 import { glideTo } from '../../lib/reveal.ts'
 import { laborReceiptPath, newLaborReceiptPath } from '../../lib/laborReceipts.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
+import { useSendOnce } from '../../lib/sendOnce.ts'
 import { useSavedRow } from '../../lib/useSavedRow.ts'
 import WithholdingHint from '../labor/WithholdingHint.tsx'
 import PhotoViewer from '../present/PhotoViewer.tsx'
@@ -63,6 +64,7 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
   const [justPaid, setJustPaid] = useState<{ expense: Expense; paidOn: string } | null>(null)
   const [notice, setNotice] = useState<PaidBatch | null>(null)
   const viewing = usePhotoViewing()
+  const { sendOnce, closeForm } = useSendOnce(load)
   const savedRow = useSavedRow(
     'expense',
     expenses.map(({ id }) => id),
@@ -234,9 +236,12 @@ function ExpensesTab({ caseData, onChanged, prefill }: Props) {
             contacts={contactsInfo}
             inCase={payees}
             submitLabel="記下支出"
-            onCancel={() => setAdding(false)}
+            onCancel={() => {
+              setAdding(false)
+              closeForm()
+            }}
             onSubmit={async (input) => {
-              const saved = await run(async () => savedRow.mark((await expensesApi.createExpense(caseData.id, input)).id, '已記下'))
+              const saved = await run(async () => savedRow.mark((await sendOnce((key) => expensesApi.createExpense(caseData.id, input, key))).id, '已記下'))
               if (saved) {
                 setAdding(false)
               }

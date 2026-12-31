@@ -3,6 +3,7 @@ import { errorMessage } from '../../api/request.ts'
 import { shareApi } from '../../api/share.ts'
 import type { ClientRequest, ShareQuestions } from '../../api/types.ts'
 import { formatShortDate } from '../../lib/format.ts'
+import { useSharedSendOnce } from '../../lib/sharedPage.ts'
 import { useSignerField } from '../../lib/signerName.ts'
 import ErrorText from '../ErrorText.tsx'
 import SignerNameField from './SignerNameField.tsx'
@@ -43,6 +44,7 @@ function AskForm({ token, title, selectionId, onAsked, onClose }: AskProps & { o
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const signer = useSignerField()
+  const sendOnce = useSharedSendOnce()
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -54,7 +56,7 @@ function AskForm({ token, title, selectionId, onAsked, onClose }: AskProps & { o
     setBusy(true)
     try {
       signer.remember(name)
-      onAsked((await shareApi.submitClientRequest(token, { location: '', description, name, photoIds: [], selectionId })).questions)
+      onAsked((await sendOnce((key) => shareApi.submitClientRequest(token, { location: '', description, name, photoIds: [], selectionId }, key))).questions)
       onClose()
     } catch (failure) {
       setError(errorMessage(failure))

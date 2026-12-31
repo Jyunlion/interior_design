@@ -80,9 +80,9 @@ func (a *api) saveTransferPhoto(r *http.Request, link store.ShareLink, contentTy
 
 func (a *api) saveTransferReport(r *http.Request, link store.ShareLink, input store.TransferReportInput) error {
 	if link.Kind == store.ShareSettlement {
-		return a.store.ReportSettlementTransfer(r.Context(), link.CaseID, input)
+		return a.store.ReportSettlementTransfer(r.Context(), link.CaseID, input, sentKey(r))
 	}
-	return a.store.ReportTransfer(r.Context(), link.TargetID, input)
+	return a.store.ReportTransfer(r.Context(), link.TargetID, input, sentKey(r))
 }
 
 func (a *api) recordTransferReport(w http.ResponseWriter, r *http.Request) {
@@ -94,7 +94,7 @@ func (a *api) recordTransferReport(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	milestone, err := a.store.RecordTransferReport(r.Context(), id, request)
+	milestone, err := a.store.RecordTransferReport(r.Context(), id, request, sentKey(r))
 	respond(w, http.StatusOK, milestone, err)
 }
 

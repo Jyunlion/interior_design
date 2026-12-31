@@ -6,6 +6,7 @@ import { monthDay } from '../../lib/dateText.ts'
 import { formatAmount, formatMoney, parseMoney } from '../../lib/format.ts'
 import { revealWhenSettled } from '../../lib/reveal.ts'
 import { useGuardedSend, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
+import { useSendOnce } from '../../lib/sendOnce.ts'
 import { useKeptCheck } from '../../lib/useKeptCheck.ts'
 import { useUndoableRemoval } from '../../lib/useUndoableRemoval.ts'
 import { checkMath, groupLines, lineName, monthTitle, payMethodLabels, toPay, toSave, vendorExpense, wholeGroupMatching, withTicks } from '../../lib/vendorCheck.ts'
@@ -57,6 +58,7 @@ function StatementCheck({ statement, onChange, back }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState<Done | null>(null)
+  const { sendOnce, closeForm } = useSendOnce()
   const page = useRef<HTMLElement>(null)
   const totalInput = useRef<HTMLInputElement>(null)
   const kept = useKeptCheck()
@@ -132,7 +134,7 @@ function StatementCheck({ statement, onChange, back }: Props) {
 
   const recordMissing = (caseId: number, line: FoundLine) =>
     run(async () => {
-      const expense = await expensesApi.createExpense(caseId, vendorExpense({ spentOn: line.on, payee: vendor, trade: line.trade, amount: line.amount, note: line.what }))
+      const expense = await sendOnce((key) => expensesApi.createExpense(caseId, vendorExpense({ spentOn: line.on, payee: vendor, trade: line.trade, amount: line.amount, note: line.what }), key))
       const answered = adding?.ask
       setAdding(null)
       await tickNew(expense.id, asks.filter((ask) => ask !== answered))
@@ -325,7 +327,10 @@ function StatementCheck({ statement, onChange, back }: Props) {
                   update({ ...statement, asks: adding.ask ? asks.map((other) => (other === adding.ask ? ask : other)) : [...asks, ask] })
                   setAdding(null)
                 }}
-                onCancel={() => setAdding(null)}
+                onCancel={() => {
+                  setAdding(null)
+                  closeForm()
+                }}
               />
             ) : (
               <button type="button" className="vendor-paper__add" onClick={() => setAdding({ ask: null })}>

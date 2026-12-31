@@ -20,6 +20,7 @@ var (
 	ErrInvalid    = errors.New("invalid input")
 
 	ErrContentChanged = errors.New("content changed")
+	ErrAlreadySent    = errors.New("already sent")
 )
 
 const (

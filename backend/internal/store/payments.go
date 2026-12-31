@@ -607,21 +607,34 @@ func (s *Store) SetReceiptNo(ctx context.Context, id int64, receiptNo string) (P
 	return s.GetPayment(ctx, id)
 }
 
-func (s *Store) MarkPaid(ctx context.Context, id int64, input PaymentInput) (PaymentMilestone, error) {
+func (s *Store) MarkPaid(ctx context.Context, id int64, input PaymentInput, key string) (PaymentMilestone, error) {
 	payment, err := newPaymentRecord(input)
 	if err != nil {
 		return PaymentMilestone{}, err
 	}
-	err = s.inTx(ctx, func(tx *Tx) error {
-		if _, err := s.recordPayment(ctx, tx, id, payment); err != nil {
-			return err
+	form := sentForm{kind: formPayment, targetID: id, key: key, content: input, caseFound: true}
+	if key != "" {
+		if form.caseID, err = s.caseOfMilestone(ctx, id); err != nil {
+			return PaymentMilestone{}, err
 		}
-		return resolvePendingTransferReports(ctx, tx, id, s.timestamp())
+	}
+	_, err = s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		paymentID, err := s.recordPayment(ctx, tx, id, payment)
+		if err != nil {
+			return 0, err
+		}
+		return paymentID, resolvePendingTransferReports(ctx, tx, id, s.timestamp())
 	})
 	if err != nil {
 		return PaymentMilestone{}, err
 	}
 	return answer(s, PaymentMilestone{ID: id}, func() (PaymentMilestone, error) { return s.GetPayment(ctx, id) })
+}
+
+func (s *Store) caseOfMilestone(ctx context.Context, id int64) (int64, error) {
+	var caseID int64
+	err := s.db.QueryRowContext(ctx, `SELECT case_id FROM payment_milestones WHERE id = ?`, id).Scan(&caseID)
+	return caseID, notFoundIfNoRows(err)
 }
 
 type paymentRecord struct {

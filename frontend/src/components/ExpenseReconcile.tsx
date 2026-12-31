@@ -12,6 +12,7 @@ import { useLoaded } from '../lib/useLoaded.ts'
 import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import StudioCostForm from './StudioCostForm.tsx'
+import { useSendOnce } from '../lib/sendOnce.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { casePageApi } from '../api/casePage.ts'
 import { reportsApi } from '../api/reports.ts'
@@ -28,7 +29,7 @@ type Actions = {
   cases: Case[]
   payees: PayeeChoices
   onMarkPaid: (line: ExpenseMatchLine, candidate: ExpenseMatchCandidate) => Promise<void>
-  onCreate: (line: ExpenseMatchLine, caseId: number, input: ExpenseInput) => Promise<void>
+  onCreate: (line: ExpenseMatchLine, caseId: number, input: ExpenseInput, key: string) => Promise<void>
   onStudioCost: (line: ExpenseMatchLine, costs: StudioCosts) => Promise<void>
   onSameAsRecorded: (line: ExpenseMatchLine, candidate: ExpenseMatchCandidate) => void
 }
@@ -75,6 +76,7 @@ const studioChoice = 'studio'
 function AddExpense({ line, actions, onCancel }: { line: ExpenseMatchLine; actions: Actions; onCancel: () => void }) {
   const [caseId, setCaseId] = useState('')
   const [error, setError] = useState('')
+  const { sendOnce } = useSendOnce()
   const chosen = actions.cases.find((c) => String(c.id) === caseId)
 
   return (
@@ -104,7 +106,7 @@ function AddExpense({ line, actions, onCancel }: { line: ExpenseMatchLine; actio
           onSubmit={async (input) => {
             setError('')
             try {
-              await actions.onCreate(line, chosen.id, input)
+              await sendOnce((key) => actions.onCreate(line, chosen.id, input, key))
               return true
             } catch (failure) {
               setError(errorMessage(failure))
@@ -257,8 +259,8 @@ function ExpenseReconcile() {
       await expensesApi.markExpensesPaid({ ids: [candidate.id], paidOn: line.date })
       await finish(line, `已標記付款：${expenseCandidateTitle(candidate)}`)
     },
-    onCreate: async (line, caseId, input) => {
-      const created = await expensesApi.createExpense(caseId, input)
+    onCreate: async (line, caseId, input, key) => {
+      const created = await expensesApi.createExpense(caseId, input, key)
       const caseName = cases.find((c) => c.id === caseId)?.name ?? ''
       await finish(line, `已補記支出：${caseName}・${created.payee}`)
     },

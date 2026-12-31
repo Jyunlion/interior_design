@@ -195,7 +195,7 @@ func TestSendingTheSameTransferTwiceAtOnceKeepsOne(t *testing.T) {
 	var sending sync.WaitGroup
 	for range 5 {
 		sending.Go(func() {
-			_ = tc.store.ReportTransfer(t.Context(), bills.sign.ID, bills.transfer(123278, 52259))
+			_ = tc.store.ReportTransfer(t.Context(), bills.sign.ID, bills.transfer(123278, 52259), "")
 		})
 	}
 	sending.Wait()

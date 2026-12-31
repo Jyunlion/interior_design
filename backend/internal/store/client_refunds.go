@@ -148,33 +148,31 @@ func scanClientRefund(row rowScanner) (ClientRefund, error) {
 	return refund, nil
 }
 
-func (s *Store) CreateClientRefund(ctx context.Context, caseID int64, input ClientRefundInput) (ClientRefund, error) {
+func (s *Store) CreateClientRefund(ctx context.Context, caseID int64, input ClientRefundInput, key string) (ClientRefund, error) {
+	form := sentForm{kind: formClientRefund, caseID: caseID, targetID: caseID, key: key, content: input, locksCase: true}
 	input, err := input.normalized(s.today())
 	if err != nil {
 		return ClientRefund{}, err
 	}
-	var id int64
-	err = s.inTx(ctx, func(tx *Tx) error {
-		if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ? FOR UPDATE`, caseID).Scan(&caseID); err != nil {
-			return notFoundIfNoRows(err)
-		}
+	id, err := s.createOnce(ctx, form, func(tx *Tx) (int64, error) {
+		var id int64
 		refundable, err := caseRefundable(ctx, tx, caseID)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if refundable == 0 {
-			return fmt.Errorf("%w: case has no overpayment to refund", ErrWrongState)
+			return 0, fmt.Errorf("%w: case has no overpayment to refund", ErrWrongState)
 		}
 		if input.Amount > refundable {
-			return fmt.Errorf("%w: refund exceeds the overpaid amount %d", ErrWrongState, refundable)
+			return 0, fmt.Errorf("%w: refund exceeds the overpaid amount %d", ErrWrongState, refundable)
 		}
 		now := s.timestamp()
 		if err := tx.QueryRowContext(ctx,
 			`INSERT INTO client_refunds (case_id, refunded_on, amount, method, note, account_last5, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 			caseID, input.RefundedOn, input.Amount, input.Method, input.Note, input.AccountLast5, now).Scan(&id); err != nil {
-			return fmt.Errorf("insert client refund: %w", err)
+			return 0, fmt.Errorf("insert client refund: %w", err)
 		}
-		return touchCase(ctx, tx, caseID, now)
+		return id, touchCase(ctx, tx, caseID, now)
 	})
 	if err != nil {
 		return ClientRefund{}, err

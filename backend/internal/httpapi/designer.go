@@ -852,7 +852,7 @@ func (a *api) addDesignFee(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	fee, err := a.store.AddDesignFee(r.Context(), id, input)
+	fee, err := a.store.AddDesignFee(r.Context(), id, input, sentKey(r))
 	respond(w, http.StatusCreated, fee, err)
 }
 
@@ -973,7 +973,7 @@ func (a *api) markPaid(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	milestone, err := a.store.MarkPaid(r.Context(), id, request)
+	milestone, err := a.store.MarkPaid(r.Context(), id, request, sentKey(r))
 	respond(w, http.StatusOK, milestone, err)
 }
 

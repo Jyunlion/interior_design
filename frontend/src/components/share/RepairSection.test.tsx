@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shareApi } from '../../api/share.ts'
 import type { ShareView } from '../../api/types.ts'
+import { SharedPageContext } from '../../lib/sharedPage.ts'
 import { SignerNameContext } from '../../lib/signerName.ts'
 import RepairSection from './RepairSection.tsx'
 
@@ -49,7 +50,7 @@ describe('repair form', () => {
     fireEvent.change(screen.getByLabelText('哪個空間'), { target: { value: ' 後陽台 ' } })
     write('排水孔堵住')
     fireEvent.click(screen.getByRole('button', { name: '送出報修' }))
-    await waitFor(() => expect(report).toHaveBeenCalledWith('tok', { location: '後陽台', description: '排水孔堵住', name: '王先生', photoIds: [] }))
+    await waitFor(() => expect(report).toHaveBeenCalledWith('tok', { location: '後陽台', description: '排水孔堵住', name: '王先生', photoIds: [] }, expect.any(String)))
   })
 
   it('sends a photo and a room without a word', async () => {
@@ -68,7 +69,7 @@ describe('repair form', () => {
     expect(screen.getByLabelText('發生什麼狀況（選填）')).toHaveValue('')
     expect(send()).toHaveClass('button--primary')
     fireEvent.click(send())
-    await waitFor(() => expect(report).toHaveBeenCalledWith('tok', { location: '廚房', description: '', name: '王先生', photoIds: [9] }))
+    await waitFor(() => expect(report).toHaveBeenCalledWith('tok', { location: '廚房', description: '', name: '王先生', photoIds: [9] }, expect.any(String)))
   })
 
   it('shrinks the tile to a small button after the first photo and stops at five', async () => {
@@ -107,5 +108,41 @@ describe('repair form', () => {
     fireEvent.click(screen.getByRole('button', { name: '送出報修' }))
     expect(screen.getByRole('alert')).toHaveTextContent('請輸入您的姓名')
     expect(screen.getByLabelText('您的姓名')).toHaveFocus()
+  })
+
+  it('sends the same key again after a lost answer, and shows what arrived once a changed resend is refused and closed', async () => {
+    const refusal = '剛才那次其實已經送出了，這次改的內容沒有存。請按「取消」，看已送出的內容'
+    const keys: (string | null)[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        keys.push(new Headers(init?.headers).get('Idempotency-Key'))
+        return keys.length === 1 ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(new Response(JSON.stringify({ error: 'already_sent', message: refusal }), { status: 409, headers: { 'Content-Type': 'application/json' } }))
+      }),
+    )
+    const refresh = vi.fn().mockResolvedValue(true)
+    const page = (reporting: boolean) => (
+      <SharedPageContext value={{ changed: 0, refresh }}>
+        <SignerNameContext value={{ initial: '王先生', remember: () => undefined }}>
+          <RepairSection token="tok" rooms={rooms} repairs={[]} canRepair reporting={reporting} onReportingChange={() => undefined} onUpdated={() => undefined} />
+        </SignerNameContext>
+      </SharedPageContext>
+    )
+    const { rerender } = render(page(true))
+    const send = () => screen.getByRole('button', { name: '送出報修' })
+    write('漏水')
+    fireEvent.click(send())
+    await waitFor(() => expect(keys).toHaveLength(1))
+    await waitFor(() => expect(send()).toBeEnabled())
+    write('漏水，愈來愈大')
+    fireEvent.click(send())
+
+    expect(await screen.findByText(refusal)).toBeInTheDocument()
+    expect(keys[0]).toMatch(/^.{16,64}$/)
+    expect(keys[1]).toBe(keys[0])
+    expect(refresh).not.toHaveBeenCalled()
+    rerender(page(false))
+    expect(refresh).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
   })
 })

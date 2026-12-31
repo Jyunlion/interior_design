@@ -72,7 +72,7 @@ func (a *api) createClientRefund(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	refund, err := a.store.CreateClientRefund(r.Context(), id, input)
+	refund, err := a.store.CreateClientRefund(r.Context(), id, input, sentKey(r))
 	respond(w, http.StatusCreated, refund, err)
 }
 

@@ -7,7 +7,7 @@ import { formatDateTime, todayInTaipei, unbrokenMoney, wholeAmounts } from '../.
 import { countedPay } from '../../lib/payBalance.ts'
 import { crewPayRest, crewPayTable, crewUnpaid } from '../../lib/payTable.ts'
 import { claimableOnceDone, claimStagesLine, earlyClaimReason, suggestedClaim } from '../../lib/claimStages.ts'
-import { useReloadWhenChanged } from '../../lib/sharedPage.ts'
+import { useReloadWhenChanged, useSharedSendOnce } from '../../lib/sharedPage.ts'
 import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import Money from '../Money.tsx'
@@ -85,6 +85,7 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
   const [busy, setBusy] = useState(false)
   const [early, setEarly] = useState('')
   const reloadWhenChanged = useReloadWhenChanged()
+  const sendOnce = useSharedSendOnce()
   const correcting = from?.status === 'pending'
   const defaultDescription = defaultClaimDescription(crew)
   const keptOldPhoto = from !== undefined && photoIds.some((id) => from.photoIds.includes(id))
@@ -120,7 +121,8 @@ export function ClaimForm({ token, crew, from, initialAmount, onUpdated, onClose
     }
     setBusy(true)
     try {
-      onUpdated(await crewShareApi.submitCrewClaim(token, { name: name.trim(), amount: parsed, description: details, photoIds, resubmittedFrom: from?.id ?? null }), '✓ 已告訴設計師，核對後會記帳')
+      const claim = { name: name.trim(), amount: parsed, description: details, photoIds, resubmittedFrom: from?.id ?? null }
+      onUpdated(await sendOnce((key) => crewShareApi.submitCrewClaim(token, claim, key)), '✓ 已告訴設計師，核對後會記帳')
       signer.remember(name)
       onClose()
     } catch (failure) {

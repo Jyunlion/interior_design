@@ -66,6 +66,39 @@ describe('PaymentsTab recording a payment', () => {
     expect(within(form).getByRole('button', { name: '取消' })).toBeEnabled()
   })
 
+  it('resends a payment with the same key after a lost answer, and starts a new one after it is saved or found saved', async () => {
+    const keys: (string | null)[] = []
+    const refusal = '剛才那次其實已經送出了'
+    const answers = [() => Promise.reject(new TypeError('Failed to fetch')), () => Promise.resolve(jsonResponse({ error: 'already_sent', message: refusal }, 409)), () => Promise.resolve(jsonResponse(partial))]
+    stubApi(
+      () => [unpaid],
+      (url, init) => {
+        if (!url.endsWith('/paid')) {
+          return Promise.resolve(jsonResponse({}))
+        }
+        keys.push(new Headers(init.headers).get('Idempotency-Key'))
+        return answers[keys.length - 1]()
+      },
+    )
+    const form = await openRecording()
+    fireEvent.change(amountIn(form), { target: { value: '30000' } })
+    fireEvent.click(confirmIn(form))
+    await vi.waitFor(() => expect(keys).toHaveLength(1))
+    await vi.waitFor(() => expect(confirmIn(form)).toBeEnabled())
+    fireEvent.change(amountIn(form), { target: { value: '40000' } })
+    fireEvent.click(confirmIn(form))
+    expect(await within(form).findByText(refusal)).toBeInTheDocument()
+    fireEvent.click(within(form).getByRole('button', { name: '取消' }))
+
+    const again = await openRecording()
+    fireEvent.click(confirmIn(again))
+    await vi.waitFor(() => expect(keys).toHaveLength(3))
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[0])
+    await act(async () => undefined)
+  })
+
   it('fills in what is still owed after a recorded payment is deleted', async () => {
     let current = partial
     stubApi(

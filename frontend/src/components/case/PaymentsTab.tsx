@@ -34,6 +34,7 @@ import ErrorText from '../ErrorText.tsx'
 import MoneyReading from '../MoneyReading.tsx'
 import ShareActions from '../ShareActions.tsx'
 import StudioGateNotice from '../StudioGateNotice.tsx'
+import { useSendOnce } from '../../lib/sendOnce.ts'
 import { differs, useGuardedClose, useKeepTyping, useNothingUnsaved, useUnsavedEdit } from '../../lib/unsavedEdits.ts'
 import { useFieldError } from '../../lib/useFieldError.ts'
 import { movedEarlier } from '../../lib/movedEarlier.ts'
@@ -976,6 +977,7 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
   const [formError, setFormError] = useState('')
+  const { sendOnce, closeForm } = useSendOnce(onChanged)
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
     onError('')
@@ -1006,7 +1008,7 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
       return false
     }
     setFormError('')
-    const added = await run(() => paymentsApi.addDesignFee(caseData.id, { name: name.trim(), amount: parsed }))
+    const added = await run(() => sendOnce((key) => paymentsApi.addDesignFee(caseData.id, { name: name.trim(), amount: parsed }, key)))
     if (added) {
       setAdding(false)
       setName('')
@@ -1067,7 +1069,14 @@ function DesignFees({ caseData, fees, extraRevision, findOpen, requesting, due, 
           <MoneyReading text={amount} />
           <ErrorText message={formError} />
           <div className="button-row button-row--split">
-            <button type="button" className="button button--secondary" onClick={() => setAdding(false)}>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => {
+                setAdding(false)
+                closeForm()
+              }}
+            >
               取消
             </button>
             <button type="submit" className="button button--primary">
@@ -1492,6 +1501,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
   const [payError, setPayError] = useState('')
   const [payingFrom, setPayingFrom] = useState(typedPayment)
   const [savingPayment, setSavingPayment] = useState(false)
+  const { sendOnce, closeForm } = useSendOnce(onChanged)
   const { form: paymentForm, submit: submitPayment } = useKeepTyping<HTMLDivElement>({ value: paying ? typedPayment : payingFrom, saved: payingFrom, what: `${installmentLabel(milestone)}的收款`, save: handlePaid })
 
   function startPaying(filled: { amount?: string; paidOn?: string; accountLast5?: string } = {}) {
@@ -1514,7 +1524,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
     let paid: PaymentMilestone
     setSavingPayment(true)
     try {
-      paid = fromReport ? await paymentsApi.recordTransferReport(fromReport.id, input) : await paymentsApi.markPaid(milestone.id, input)
+      paid = await sendOnce((key) => (fromReport ? paymentsApi.recordTransferReport(fromReport.id, input, key) : paymentsApi.markPaid(milestone.id, input, key)))
     } catch (failure) {
       setPayError(errorMessage(failure))
       return false
@@ -1544,6 +1554,7 @@ function MilestoneRow({ sending, caseData, milestone, estimatedOn, opened, reque
     setAmount(owedAmount)
     setMethod('transfer')
     setAccountLast5('')
+    closeForm()
   }
 
   const stopDismissing = (id: number) => setDismissing((current) => current.filter((other) => other !== id))

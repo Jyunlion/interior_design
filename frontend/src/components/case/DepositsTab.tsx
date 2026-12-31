@@ -15,6 +15,7 @@ import ExpenseForm from './ExpenseForm.tsx'
 import type { PayeeChoices } from '../../lib/useUsualPayees.ts'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { useFreshLoad } from '../../lib/useFreshLoad.ts'
+import { useSendOnce } from '../../lib/sendOnce.ts'
 import { useSavedRow } from '../../lib/useSavedRow.ts'
 import '../../styles/case-money.css'
 import { casePageApi } from '../../api/casePage.ts'
@@ -47,6 +48,7 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
     },
     (failure) => setError(errorMessage(failure)),
   )
+  const { sendOnce, closeForm } = useSendOnce(load)
 
   const run: Run = async (action) => {
     setError('')
@@ -83,9 +85,12 @@ function DepositsTab({ caseData, onChanged }: { caseData: Case; onChanged: () =>
       {adding && (
         <OpenedForm label="記一筆押金">
           <DepositForm
-            onCancel={() => setAdding(false)}
+            onCancel={() => {
+              setAdding(false)
+              closeForm()
+            }}
             onSubmit={async (input) => {
-              const saved = await run(async () => savedRow.mark((await expensesApi.createDeposit(caseData.id, input)).id, '已記下'))
+              const saved = await run(async () => savedRow.mark((await sendOnce((key) => expensesApi.createDeposit(caseData.id, input, key))).id, '已記下'))
               if (saved) {
                 setAdding(false)
               }

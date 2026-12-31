@@ -91,7 +91,7 @@ func (a *api) reportRepair(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if _, err := a.store.CreateRepair(r.Context(), link.CaseID, input, requester(r, input.Name)); err != nil {
+	if _, err := a.store.CreateRepair(r.Context(), link.CaseID, input, requester(r, input.Name), sentKey(r)); err != nil {
 		writeStoreError(w, err)
 		return
 	}

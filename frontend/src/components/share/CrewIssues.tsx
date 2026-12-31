@@ -17,6 +17,7 @@ import SignerNameField from './SignerNameField.tsx'
 import type { UpdateProps } from './updateProps.ts'
 import { crewShareApi } from '../../api/crewShare.ts'
 import { sharePhotoUrl } from '../../api/shareUrls.ts'
+import { useSharedSendOnce } from '../../lib/sharedPage.ts'
 import { errorMessage } from '../../api/request.ts'
 
 export const issuesTitleId = 'crew-issues-title'
@@ -90,9 +91,9 @@ function IssueRow({ token, issue, onUpdated }: UpdateProps & { issue: ShareCrewI
   )
 }
 
-type IssueFormProps = UpdateProps & { onClose: () => void; placeholder?: string; situations?: string[]; send?: (input: CrewIssueInput) => Promise<ShareView> }
+type IssueFormProps = UpdateProps & { onClose: () => void; placeholder?: string; situations?: string[]; send?: (input: CrewIssueInput, key: string) => Promise<ShareView> }
 
-export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴室牆內，水管往右 10 公分', situations = siteIssueSituations, send = (input) => crewShareApi.submitCrewIssue(token, input) }: IssueFormProps) {
+export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴室牆內，水管往右 10 公分', situations = siteIssueSituations, send = (input, key) => crewShareApi.submitCrewIssue(token, input, key) }: IssueFormProps) {
   const [description, setDescription] = useState('')
   const [extra, setExtra] = useState('')
   const [waiting, setWaiting] = useState(false)
@@ -102,6 +103,7 @@ export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴�
   const [busy, setBusy] = useState(false)
   const signer = useSignerField()
   const field = useFieldError<'description' | 'extra'>()
+  const sendOnce = useSharedSendOnce()
   const { ref: extraRef, ...extraControl } = field.control('extra')
 
   async function handleSubmit(event: FormEvent) {
@@ -122,7 +124,7 @@ export function IssueForm({ token, onUpdated, onClose, placeholder = '例：浴�
     }
     setBusy(true)
     try {
-      onUpdated(await send({ name: signer.name.trim(), description: happened, waiting, photoIds, extraAmount }), '✓ 已告訴設計師，回覆會寫在「現場問題」')
+      onUpdated(await sendOnce((key) => send({ name: signer.name.trim(), description: happened, waiting, photoIds, extraAmount }, key)), '✓ 已告訴設計師，回覆會寫在「現場問題」')
       signer.remember(signer.name)
       onClose()
     } catch (failure) {

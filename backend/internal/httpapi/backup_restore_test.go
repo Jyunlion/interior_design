@@ -235,7 +235,7 @@ func seedEveryBackupTable(tc *testClient) {
 	electrician := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2027-01-15", EndsOn: "2027-01-16"})
 	client.do(http.MethodPost, "/api/share/"+tc.assignmentLink(electrician)+"/drawing-views", store.DrawingViewInput{Name: "阿明", DocumentID: secondPlan.ID}, http.StatusOK, nil)
 	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "燈飾店", Amount: 6000, Paid: true})
-	tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 20000, ExpectedPayOn: "2026-12-10"})
+	tc.withKey(formKey("e")).addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 20000, ExpectedPayOn: "2026-12-10"})
 	signedPay := tc.addExpense(caseID, store.ExpenseInput{SpentOn: "2026-12-01", Payee: "阿明", Trade: "水電", Amount: 21000, Paid: true, PaidOn: "2026-12-01"})
 	nothingHeld := int64(0)
 	receipt := tc.makeLaborReceipt(store.LaborReceiptInput{Name: "陳大明", Lines: []store.LaborReceiptLine{{ExpenseID: signedPay.ID, Amount: 21000, Work: "林宅 水電"}}, Withholding: &nothingHeld})
