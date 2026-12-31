@@ -107,3 +107,56 @@ func TestDesignerKeepsDatesAndDoneBlocksReschedule(t *testing.T) {
 	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/progress-link", c.ID), nil, http.StatusOK, &progress)
 	crew.do(http.MethodPost, "/api/share/"+progress.Token+"/reschedule", map[string]any{"name": "阿德", "startsOn": "2026-12-15", "reason": "x"}, http.StatusBadRequest, nil)
 }
+
+func TestAcceptingAnswersOnlyTheDatesTheDesignerSaw(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("改期宅")
+	id := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-12-09", EndsOn: "2026-12-10"})
+	ask := func(startsOn string) store.CrewRescheduleRequest {
+		tc.anonymous().do(http.MethodPost, "/api/share/"+tc.assignmentLink(id)+"/reschedule", store.CrewRescheduleInput{Name: "阿明", StartsOn: startsOn, Reason: "前一場延誤"}, http.StatusOK, nil)
+		return *tc.visitOf(caseID, id).Reschedule
+	}
+	first, second := ask("2026-12-11"), ask("2026-12-21")
+	path := fmt.Sprintf("/api/schedule/%d", id)
+	seen := store.CrewDates{StartsOn: first.StartsOn, EndsOn: first.EndsOn}
+
+	var refused errorResponse
+	tc.do(http.MethodPost, path+"/reschedule/accept", seen, http.StatusConflict, &refused)
+	if refused.Error != "content_changed" || !strings.Contains(refused.Message, "師傅剛改了想要的日期") {
+		t.Fatalf("the designer is told %+v", refused)
+	}
+	tc.do(http.MethodPost, path+"/reschedule/dismiss", seen, http.StatusConflict, nil)
+	tc.do(http.MethodPut, path, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-12-14", EndsOn: "2026-12-15", AnswersReschedule: &seen}, http.StatusConflict, nil)
+	if visit := tc.visitOf(caseID, id); visit.StartsOn != "2026-12-09" || visit.Reschedule == nil || visit.Reschedule.StartsOn != second.StartsOn {
+		t.Fatalf("a refused answer changed the visit: %+v", visit)
+	}
+
+	tc.do(http.MethodPost, path+"/reschedule/accept", store.CrewDates{StartsOn: second.StartsOn, EndsOn: second.EndsOn}, http.StatusOK, nil)
+	if visit := tc.visitOf(caseID, id); visit.StartsOn != "2026-12-21" || visit.Reschedule != nil {
+		t.Fatalf("accepted visit = %+v", visit)
+	}
+	third := ask("2026-12-23")
+	tc.do(http.MethodPut, path, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-12-24", EndsOn: "2026-12-25", AnswersReschedule: &store.CrewDates{StartsOn: third.StartsOn, EndsOn: third.EndsOn}}, http.StatusOK, nil)
+	if visit := tc.visitOf(caseID, id); visit.StartsOn != "2026-12-24" || visit.Reschedule != nil {
+		t.Fatalf("visit moved to the nearest workable day = %+v", visit)
+	}
+}
+
+func TestDatesPushedPastADayOffAreAcceptedAsShown(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("週日宅")
+	id := tc.assign(caseID, store.CrewAssignmentInput{Trade: "水電", CrewName: "阿明", StartsOn: "2026-12-09", EndsOn: "2026-12-10"})
+	tc.anonymous().do(http.MethodPost, "/api/share/"+tc.assignmentLink(id)+"/reschedule", store.CrewRescheduleInput{Name: "阿明", StartsOn: "2026-12-13", EndsOn: "2026-12-15", Reason: "前一場延誤"}, http.StatusOK, nil)
+	shown := tc.visitOf(caseID, id).Reschedule
+	if shown.StartsOn != "2026-12-14" || shown.PickedStartsOn != "2026-12-13" {
+		t.Fatalf("shown = %+v", shown)
+	}
+	tc.do(http.MethodPost, fmt.Sprintf("/api/schedule/%d/reschedule/accept", id), store.CrewDates{StartsOn: shown.StartsOn, EndsOn: shown.EndsOn}, http.StatusOK, nil)
+	if visit := tc.visitOf(caseID, id); visit.StartsOn != "2026-12-14" || visit.EndsOn != "2026-12-15" {
+		t.Fatalf("accepted visit = %+v", visit)
+	}
+}

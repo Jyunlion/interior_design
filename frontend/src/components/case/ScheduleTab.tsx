@@ -86,7 +86,7 @@ import PhotoLinks from '../PhotoLinks.tsx'
 import { casePageApi } from '../../api/casePage.ts'
 import { visitsApi } from '../../api/visits.ts'
 import { photoUrl } from '../../api/fileUrls.ts'
-import { errorMessage } from '../../api/request.ts'
+import { ApiError, errorMessage } from '../../api/request.ts'
 import { formatDay, formatDayRange } from '../../lib/dateText.ts'
 import { type VisitEdit, crewPayAnchor, scheduleAnchor } from '../../lib/casePlaces.ts'
 import { withoutCrewGap, withoutDrawingUpdates, withoutRepeatedGaps, nothingMissingText } from '../../lib/readinessGaps.ts'
@@ -237,6 +237,9 @@ function ScheduleTab({ caseData, onChanged, onTodosAdded }: { caseData: Case; on
       return true
     } catch (failure) {
       setError(errorMessage(failure))
+      if (failure instanceof ApiError && failure.status === 409) {
+        refresh()
+      }
       return false
     }
   }
@@ -1118,9 +1121,13 @@ function RescheduleRequest({ assignment, calendar, run, onResolved, offersShift,
   }
 
   async function resolve(accept: boolean) {
+    if (!request) {
+      return
+    }
+    const seen = { startsOn: request.startsOn, endsOn: request.endsOn }
     setBusy(true)
     await run(async () => {
-      const resolved = accept && workable ? await visitsApi.updateCrewAssignment(assignment.id, { ...assignment, ...workable }) : await visitsApi.resolveCrewReschedule(assignment.id, accept)
+      const resolved = accept && workable ? await visitsApi.updateCrewAssignment(assignment.id, { ...assignment, ...workable, answersReschedule: seen }) : await visitsApi.resolveCrewReschedule(assignment.id, accept, seen)
       const link = await casePageApi.crewAssignmentLink(assignment.id)
       onResolved({ accepted: accept, assignment: resolved, token: link.token })
     })

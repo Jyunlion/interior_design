@@ -66,6 +66,9 @@ var messages = map[string]string{
 	"the neighbour notice has a phone number outside the contact": "電話只能寫在聯絡電話那一格",
 	"the schedule changed after the notice was made":              "排程剛剛改過，你手上這張公告是舊的。看過新的再印或傳一次",
 
+	"the crew asked for other dates since the page was opened":    "師傅剛改了想要的日期，這次沒有存。看過新的再決定",
+	"the client asked for another time since the page was opened": "業主剛改了想要的時間，這次沒有存。看過新的再決定",
+
 	"choose 1 to 30 furnishings":                                 "一次可以列 1 到 30 樣",
 	"a furnishing needs a short name and room":                   "請寫要買什麼，最多 100 字；空間最多 60 字",
 	"the budget is out of range":                                 "預算請填 0 到 1 億元之間的整數",

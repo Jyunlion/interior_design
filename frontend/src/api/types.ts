@@ -1469,6 +1469,7 @@ export type CrewAssignmentInput = {
   standards?: string[]
   sameCrew?: boolean
   extras?: CrewExtraInPay[]
+  answersReschedule?: CrewDates
 }
 
 export type CrewExtraInPay = { issueId: number; included: boolean }
@@ -2633,6 +2634,8 @@ export type AppointmentReply = {
   startsAt: string
   message: string
 }
+
+export type AppointmentWish = Pick<AppointmentReply, 'startsOn' | 'startsAt'>
 
 export type ShareAppointment = AppointmentInput & {
   id: number
