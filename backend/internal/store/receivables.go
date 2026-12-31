@@ -60,6 +60,7 @@ type RetentionReceivable struct {
 }
 
 type Collection struct {
+	PaymentID   int64         `json:"paymentId,omitempty"`
 	MilestoneID int64         `json:"milestoneId"`
 	CaseID      int64         `json:"caseId"`
 	CaseName    string        `json:"caseName"`
@@ -381,7 +382,7 @@ func (s *Store) listPendingRetention(ctx context.Context, scope caseScope) ([]Re
 
 func (s *Store) listCollections(ctx context.Context, from, to time.Time) ([]Collection, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT m.id, c.id, c.name, `+installmentLabel+`, p.amount, p.paid_at, m.kind, p.method
+		`SELECT p.id, m.id, c.id, c.name, `+installmentLabel+`, p.amount, p.paid_at, m.kind, p.method
 		 FROM milestone_payments p JOIN payment_milestones m ON m.id = p.milestone_id JOIN `+realCases+` c ON c.id = m.case_id
 		 WHERE p.paid_at >= ? AND p.paid_at < ?
 		 ORDER BY p.paid_at DESC, p.id DESC`, formatTime(from), formatTime(to))
@@ -393,7 +394,7 @@ func (s *Store) listCollections(ctx context.Context, from, to time.Time) ([]Coll
 	for rows.Next() {
 		var c Collection
 		var paidAt sql.NullString
-		if err := rows.Scan(&c.MilestoneID, &c.CaseID, &c.CaseName, &c.Name, &c.PaidAmount, &paidAt, &c.Kind, &c.Method); err != nil {
+		if err := rows.Scan(&c.PaymentID, &c.MilestoneID, &c.CaseID, &c.CaseName, &c.Name, &c.PaidAmount, &paidAt, &c.Kind, &c.Method); err != nil {
 			return nil, fmt.Errorf("scan collection: %w", err)
 		}
 		if paid := parseTime(paidAt); paid != nil {

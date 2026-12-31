@@ -258,7 +258,7 @@ function ReportRows({ report }: { report: MonthlyReport }) {
               </thead>
               <tbody>
                 {shown.map((c) => (
-                  <tr key={c.refundId ? `refund-${c.refundId}` : c.milestoneId}>
+                  <tr key={c.refundId ? `refund-${c.refundId}` : `payment-${c.paymentId}`}>
                     <td className="date">{monthDay(c.paidOn)}</td>
                     <CaseCell caseName={c.caseName} detail={c.name}>
                       {c.advance && <span className="report-table__sub">代墊款收回</span>}

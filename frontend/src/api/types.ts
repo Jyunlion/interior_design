@@ -1718,6 +1718,7 @@ export type RetentionReceivable = {
 }
 
 export type Collection = {
+  paymentId?: number
   milestoneId: number
   refundId?: number
   caseId: number
@@ -2007,6 +2008,7 @@ export type SiteLogPhrase = SiteLogPhraseInput & {
 }
 
 export type ReportCollection = {
+  paymentId?: number
   milestoneId: number
   refundId?: number
   caseId: number

@@ -246,3 +246,22 @@ func TestClientSeesPartialPayment(t *testing.T) {
 		t.Fatalf("settlement paid/balance = %d/%d", overview.Current.PaidTotal, overview.Current.Balance)
 	}
 }
+
+func TestEachPaymentOfAnInstallmentIsItsOwnCollection(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.caseWithConfirmedQuote(100000)
+	milestone := tc.setMilestones(caseID, 100000)[0]
+	tc.recordPayment(milestone.ID, 30000, "2026-12-01", "")
+	paid := tc.recordPayment(milestone.ID, 20000, "2026-12-01", "")
+	recorded := map[int64]bool{paid.Payments[0].ID: true, paid.Payments[1].ID: true}
+
+	collections, report := tc.receivables().Collections, tc.monthlyReport("2026-12").Collections
+	if len(collections) != 2 || !recorded[collections[0].PaymentID] || !recorded[collections[1].PaymentID] || collections[0].PaymentID == collections[1].PaymentID {
+		t.Fatalf("collections = %+v", collections)
+	}
+	if len(report) != 2 || !recorded[report[0].PaymentID] || !recorded[report[1].PaymentID] || report[0].PaymentID == report[1].PaymentID {
+		t.Fatalf("report collections = %+v", report)
+	}
+}

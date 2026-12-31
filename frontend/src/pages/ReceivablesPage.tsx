@@ -149,7 +149,7 @@ function CollectedThisMonth({ month, total, collections, byMethod }: CollectedPr
         ) : (
           <ul className="group">
             {collections.map((c) => (
-              <li key={c.refundId ? `refund-${c.refundId}` : c.milestoneId}>
+              <li key={c.refundId ? `refund-${c.refundId}` : `payment-${c.paymentId}`}>
                 <Link className="group__link" to={c.refundId ? `/cases/${c.caseId}/settlement` : installmentPath(c.caseId, c.milestoneId)}>
                   <span className="group__main">
                     <span className="group__title">
