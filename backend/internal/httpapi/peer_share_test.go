@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Jyunlion/interior_design/backend/internal/domain"
 	"github.com/Jyunlion/interior_design/backend/internal/store"
@@ -152,4 +153,62 @@ func TestPeerLinkDoesNotSayTheClientIsLate(t *testing.T) {
 	if summary := view.Peer.Case.Summary; summary.PaymentOverdueCount != 0 || summary.PaymentOverdueDays != 0 || summary.OverduePaymentsCount != 0 || strings.Contains(string(raw), `"status":"overdue"`) {
 		t.Fatalf("peer summary = %+v", summary)
 	}
+}
+
+func TestPeerLinkHidesHowTheClientPaid(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	*tc.clock = time.Date(2026, 12, 10, 2, 0, 0, 0, time.UTC)
+	caseID, milestones := tc.requestedMilestoneFor("陳先生", 30000, 20000, 10000)
+	milestones[1] = tc.requestPayment(milestones[1].ID)
+	client := tc.anonymous()
+	report := func(milestone store.PaymentMilestone, last5 string) int64 {
+		path := "/api/share/" + milestone.ShareToken
+		photoID := uploadedPhotoID(client, path+"/transfer-photos")
+		input := transferInput(milestone.Amount, "2026-12-10", last5)
+		input.PhotoIDs = []int64{photoID}
+		client.do(http.MethodPost, path+"/transfer", input, http.StatusCreated, nil)
+		return photoID
+	}
+	screenshots := []int64{report(milestones[0], "98765"), report(milestones[1], "87654")}
+	var reported paymentsResponse
+	tc.do(http.MethodGet, fmt.Sprintf("/api/cases/%d/payments", caseID), nil, http.StatusOK, &reported)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/transfer-reports/%d/dismiss", reported.Milestones[1].TransferReports[0].ID), store.TransferReportDismissInput{Reason: "還沒有入帳"}, http.StatusOK, nil)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/payments/%d/paid", milestones[2].ID), store.PaymentInput{PaidAmount: 10000, PaidOn: "2026-12-10", Method: store.PaymentMethodTransfer, AccountLast5: "76543"}, http.StatusOK, nil)
+
+	token := tc.peerLink(http.MethodPost, fmt.Sprintf("/api/cases/%d/peer-link", caseID), http.StatusOK)
+	peer := tc.anonymous()
+	raw := peer.read("/api/share/" + token)
+	for _, private := range []string{"98765", "87654", "76543", "還沒有入帳", `"accountLast5"`, `"dismissedReport"`, `"pendingTransferReports"`} {
+		if strings.Contains(raw, private) {
+			t.Errorf("a peer sees %s", private)
+		}
+	}
+	for _, screenshot := range screenshots {
+		tc.do(http.MethodGet, fmt.Sprintf("/api/photos/%d", screenshot), nil, http.StatusOK, nil)
+		peer.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", token, screenshot), nil, http.StatusNotFound, nil)
+	}
+}
+
+func TestPeerLinkDoesNotOpenThePhotoAnAnnotationReplaced(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	caseID := tc.newCase("林宅")
+	original, annotated, cover := tc.uploadPhoto(caseID).ID, tc.uploadPhoto(caseID).ID, tc.uploadPhoto(caseID).ID
+	var log store.SiteLog
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/site-logs", caseID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "拆除", PhotoIDs: []int64{original}}, http.StatusCreated, &log)
+	tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/handover-items", caseID), store.HandoverItemInput{Name: "大門鑰匙", Quantity: 1, PhotoID: &cover}, http.StatusCreated, nil)
+	token := tc.peerLink(http.MethodPost, fmt.Sprintf("/api/cases/%d/peer-link", caseID), http.StatusOK)
+	peer := tc.anonymous()
+	open := func(photoID int64, status int) {
+		t.Helper()
+		peer.do(http.MethodGet, fmt.Sprintf("/api/share/%s/photos/%d", token, photoID), nil, status, nil)
+	}
+	open(original, http.StatusOK)
+	tc.do(http.MethodPut, fmt.Sprintf("/api/site-logs/%d", log.ID), store.SiteLogInput{LogDate: "2026-12-01", Summary: "拆除", PhotoIDs: []int64{annotated}}, http.StatusOK, nil)
+	open(annotated, http.StatusOK)
+	open(cover, http.StatusOK)
+	open(original, http.StatusNotFound)
 }

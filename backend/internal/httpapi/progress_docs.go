@@ -57,6 +57,9 @@ func (a *api) selectionConfirmed(ctx context.Context, selectionID int64) bool {
 }
 
 func (a *api) sharePhotoVisible(ctx context.Context, link store.ShareLink, photo store.Photo) bool {
+	if link.Kind == store.SharePeer {
+		return photoVisible(link, photo) && a.store.PhotoInUse(ctx, photo.ID)
+	}
 	if photoVisible(link, photo) {
 		return true
 	}
