@@ -41,7 +41,7 @@ import { changeOrderMessage } from '../lib/clientMessages.ts'
 import { changeOrderNeedsReminder } from '../lib/clientReminders.ts'
 import { convertedRequestMessage, originRequest } from '../lib/clientRequests.ts'
 import { readChangeOrderDraft } from '../lib/drafts.ts'
-import { formatDateTime, formatShortDateTime, todayInTaipei, unbrokenMoney } from '../lib/format.ts'
+import { formatDateTime, formatShortDateTime, parseWholeNumber, todayInTaipei, unbrokenMoney } from '../lib/format.ts'
 import { selectionPath, selectionsFromChangeOrder } from '../lib/selections.ts'
 import { blankItem, crewCostItem, draftAmount, isUntouchedBlank, lumpSumUnit, toDraftItems, toLineItems, type DraftItem } from '../lib/items.ts'
 import { untradedItems } from '../lib/changeTrades.ts'
@@ -263,8 +263,8 @@ function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
     if (blockWrong(typed.drafts)) {
       return null
     }
-    const days = extraDays.trim() === '' ? 0 : Number(extraDays)
-    if (!Number.isInteger(days) || days < 0 || days > 365) {
+    const days = extraDays.trim() === '' ? 0 : parseWholeNumber(extraDays)
+    if (days === null || days < 0 || days > 365) {
       setError('工期增加天數請填 0 到 365 的整數')
       return null
     }

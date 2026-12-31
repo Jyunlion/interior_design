@@ -1,4 +1,5 @@
 import type { MaterialOrder, SelectionToOrder } from '../api/types.ts'
+import { parseWholeNumber } from './format.ts'
 import { toVendor } from './myWords.ts'
 import { daysBetween } from './todos.ts'
 import { formatDay, addDays } from './dateText.ts'
@@ -52,7 +53,7 @@ export function submitLabel(orders: number, crew: number): string {
 }
 
 export function parseLeadDays(text: string): number | null {
-  const days = /^\d{1,3}$/.test(text.trim()) ? Number(text.trim()) : 0
+  const days = parseWholeNumber(text) ?? 0
   return days >= 1 && days <= maxLeadDays ? days : null
 }
 

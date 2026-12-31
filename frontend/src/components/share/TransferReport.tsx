@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { PaymentMilestone, ShareOtherDue, ShareView } from '../../api/types.ts'
-import { unbrokenMoney, wholeAmounts, parseMoney, todayInTaipei } from '../../lib/format.ts'
+import { onlyDigits, unbrokenMoney, wholeAmounts, parseMoney, todayInTaipei } from '../../lib/format.ts'
 import { useReloadWhenChanged, useSharedSendOnce } from '../../lib/sharedPage.ts'
 import { maxPendingReports, openTransferBills, sharedTransferText, splitTransfer, totalDue, type TransferBill } from '../../lib/transferBills.ts'
 import ErrorText from '../ErrorText.tsx'
@@ -81,7 +81,7 @@ export function TransferForm({ token, limit: shortfall, suggested, bills = [], t
           autoComplete="off"
           maxLength={5}
           value={accountLast5}
-          onChange={(e) => setAccountLast5(e.target.value.replace(/\D/g, '').slice(0, 5))}
+          onChange={(e) => setAccountLast5(onlyDigits(e.target.value).slice(0, 5))}
           placeholder="例：12345"
         />
       </label>

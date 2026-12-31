@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { formatDateTime, formatMoney, formatNearDate, formatNearDateTime, formatShortDateTime, formatQuantity, lineAmount, parseMoney, parseQuantity, parseWholeNumber, readMoney, runningTotals, spentPercent, unbrokenMoney, wholeAmounts } from './format.ts'
+import { formatDateTime, formatMoney, formatNearDate, formatNearDateTime, formatShortDateTime, formatQuantity, lineAmount, onlyDigits, parseMoney, parseQuantity, parseWholeNumber, readMoney, runningTotals, spentPercent, unbrokenMoney, wholeAmounts } from './format.ts'
 
 describe('format', () => {
   it('formats money as NT$ with thousands separators', () => {
@@ -15,9 +15,14 @@ describe('format', () => {
     expect(parseQuantity('2.5')).toBe(2500)
     expect(parseQuantity('32.125')).toBe(32125)
     expect(parseQuantity('1.2345')).toBeNull()
+    expect(['１２．５', '1,200', ' １，２００.5 ', '－3'].map(parseQuantity)).toEqual([12500, 1200000, 1200500, -3000])
     expect(parseQuantity('abc')).toBeNull()
     expect(formatQuantity(2500)).toBe('2.5')
     expect(formatQuantity(3000)).toBe('3')
+  })
+
+  it('keeps full-width digits when only digits may stay', () => {
+    expect(onlyDigits('末五碼１２3-45')).toBe('12345')
   })
 
   it('parses whole-dollar amounts only', () => {

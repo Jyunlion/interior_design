@@ -52,6 +52,7 @@ describe('crewLabor', () => {
 
   it('accepts whole workers from 1 to 20', () => {
     expect(parseWorkers('3')).toBe(3)
+    expect(parseWorkers('３')).toBe(3)
     expect(parseWorkers('0')).toBeNull()
     expect(parseWorkers('21')).toBeNull()
     expect(parseWorkers('1.5')).toBeNull()
