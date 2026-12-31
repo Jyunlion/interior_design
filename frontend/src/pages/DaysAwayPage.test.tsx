@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AwayPeriod, AwayPlan } from '../api/types.ts'
@@ -45,6 +45,36 @@ function stubApi(periods: AwayPeriod[], shown: AwayPlan = plan) {
 
 describe('DaysAwayPage', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it('連著告訴兩位，兩位都記住', async () => {
+    const answers: (() => void)[] = []
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    const crew = plan.crews[0]
+    const two: AwayPlan = { ...plan, crews: [crew, { ...crew, assignmentId: 6, crewName: '阿土' }] }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/sent')) {
+          const { person } = JSON.parse(String(init?.body))
+          return new Promise((resolve) => answers.push(() => resolve(json({ person, sentAt: '2026-12-28T02:00:00Z' }))))
+        }
+        return Promise.resolve(json(url.endsWith('/away-periods') ? [trip] : two))
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <DaysAwayPage />
+      </MemoryRouter>,
+    )
+    const card = await screen.findByRole('article', { name: range })
+    fireEvent.click(await within(card).findByRole('link', { name: '用 LINE 告訴阿木' }))
+    fireEvent.click(within(card).getByRole('link', { name: '用 LINE 告訴阿土' }))
+    await waitFor(() => expect(answers).toHaveLength(2))
+    await act(async () => answers[0]())
+    await act(async () => answers[1]())
+    expect(within(card).getByText('都告訴過了')).toBeVisible()
+  })
 
   it('最近的一段直接列出那幾天的事，告訴過的會記住', async () => {
     const requests = stubApi([old, trip])
