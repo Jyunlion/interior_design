@@ -64,6 +64,16 @@ func (tc *testClient) keySummary(caseID int64) (gaps []string, collect []string)
 	return gaps, collect
 }
 
+func (tc *testClient) peerSeesNoKeys(caseID int64) {
+	tc.t.Helper()
+	peer := tc.anonymous().read("/api/share/" + tc.peerLink(http.MethodPost, fmt.Sprintf("/api/cases/%d/peer-link", caseID), http.StatusOK))
+	for _, private := range []string{`"keysToCollect"`, `"crewReadiness"`, `"holder"`} {
+		if strings.Contains(peer, private) {
+			tc.t.Errorf("a peer sees %s", private)
+		}
+	}
+}
+
 func (tc *testClient) prepareKeys(caseID int64, from, to domain.KeyHolder, status int, keyIDs ...int64) []store.CaseKey {
 	tc.t.Helper()
 	input := store.KeyHandoverInput{From: from, To: to}
@@ -226,10 +236,12 @@ func TestKeysStillWithAFinishedCrewAreCollected(t *testing.T) {
 	if _, collect := tc.keySummary(caseID); !reflect.DeepEqual(collect, []string{"王大明:大門鑰匙:1"}) {
 		t.Fatalf("collect = %v", collect)
 	}
+	tc.peerSeesNoKeys(caseID)
 	tc.assign(caseID, store.CrewAssignmentInput{Trade: "木作", CrewName: "李師傅", StartsOn: "2026-12-22", EndsOn: "2026-12-24"})
 	if gaps, collect := tc.keySummary(caseID); len(gaps) != 1 || collect != nil {
 		t.Fatalf("one key is reminded twice: %v %v", gaps, collect)
 	}
+	tc.peerSeesNoKeys(caseID)
 	tc.moveKey(key.ID, 1, domain.KeyHolder{Kind: domain.KeyWithCrew, Name: "王大明"}, keyWithMe, http.StatusCreated)
 	if _, collect := tc.keySummary(caseID); collect != nil {
 		t.Fatalf("collected key is still listed: %v", collect)

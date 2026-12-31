@@ -153,40 +153,13 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	for i := range records.DesignFees {
 		records.DesignFees[i].AgreementID = 0
 	}
-	withoutLateness(records.Payments, &export.Case.Summary)
-	withoutLateness(records.DesignFees, &export.Case.Summary)
-	export.Case.Summary.DepositsOutstanding = 0
+	withoutLateness(records.Payments)
+	withoutLateness(records.DesignFees)
+	withoutTransferReports(records.Payments)
+	withoutTransferReports(records.DesignFees)
+	export.Case.Summary = peerSummary(export.Case.Summary)
 	export.Case.InvoiceInfo = nil
 	export.Case.Budget = 0
-	export.Case.Summary.OverdueDeposits = 0
-	export.Case.Summary.NeedsToReview = 0
-	export.Case.Summary.OutletsToReview = 0
-	export.Case.Summary.OutletRemindsDue = 0
-	export.Case.Summary.CabinetsToReview = 0
-	export.Case.Summary.ListsAsked = nil
-	export.Case.Summary.ProposalsAsked = nil
-	export.Case.Summary.CabinetRemindsDue = 0
-	export.Case.Summary.LightsToReview = 0
-	export.Case.Summary.DoorsToReview = 0
-	export.Case.Summary.AirconsToReview = 0
-	export.Case.Summary.LightRemindsDue = 0
-	export.Case.Summary.DoorRemindsDue = 0
-	export.Case.Summary.AirconRemindsDue = 0
-	export.Case.Summary.SizesToReview = 0
-	export.Case.Summary.CrewPricesBack = 0
-	export.Case.Summary.CrewPricesOpenIn = 0
-	export.Case.Summary.WorkOrdersQuestioned = nil
-	export.Case.Summary.CrewPayUnset = nil
-	export.Case.Summary.CrewReschedules = nil
-	export.Case.Summary.StandInAnswers = nil
-	export.Case.Summary.CrewDatesUntold = nil
-	export.Case.Summary.AddedAfterDone = nil
-	export.Case.Summary.DesignStepsDue = nil
-	export.Case.Summary.WeeklyReport = nil
-	export.Case.Summary.NoticeOutdated = false
-	export.Case.Summary.WaitingSince = nil
-	export.Case.Summary.FirstReportedMilestoneID = 0
-	export.Case.Summary.DepositsMissingRefundDate = 0
 	raw, err := json.Marshal(peerView{Case: export.Case, CaseRecords: records, FinishedMargin: finishedMarginOf(profit)})
 	if err != nil {
 		return nil, err
@@ -195,7 +168,7 @@ func (a *api) buildPeerView(ctx context.Context, caseID int64) (json.RawMessage,
 	if err := json.Unmarshal(raw, &decoded); err != nil {
 		return nil, err
 	}
-	return json.Marshal(withoutLinkTokens(decoded))
+	return json.Marshal(withoutPrivateKeys(decoded))
 }
 
 func finishedMarginOf(profit *store.CaseProfitReport) *finishedMargin {
@@ -211,7 +184,7 @@ func withoutOneClientPrices(items []store.LineItemView) {
 	}
 }
 
-func withoutLateness(milestones []store.PaymentMilestone, summary *store.CaseSummary) {
+func withoutLateness(milestones []store.PaymentMilestone) {
 	for i, milestone := range milestones {
 		if milestone.Status != domain.PaymentOverdue {
 			continue
@@ -221,25 +194,70 @@ func withoutLateness(milestones []store.PaymentMilestone, summary *store.CaseSum
 			milestones[i].Status = domain.PaymentPartial
 		}
 	}
+}
+
+func withoutTransferReports(milestones []store.PaymentMilestone) {
+	for i := range milestones {
+		milestones[i].TransferReports = []store.TransferReport{}
+		milestones[i].DismissedReport = nil
+	}
+}
+
+func peerSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.OverduePaymentsCount = 0
 	summary.PaymentOverdueCount = 0
 	summary.PaymentOverdueDays = 0
 	summary.OverdueTransferReported = 0
+	summary.PendingTransferReports = 0
+	summary.DepositsOutstanding = 0
+	summary.OverdueDeposits = 0
+	summary.NeedsToReview = 0
+	summary.OutletsToReview = 0
+	summary.OutletRemindsDue = 0
+	summary.CabinetsToReview = 0
+	summary.ListsAsked = nil
+	summary.ProposalsAsked = nil
+	summary.CabinetRemindsDue = 0
+	summary.LightsToReview = 0
+	summary.DoorsToReview = 0
+	summary.AirconsToReview = 0
+	summary.LightRemindsDue = 0
+	summary.DoorRemindsDue = 0
+	summary.AirconRemindsDue = 0
+	summary.SizesToReview = 0
+	summary.CrewPricesBack = 0
+	summary.CrewPricesOpenIn = 0
+	summary.WorkOrdersQuestioned = nil
+	summary.CrewPayUnset = nil
+	summary.CrewReschedules = nil
+	summary.StandInAnswers = nil
+	summary.CrewDatesUntold = nil
+	summary.AddedAfterDone = nil
+	summary.DesignStepsDue = nil
+	summary.WeeklyReport = nil
+	summary.NoticeOutdated = false
+	summary.WaitingSince = nil
+	summary.FirstReportedMilestoneID = 0
+	summary.DepositsMissingRefundDate = 0
+	summary.CrewFixes = nil
+	summary.CrewReadiness = nil
+	summary.KeysToCollect = nil
+	return summary
 }
 
-func withoutLinkTokens(value any) any {
+func withoutPrivateKeys(value any) any {
 	switch typed := value.(type) {
 	case map[string]any:
 		for key, nested := range typed {
-			if strings.HasSuffix(strings.ToLower(key), "token") {
+			if strings.HasSuffix(strings.ToLower(key), "token") || key == "accountLast5" {
 				delete(typed, key)
 				continue
 			}
-			typed[key] = withoutLinkTokens(nested)
+			typed[key] = withoutPrivateKeys(nested)
 		}
 	case []any:
 		for index, nested := range typed {
-			typed[index] = withoutLinkTokens(nested)
+			typed[index] = withoutPrivateKeys(nested)
 		}
 	}
 	return value

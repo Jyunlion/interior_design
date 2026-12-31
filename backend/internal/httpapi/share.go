@@ -979,6 +979,7 @@ func clientProgressSummary(summary store.CaseSummary) store.CaseSummary {
 	summary.PayablesDue = 0
 	summary.PayablesDueAmount = 0
 	summary.PayablesDueOn = ""
+	summary.ProfitDrop = nil
 	return summary
 }
 
@@ -1123,7 +1124,7 @@ func (a *api) getSharePhoto(w http.ResponseWriter, r *http.Request) {
 
 func photoVisible(link store.ShareLink, photo store.Photo) bool {
 	if link.Kind == store.SharePeer {
-		return photo.CaseID == link.CaseID && !photo.InOwnLog
+		return photo.CaseID == link.CaseID && !photo.InOwnLog && photo.TransferMilestoneID == nil
 	}
 	if link.Kind == store.ShareCrew && photo.CrewClaimAssignmentID != nil && *photo.CrewClaimAssignmentID == link.TargetID {
 		return photo.CaseID == link.CaseID
