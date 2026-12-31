@@ -47,7 +47,7 @@ import { blankItem, crewCostItem, draftAmount, isUntouchedBlank, lumpSumUnit, to
 import { untradedItems } from '../lib/changeTrades.ts'
 import { leftOutLines, readLeftOut } from '../lib/changeRevisions.ts'
 import { wrongCells, wrongCellsMessage } from '../lib/itemIssues.ts'
-import { clearLocalChangeOrder, loadLocalChangeOrder, saveLocalChangeOrder } from '../lib/localDrafts.ts'
+import { clearLocalChangeOrder, clearLocalChangeOrderEdit, loadLocalChangeOrder, loadLocalChangeOrderEdit, saveLocalChangeOrder, saveLocalChangeOrderEdit } from '../lib/localDrafts.ts'
 import { clearPendingPhotos } from '../lib/pendingPhotos.ts'
 import { useNeedSpaces } from '../lib/useNeedSpaces.ts'
 import { useLatestCallback } from '../lib/useLatestCallback.ts'
@@ -73,6 +73,14 @@ import { formatDay } from '../lib/dateText.ts'
 import { selectionTitle } from '../lib/selectionDecisions.ts'
 import { useLinkOpens } from '../lib/useLinkOpens.ts'
 import SendDocumentLink from '../components/SendDocumentLink.tsx'
+
+type Content = { title: string; reason: string; drafts: DraftItem[]; photoIds: number[]; extraDays: string; replyDays: number }
+
+const emptyContent = (): Content => ({ title: '', reason: '', drafts: [blankItem()], photoIds: [], extraDays: '', replyDays: 0 })
+
+function contentOf({ title, reason, items, photoIds, extraDays, replyDays, crewAsked }: ChangeOrder): Content {
+  return { title, reason, drafts: crewAsked ? [crewCostItem(crewAsked, title)] : toDraftItems(items), photoIds, extraDays: extraDays > 0 ? String(extraDays) : '', replyDays }
+}
 
 const replyDayOptions = [0, 1, 3, 7, 14]
 
@@ -163,6 +171,16 @@ function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
   const afterSign = editable && caseData ? afterSignGap(caseData.budget, caseData.summary?.contractTotal ?? 0, draftTotal) : null
   const draftBillingText = useChangeOrderBillingPreview(caseId, orderId, draftTotal, title, editable && !removing && (orderId === null || order !== null))
 
+  function fill({ title, reason, drafts, photoIds, extraDays, replyDays }: Content): Content {
+    setTitle(title)
+    setReason(reason)
+    setDrafts(drafts)
+    setPhotoIds(photoIds)
+    setExtraDays(extraDays)
+    setReplyDays(replyDays)
+    return { title, reason, drafts, photoIds, extraDays, replyDays }
+  }
+
   useEffect(() => {
     if (orderId === null || orderId === createdHere.current) {
       return
@@ -170,18 +188,14 @@ function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
     quotesApi
       .getChangeOrder(orderId)
       .then((loaded) => {
-        const { title, reason, photoIds, replyDays } = loaded
-        const drafts = loaded.crewAsked ? [crewCostItem(loaded.crewAsked, title)] : toDraftItems(loaded.items)
-        const extraDays = loaded.extraDays > 0 ? String(loaded.extraDays) : ''
+        const local = loadLocalChangeOrderEdit(loaded)
         setOrder(loaded)
         setCaseId(loaded.caseId)
-        setTitle(title)
-        setReason(reason)
-        setDrafts(drafts)
-        setPhotoIds(photoIds)
-        setExtraDays(extraDays)
-        setReplyDays(replyDays)
-        setOpened(JSON.stringify({ title, reason, drafts, photoIds, extraDays, replyDays }))
+        setRestored(local)
+        setOpened(JSON.stringify(fill(contentOf(loaded))))
+        if (local) {
+          fill({ ...contentOf(loaded), ...local })
+        }
       })
       .catch((failure) => setError(errorMessage(failure)))
   }, [orderId])
@@ -198,15 +212,28 @@ function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
     }
   }, [startsNew, caseId, orderId, title, reason, drafts, photoIds, extraDays, replyDays])
 
+  useEffect(() => {
+    if (!order) {
+      return
+    }
+    if (order.status === 'draft' && typed !== opened) {
+      saveLocalChangeOrderEdit(order, JSON.parse(typed) as Content)
+    } else {
+      clearLocalChangeOrderEdit(order.id)
+    }
+  }, [order, typed, opened])
+
+  const photosKey = orderId !== null ? `changeOrderEdit:${orderId}` : startsNew ? `changeOrder:${caseId}` : undefined
+
   function discardRestored() {
     setRestored(null)
-    setTitle('')
-    setReason('')
-    setDrafts([blankItem()])
-    setPhotoIds([])
-    setExtraDays('')
-    setReplyDays(0)
-    void clearPendingPhotos(`changeOrder:${caseId}`).then(() => setUploaderRound((round) => round + 1))
+    const kept = fill(order ? contentOf(order) : emptyContent())
+    if (order) {
+      setOpened(JSON.stringify(kept))
+    }
+    if (photosKey) {
+      void clearPendingPhotos(photosKey).then(() => setUploaderRound((round) => round + 1))
+    }
   }
 
   useEffect(() => {
@@ -252,6 +279,7 @@ function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
   async function store(input: ChangeOrderInput, target: number | null): Promise<ChangeOrder> {
     const saved = target === null ? await quotesApi.createChangeOrder(caseId, input) : await quotesApi.updateChangeOrder(target, input)
     setOrder(saved)
+    setRestored(null)
     setError('')
     setRefused(null)
     const billed = new Set(input.items.map((item) => item.selectionId))
@@ -264,6 +292,9 @@ function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
       caseInfo.reload()
     }
     if (target === null) {
+      if (order) {
+        clearLocalChangeOrderEdit(order.id)
+      }
       createdHere.current = saved.id
       onSavedAs(saved.id)
       setOrderId(saved.id)
@@ -316,7 +347,7 @@ function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
     return (await save()) !== null
   }
 
-  const keptOnThisPhone = startsNew && orderId === null
+  const keptOnThisPhone = startsNew || order !== null
   const { form: editing } = useKeepTyping<HTMLDivElement>({ value: editable && !keptOnThisPhone ? typed : opened, saved: opened, what: title.trim() || '變更單', save: saveBeforeLeaving })
 
   async function offerToKeepTyped(failure: unknown): Promise<boolean> {
@@ -454,6 +485,7 @@ function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
     setRemoving(true)
     try {
       await quotesApi.deleteChangeOrder(order.id)
+      clearLocalChangeOrderEdit(order.id)
       leaveQuietly(() => navigate(backTo, { replace: true }))
     } catch (failure) {
       setRemoving(false)
@@ -554,12 +586,12 @@ function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
       {order?.rejectReason && <p className="notice notice--warning">退回原因：{order.rejectReason}</p>}
       <ErrorText message={error} reveal />
       {refused && recovery && <ChangeOrderRecoveryNotice deleted={refused.deleted} recovery={recovery} onSave={saveTyped} />}
-      {restored && orderId === null && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restored.savedAt)} 還沒儲存的變更單。`} action="清空重寫" onDiscard={discardRestored} />}
+      {restored && editable && <RestoredDraftNotice text={`已還原 ${formatShortDateTime(restored.savedAt)} 還沒儲存的${order ? '修改' : '變更單'}。`} action={order ? '放棄修改' : '清空重寫'} onDiscard={discardRestored} />}
       {editable ? (
         <div ref={editing} className="stack">
           <div className="quote-desk change-start">
             <div className="quote-desk__column">
-              {caseId > 0 && <ChangePhotos key={uploaderRound} caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} onPendingChange={setPhotosPending} persistKey={startsNew && orderId === null ? `changeOrder:${caseId}` : undefined} />}
+              {caseId > 0 && <ChangePhotos key={uploaderRound} caseId={caseId} photoIds={photoIds} onChange={setPhotoIds} onPendingChange={setPhotosPending} persistKey={photosKey} />}
             </div>
             <div className="quote-desk__column">
               <ChangeReason inputRef={titleInput} title={title} reason={reason} onTitle={setTitle} onReason={setReason} />

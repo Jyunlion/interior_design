@@ -1,4 +1,4 @@
-import type { LeftOutItem, MaterialInput, Measurement, PhotoCaptions, ProposalReaction, Quote, StopReason } from '../api/types.ts'
+import type { ChangeOrder, LeftOutItem, MaterialInput, Measurement, PhotoCaptions, ProposalReaction, Quote, StopReason } from '../api/types.ts'
 import { isStopReason } from './stopDays.ts'
 import { blankItem, type DraftItem } from './items.ts'
 import { measurementsBasis, type MeasurementDraft } from './measurements.ts'
@@ -131,10 +131,11 @@ export function hasChangeOrderContent(draft: Omit<LocalChangeOrder, 'savedAt'>):
   )
 }
 
-export function loadLocalChangeOrder(caseId: number): LocalChangeOrder | null {
-  const local = load<LocalChangeOrder>(
-    changeOrderKey(caseId),
+function readChangeOrder<T extends LocalChangeOrder>(key: string, valid: (value: Record<string, unknown>) => boolean = () => true): T | null {
+  const local = load<T>(
+    key,
     (v) =>
+      valid(v) &&
       typeof v.title === 'string' &&
       typeof v.reason === 'string' &&
       typeof v.savedAt === 'string' &&
@@ -148,6 +149,10 @@ export function loadLocalChangeOrder(caseId: number): LocalChangeOrder | null {
   return local && { ...local, drafts: local.drafts.map((d) => ({ ...d, key: blankItem().key })) }
 }
 
+export function loadLocalChangeOrder(caseId: number): LocalChangeOrder | null {
+  return readChangeOrder(changeOrderKey(caseId))
+}
+
 export function saveLocalChangeOrder(caseId: number, draft: Omit<LocalChangeOrder, 'savedAt'>, now = new Date()): void {
   if (!hasChangeOrderContent(draft)) {
     clear(changeOrderKey(caseId))
@@ -158,6 +163,33 @@ export function saveLocalChangeOrder(caseId: number, draft: Omit<LocalChangeOrde
 
 export function clearLocalChangeOrder(caseId: number): void {
   clear(changeOrderKey(caseId))
+}
+
+type LocalChangeOrderEdit = LocalChangeOrder & { basis: string }
+
+function changeOrderEditKey(orderId: number): string {
+  return `changeOrderEdit:${orderId}`
+}
+
+function changeOrderBasis({ title, reason, items, photoIds, extraDays, replyDays }: ChangeOrder): string {
+  return JSON.stringify([title, reason, items, photoIds, extraDays, replyDays])
+}
+
+export function loadLocalChangeOrderEdit(order: ChangeOrder): LocalChangeOrder | null {
+  const local = readChangeOrder<LocalChangeOrderEdit>(changeOrderEditKey(order.id), (v) => typeof v.basis === 'string')
+  if (!local || order.status !== 'draft' || local.basis !== changeOrderBasis(order)) {
+    clearLocalChangeOrderEdit(order.id)
+    return null
+  }
+  return local
+}
+
+export function saveLocalChangeOrderEdit(order: ChangeOrder, draft: Omit<LocalChangeOrder, 'savedAt'>, now = new Date()): void {
+  store(changeOrderEditKey(order.id), { ...draft, basis: changeOrderBasis(order), savedAt: now.toISOString() })
+}
+
+export function clearLocalChangeOrderEdit(orderId: number): void {
+  clear(changeOrderEditKey(orderId))
 }
 
 export type LocalProposalReply = { optionId: number; reasons?: string[]; comment: string; marks: Record<string, ProposalReaction> }
