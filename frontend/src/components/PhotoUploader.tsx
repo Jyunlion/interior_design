@@ -26,6 +26,7 @@ type Props = {
   onPendingChange?: (pending: number) => void
   disabled?: boolean
   full?: boolean
+  max?: number
   addLabel?: string
   inputLabel?: string
   alt?: string
@@ -87,7 +88,8 @@ function PhotoUploader({
   onUploaded,
   onPendingChange,
   disabled = false,
-  full = false,
+  full: noMore = false,
+  max = Infinity,
   addLabel = '加入照片',
   inputLabel,
   alt = '已上傳照片',
@@ -109,6 +111,7 @@ function PhotoUploader({
   const [restoring, setRestoring] = useState(Boolean(persistKey))
   const [marking, setMarking] = useState<number | null>(null)
   const [removed, setRemoved] = useState(nothingRemoved)
+  const [leftOut, setLeftOut] = useState(0)
   const online = useOnline()
   const files = useRef(new Map<number, File>())
   const nextKey = useRef(1)
@@ -179,6 +182,8 @@ function PhotoUploader({
   }, [initialFiles])
 
   const waiting = pending.length + preparing
+  const room = Math.max(0, max - photoIds.length - waiting)
+  const full = noMore || room === 0
   useEffect(() => {
     if (!restoring) {
       onPendingChange?.(waiting)
@@ -294,7 +299,8 @@ function PhotoUploader({
 
   function choose(chosen: File[]) {
     forgetRemoved()
-    void add(chosen)
+    setLeftOut(Math.max(0, chosen.length - room))
+    void add(chosen.slice(0, room))
   }
 
   function add(chosen: File[]) {
@@ -331,6 +337,7 @@ function PhotoUploader({
   }
 
   function offerUndo(label: string, restore: () => void) {
+    setLeftOut(0)
     setRemoved(({ removals }) => ({ label, removals: removals + 1, restore }))
   }
 
@@ -415,6 +422,11 @@ function PhotoUploader({
             <input className="visually-hidden" type="file" accept="image/*" multiple aria-label={inputLabel} onChange={handleFiles} />
           </label>
         </div>
+      )}
+      {leftOut > 0 && (
+        <p className="hint" role="status">
+          最多 {max} 張，有 {leftOut} 張沒有加入
+        </p>
       )}
       {busy > 0 && (
         <p className="hint" role="status">

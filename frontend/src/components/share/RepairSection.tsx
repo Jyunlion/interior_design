@@ -82,8 +82,8 @@ function RepairForm({ token, rooms, onUpdated, onCancel }: { token: string; room
         upload={(file) => shareApi.uploadSharePhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
-        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
-        full={photoIds.length >= maxPhotos}
+        onChange={setPhotoIds}
+        max={maxPhotos}
         startTiles={(onFiles) => <CameraTile onFiles={onFiles} />}
         addLabel={`再加照片（最多 ${maxPhotos} 張）`}
         waitingAction="送出"

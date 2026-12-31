@@ -119,8 +119,8 @@ function RequestForm({ token, onUpdated, onClose }: UpdateProps & { onClose: () 
         upload={(file) => crewShareApi.uploadCrewRequestPhoto(token, file)}
         srcFor={(id) => sharePhotoUrl(token, id)}
         photoIds={photoIds}
-        onChange={(change) => setPhotoIds((ids) => change(ids).slice(-1))}
-        full={photoIds.length >= 1}
+        onChange={setPhotoIds}
+        max={1}
         addLabel="拍一張照片（選填）"
         alt="叫料照片"
       />

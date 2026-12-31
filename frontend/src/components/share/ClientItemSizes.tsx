@@ -50,8 +50,8 @@ function SizeForm({ token, item, onUpdated, onDone }: FormProps) {
           upload={(file) => shareApi.uploadSharePhoto(token, file)}
           srcFor={(id) => sharePhotoUrl(token, id)}
           photoIds={photoIds}
-          onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, 1))}
-          full={photoIds.length > 0}
+          onChange={setPhotoIds}
+          max={1}
           addLabel="拍機身標籤（選填）"
           alt={`${item.name} 的標籤`}
         />

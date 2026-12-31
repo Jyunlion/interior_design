@@ -200,8 +200,8 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
         upload={(file) => intakeApi.uploadPhoto(token, file)}
         srcFor={(id) => shareIntakePhotoUrl(token, id)}
         photoIds={photoIds}
-        onChange={(change) => setPhotoIds((ids) => change(ids).slice(0, maxPhotos))}
-        full={photoIds.length >= maxPhotos}
+        onChange={setPhotoIds}
+        max={maxPhotos}
         addLabel="加入現況照片（最多 10 張）"
         alt="現況照片"
       />
@@ -219,8 +219,8 @@ function ClientIntakeView({ token, intake, onUpdated }: Props) {
           upload={(file) => intakeApi.uploadPhoto(token, file)}
           srcFor={(id) => shareIntakePhotoUrl(token, id)}
           photoIds={referencePhotoIds}
-          onChange={(change) => setReferencePhotoIds((ids) => change(ids).slice(0, maxReferencePhotos))}
-          full={referencePhotoIds.length >= maxReferencePhotos}
+          onChange={setReferencePhotoIds}
+          max={maxReferencePhotos}
           addLabel="加入風格參考照片（最多 6 張）"
           alt="參考照片"
         />
