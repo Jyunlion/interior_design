@@ -24,6 +24,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     env:
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
       GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -56,7 +57,7 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         with:
           persist-credentials: false
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ env.DEPLOY_SHA }}
       - uses: google-github-actions/setup-gcloud@v3
         if: steps.secrets.outputs.ready == 'true'
       - name: Authenticate to Google Cloud
@@ -77,14 +78,14 @@ jobs:
       - name: Build and push image
         if: steps.secrets.outputs.ready == 'true'
         run: |
-          image="$REGION-docker.pkg.dev/$GCP_PROJECT_ID/$REPOSITORY/server:${GITHUB_SHA::12}"
+          image="$REGION-docker.pkg.dev/$GCP_PROJECT_ID/$REPOSITORY/server:${DEPLOY_SHA::12}"
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
           docker build -t "$image" .
           docker push "$image"
       - name: Deploy to Cloud Run
         if: steps.secrets.outputs.ready == 'true'
         run: |
-          image="$REGION-docker.pkg.dev/$GCP_PROJECT_ID/$REPOSITORY/server:${GITHUB_SHA::12}"
+          image="$REGION-docker.pkg.dev/$GCP_PROJECT_ID/$REPOSITORY/server:${DEPLOY_SHA::12}"
           env_vars="DATABASE_URL=$DATABASE_URL##DESIGNER_PASSWORD=$DESIGNER_PASSWORD##PHOTO_BUCKET=$GCP_PROJECT_ID-photos##COOKIE_SECURE=true"
           for name in GEMINI_API_KEY ANTHROPIC_API_KEY JOB_TOKEN DIGEST_MODEL DRAWING_REVIEW_MODEL; do
             if [ -n "${!name}" ]; then env_vars="$env_vars##$name=${!name}"; fi
