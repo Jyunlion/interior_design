@@ -442,8 +442,8 @@ describe('ReceivablesPage', () => {
     const withCollections: ReceivablesOverview = {
       ...overview,
       collections: [
-        { milestoneId: 3, caseId: 1, caseName: '王宅', name: '第 1 期', paidAmount: 100000, paidAt: '2026-12-05T02:00:00Z', method: 'transfer' },
-        { milestoneId: 4, caseId: 1, caseName: '王宅', name: '追加', paidAmount: 50000, paidAt: '2026-12-06T02:00:00Z', method: '' },
+        { paymentId: 1, milestoneId: 3, caseId: 1, caseName: '王宅', name: '第 1 期', paidAmount: 100000, paidAt: '2026-12-05T02:00:00Z', method: 'transfer' },
+        { paymentId: 2, milestoneId: 4, caseId: 1, caseName: '王宅', name: '追加', paidAmount: 50000, paidAt: '2026-12-06T02:00:00Z', method: '' },
       ],
       collectedByMethod: [
         { method: 'transfer', amount: 100000, count: 1 },
@@ -462,6 +462,22 @@ describe('ReceivablesPage', () => {
     const totals = await screen.findByRole('list', { name: '依付款方式' })
     const items = within(totals).getAllByRole('listitem')
     expect(items.map((item) => item.textContent)).toEqual(['匯款 1 筆NT$ 100,000', '未記錄 1 筆NT$ 50,000'])
+  })
+
+  it('keeps one row per payment when one installment was paid in parts', async () => {
+    const paid = (paymentId: number, milestoneId: number, name: string, paidAmount: number) => ({ paymentId, milestoneId, caseId: 1, caseName: '王宅', name, paidAmount, paidAt: '2026-12-05T00:00:00Z', method: 'transfer' as const })
+    const parts = [paid(12, 2, '第 2 期', 222), paid(11, 2, '第 2 期', 111)]
+    const complaints = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => respond(String(input).includes('/receivables') ? { ...overview, collections: parts } : [])))
+    render(
+      <MemoryRouter>
+        <ReceivablesPage />
+      </MemoryRouter>,
+    )
+    const section = await screen.findByRole('region', { name: '本月已收' })
+    expect(within(section).getAllByRole('link', { name: /第 2 期/ })).toHaveLength(2)
+    expect(complaints).not.toHaveBeenCalled()
+    complaints.mockRestore()
   })
 
   it('lists client refunds in this month collections linking to the settlement', async () => {
