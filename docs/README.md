@@ -9,6 +9,7 @@
 | [AGENTS.md](../AGENTS.md) | AI | 所有 AI 共用的規則：指令表、專案規則、參與模式、工作流程、分支與 commit 規則（英文） |
 | [CLAUDE.md](../CLAUDE.md) | AI | 只指向 `AGENTS.md`，放 Claude 專屬設定 |
 | [docs/product.md](product.md) | 你、AI | 產品方向：目標使用者、核心價值、現階段的順序、不要做的事與選擇結果 |
+| [docs/trial-guide.md](trial-guide.md) | 你 | 找人試用：可直接貼給設計師的說明、開始前要準備的事、怎麼看回報 |
 | [docs/design.md](design.md) | 你、AI | 設計方向：使用情境、使用體驗（主要流程、導覽、畫面狀態、互動與表單規則、元件慣例）與視覺設計（色彩、字體、版面） |
 | [docs/architecture.md](architecture.md) | 你、AI | 架構：資料夾與模組職責、依賴方向、資料表與 schema 變更方式、API 與錯誤格式、與範本基本規則不同處、決策紀錄 |
 | [docs/autopilot.md](autopilot.md) | 你、AI | 自主開發：狀態、加快開發的試行做法、還沒做的需求、需要你執行或核准的事、提案、沒有計畫檔的重大決策、各輪摘要 |

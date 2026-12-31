@@ -457,3 +457,4 @@ AI 在進行非瑣碎的變更前，會先把計畫寫在這個資料夾。參�
 | [archived-case-money](2026-12-31-archived-case-money.md) | 封存前提醒還沒收的錢；封存後的應收照算，業主的新動作列在首頁 | #842 |
 | [revise-declined-change-order](2026-12-31-revise-declined-change-order.md) | 業主退回的變更單按「修改再傳」開一張帶好內容的新草稿 | #843 |
 | [settlement-question](2026-12-31-settlement-question.md) | 結算單金額有疑問，先問再簽 | #846 |
+| [ready-for-first-trial](2026-12-31-ready-for-first-trial.md) | 真人試用前：沒資料的功能收起來、每頁「？」回報卡住的地方、[試用說明](../trial-guide.md) | #847～#849 |
