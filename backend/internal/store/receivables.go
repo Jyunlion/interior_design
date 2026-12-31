@@ -611,8 +611,11 @@ func unbilledCases(cases []activeCaseMoney, billed map[int64]int64) []UnbilledCa
 
 func (s *Store) billedByCase(ctx context.Context) (map[int64]int64, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT case_id, COALESCE(SUM(CASE WHEN paid_at IS NOT NULL THEN paid_amount + waived_amount ELSE amount END), 0)
-		 FROM payment_milestones WHERE kind = 'construction' AND (requested_at IS NOT NULL OR paid_at IS NOT NULL) GROUP BY case_id`)
+		`SELECT case_id, SUM(amount)::bigint FROM (
+		   SELECT case_id, CASE WHEN paid_at IS NOT NULL THEN paid_amount + waived_amount ELSE amount END AS amount
+		     FROM payment_milestones WHERE kind = 'construction' AND (requested_at IS NOT NULL OR paid_at IS NOT NULL)
+		   UNION ALL SELECT case_id, -amount FROM client_refunds
+		 ) billed GROUP BY case_id`)
 	if err != nil {
 		return nil, fmt.Errorf("sum billed: %w", err)
 	}

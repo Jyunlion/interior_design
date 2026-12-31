@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Settlement, SettlementRecord } from '../api/types.ts'
-import { issueLabel, refundedTotal, refundMessage, settlementConfirmHint, settlementMessage, settlementState } from './settlement.ts'
+import { afterRefunds, amountDue, issueLabel, refundedTotal, refundMessage, settlementConfirmHint, settlementMessage, settlementState } from './settlement.ts'
 import { clientRefundsPath } from './casePlaces.ts'
 import { netReceived, refundedNote, overpaymentLabel, refundHowText } from './refundText.ts'
 
@@ -51,6 +51,23 @@ describe('settlement state', () => {
     expect(issueLabel(null)).toBe('產生結算單連結')
   })
 
+  it('asks for what a refund left owed, in every wording', () => {
+    const paidUp = { ...settlement, contractTotal: 100000, paidTotal: 100000, balance: 0, retentionHeld: 0, dueNow: 0 }
+    const refunds = [{ amount: 10000 }]
+    expect(amountDue(paidUp, refunds)).toEqual({ label: '退款後應付', amount: 10000 })
+    expect(settlementMessage({ name: '信義區住宅', clientName: '王先生' }, paidUp, 0, refunds)).toContain('已收 NT$ 100,000，已退還 NT$ 10,000，本次尾款 NT$ 10,000')
+    expect(settlementConfirmHint({ ...paidUp, balance: -5000, dueNow: -5000 }, refunds)).toContain('尾款依此支付')
+    const overpaid = { ...paidUp, balance: -10000, dueNow: -10000 }
+    expect(settlementMessage({ name: '信義區住宅', clientName: '王先生' }, overpaid, 0, refunds)).toContain('已退還 NT$ 10,000，溢收已全數退還')
+    expect(settlementMessage({ name: '信義區住宅', clientName: '王先生' }, overpaid, 0, [{ amount: 4000 }])).toContain('溢收 NT$ 6,000')
+  })
+
+  it('keeps the retention held out of what a refund left owed', () => {
+    const paidUp = { ...settlement, balance: 0, retentionHeld: 0, dueNow: 0, retention: [{ name: '保固金', amount: 25000, paidAmount: 0, paidOn: '', receiptNo: '', retentionMonths: 12 }] }
+    expect(afterRefunds(paidUp, 10000)).toMatchObject({ balance: 10000, retentionHeld: 10000, dueNow: 0 })
+    expect(amountDue(paidUp, [{ amount: 10000 }])).toEqual({ label: '退款後應付', amount: 0 })
+  })
+
   it('writes the LINE message with the balance and retention', () => {
     const message = settlementMessage({ name: '信義區住宅', clientName: '王先生' }, settlement)
     expect(message).toContain('王先生您好')
@@ -94,10 +111,10 @@ describe('received net of refunds', () => {
 
 describe('overpaid wording', () => {
   it('ends the confirm hint with how the overpayment is returned instead of paying 尾款', () => {
-    expect(settlementConfirmHint({ dueNow: 13000 }, [])).toContain('尾款依此支付')
-    expect(settlementConfirmHint({ dueNow: -109998 }, [])).toBe('確認後代表您同意以上結算金額，設計師會與您確認退還方式；之後若有變動，設計師會另開新版結算單請您確認。')
-    expect(settlementConfirmHint({ dueNow: -109998 }, [{ amount: 50000 }])).toContain('溢收款依上方退款紀錄退還')
-    expect(settlementConfirmHint({ dueNow: -109998 }, [{ amount: 50000 }])).not.toContain('尾款')
+    expect(settlementConfirmHint(settlement, [])).toContain('尾款依此支付')
+    expect(settlementConfirmHint({ ...settlement, balance: -109998, retentionHeld: 0, dueNow: -109998 }, [])).toBe('確認後代表您同意以上結算金額，設計師會與您確認退還方式；之後若有變動，設計師會另開新版結算單請您確認。')
+    expect(settlementConfirmHint({ ...settlement, balance: -109998, retentionHeld: 0, dueNow: -109998 }, [{ amount: 50000 }])).toContain('溢收款依上方退款紀錄退還')
+    expect(settlementConfirmHint({ ...settlement, balance: -109998, retentionHeld: 0, dueNow: -109998 }, [{ amount: 50000 }])).not.toContain('尾款')
   })
 
   it('names the account last five digits for transfers only', () => {

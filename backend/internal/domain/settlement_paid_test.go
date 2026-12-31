@@ -17,23 +17,23 @@ func TestSignedSettlementHoldsWhileOnlyPaymentsComeIn(t *testing.T) {
 	quote, milestones, fees := signedForPayment()
 	advances := []SettlementAdvance{{Payee: "燈飾店", Amount: 6000}}
 	signed := NewSettlement(quote, nil, milestones, fees).WithAdvances(advances, []SettlementPayment{{Name: "代墊款", Amount: 6000}})
-	if !signed.StillHolds(signed) || signed.PaidSince(signed) != nil {
+	if !signed.StillHolds(signed, 0) || signed.PaidSince(signed, 0) != nil {
 		t.Fatal("nothing happened yet")
 	}
 	_, milestones, fees = signedForPayment()
 	milestones[1].PaidAmount, milestones[1].PaidOn = 275000, "2026-12-09"
 	fees[0].PaidAmount, fees[0].PaidOn = 60000, "2026-12-09"
 	paid := NewSettlement(quote, nil, milestones, fees).WithAdvances(advances, []SettlementPayment{{Name: "代墊款", Amount: 6000, PaidAmount: 6000, PaidOn: "2026-12-09"}})
-	if !signed.StillHolds(paid) {
+	if !signed.StillHolds(paid, 0) {
 		t.Fatal("payments the settlement asked for must not change it")
 	}
-	since := signed.PaidSince(paid)
+	since := signed.PaidSince(paid, 0)
 	if since.Total != 266000 || since.Due != 0 || since.DesignDue != 0 || since.AdvanceDue != 0 || since.RetentionHeld != 25000 || len(since.Payments) != 3 || since.Payments[0].Amount != 200000 {
 		t.Fatalf("paid since = %+v", since)
 	}
 	milestones[2].PaidAmount, milestones[2].PaidOn = 10000, "2027-12-10"
 	half := NewSettlement(quote, nil, milestones, fees).WithAdvances(advances, []SettlementPayment{{Name: "代墊款", Amount: 6000, PaidAmount: 6000, PaidOn: "2026-12-09"}})
-	if since := signed.PaidSince(half); !signed.StillHolds(half) || since.Due != 15000 || since.RetentionHeld != 0 {
+	if since := signed.PaidSince(half, 0); !signed.StillHolds(half, 0) || since.Due != 15000 || since.RetentionHeld != 0 {
 		t.Fatalf("half of the retention = %+v", since)
 	}
 }
@@ -76,7 +76,7 @@ func TestSignedSettlementNoLongerHoldsOnceItsContentChanges(t *testing.T) {
 		},
 	} {
 		q, m, f := signedForPayment()
-		if signed.StillHolds(change(&q, m, f)) {
+		if signed.StillHolds(change(&q, m, f), 0) {
 			t.Errorf("%s: still counts as signed", name)
 		}
 	}
@@ -87,7 +87,7 @@ func TestPaidListIsLeftOutWhenItDoesNotAddUp(t *testing.T) {
 	signed := NewSettlement(quote, nil, milestones, fees)
 	milestones[0].Name = "開工款"
 	milestones[1].PaidAmount = 100000
-	since := signed.PaidSince(NewSettlement(quote, nil, milestones, fees))
+	since := signed.PaidSince(NewSettlement(quote, nil, milestones, fees), 0)
 	if since.Total != 25000 || since.Due != 175000 || len(since.Payments) != 0 {
 		t.Fatalf("renamed instalment = %+v", since)
 	}

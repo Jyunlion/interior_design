@@ -50,18 +50,19 @@ type SettlementOverview struct {
 var settlementColumns = `id, case_id, version, snapshot, issued_at, confirmed_at, confirmed_by, ` + signedExpr(SignSettlement, "settlements") +
 	`, EXISTS (SELECT 1 FROM settlements newer WHERE newer.case_id = settlements.case_id AND newer.version > settlements.version), last_reminded_at, remind_count`
 
-func computeSettlement(ctx context.Context, q queryer, caseID int64) (domain.Settlement, bool, error) {
+func computeSettlement(ctx context.Context, q queryer, caseID int64) (computedSettlement, error) {
 	computed, err := computeSettlements(ctx, q, []int64{caseID})
-	if err != nil {
-		return domain.Settlement{}, false, err
-	}
-	one := computed[caseID]
-	return one.settlement, one.ready, nil
+	return computed[caseID], err
 }
 
 type computedSettlement struct {
 	settlement domain.Settlement
 	ready      bool
+	refunded   int64
+}
+
+func (c computedSettlement) afterRefunds() domain.Settlement {
+	return c.settlement.AfterRefunds(c.refunded)
 }
 
 type settlementInputs struct {
@@ -101,7 +102,7 @@ func settleInputs(inputs map[int64]*settlementInputs) map[int64]computedSettleme
 			computed[id] = computedSettlement{settlement: domain.NewSettlement(domain.SettlementQuote{}, nil, nil, nil)}
 			continue
 		}
-		computed[id] = computedSettlement{settlement: in.settlement(), ready: true}
+		computed[id] = computedSettlement{settlement: in.settlement(), ready: true, refunded: sumRefunds(in.refunds)}
 	}
 	return computed
 }
@@ -214,15 +215,15 @@ func sameSettlement(snapshot string, current domain.Settlement) (bool, error) {
 	return a == b, nil
 }
 
-func stillStands(snapshot string, confirmed bool, current domain.Settlement) (bool, error) {
+func stillStands(snapshot string, confirmed bool, current computedSettlement) (bool, error) {
 	if !confirmed {
-		return sameSettlement(snapshot, current)
+		return sameSettlement(snapshot, current.settlement)
 	}
 	signed, err := decodeSettlement(snapshot)
 	if err != nil {
 		return false, err
 	}
-	return signed.StillHolds(current), nil
+	return signed.StillHolds(current.settlement, current.refunded), nil
 }
 
 func (s *Store) latestSettlementID(ctx context.Context, caseID int64) (int64, error) {
@@ -235,7 +236,7 @@ func (s *Store) latestSettlementID(ctx context.Context, caseID int64) (int64, er
 }
 
 func (s *Store) SignedSettlementDue(ctx context.Context, caseID int64) (int64, error) {
-	current, _, err := computeSettlement(ctx, s.db, caseID)
+	current, err := computeSettlement(ctx, s.db, caseID)
 	if err != nil {
 		return 0, err
 	}
@@ -243,10 +244,10 @@ func (s *Store) SignedSettlementDue(ctx context.Context, caseID int64) (int64, e
 	if err != nil || !signed {
 		return 0, err
 	}
-	return max(current.DueNow, 0), nil
+	return max(current.afterRefunds().DueNow, 0), nil
 }
 
-func signedSettlementStands(ctx context.Context, q scopeQueryer, caseID int64, current domain.Settlement) (bool, error) {
+func signedSettlementStands(ctx context.Context, q scopeQueryer, caseID int64, current computedSettlement) (bool, error) {
 	var snapshot string
 	var confirmed bool
 	err := q.QueryRowContext(ctx, `SELECT snapshot, confirmed_at IS NOT NULL FROM settlements WHERE case_id = ? ORDER BY version DESC LIMIT 1`, caseID).Scan(&snapshot, &confirmed)
@@ -257,7 +258,7 @@ func signedSettlementStands(ctx context.Context, q scopeQueryer, caseID int64, c
 		return false, fmt.Errorf("find signed settlement: %w", err)
 	}
 	signed, err := decodeSettlement(snapshot)
-	return err == nil && signed.StillHolds(current), err
+	return err == nil && signed.StillHolds(current.settlement, current.refunded), err
 }
 
 const restName = "尾款"
@@ -272,12 +273,12 @@ func (s *Store) AddSettlementRest(ctx context.Context, caseID int64) (PaymentMil
 		if err != nil {
 			return err
 		}
-		current, milestones := settleInputs(inputs)[caseID].settlement, inputs[caseID].milestones
+		current, milestones := settleInputs(inputs)[caseID], inputs[caseID].milestones
 		signed, err := signedSettlementStands(ctx, tx, caseID, current)
 		if err != nil {
 			return err
 		}
-		rest := current.Uncovered(milestones)
+		rest := current.settlement.Uncovered(milestones, current.refunded)
 		if !signed || rest == 0 {
 			return fmt.Errorf("%w: the installments already cover the signed settlement", ErrWrongState)
 		}
@@ -316,7 +317,7 @@ func (s *Store) Settlement(ctx context.Context, caseID int64) (SettlementOvervie
 			}
 			computed := settleInputs(inputs)[caseID]
 			overview.Current, overview.Ready = computed.settlement, computed.ready
-			overview.Uncovered = computed.settlement.Uncovered(inputs[caseID].milestones)
+			overview.Uncovered = computed.settlement.Uncovered(inputs[caseID].milestones, computed.refunded)
 			return nil
 		},
 		s.caseExists(caseID),
@@ -360,11 +361,11 @@ func (s *Store) GetSettlement(ctx context.Context, id int64) (SettlementRecord, 
 	if record.Settlement, err = decodeSettlement(snapshot); err != nil {
 		return SettlementRecord{}, err
 	}
-	var current domain.Settlement
+	var current computedSettlement
 	var refunds byCase[ClientRefund]
 	err = s.togetherUnlessBesideOthers(ctx,
 		func(ctx context.Context) (err error) {
-			current, _, err = computeSettlement(ctx, s.db, record.CaseID)
+			current, err = computeSettlement(ctx, s.db, record.CaseID)
 			return err
 		},
 		readInto(&refunds, func(ctx context.Context) (byCase[ClientRefund], error) {
@@ -382,11 +383,11 @@ func (s *Store) GetSettlement(ctx context.Context, id int64) (SettlementRecord, 
 		return SettlementRecord{}, err
 	}
 	record.Changed = !stands
-	if !record.Superseded {
-		record.Paid = record.Settlement.PaidSince(current)
-	}
 	record.Refunds = refunds.of(record.CaseID)
 	record.RefundedTotal = sumRefunds(record.Refunds)
+	if !record.Superseded {
+		record.Paid = record.Settlement.PaidSince(current.settlement, record.RefundedTotal)
+	}
 	return record, nil
 }
 
@@ -417,11 +418,11 @@ func (s *Store) IssueSettlement(ctx context.Context, caseID int64, leaveOutRepor
 		if err := tx.QueryRowContext(ctx, `SELECT id FROM cases WHERE id = ? FOR UPDATE`, caseID).Scan(&caseID); err != nil {
 			return notFoundIfNoRows(err)
 		}
-		current, ready, err := computeSettlement(ctx, tx, caseID)
+		current, err := computeSettlement(ctx, tx, caseID)
 		if err != nil {
 			return err
 		}
-		if !ready {
+		if !current.ready {
 			return fmt.Errorf("%w: settlement needs a confirmed quote", ErrWrongState)
 		}
 		if !leaveOutReported {
@@ -429,7 +430,7 @@ func (s *Store) IssueSettlement(ctx context.Context, caseID int64, leaveOutRepor
 				return err
 			}
 		}
-		snapshot, err := settlementJSON(current)
+		snapshot, err := settlementJSON(current.settlement)
 		if err != nil {
 			return err
 		}
@@ -460,7 +461,7 @@ func reportsConfirmed(ctx context.Context, tx *Tx, caseID int64) error {
 	return nil
 }
 
-func issueSettlementVersion(ctx context.Context, tx *Tx, caseID int64, snapshot string, current domain.Settlement, now string) (int64, error) {
+func issueSettlementVersion(ctx context.Context, tx *Tx, caseID int64, snapshot string, current computedSettlement, now string) (int64, error) {
 	latest, err := findLatestSettlement(ctx, tx, caseID)
 	if err != nil {
 		return 0, err
@@ -512,11 +513,11 @@ func (s *Store) ConfirmSettlement(ctx context.Context, id int64, by Requester) e
 		if confirmed {
 			return fmt.Errorf("%w: settlement is already confirmed", ErrWrongState)
 		}
-		current, _, err := computeSettlement(ctx, tx, caseID)
+		current, err := computeSettlement(ctx, tx, caseID)
 		if err != nil {
 			return err
 		}
-		same, err := sameSettlement(snapshot, current)
+		same, err := sameSettlement(snapshot, current.settlement)
 		if err != nil {
 			return err
 		}

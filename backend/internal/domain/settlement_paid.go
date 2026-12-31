@@ -21,12 +21,12 @@ type SettlementPaid struct {
 	AdvanceDue    int64                `json:"advanceDue,omitempty"`
 }
 
-func (s Settlement) StillHolds(current Settlement) bool {
+func (s Settlement) StillHolds(current Settlement, refunded int64) bool {
 	signed, now := s.Normalized(), current.Normalized()
 	if !reflect.DeepEqual(signed.agreedTerms(), now.agreedTerms()) {
 		return false
 	}
-	if now.Balance < min(signed.Balance, 0) || now.DesignBalance < min(signed.DesignBalance, 0) || now.AdvanceBalance < min(signed.AdvanceBalance, 0) {
+	if now.Balance < min(signed.Balance, -refunded) || now.DesignBalance < min(signed.DesignBalance, 0) || now.AdvanceBalance < min(signed.AdvanceBalance, 0) {
 		return false
 	}
 	construction, ok := receivedAfter(signed.Payments, now.Payments)
@@ -95,15 +95,17 @@ func sameRetentionTerms(signed, now, received []SettlementPayment) bool {
 	return len(collected) == 0
 }
 
-func (s Settlement) PaidSince(current Settlement) *SettlementPaid {
+func (s Settlement) PaidSince(current Settlement, refunded int64) *SettlementPaid {
 	total := current.PaidTotal - s.PaidTotal + current.DesignPaidTotal - s.DesignPaidTotal + current.AdvancePaidTotal - s.AdvancePaidTotal
 	if total <= 0 {
 		return nil
 	}
-	settled := current.PaidTotal + current.WaivedTotal - s.PaidTotal - s.WaivedTotal
+	left := current
+	left.Balance = s.Balance - (current.PaidTotal + current.WaivedTotal - s.PaidTotal - s.WaivedTotal)
+	left = left.AfterRefunds(refunded)
 	paid := &SettlementPaid{
 		Payments: slices.Concat(paidSince(s.Payments, current.Payments), paidSince(s.DesignFees, current.DesignFees), paidSince(s.AdvancePayments, current.AdvancePayments)),
-		Total:    total, Due: max(s.Balance-settled-current.RetentionHeld, 0), RetentionHeld: current.RetentionHeld,
+		Total:    total, Due: max(left.DueNow, 0), RetentionHeld: left.RetentionHeld,
 		DesignDue: max(current.DesignBalance, 0), AdvanceDue: max(current.AdvanceBalance, 0),
 	}
 	var listed int64

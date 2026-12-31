@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 import type { ClientRefund, Settlement, SettlementPayment } from '../api/types.ts'
 import { slashDate } from '../lib/dateText.ts'
 import { formatMoney } from '../lib/format.ts'
-import { amountDue, refundedTotal } from '../lib/settlement.ts'
+import { afterRefunds, amountDue, refundedTotal } from '../lib/settlement.ts'
 import { refundHowText } from '../lib/refundText.ts'
 import { usePrinting } from '../lib/usePrinting.ts'
 import Money from './Money.tsx'
@@ -93,7 +93,9 @@ function Advances({ settlement }: { settlement: Settlement }) {
 const overpaidNote = '多收的款項會再與您確認退還或抵扣方式'
 
 function DueRows({ settlement, refunds, pastNote }: { settlement: Settlement; refunds: ClientRefund[]; pastNote?: string }) {
-  const overpaid = settlement.dueNow + refundedTotal(refunds) < 0 ? overpaidNote : undefined
+  const after = afterRefunds(settlement, refundedTotal(refunds))
+  const heldAgain = after.retentionHeld - settlement.retentionHeld
+  const overpaid = after.dueNow < 0 ? overpaidNote : undefined
   const due = <Row {...amountDue(settlement, refunds)} note={pastNote || overpaid} tone={pastNote ? undefined : 'due'} />
   if (refunds.length === 0) {
     return due
@@ -104,6 +106,7 @@ function DueRows({ settlement, refunds, pastNote }: { settlement: Settlement; re
       {refunds.map((refund) => (
         <Row key={refund.id} label="已退款" note={`${slashDate(refund.refundedOn)} ${refundHowText(refund)}`} amount={refund.amount} />
       ))}
+      {heldAgain > 0 && <Row label="其中保留款，日後再收" amount={-heldAgain} />}
       {due}
     </>
   )
@@ -119,7 +122,7 @@ function balanceLabel(settlement: Settlement): string {
 
 function SettlementStatement({ settlement, refunds = [], pastNote, folded = false }: { settlement: Settlement; refunds?: ClientRefund[]; pastNote?: string; folded?: boolean }) {
   const { quote } = settlement
-  const overpaid = settlement.balance < 0
+  const overpaid = settlement.balance < 0 && afterRefunds(settlement, refundedTotal(refunds)).dueNow <= 0
   return (
     <Folded value={folded}>
       <div className="statement">

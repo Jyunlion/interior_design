@@ -88,11 +88,11 @@ func (s *Store) RecordSettlementReminder(ctx context.Context, id int64) (Settlem
 		if confirmed || superseded || activeShareToken(ctx, tx, ShareSettlement, id) == "" {
 			return fmt.Errorf("%w: only a sent settlement can be reminded", ErrWrongState)
 		}
-		current, _, err := computeSettlement(ctx, tx, caseID)
+		current, err := computeSettlement(ctx, tx, caseID)
 		if err != nil {
 			return err
 		}
-		same, err := sameSettlement(snapshot, current)
+		same, err := sameSettlement(snapshot, current.settlement)
 		if err != nil {
 			return err
 		}
