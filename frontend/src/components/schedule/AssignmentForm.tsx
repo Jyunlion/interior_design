@@ -63,9 +63,10 @@ export type AssignmentFormProps = {
   onClose?: () => void
   closeLabel?: string
   startsAtPay?: boolean
+  addsExtra?: boolean
 }
 
-function AssignmentForm({ startsAtPay, caseId, inQuote, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, siteVisits, needs, editingId, initial, startWith, submitLabel, onSubmit, offersShift, onShift, onCancel, onClose, closeLabel = '取消' }: AssignmentFormProps) {
+function AssignmentForm({ startsAtPay, addsExtra = false, caseId, inQuote, calendar, crews, contacts, photoLists, workStandards, listedElsewhere, siteVisits, needs, editingId, initial, startWith, submitLabel, onSubmit, offersShift, onShift, onCancel, onClose, closeLabel = '取消' }: AssignmentFormProps) {
   const today = todayInTaipei()
   const [typesCrew, setTypesCrew] = useState(false)
   const [asked, setAsked] = useState<DayAsked>(startWith?.startsOn && !startWith.endsOn ? 'end' : 'start')
@@ -112,7 +113,7 @@ function AssignmentForm({ startsAtPay, caseId, inQuote, calendar, crews, contact
   const amount = payAmountOf(pay, byDay ? maxDayRate : maxClaimAmount)
   const [choices, setChoices] = useState<ExtraChoices>({})
   const [extrasMissed, setExtrasMissed] = useState(false)
-  const asks = byDay || orderDecidesPay || replaced || !amount || amount === initial?.agreedPay ? [] : (initial?.extraAsks ?? [])
+  const asks = byDay || orderDecidesPay || replaced || !amount || (amount === initial?.agreedPay && !addsExtra) ? [] : (initial?.extraAsks ?? [])
   const undecided = extrasUndecided(asks, choices)
 
   const checks = [bookings, agreed.lookup]

@@ -70,7 +70,9 @@ test('designer sends an add-and-deduct change order, client signs, contract tota
   await test.step('designer sees the signature and the new contract total', async () => {
     await page.reload()
     await expect(page.getByText(/林美華 於 .+同意/)).toBeVisible()
-    await expect(page.getByRole('img', { name: '林美華 的簽名' })).toBeVisible()
+    await page.getByRole('button', { name: '看大圖：林美華 的簽名' }).click()
+    await expect(page.getByRole('dialog').getByRole('img', { name: '林美華 的簽名' })).toBeVisible()
+    await page.keyboard.press('Escape')
     await page.getByRole('link', { name: '返回' }).click()
     await expect(page.getByRole('heading', { name: caseName, level: 1 })).toBeVisible()
     await expect(page.getByRole('region', { name: '目前合約' })).toContainText(/NT\$ 89,000.*原報價 NT\$ 80,000.*已簽變更 \+NT\$ 9,000/)
