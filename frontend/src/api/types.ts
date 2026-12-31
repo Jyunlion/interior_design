@@ -478,7 +478,11 @@ export type ChangeOrder = {
   parked?: boolean
   crewAsked?: CrewCost
   shift?: ChangeOrderShift
+  revises?: ChangeOrderRef
+  revisedBy?: ChangeOrderRef
 }
+
+export type ChangeOrderRef = { id: number; number: number; status: ChangeOrderStatus; rejectReason?: string }
 
 export type ChangeOrderShift = CrewDates & { visitId: number; caseName: string; orderIds: number[]; extraDays: number }
 

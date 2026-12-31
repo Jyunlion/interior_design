@@ -52,7 +52,7 @@ type pendingFollowUps struct {
 }
 
 var crewResultUntold = `(o.status IN ('` + string(ChangeOrderApproved) + `', '` + string(ChangeOrderRejected) + `') AND i.status <> '` + string(CrewIssueWithdrawn) + `'
-	AND i.result_dismissed_at IS NULL AND (i.line_sent_at IS NULL OR i.line_sent_at < o.decided_at) AND NOT ` + crewLeftFor("i.crew_assignment_id") + `)`
+	AND (i.result_dismissed_at IS NULL OR i.result_dismissed_at < o.decided_at) AND (i.line_sent_at IS NULL OR i.line_sent_at < o.decided_at) AND NOT ` + crewLeftFor("i.crew_assignment_id") + `)`
 
 func crewLeftFor(assignmentID string) string {
 	return `EXISTS (SELECT 1 FROM crew_assignments gone WHERE gone.id = ` + assignmentID + ` AND gone.done_at IS NOT NULL AND (gone.rework_requested_at IS NULL OR gone.rework_done_at IS NOT NULL))`
