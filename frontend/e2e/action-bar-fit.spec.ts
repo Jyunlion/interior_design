@@ -10,6 +10,19 @@ const sizes = [
   { width: 390, amount: 12_345_678 },
 ]
 
+test('page titles stay whole beside the header buttons at 360', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await logIn(page)
+  const { id: caseId } = await apiCall<{ id: number }>(page, 'POST', '/cases', { name: '新店區住宅翻修 4', clientName: '林小姐', clientPhone: '0912345678', address: '新北市新店區北新路一段 1 號' })
+  for (const path of [`/cases/${caseId}`, `/cases/${caseId}?tab=payments`, '/schedule', '/money/payees', '/money/year']) {
+    await page.goto(path)
+    const title = page.locator('.page-header h1')
+    await expect(title, path).toBeVisible()
+    await expect(page.locator('.page-header .report-button'), path).toBeVisible()
+    expect(await title.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth), path).toBeLessThanOrEqual(1)
+  }
+})
+
 for (const { width, amount } of sizes) {
   test(`bottom bars keep every button whole at ${width} with ${String(amount).length}-digit amounts`, async ({ page }) => {
     await page.setViewportSize({ width, height: 640 })

@@ -234,6 +234,23 @@ describe('StudioPage', () => {
     expect(within(fold).getByRole('link', { name: /^待辦範本/ })).toHaveAttribute('href', '/studio/todo-templates')
   })
 
+  it('holds back the groups that may move until it knows what is in use', async () => {
+    stubApi([])
+    const answer = vi.mocked(fetch).getMockImplementation()!
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    vi.mocked(fetch).mockImplementation((input, init) => (String(input).endsWith('/stop-notices') ? held.then(() => json([])) : answer(input, init)))
+    openStudio('/studio')
+    expect(await row(/^匯款帳號/)).toBeInTheDocument()
+    expect(screen.getByText('載入中…')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '資料與登入' })).toBeNull()
+    release()
+    expect(await screen.findByRole('region', { name: '資料與登入' })).toBeInTheDocument()
+    expect(screen.queryByText('載入中…')).toBeNull()
+  })
+
   it('marks missing contact and bank details in the list', async () => {
     stubApi([])
     openStudio('/studio')

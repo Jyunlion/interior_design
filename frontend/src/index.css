@@ -181,7 +181,22 @@ a {
 .page-header__actions {
   display: flex;
   gap: 4px;
+}
+
+.page-header__actions:last-child {
   padding-right: 8px;
+}
+
+@media (width <= 480px) {
+  .page-header .wide-only {
+    display: none;
+  }
+}
+
+.signature-space {
+  flex: none;
+  width: 84px;
+  height: 44px;
 }
 
 .stack {

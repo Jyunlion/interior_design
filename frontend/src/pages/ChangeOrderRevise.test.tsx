@@ -56,6 +56,7 @@ describe('a change order the client declined', () => {
     fireEvent.click(screen.getByRole('link', { name: '看 #1' }))
     expect(await screen.findByRole('heading', { name: '變更單 #1' })).toBeInTheDocument()
     expect(await screen.findByText('退回原因：太貴了')).toBeInTheDocument()
+    expect(screen.getByText(/ 於 .*\d 退回$/)).toBeInTheDocument()
   })
 
   it('leads to the replacement instead of asking again once there is one', async () => {

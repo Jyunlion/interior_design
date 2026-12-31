@@ -34,6 +34,10 @@ a.fresh-replies__row {
   white-space: nowrap;
 }
 
+.fresh-replies__row > .group__main > .fresh-replies__title {
+  white-space: normal;
+}
+
 .fresh-replies__label {
   color: var(--primary);
   font-weight: 700;

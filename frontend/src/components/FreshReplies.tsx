@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import type { Activity } from '../api/types.ts'
 import { activityPath, activityTitle } from '../lib/activityText.ts'
 import { foldRows } from '../lib/foldRows.ts'
-import { formatNearDateTime } from '../lib/format.ts'
+import { formatNearDateTime, wholeAmounts } from '../lib/format.ts'
 import ActivityRow from './ActivityRow.tsx'
 import MoreRows from './MoreRows.tsx'
 import '../styles/fresh-replies.css'
@@ -16,7 +16,7 @@ function Newest({ reply }: { reply: Activity }) {
   return (
     <span className="group__main">
       <span className="fresh-replies__title">
-        <span className="fresh-replies__label">剛回你的</span> {activityTitle(reply)}
+        <span className="fresh-replies__label">剛回你的</span> {wholeAmounts(activityTitle(reply))}
       </span>
       <span className="muted">{[reply.caseName, formatNearDateTime(reply.at)].filter(Boolean).join('・')}</span>
     </span>

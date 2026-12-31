@@ -7,6 +7,7 @@ import HelpFold from '../components/HelpFold.tsx'
 import LongList from '../components/LongList.tsx'
 import Money from '../components/Money.tsx'
 import PageHeader from '../components/PageHeader.tsx'
+import PrintReportButton from '../components/report/PrintReportButton.tsx'
 import PeriodStepper from '../components/PeriodStepper.tsx'
 import ReportAmount from '../components/ReportAmount.tsx'
 import ReportStudioHeader from '../components/ReportStudioHeader.tsx'
@@ -536,9 +537,7 @@ function MonthlyReportPage() {
         title="月報"
         backTo="/money"
         actions={
-          <button type="button" className="button button--secondary button--small" onClick={() => window.print()} disabled={!report}>
-            列印／存 PDF
-          </button>
+          <PrintReportButton disabled={!report} />
         }
       />
       <PeriodStepper label="月份" unit="個月" value={month} newestFirst={monthChoices(today, month)} onChange={(picked) => setSearchParams({ month: picked }, { replace: true })} />

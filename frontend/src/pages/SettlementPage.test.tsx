@@ -48,7 +48,7 @@ function jsonResponse(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 
-function renderPage(overview: SettlementOverview, onIssue: () => SettlementRecord, milestones: unknown[] = billable) {
+function renderPage(overview: SettlementOverview, onIssue: () => SettlementRecord, milestones: unknown[] = billable, paymentsHeld: Promise<void> = Promise.resolve()) {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -63,7 +63,7 @@ function renderPage(overview: SettlementOverview, onIssue: () => SettlementRecor
         return Promise.resolve(jsonResponse([]))
       }
       if (url.endsWith('/payments')) {
-        return Promise.resolve(jsonResponse({ milestones, designFees: [], advances: [] }))
+        return paymentsHeld.then(() => jsonResponse({ milestones, designFees: [], advances: [] }))
       }
       if (url.endsWith('/request')) {
         const found = billable.find(({ id }) => url.includes(`/payments/${id}/`))
@@ -86,6 +86,20 @@ function renderPage(overview: SettlementOverview, onIssue: () => SettlementRecor
 
 describe('SettlementPage', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it('shows the statement only once everything above it has arrived', async () => {
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    renderPage({ ready: true, current: settlement, latest: { ...confirmed, confirmedAt: null, confirmedBy: '', changed: false } }, vi.fn(), billable, held)
+    expect(await screen.findByText('信義區住宅')).toBeInTheDocument()
+    expect(screen.getByText('載入中…')).toBeInTheDocument()
+    expect(screen.queryByText('傳給業主確認結算金額')).toBeNull()
+    release()
+    expect(await screen.findByText('傳給業主確認結算金額')).toBeInTheDocument()
+    expect(screen.queryByText('載入中…')).toBeNull()
+  })
 
   it('warns when a confirmed settlement changed and issues a new version', async () => {
     const issue = vi.fn(() => ({ ...confirmed, id: 8, version: 2, confirmedAt: null, confirmedBy: '', changed: false, shareToken: 'new' }))

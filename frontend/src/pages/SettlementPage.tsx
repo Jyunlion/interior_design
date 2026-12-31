@@ -116,6 +116,7 @@ function SettlementPage() {
     }
   }
 
+  const shown = caseData !== null && overview !== null && payments.phase !== 'loading'
   const latest = overview?.latest ?? null
   const state = settlementState(latest)
   const settled = state === 'waiting' || state === 'confirmed'
@@ -134,7 +135,8 @@ function SettlementPage() {
       )}
       <ErrorText message={error || payments.error} />
       {overview && !overview.ready && <p className="hint">業主確認報價後才能產生結算單。</p>}
-      {overview?.ready && (
+      {!shown && !error && <p className="muted">載入中…</p>}
+      {shown && overview?.ready && (
         <>
           <DocumentQuestions caseId={caseId} clientName={caseData?.clientName} kind="settlement" onWaiting={(_, askedOn) => setQuestioned(askedOn)} />
           <ReportedTransfers caseId={caseId} transfers={reported} onRecorded={reloadMoney} />
