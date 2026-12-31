@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import type { CrewFixer, CrewIssue, CrewIssuePayOffer } from '../../api/types.ts'
 import { changeOrderOutcome, crewFixMessage, crewIssueBadge, crewIssueMessage, draftUnsent, fixHoldsUp, fixOpen, issuePhotoAlt, maxCrewIssueReply } from '../../lib/crewIssues.ts'
@@ -18,6 +18,7 @@ import ShareActions from '../ShareActions.tsx'
 import StatusBadge from '../StatusBadge.tsx'
 import { useKeepTyping } from '../../lib/unsavedEdits.ts'
 import { lazyPage } from '../../lib/lazyPage.ts'
+import { revealPanel } from '../../lib/reveal.ts'
 import { screenUrl } from '../../lib/photoSizes.ts'
 import { useRowMenu } from '../useRowMenu.tsx'
 import { casePageApi } from '../../api/casePage.ts'
@@ -28,12 +29,16 @@ import { schedulePath } from '../../lib/casePlaces.ts'
 
 const CrewPayOffer = lazyPage(() => import('../CrewPayOffer.tsx'))
 
+const toCrewLine = (trade: string) => `LINE 傳給${trade.trim()}師傅`
+
 type ReplyFormProps = { issue: CrewIssue; busy: boolean; onSubmit: (reply: string) => void; onCancel: () => void }
 
 function ReplyForm({ issue, busy, onSubmit, onCancel }: ReplyFormProps) {
   const [reply, setReply] = useState(issue.reply)
   const field = useFieldError<'reply'>()
   const { form } = useKeepTyping<HTMLDivElement>({ value: reply, what: '給師傅的回覆' })
+
+  useEffect(() => revealPanel(form.current), [form])
 
   function submit() {
     if (!reply.trim()) {
@@ -282,7 +287,7 @@ function CrewIssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded,
     }
     return (
       <button type="button" className={`button ${state === 'unsent' || fixHoldsUp(issue, todayInTaipei()) ? 'button--primary' : 'button--secondary'}`} disabled={busy} onClick={() => run(() => shareWithFixer(assignmentId))}>
-        {state === 'unsent' ? `LINE 傳給${trade}師傅` : `LINE 再問${trade}師傅`}
+        {state === 'unsent' ? toCrewLine(trade) : `LINE 再問${trade}師傅`}
       </button>
     )
   }
@@ -345,6 +350,7 @@ function CrewIssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded,
               token={panel.token}
               message={crewFixMessage(issue.fix, caseName, issue.photoIds.length > 0, shareUrl(panel.token))}
               title={`傳給${fixerName(issue.fix)}`}
+              lineLabel={toCrewLine(issue.fix.trade)}
               previewLabel="預覽師傅畫面"
               onShared={() => run(async () => onUpdated(await visitsApi.recordCrewFixSent(issue.id)))}
             />
@@ -387,7 +393,8 @@ function CrewIssueItem({ issue, caseName, past = false, onUpdated, onTodosAdded,
               key={crewIssueMessage(issue)}
               token={panel.token}
               message={crewIssueMessage(issue, panel.newPay)}
-              title="傳 LINE 告訴師傅"
+              title={draft ? '變更單草稿開好了，先告訴師傅' : '傳 LINE 告訴師傅'}
+              lineLabel={toCrewLine(issue.trade)}
               previewLabel="預覽師傅畫面"
               onShared={() => run(async () => onUpdated(await visitsApi.recordCrewIssueLineSent(issue.id)))}
             />

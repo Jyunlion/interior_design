@@ -521,7 +521,7 @@ function unseenOf(assignment: CaseCrewAssignment, readiness?: CrewReadiness): st
   return unseenChangeText(assignment, readiness?.gaps.some((gap) => gap.kind === 'drawing_update'))
 }
 
-function AgreedPay({ assignment, shared }: { assignment: CrewAssignment; shared: SharedNotes }) {
+function AgreedPay({ assignment, shared, onAddExtra }: { assignment: CrewAssignment; shared: SharedNotes; onAddExtra: () => void }) {
   const terms = payTermsOf(assignment)
   if (!terms) {
     return null
@@ -534,7 +534,12 @@ function AgreedPay({ assignment, shared }: { assignment: CrewAssignment; shared:
   return (
     <div className="crew-row__pay-line">
       {line && <p className={line.over ? 'notice notice--warning' : 'muted'}>{[line.text, ...stated]}</p>}
-      {extras.map(({ id, text, missing }) => missing && <p key={id} className="text-warning">{text}</p>)}
+      {extras.map(({ id, text, missing }) => missing && (
+        <button key={id} type="button" className="crew-pay-mark" onClick={onAddExtra}>
+          <span className="text-warning">{text}</span>
+          <span className="crew-pay-mark__action">改工錢<span aria-hidden="true"> ›</span></span>
+        </button>
+      ))}
       {!ordered && (ack || !shared.has('payNotAgreed')) && (
         <div className="crew-row__pay-ack">
           {ack ? <span className={ack.agreed ? 'crew-status crew-status--confirmed' : 'crew-status crew-status--overdue'}>{ack.text}</span> : <span className="muted">師傅還沒在連結同意工錢</span>}
@@ -655,7 +660,7 @@ function useEditArrival(assignmentId: number): VisitEdit | undefined {
 type RescheduleReply = { accepted: boolean; assignment: CrewAssignment; token: string }
 
 function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justAdded, leads, startOrder, knownCrews, contacts, photoLists, workStandards, listedElsewhere, formNeeds, past, run, findOpen, calendar, caseData, readiness, shared, othersUninsured, onReminded, onShift, onCallOff }: RowProps) {
-  const [editing, setEditing] = useState<VisitEdit | false>(false)
+  const [editing, setEditing] = useState<VisitEdit | 'extra' | false>(false)
   const arrivedToEdit = useEditArrival(assignment.id)
   if (arrivedToEdit) {
     setEditing(arrivedToEdit)
@@ -711,10 +716,12 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
     </label>
   ) : undefined
 
-  const startEditing = useGuardedClose(item, () => {
+  const edit = useGuardedClose(item, (what: VisitEdit | 'extra') => {
     setSaves(0)
-    setEditing('date')
+    setEditing(what)
   })
+  const startEditing = () => edit('date')
+  const addExtra = () => edit('extra')
 
   const fold = crewFold(assignment, crews, today, missing, shared)
   const mark = fold?.kind === 'ahead' ? crewMark(assignment, today, unseen, waiting) : null
@@ -818,7 +825,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
   }
 
   if (editing) {
-    const startsAtPay = editing === 'pay' && !assignment.workOrders?.length
+    const startsAtPay = editing !== 'date' && !assignment.workOrders?.length
     return (
       <li id={startsAtPay ? undefined : scheduleAnchor(assignment.id)} className="group__item visit visit--editing" hidden={hidden}>
         <Suspense fallback={<p className="muted">載入中…</p>}>
@@ -834,6 +841,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
             siteVisits={crews}
             needs={formNeeds}
             startsAtPay={startsAtPay}
+            addsExtra={editing === 'extra'}
             editingId={assignment.id}
             initial={assignment}
             submitLabel="儲存"
@@ -1021,7 +1029,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
       {!ahead && readinessGaps}
       {(!ahead || insurance?.level === 'danger') && <InsuranceWarningLine assignment={assignment} listedBelow={othersUninsured} />}
       {assignment.note && <p className="pre-wrap">{assignment.note}</p>}
-      {!ahead && <AgreedPay assignment={assignment} shared={shared} />}
+      {!ahead && <AgreedPay assignment={assignment} shared={shared} onAddExtra={addExtra} />}
       <PhoneAgreements
         place={{ visitId: assignment.id, contactId: 0 }}
         crewName={assignment.crewName}
@@ -1041,7 +1049,7 @@ function AssignmentRow({ assignment, group, hidden, crews, today, clashes, justA
         <VisitRest assignment={assignment} missing={missing} forced={linked || decidingExtras || startOrder}>
           {readinessGaps}
           {insurance?.level !== 'danger' && <InsuranceWarningLine assignment={assignment} listedBelow={othersUninsured} />}
-          <AgreedPay assignment={assignment} shared={shared} />
+          <AgreedPay assignment={assignment} shared={shared} onAddExtra={addExtra} />
           {payAndPhotos}
         </VisitRest>
       ) : (

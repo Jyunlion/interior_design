@@ -25,7 +25,7 @@ function DefaultUnitNotice({ drafts, catalog, onApply, onSend }: Props) {
       <p>{matches.length > 0 ? `${matches.length} 項還是預設單位「式」，項目庫有對應的單位與單價` : '都已套用項目庫，確認數量後再送出'}</p>
       <DefaultUnitRows matches={matches} onApply={onApply} />
       <div className="button-row button-row--split">
-        <button type="button" className={matches.length > 0 ? 'button button--quiet' : 'button button--primary'} onClick={onSend}>
+        <button type="button" className={matches.length > 0 ? 'button button--quiet' : 'button button--secondary'} onClick={onSend}>
           {matches.length > 0 ? '照樣送出' : '送出'}
         </button>
       </div>

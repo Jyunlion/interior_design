@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import SignatureImage from '../components/SignatureImage.tsx'
+import { SignatureThumb } from '../components/signedQuote/lazySignedQuote.ts'
 import type { CatalogItem, ChangeOrder, ChangeOrderInput, Measurement, Selection, SelectionTakeBack } from '../api/types.ts'
 import ChangeOrderRecoveryNotice from '../components/ChangeOrderRecoveryNotice.tsx'
 import ActionBar from '../components/ActionBar.tsx'
@@ -548,7 +548,7 @@ function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
         <SentShareCard token={order.shareToken} message={message} needs={messageNeeds} link={findOpen('change_order', order.id)} sentFromBar />
       )}
       {order && !awaitingClient && (
-        <p className="row">
+        <div className="row">
           <StatusBadge status={order.status} />
           {order.decidedBy && (
             <span className="muted">
@@ -557,7 +557,12 @@ function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
               {order.status === 'approved' ? '同意' : '退回'}
             </span>
           )}
-        </p>
+          {order.signed && (
+            <Suspense>
+              <SignatureThumb src={signatureUrl('change_order', order.id)} name={order.decidedBy} />
+            </Suspense>
+          )}
+        </div>
       )}
       {order && crewResultUntold && <CrewResultNotice caseId={caseId} orderId={order.id} quiet={order.status === 'rejected'} onSettled={settleCrewResult} />}
       {order && <ChangeRevisions order={order} />}
@@ -582,7 +587,6 @@ function ChangeOrderEditor({ onSavedAs }: { onSavedAs: (id: number) => void }) {
           {pickedSelections.some(({ inPersonAt }) => inPersonAt) ? '來自當面選定的選材：' : '來自業主確認的選材：'}<Link to={selectionPath(caseId, pickedSelections[0].id)}>{pickedSelections.map(selectionTitle).join('、')}</Link>
         </p>
       )}
-      {order?.signed && <SignatureImage src={signatureUrl('change_order', order.id)} name={order.decidedBy} />}
       {order?.rejectReason && <p className="notice notice--warning">退回原因：{order.rejectReason}</p>}
       <ErrorText message={error} reveal />
       {refused && recovery && <ChangeOrderRecoveryNotice deleted={refused.deleted} recovery={recovery} onSave={saveTyped} />}

@@ -1157,6 +1157,16 @@ describe('ScheduleTab', () => {
     await vi.waitFor(() => expect(puts).toEqual([{ url: '/api/schedule/5/agreed-pay', body: { agreedPay: 71000, extras: [{ issueId: 4, included: true }] } }]))
   })
 
+  it('opens the agreed pay from the line about the extra it lacks and adds it without typing', async () => {
+    const puts = showExtraVisit(65000, 'approved')
+    fireEvent.click(await screen.findByRole('button', { name: '取消' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^還沒含業主同意的追加 NT\$\s6,000\s?改工錢/ }))
+    expect(await screen.findByLabelText(/^議定工錢/)).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: '還沒含，現在加上' }))
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(puts[0]?.body).toMatchObject({ agreedPay: 71000, extras: [{ issueId: 4, included: true }] }))
+  })
+
   it('adds the approved extra once when the changed pay leaves it out', async () => {
     const puts = showExtraVisit(65000, 'approved')
     const pay = await screen.findByLabelText(/^議定工錢/)

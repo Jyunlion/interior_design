@@ -936,6 +936,7 @@ describe('ChangeOrderPage default unit reminder', () => {
     fireEvent.click(screen.getByRole('button', { name: '送給業主簽認' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('1 項還是預設單位「式」')
+    expect([...document.querySelectorAll('.button--primary')].map(({ textContent }) => textContent)).toEqual(['送給業主簽認'])
     expect(calls.some((call) => call.method === 'POST')).toBe(false)
 
     fireEvent.click(within(alert).getByRole('button', { name: '插座新增 套用項目庫' }))
@@ -996,6 +997,7 @@ describe('ChangeOrderPage items without a trade', () => {
     fireEvent.click(within(within(notice).getByRole('group', { name: '清運的工種' })).getByRole('button', { name: '拆除' }))
     expect(created).toEqual([])
     expect(notice).toHaveTextContent('工種都選好了')
+    expect([...document.querySelectorAll('.button--primary')].map(({ textContent }) => textContent)).toEqual(['送給業主簽認'])
     fireEvent.click(within(notice).getByRole('button', { name: '送出' }))
     expect(await screen.findByRole('region', { name: '業主連結' })).toBeInTheDocument()
     expect(created[0].items.map(({ name, trade }) => [name, trade])).toEqual([['更換給水管', '水電工程'], ['清運', '拆除'], ['補漆', '油漆']])
@@ -1073,6 +1075,12 @@ describe('ChangeOrderPage follow-ups', () => {
 
   const approved = { status: 'approved', decidedBy: '王先生', decidedAt: '2026-12-11T02:00:00Z' }
   const offer = { ...issue, payOffer: { agreedPay: 88000, added: 3000 } }
+
+  it('keeps the signature small beside the status until it is tapped', async () => {
+    openOrder({ ...approved, signed: true }, {})
+    fireEvent.click(await screen.findByRole('button', { name: '看大圖：王先生 的簽名' }))
+    expect(within(screen.getByRole('dialog', { name: '王先生 的簽名' })).getByRole('img')).toBeInTheDocument()
+  })
 
   it('offers the new agreed pay and sends it with the decision', async () => {
     const posts = openOrder(approved, { crewResultsToTell: [9] }, offer)
