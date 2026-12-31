@@ -37,4 +37,14 @@ test('pages opened directly look right before the other pages are preloaded', as
     const lefts = await links.evaluateAll((all) => all.map((link) => Math.round(link.getBoundingClientRect().left)))
     expect(lefts.slice(3)).toEqual(lefts.slice(0, 3))
   })
+
+  await test.step('a text button at the end of a row ends where the row ends', async () => {
+    await page.goto(`/cases/${caseId}`)
+    const gap = await page.getByRole('button', { name: '新增待辦' }).evaluate((button) => {
+      const text = document.createRange()
+      text.selectNodeContents(button)
+      return Math.abs(button.closest('section, main')!.getBoundingClientRect().right - text.getBoundingClientRect().right)
+    })
+    expect(gap).toBeLessThan(2)
+  })
 })

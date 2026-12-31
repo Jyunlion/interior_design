@@ -442,6 +442,7 @@
 .space-row__amount {
   flex: none;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .space-subtotal {
@@ -570,7 +571,8 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .space-names {
+  .space-names,
+  .space-index > .button--block {
     max-width: 640px;
   }
 

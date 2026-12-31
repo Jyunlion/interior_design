@@ -161,6 +161,11 @@
     padding-inline: 16px;
   }
 
+  .page.materials.desk > .library-switch {
+    grid-column: 1;
+    width: auto;
+  }
+
   .page.materials.desk > .desk__side {
     max-height: calc(100dvh - var(--header-height));
   }

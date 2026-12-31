@@ -33,6 +33,17 @@
   overflow-wrap: anywhere;
 }
 
+@media (width >= 1024px) and (width < 1280px) {
+  .case-profit .payment-story__now {
+    grid-template-columns: 1fr;
+  }
+
+  .case-profit .payment-story__figure + .payment-story__figure {
+    border-top: 1px solid var(--rule);
+    border-left: none;
+  }
+}
+
 .case-profit .payment-story__now .money {
   white-space: nowrap;
 }

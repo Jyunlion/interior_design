@@ -91,6 +91,7 @@
 
 .design-add {
   align-self: flex-start;
+  margin-left: -12px;
 }
 
 .design-progress {

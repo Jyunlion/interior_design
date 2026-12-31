@@ -74,7 +74,7 @@ function ReportSection({ title, note, empty, children }: { title: string; note?:
   return (
     <section className="report-section" aria-label={title}>
       <h2 className="section-title">
-        {title} {note && <span className="muted">{note}</span>}
+        {title} {note && <span className="muted">{note.replaceAll('NT$ ', 'NT$\u00a0')}</span>}
       </h2>
       {empty ? <p className="empty">{empty}</p> : children}
     </section>

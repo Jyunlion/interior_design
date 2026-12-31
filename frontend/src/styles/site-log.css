@@ -171,6 +171,10 @@
   border-bottom: 1px solid var(--rule);
 }
 
+.log-form__folds > .form-fold + .form-fold {
+  margin-top: 0;
+}
+
 .log-form__folds .form-fold > .stack {
   padding-bottom: 12px;
 }

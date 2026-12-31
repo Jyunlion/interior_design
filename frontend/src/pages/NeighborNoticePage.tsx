@@ -149,7 +149,9 @@ function NoticeDesk({ caseId, notice: kept, onChange }: { caseId: number; notice
       {ready && (
         <section className="wall-options__part">
           <h2>LINE 文字</h2>
-          <p className="notice-message">{message}</p>
+          <p className="notice-message">
+            {message.split(/(\d+-\d+-\d+)/).map((part, index) => (index % 2 === 1 ? <span key={index} className="notice-message__phone">{part}</span> : part))}
+          </p>
           <button type="button" className="button button--secondary" disabled={blocked} onClick={() => void copy()}>
             {copied ? '已複製' : '複製文字'}
           </button>

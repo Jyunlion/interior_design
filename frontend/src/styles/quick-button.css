@@ -9,6 +9,10 @@
   padding: 0;
 }
 
+.action-bar__inner > .button:has(~ .quick-button) {
+  min-height: 52px;
+}
+
 .quick-button__plus {
   width: 24px;
   height: 24px;
