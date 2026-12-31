@@ -449,7 +449,7 @@ func (s *Store) DismissCrewIssueResult(ctx context.Context, id int64) (CrewIssue
 		if issue.ChangeOrderStatus != ChangeOrderApproved && issue.ChangeOrderStatus != ChangeOrderRejected {
 			return fmt.Errorf("%w: the change order is not decided yet", ErrWrongState)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE crew_issues SET result_dismissed_at = COALESCE(result_dismissed_at, ?) WHERE id = ?`, now, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE crew_issues SET result_dismissed_at = ? WHERE id = ?`, now, id); err != nil {
 			return fmt.Errorf("dismiss crew issue result: %w", err)
 		}
 		return nil

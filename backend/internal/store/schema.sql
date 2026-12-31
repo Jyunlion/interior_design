@@ -2529,3 +2529,5 @@ ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS shift_settled_at TEXT;
 
 ALTER TABLE crew_assignments ADD COLUMN IF NOT EXISTS pay_skipped_at TEXT;
 ALTER TABLE crew_issues ADD COLUMN IF NOT EXISTS extra_amount BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE change_orders ADD COLUMN IF NOT EXISTS revises_id BIGINT REFERENCES change_orders(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS change_orders_revises ON change_orders (revises_id) WHERE revises_id IS NOT NULL;

@@ -9,9 +9,9 @@ import { casePageApi } from '../api/casePage.ts'
 import { visitsApi } from '../api/visits.ts'
 import { errorMessage } from '../api/request.ts'
 
-type Props = { caseId: number; orderId: number; onSettled: () => void }
+type Props = { caseId: number; orderId: number; quiet?: boolean; onSettled: () => void }
 
-function CrewResultNotice({ caseId, orderId, onSettled }: Props) {
+function CrewResultNotice({ caseId, orderId, quiet = false, onSettled }: Props) {
   const [issue, setIssue] = useState<CrewIssue | null>(null)
   const [token, setToken] = useState('')
   const [newPay, setNewPay] = useState('')
@@ -75,7 +75,7 @@ function CrewResultNotice({ caseId, orderId, onSettled }: Props) {
           {payOffer && <CrewPayOffer offer={payOffer} trade={issue.trade.trim()} busy={busy} onChoose={(amount) => void tellWithPay(amount)} />}
           <div className="button-row">
             {!payOffer && (
-              <button type="button" className="button button--primary button--small" disabled={busy} onClick={() => void run(openLink)}>
+              <button type="button" className={`button ${quiet ? 'button--secondary' : 'button--primary'} button--small`} disabled={busy} onClick={() => void run(openLink)}>
                 LINE 告訴師傅
               </button>
             )}

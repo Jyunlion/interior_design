@@ -56,6 +56,9 @@ type ChangeOrder struct {
 	Billing *ChangeOrderBilling `json:"billing,omitempty"`
 	Parked  bool                `json:"parked,omitempty"`
 
+	Revises   *ChangeOrderRef `json:"revises,omitempty"`
+	RevisedBy *ChangeOrderRef `json:"revisedBy,omitempty"`
+
 	CrewStopped bool `json:"-"`
 
 	LastRemindedAt *time.Time `json:"lastRemindedAt,omitempty"`
@@ -82,14 +85,14 @@ func (input ChangeOrderInput) normalized() (ChangeOrderInput, error) {
 	return input, nil
 }
 
-var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days, reply_days, reply_by, last_reminded_at, remind_count, tax_rate, tax, parked_at IS NOT NULL, ` + strings.ReplaceAll(crewStoppedForOrder, "o.id", "change_orders.id")
+var changeOrderColumns = `id, case_id, number, title, reason, status, total, decided_at, decided_by, reject_reason, created_at, sent_at, ` + signedExpr(SignChangeOrder, "change_orders") + `, extra_days, reply_days, reply_by, last_reminded_at, remind_count, tax_rate, tax, parked_at IS NOT NULL, ` + strings.ReplaceAll(crewStoppedForOrder, "o.id", "change_orders.id") + `, ` + changeOrderRevisionColumns
 
 func scanChangeOrder(row interface{ Scan(...any) error }) (ChangeOrder, error) {
 	var order ChangeOrder
 	var decidedAt, sentAt, remindedAt sql.NullString
 	var createdAt string
 	err := row.Scan(&order.ID, &order.CaseID, &order.Number, &order.Title, &order.Reason, &order.Status, &order.Total,
-		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays, &order.ReplyDays, &order.ReplyBy, &remindedAt, &order.RemindCount, &order.TaxRate, &order.Tax, &order.Parked, &order.CrewStopped)
+		&decidedAt, &order.DecidedBy, &order.RejectReason, &createdAt, &sentAt, &order.Signed, &order.ExtraDays, &order.ReplyDays, &order.ReplyBy, &remindedAt, &order.RemindCount, &order.TaxRate, &order.Tax, &order.Parked, &order.CrewStopped, changeOrderRefScan{&order.Revises}, changeOrderRefScan{&order.RevisedBy})
 	if err != nil {
 		return ChangeOrder{}, err
 	}
@@ -288,6 +291,13 @@ func (s *Store) DeleteChangeOrder(ctx context.Context, id int64) error {
 }
 
 func deleteDraftChangeOrder(ctx context.Context, tx *Tx, caseID, id int64, selections []Selection) error {
+	var declinedID sql.NullInt64
+	if err := tx.QueryRowContext(ctx, `SELECT revises_id FROM change_orders WHERE id = ?`, id).Scan(&declinedID); err != nil {
+		return fmt.Errorf("find the change order this draft revises: %w", err)
+	}
+	if declinedID.Valid {
+		returnToDeclinedOrder(tx, id, declinedID.Int64)
+	}
 	if err := billSelectionLines(ctx, tx, id, selections, nil); err != nil {
 		return err
 	}

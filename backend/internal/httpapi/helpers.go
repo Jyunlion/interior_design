@@ -538,6 +538,7 @@ var messages = map[string]string{
 	"change order is already decided":                         "變更單已經簽認",
 	"change order has no items":                               "變更單沒有任何項目",
 	"only a sent change order can be withdrawn":               "只有已送出的變更單可以收回",
+	"only a declined change order can be revised":             "業主退回的變更單才能修改再傳",
 	"only a sent change order can be reminded":                "只有已送出、業主還沒回覆的變更單可以提醒",
 	"change order is not awaiting a decision":                 "這份變更單目前不需要簽認",
 	"log date must be YYYY-MM-DD":                             "日期格式錯誤",

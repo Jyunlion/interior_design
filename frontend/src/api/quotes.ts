@@ -28,6 +28,7 @@ export const quotesApi = {
   sendChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/send`),
   deleteChangeOrder: (id: number) => request<void>('DELETE', `/change-orders/${id}`),
   parkChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/park`),
+  reviseChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/revise`),
   settleChangeOrderShift: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/shift-settled`),
   withdrawChangeOrder: (id: number) => request<ChangeOrder>('POST', `/change-orders/${id}/withdraw`),
   convertClientRequest: (id: number) => request<ClientRequest>('POST', `/client-requests/${id}/convert`),
