@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BankMatchCandidate, BankStatementMatch } from '../api/types.ts'
@@ -81,6 +81,27 @@ describe('BankReconcilePage', () => {
     const paid = fetchMock.mock.calls.find(([url]) => url === '/api/payments/12/paid')
     expect(JSON.parse(String(paid?.[1]?.body))).toEqual({ paidAmount: 50000, paidOn: '2026-12-11', receiptNo: '', method: 'transfer', accountLast5: '' })
     expect(fetchMock.mock.calls.filter(([url]) => url === '/api/bank-statements/match')).toHaveLength(2)
+  })
+
+  it('matches again with the text behind the shown lines, not what was typed since', async () => {
+    const other: BankStatementMatch = { ignoredLines: 0, lines: [{ ...firstMatch.lines[2], line: 3, amount: 88888, text: '2026/12/20 匯入 88,888' }] }
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => json(url === '/api/bank-statements/match' ? (JSON.parse(String(init?.body)).text === 'first' ? firstMatch : other) : {}))
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    const box = screen.getByLabelText('貼上網銀入帳明細')
+    fireEvent.change(box, { target: { value: 'first' } })
+    fireEvent.click(screen.getByRole('button', { name: '開始對帳' }))
+    const line = await screen.findByLabelText('2026/12/11 NT$ 50,000')
+    fireEvent.change(box, { target: { value: 'second' } })
+    fireEvent.click(within(line).getByRole('button', { name: '確認收款 NT$ 50,000' }))
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === '/api/bank-statements/match')).toHaveLength(2))
+    expect(await screen.findByText(/✓ 已記收款/)).toBeInTheDocument()
+    expect(JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body))).toEqual({ text: 'first' })
+    expect(screen.queryByLabelText('2026/12/12 NT$ 88,888')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '開始對帳' }))
+    expect(await screen.findByLabelText('2026/12/12 NT$ 88,888')).toBeInTheDocument()
+    expect(screen.queryByText(/✓ 已記收款/)).toBeNull()
   })
 
   it('confirms a client-reported transfer through the transfer report path', async () => {

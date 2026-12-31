@@ -13,6 +13,7 @@ import ErrorText from './ErrorText.tsx'
 import Money from './Money.tsx'
 import StudioCostForm from './StudioCostForm.tsx'
 import { useSendOnce } from '../lib/sendOnce.ts'
+import { useStatementMatch } from '../lib/useStatementMatch.ts'
 import { useKeepTyping } from '../lib/unsavedEdits.ts'
 import { casePageApi } from '../api/casePage.ts'
 import { reportsApi } from '../api/reports.ts'
@@ -191,10 +192,10 @@ function Summary({ match }: { match: ExpenseStatementMatch }) {
 
 function ExpenseReconcile() {
   const [text, setText] = useState('')
-  const [match, setMatch] = useState<ExpenseStatementMatch | null>(null)
+  const { match, keyOf, start, again } = useStatementMatch(reportsApi.matchExpenseStatement)
   const [matching, setMatching] = useState(false)
   const [error, setError] = useState('')
-  const [done, setDone] = useState<Record<number, string>>({})
+  const [done, setDone] = useState<Record<string, string>>({})
   const [cases, setCases] = useState<Case[]>([])
   const contactsInfo = useLoaded('crew-contacts', casePageApi.listCrewContacts)
   const contacts = contactsInfo.value ?? []
@@ -211,7 +212,7 @@ function ExpenseReconcile() {
     setMatching(true)
     setError('')
     try {
-      setMatch(await reportsApi.matchExpenseStatement(source))
+      await start(source)
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {
@@ -227,23 +228,14 @@ function ExpenseReconcile() {
     }
     const decoded = decodeStatementFile(await file.arrayBuffer())
     setText(decoded)
-    setDone({})
     await runMatch(decoded)
   }
 
-  async function matchAgain() {
-    try {
-      setMatch(await reportsApi.matchExpenseStatement(text))
-    } catch {
-      return
-    }
-  }
-
-  useWhenRecorded(null, () => match && matchAgain())
+  useWhenRecorded(null, () => match && again())
 
   async function finish(line: ExpenseMatchLine, message: string) {
-    setDone((current) => ({ ...current, [line.line]: message }))
-    await matchAgain()
+    setDone((current) => ({ ...current, [keyOf(line.line)]: message }))
+    await again()
   }
 
   const actions: Actions = {
@@ -265,7 +257,7 @@ function ExpenseReconcile() {
       await finish(line, `已補記支出：${caseName}・${created.payee}`)
     },
     onStudioCost: (line, { costs, savedId }) => finish(line, `已記工作室開銷：${costs.find(({ id }) => id === savedId)?.name ?? line.merchant}`),
-    onSameAsRecorded: (line, candidate) => setDone((current) => ({ ...current, [line.line]: `已記錄：${expenseCandidateTitle(candidate)}` })),
+    onSameAsRecorded: (line, candidate) => setDone((current) => ({ ...current, [keyOf(line.line)]: `已記錄：${expenseCandidateTitle(candidate)}` })),
   }
 
   return (
@@ -290,10 +282,7 @@ function ExpenseReconcile() {
             type="button"
             className="button"
             disabled={matching || text.trim() === ''}
-            onClick={() => {
-              setDone({})
-              void runMatch(text)
-            }}
+            onClick={() => void runMatch(text)}
           >
             {matching ? '比對中…' : '開始對帳'}
           </button>
@@ -309,7 +298,7 @@ function ExpenseReconcile() {
             <Summary match={match} />
             <ul className="bank-lines">
               {match.lines.map((line) => (
-                <ExpenseLine key={line.line} line={line} done={done[line.line]} actions={actions} />
+                <ExpenseLine key={keyOf(line.line)} line={line} done={done[keyOf(line.line)]} actions={actions} />
               ))}
             </ul>
           </section>
