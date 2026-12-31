@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -90,6 +91,51 @@ func TestExportAllIncludesArchivedCasesStudioAndCatalog(t *testing.T) {
 		t.Fatalf("export = %+v", export)
 	}
 	tc.anonymous().do(http.MethodGet, "/api/export", nil, http.StatusUnauthorized, nil)
+}
+
+func TestExportOfManyCasesKeepsOrderAndEachCasesOwnRecords(t *testing.T) {
+	t.Parallel()
+	tc := newTestClient(t)
+	tc.login()
+	const total = 60
+	for i := range total {
+		id := tc.newCase(fmt.Sprintf("第 %d 案", i))
+		tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/punch-items", id), store.PunchItemInput{Description: fmt.Sprintf("缺失 %d", id)}, http.StatusCreated, nil)
+		if i%2 == 0 {
+			tc.do(http.MethodPost, fmt.Sprintf("/api/cases/%d/archive", id), nil, http.StatusOK, nil)
+		}
+	}
+	want := []int64{}
+	for _, list := range []string{"/api/cases", "/api/cases?archived=true"} {
+		var cases []store.CaseWithSummary
+		tc.do(http.MethodGet, list, nil, http.StatusOK, &cases)
+		for _, c := range cases {
+			want = append(want, c.ID)
+		}
+	}
+
+	ctx, queries := store.WithQueryCount(t.Context())
+	var buffer bytes.Buffer
+	if err := (&api{store: tc.store}).writeFullExport(ctx, &buffer, tc.store.Now()); err != nil {
+		t.Fatal(err)
+	}
+	var export fullExport
+	if err := json.Unmarshal(buffer.Bytes(), &export); err != nil {
+		t.Fatal(err)
+	}
+	got := []int64{}
+	for _, c := range export.Cases {
+		got = append(got, c.Case.ID)
+		if len(c.PunchItems) != 1 || c.PunchItems[0].Description != fmt.Sprintf("缺失 %d", c.Case.ID) {
+			t.Fatalf("case %d carries %+v", c.Case.ID, c.PunchItems)
+		}
+	}
+	if len(got) != total || !slices.Equal(got, want) {
+		t.Fatalf("cases exported: %v, want %v", got, want)
+	}
+	if queries() > manyQueriesFullBackup {
+		t.Fatalf("a full export counts %d queries, more than %d", queries(), manyQueriesFullBackup)
+	}
 }
 
 type writeHook struct {
