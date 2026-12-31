@@ -29,6 +29,7 @@ import { permitStages } from '../lib/permitStages.ts'
 import { useInvoiceSetting } from '../lib/receiptNo.ts'
 import { formatPlanDay } from '../lib/plannedDates.ts'
 import { finishChangeSuggestion, stopAdjustment } from '../lib/stopDays.ts'
+import { randomKey } from '../lib/randomKey.ts'
 import { useLoaded } from '../lib/useLoaded.ts'
 import { useFieldError } from '../lib/useFieldError.ts'
 import { parseWarrantyItems, warrantyItemDrafts, type WarrantyItemDraft } from '../lib/warranty.ts'
@@ -100,6 +101,8 @@ function CaseFormPage() {
   const id = caseId ? Number(caseId) : null
   const [form, setForm] = useState<CaseInput>(emptyCase)
   const [existing, setExisting] = useState<Case | null>(null)
+  const [created, setCreated] = useState<Case | null>(null)
+  const [formKey] = useState(randomKey)
   const [area, setArea] = useState('')
   const [budget, setBudget] = useState('')
   const [measuredTenths, setMeasuredTenths] = useState(0)
@@ -303,12 +306,16 @@ function CaseFormPage() {
         await casesApi.replaceWarrantyItems(id, parsedItems.items)
       }
       const input = { ...form, name: form.name.trim() ? form.name : caseName, areaPing, budget: budgetAmount, warrantyMonths }
+      const newCase = { ...input, key: `${formKey}:${prefillSource}` }
       const stored =
         id !== null
           ? await casesApi.updateCase(id, input, finishChanged ? finishChangeReason : '')
           : intakeId !== null
-            ? await intakeApi.createCase(intakeId, input)
-            : await casesApi.createCase(input)
+            ? await intakeApi.createCase(intakeId, newCase)
+            : await casesApi.createCase(newCase)
+      if (id === null) {
+        setCreated(stored)
+      }
       if (invoiceInfoChanged) {
         await casesApi.setCaseInvoiceInfo(stored.id, normalizeInvoiceInfo(invoiceInfo))
       }
@@ -466,7 +473,7 @@ function CaseFormPage() {
 
   return (
     <main className="page page--with-bar">
-      <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? (returnTo ?? `/cases/${id}`) : intakeId !== null ? '/intakes' : clientCaseId !== null ? `/cases/${clientCaseId}` : '/'} />
+      <PageHeader title={id === null ? '新增案件' : '編輯案件'} backTo={id !== null ? (returnTo ?? `/cases/${id}`) : created ? `/cases/${created.id}` : intakeId !== null ? '/intakes' : clientCaseId !== null ? `/cases/${clientCaseId}` : '/'} />
       <form ref={page} className="stack" onSubmit={handleSubmit}>
         {clientCase && <p className="notice">已帶入「{clientCase.name}」的業主資料；地址不同的話記得改。</p>}
         {intakeId !== null && <p className="notice">已帶入新客需求調查{intakePhotoCount > 0 && `，${intakePhotoCount} 張現況照片會放進第一篇施工日誌`}{intakeReferenceCount > 0 && `，${intakeReferenceCount} 張參考照片會另放一篇`}{intakeMeeting && `，${intakeMeeting}會放進「業主到場」行程`}；建立後對方就不能再修改需求調查。</p>}
@@ -608,10 +615,11 @@ function CaseFormPage() {
             <ErrorText message={warrantyProblem} reveal />
           </FormFold>
         )}
+        {created && error && <p className="notice">案件已經建立，發票資訊還沒存。</p>}
         <ErrorText message={error} reveal />
         <ActionBar>
           <button className="button button--primary" type="submit" disabled={busy}>
-            {id === null ? '建立案件' : '儲存'}
+            {id === null && !created ? '建立案件' : '儲存'}
           </button>
         </ActionBar>
       </form>

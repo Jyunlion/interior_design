@@ -2564,3 +2564,5 @@ CREATE TABLE IF NOT EXISTS line_digest_failures (
     failed_at TEXT NOT NULL,
     PRIMARY KEY (case_id, digest_date)
 );
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS client_key TEXT NOT NULL DEFAULT '';
+CREATE UNIQUE INDEX IF NOT EXISTS cases_client_key ON cases (client_key) WHERE client_key <> '';

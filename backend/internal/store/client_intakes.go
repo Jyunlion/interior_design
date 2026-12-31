@@ -581,7 +581,7 @@ func (s *Store) OpenIntakePhotoSized(ctx context.Context, photo IntakePhoto, siz
 	return s.openSized(ctx, photo.fileName, size, func() (io.ReadCloser, int64, error) { return s.OpenIntakePhoto(ctx, photo) })
 }
 
-func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input CaseInput) (Case, error) {
+func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input NewCaseInput) (Case, error) {
 	input, err := input.normalized()
 	if err != nil {
 		return Case{}, err
@@ -593,6 +593,7 @@ func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input 
 	var caseID int64
 	var unused []string
 	err = s.inTx(ctx, func(tx *Tx) error {
+		now := s.timestamp()
 		var submitted, converted bool
 		err := tx.QueryRowContext(ctx,
 			`SELECT submitted_at IS NOT NULL, converted_at IS NOT NULL FROM client_intakes WHERE id = ? FOR UPDATE`, intakeID).Scan(&submitted, &converted)
@@ -600,12 +601,15 @@ func (s *Store) CreateCaseFromIntake(ctx context.Context, intakeID int64, input 
 			return notFoundIfNoRows(err)
 		}
 		if converted {
-			return fmt.Errorf("%w: intake is already a case", ErrWrongState)
+			unused = copiedFileNames(copies)
+			if caseID, err = updateCaseCreatedBefore(ctx, tx, input, now); errors.Is(err, ErrNotFound) {
+				return fmt.Errorf("%w: intake is already a case", ErrWrongState)
+			}
+			return err
 		}
 		if !submitted {
 			return fmt.Errorf("%w: intake is not submitted yet", ErrWrongState)
 		}
-		now := s.timestamp()
 		caseID, err = insertCase(ctx, tx, input, now)
 		if err != nil {
 			return err

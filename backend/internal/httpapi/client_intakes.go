@@ -119,7 +119,7 @@ func (a *api) createCaseFromIntake(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var input store.CaseInput
+	var input store.NewCaseInput
 	if !decodeJSON(w, r, &input) {
 		return
 	}

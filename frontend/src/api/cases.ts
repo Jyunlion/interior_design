@@ -1,12 +1,12 @@
-import type { Case, CaseCoverChoices, CaseInput, WarrantyItem, WarrantyItemInput, SearchResults, DesignStageStepKey, InvoiceInfoInput, Measurement, MeasurementInput, StudioFeedback } from './types.ts'
+import type { Case, CaseCoverChoices, CaseInput, NewCaseInput, WarrantyItem, WarrantyItemInput, SearchResults, DesignStageStepKey, InvoiceInfoInput, Measurement, MeasurementInput, StudioFeedback } from './types.ts'
 import { request } from './request.ts'
-import { invoiceInfoInput, caseInput } from './inputs.ts'
+import { invoiceInfoInput, caseInput, newCaseInput } from './inputs.ts'
 import { warrantyItemInput, measurementInput, measurementOpeningInput, constructionFinishedInput, noVisitNeededInput, designStageSkipInput, caseCoverInput } from './pageInputs.ts'
 
 export const casesApi = {
   holidayCoverage: () => request<{ throughYear: number }>('GET', '/holiday-coverage'),
   search: (query: string) => request<SearchResults>('GET', `/search?q=${encodeURIComponent(query)}`),
-  createCase: (input: CaseInput) => request<Case>('POST', '/cases', caseInput(input)),
+  createCase: (input: NewCaseInput) => request<Case>('POST', '/cases', newCaseInput(input)),
   updateCase: (id: number, input: CaseInput, finishChangeReason = '') =>
     request<Case>('PUT', `/cases/${id}`, { ...caseInput(input), finishChangeReason }),
   setCaseInvoiceInfo: (id: number, input: InvoiceInfoInput) => request<Case>('PUT', `/cases/${id}/invoice-info`, invoiceInfoInput(input)),

@@ -144,7 +144,7 @@ func TestAPublicWriteThatSavedBeforeFailingClearsTheCache(t *testing.T) {
 		version := &dataVersion{}
 		handler := withDataVersion(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if saves {
-				if _, err := tc.store.CreateCase(r.Context(), store.CaseInput{Name: "林宅"}); err != nil {
+				if _, err := tc.store.CreateCase(r.Context(), store.NewCaseInput{CaseInput: store.CaseInput{Name: "林宅"}}); err != nil {
 					t.Error(err)
 				}
 			}
