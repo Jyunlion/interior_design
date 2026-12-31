@@ -135,6 +135,8 @@ var frontendInputTypes = map[string]any{
 	"CrewShiftUndoInput":          store.CrewShiftUndoInput{},
 	"ShiftNoticeInput":            store.ShiftNoticeInput{},
 	"CrewWeekLinksInput":          store.CrewWeekLinksInput{},
+	"CrewDates":                   store.CrewDates{},
+	"AppointmentWish":             store.AppointmentWish{},
 	"CrewDatesTold":               store.CrewDatesTold{},
 	"CrewDatesToldInput":          store.CrewDatesToldInput{},
 	"CrewDatesUntoldInput":        store.CrewDatesUntoldInput{},

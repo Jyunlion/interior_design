@@ -167,6 +167,44 @@ describe('RecentActivity', () => {
     expect(done).toBe('王太太您好，「王宅」的選材已改到 12/22（二） 09:30，到時見！')
   })
 
+  it('shows the newer time when the client asked again after the page was opened', async () => {
+    const asked = (at: string, startsAt: string) => ({
+      id: 8, caseId: 3, caseName: '王宅', createdAt: '', startsOn: '2026-12-19', startsAt: '09:30', title: '選材', place: '', note: '', agreed: false,
+      reply: { status: 'reschedule' as const, by: '王太太', at, startsOn: '2026-12-22', startsAt, message: '' },
+    })
+    const activities: Activity[] = [
+      { kind: 'appointment_reschedule', caseId: 3, caseName: '王宅', title: '選材改到 12/22 10:00', by: '王太太', at: '2026-12-10T03:00:00Z', detail: '', nextTrade: null, appointment: asked('2026-12-10T03:00:00Z', '10:00') },
+    ]
+    const seen: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
+        if (url.endsWith('/accept')) {
+          seen.push(JSON.parse(String(init?.body)))
+          return seen.length === 1 ? json({ error: 'content_changed', message: '業主剛改了想要的時間，這次沒有存。看過新的再決定' }, 409) : json({ ...asked('', ''), startsOn: '2026-12-22', startsAt: '16:30', reply: null })
+        }
+        return json(url.endsWith('/cases/3/appointments') ? { appointments: [asked('2026-12-10T04:00:00Z', '16:30')], progressToken: '' } : activities)
+      }),
+    )
+    render(
+      <MemoryRouter>
+        <Recent />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '改成這個時間' }))
+    expect(await screen.findByText('業主 王太太 已請求改到 12/22（二） 16:30')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('業主剛改了想要的時間')
+
+    fireEvent.click(screen.getByRole('button', { name: '改成這個時間' }))
+    expect(await screen.findByText('已改到 12/22（二） 16:30')).toBeInTheDocument()
+    expect(seen).toEqual([
+      { startsOn: '2026-12-22', startsAt: '10:00' },
+      { startsOn: '2026-12-22', startsAt: '16:30' },
+    ])
+  })
+
   it('shows a client transfer report linking to the billing tab', async () => {
     const activities: Activity[] = [
       { kind: 'transfer_reported', caseId: 7, caseName: '陳宅', title: '第 1 期 NT$ 30,000（末五碼 12345）', by: '陳先生', at: '2026-12-10T03:00:00Z', detail: '太太帳戶', nextTrade: null },

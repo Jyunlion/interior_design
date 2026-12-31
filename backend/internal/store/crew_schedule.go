@@ -31,6 +31,8 @@ type CrewAssignmentInput struct {
 
 	SameCrew bool `json:"sameCrew,omitzero"`
 
+	AnswersReschedule *CrewDates `json:"answersReschedule,omitempty"`
+
 	Extras []CrewExtraInPay `json:"extras,omitzero"`
 }
 
@@ -469,8 +471,17 @@ func (s *Store) UpdateCrewAssignment(ctx context.Context, id int64, input CrewAs
 	if err != nil {
 		return CrewAssignment{}, "", err
 	}
+	answered, err := s.seenReschedule(ctx, id, input.AnswersReschedule)
+	if err != nil {
+		return CrewAssignment{}, "", err
+	}
 	var undoKey string
 	err = s.inTx(ctx, func(tx *Tx) error {
+		if answered != nil {
+			if err := answered.lock(ctx, tx, id); err != nil {
+				return err
+			}
+		}
 		keepUndo, err := s.rememberCrewMove(ctx, tx, id, input)
 		if err != nil {
 			return err

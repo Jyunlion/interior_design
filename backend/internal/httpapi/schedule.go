@@ -274,7 +274,11 @@ func (a *api) resolveCrewReschedule(accept bool) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		assignment, err := a.store.ResolveCrewReschedule(r.Context(), id, accept)
+		var seen *store.CrewDates
+		if r.ContentLength != 0 && !decodeJSON(w, r, &seen) {
+			return
+		}
+		assignment, err := a.store.ResolveCrewReschedule(r.Context(), id, accept, seen)
 		respond(w, http.StatusOK, assignment, err)
 	}
 }

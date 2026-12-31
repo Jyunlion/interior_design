@@ -86,7 +86,11 @@ func (a *api) resolveAppointmentReschedule(accept bool) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		appointment, err := a.store.ResolveAppointmentReschedule(r.Context(), id, accept)
+		var seen *store.AppointmentWish
+		if r.ContentLength != 0 && !decodeJSON(w, r, &seen) {
+			return
+		}
+		appointment, err := a.store.ResolveAppointmentReschedule(r.Context(), id, accept, seen)
 		respond(w, http.StatusOK, appointment, err)
 	}
 }
