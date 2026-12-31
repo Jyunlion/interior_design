@@ -31,3 +31,15 @@ func (s *Store) WriteLater(ctx context.Context, then string, writes ...WrittenLa
 		return tx.QueryRowContext(ctx, then).Scan(&read)
 	})
 }
+
+func PhotoReferenceColumns() []string {
+	columns := make([]string, len(photoReferences))
+	for i, reference := range photoReferences {
+		columns[i] = reference.table + "." + reference.column
+	}
+	return columns
+}
+
+func UnattachedPhotoCondition() string {
+	return unattachedPhoto
+}
