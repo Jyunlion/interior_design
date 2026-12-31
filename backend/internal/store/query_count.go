@@ -16,6 +16,10 @@ func WithQueryCount(ctx context.Context) (context.Context, func() int64) {
 	return context.WithValue(ctx, queryCountKey{}, count), count.Load
 }
 
+func withoutQueryCount(ctx context.Context) context.Context {
+	return context.WithValue(ctx, queryCountKey{}, nil)
+}
+
 type writeWatchKey struct{}
 
 type writeWatch struct {

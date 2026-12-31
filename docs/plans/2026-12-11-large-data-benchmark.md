@@ -49,7 +49,7 @@ go run ./cmd/seedbig -database-url ... -measure -trace '/api/cases/{case}/export
 
 ## 後續：全部備份改成按資料表一次讀（自主開發 #181）
 
-- 各分頁列表的讀取改成可指定「單一案件」或「全部案件」範圍（`store/case_scope.go`），全部備份每張表只讀一次再在 Go 依案件分組（`store/case_records.go`）；單案匯出也走同一段程式，不再每個列表重查案件是否存在。結算單只在有結算紀錄時才一次算出相關案件的目前結算。
+- 各分頁列表的讀取改成可指定「單一案件」或「全部案件」範圍（`store/case_scope.go`），全部備份在同一個讀取快照裡每 25 案一批，每批每張表只讀一次再在 Go 依案件分組（`store/case_records.go`），寫完一批才讀下一批，200 案的每日備份記憶體最高約 234 MB → 80 MB；單案匯出也走同一段程式，不再每個列表重查案件是否存在。結算單只在有結算紀錄時才一次算出相關案件的目前結算。
 - 輸出格式與順序不變：用 seedbig 資料比對改前與改後的 `/api/export` 與單案匯出，去掉 `exportedAt` 與 `backup_log` 後完全相同；`TestFullExportMatchesPerCaseExports` 確認全部備份裡每案內容與單案匯出一致，`TestFullExportQueryCountDoesNotGrowWithCases` 確認查詢次數不隨案件數增加。
 - 每個請求計算 SQL 查詢次數（pgx tracer + request context），超過 100 次記一筆 `WARN "many queries"`。
 
